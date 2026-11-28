@@ -93,7 +93,7 @@ Planned, not built. Numbers are starting values until the simulator confirms the
 - [ ] **R2-W1 River drop boxes**: trash drop box plus medical / biohazard boxes near the middle of the map, about 8-10 m walk from the water on the player side (reuse or extend `PF_Env_DropOffB3`).
   - Ivan placed placeholder drop points (Phase 2) and two service points at your east kiosk; east points are 6.6-6.9 m from water. Your `EnvServicePointMarks` got a small `TODO(Wesley)` edit (no floor marks on drop boxes). `Gudang Pengepul/LampuBohlam_1` floats about 35 cm off the wall.
 - [ ] **R3-W1 Excavator pad and truck stop**: ramp at the river edge so the parked excavator reaches water, and a truck stop beside it (west bank).
-- [ ] **R4-W1 Easter egg spots** at the mountain foot, reachable on foot, not touching the mountain mesh.
+- [ ] **R4-W1 Easter egg spots** at the mountain foot, reachable on foot, not touching the mountain mesh. *(Ivan placed the three eggs on 2026-11-29; please check the spots. Your trees, backdrop hills and jetties are now used by the map.)*
 - [ ] **R5-W1 Dense-river readability**: water shader and colours with thousands of bundles (extends Step 7A).
 
 ### Priority 0-A: Core Mechanics v2 — readability ([docs/MECHANICS_SPEC.md](./docs/MECHANICS_SPEC.md) §A, D)
