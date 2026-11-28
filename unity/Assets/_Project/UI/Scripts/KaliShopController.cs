@@ -43,15 +43,17 @@ namespace KaliRiverSweeper.UI
         private Button[] toolButtons;
         private TMP_Text[] toolStatus;
         private Image[] toolBg;
+        private TMP_Text[] toolLift;
         private TMP_Text footer;
 
-        // Tiers in the order the armada row is built: Galah 4m, Sampan, Trash Boom, Excavator.
+        // Tiers in the order the armada row is built: Galah 4m, Sampan, Trash Boom, Excavator, Karung (TODO(Niki): restyle).
         private static readonly UpgradeTier[] Tiers =
         {
             UpgradeTier.Galah4m,
             UpgradeTier.WoodenSampan,
             UpgradeTier.TrashBoom,
             UpgradeTier.AmphibiousExcavator,
+            UpgradeTier.Sack,
         };
 
         private void Awake()
@@ -74,11 +76,13 @@ namespace KaliRiverSweeper.UI
             toolButtons = new Button[ToolCount];
             toolStatus = new TMP_Text[ToolCount];
             toolBg = new Image[ToolCount];
+            toolLift = new TMP_Text[ToolCount];
             for (int i = 0; i < ToolCount; i++)
             {
                 toolButtons[i] = Find<Button>("Tools/Grid/Tool_" + (i + 1).ToString("00", Invariant) + "/Btn_Select");
                 toolStatus[i] = Find<TMP_Text>("Tools/Grid/Tool_" + (i + 1).ToString("00", Invariant) + "/TMP_Status");
                 toolBg[i] = Find<Image>("Tools/Grid/Tool_" + (i + 1).ToString("00", Invariant));
+                toolLift[i] = Find<TMP_Text>("Tools/Grid/Tool_" + (i + 1).ToString("00", Invariant) + "/TMP_Lift");
             }
 
             footer = Find<TMP_Text>("Footer/TMP_Hint");
@@ -244,8 +248,8 @@ namespace KaliRiverSweeper.UI
             // Armada tiers: owned, affordable, or locked by price.
             for (int i = 0; i < Tiers.Length; i++)
             {
-                bool owned = TierOwned(Tiers[i]);
-                int cost = TierCost(Tiers[i]);
+                bool owned = manager.IsUpgradeOwned(Tiers[i]);
+                int cost = RiverGameManager.GetUpgradeCost(Tiers[i]);
                 bool affordable = manager.rupiah >= cost;
                 SetButton(tierButtons[i], !owned && affordable);
                 SetText(tierStatus[i], owned ? "DIMILIKI" : (affordable ? "BELI  Rp " + FormatRupiah(cost) : "Rp " + FormatRupiah(cost)));
@@ -269,34 +273,14 @@ namespace KaliRiverSweeper.UI
                     : "TERKUNCI"));
                 SetText(toolStatus[i], status);
                 if (toolStatus[i] != null) toolStatus[i].color = equipped ? Vellum : (owned ? Ink : InkSecondary);
+                // TODO(Niki): restyle the lift line.
+                int lift = ToolCatalog.GetTool(index).BatchCount;
+                bool tooMuch = lift > manager.cargoCapacity;
+                SetText(toolLift[i], tooMuch ? lift.ToString(Invariant) + ": melebihi daya angkut" : "Angkat " + lift.ToString(Invariant));
+                if (toolLift[i] != null) toolLift[i].color = equipped ? Vellum : (tooMuch ? Ink : InkSecondary);
             }
 
             SetText(footer, "Satu slot = satu peran. Beli → masuk slot perannya; alat lama ditukar otomatis (kredit 50%). [E] / Esc untuk menutup.");
-        }
-
-        private bool TierOwned(UpgradeTier tier)
-        {
-            switch (tier)
-            {
-                case UpgradeTier.Galah4m: return manager.galahUnlocked;
-                case UpgradeTier.WoodenSampan: return manager.sampanUnlocked;
-                case UpgradeTier.TrashBoom: return manager.trashBoomActive;
-                case UpgradeTier.AmphibiousExcavator: return manager.excavatorUnlocked;
-                default: return false;
-            }
-        }
-
-        // Prices match RiverGameManager.BuyUpgrade.
-        private static int TierCost(UpgradeTier tier)
-        {
-            switch (tier)
-            {
-                case UpgradeTier.Galah4m: return 20000;
-                case UpgradeTier.WoodenSampan: return 40000;
-                case UpgradeTier.TrashBoom: return 75000;
-                case UpgradeTier.AmphibiousExcavator: return 120000;
-                default: return 999999;
-            }
         }
 
         private static void SetButton(Button button, bool interactable)

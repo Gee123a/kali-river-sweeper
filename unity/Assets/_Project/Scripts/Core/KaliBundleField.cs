@@ -58,6 +58,8 @@ namespace KaliRiverSweeper.Core
         private Plane[] planes;
         private Matrix4x4[][] buffers;
         private int[] fills;
+        private float[] grabDist; // Grab scratch, reused
+        private int[] grabIndex;
 
         public int Count
         {
@@ -151,16 +153,36 @@ namespace KaliRiverSweeper.Core
             Vector3 player = default, float reach = float.PositiveInfinity)
         {
             EnsureInit();
-            int got = 0;
-            while (got < maxCount)
+            if (maxCount <= 0) return 0;
+            // One pass collects every match, so a lift of 200 does not scan the whole river 200 times.
+            if (grabDist == null || grabDist.Length < items.Count)
             {
-                int best = FindNearest(center, c, radius, jammedOnly, player, reach);
-                if (best < 0) break;
-
-                Remove(best);
-                got++;
+                grabDist = new float[items.Capacity];
+                grabIndex = new int[items.Capacity];
             }
+            int found = 0;
+            for (int i = 0; i < items.Count; i++)
+            {
+                if (!Matches(items[i], center, c, radius * radius, jammedOnly, player, reach * reach, out float d2)) continue;
+                grabDist[found] = d2;
+                grabIndex[found++] = i;
+            }
+            System.Array.Sort(grabDist, grabIndex, 0, found);
+            int got = Mathf.Min(found, maxCount);
+            System.Array.Sort(grabIndex, 0, got);
+            // Highest index first: swap-remove then only moves bundles that are not waiting to be removed.
+            for (int i = got - 1; i >= 0; i--) Remove(grabIndex[i]);
             return got;
+        }
+
+        private static bool Matches(in Bundle b, Vector3 from, WasteClass? only, float radiusSqr, bool jammedOnly,
+            Vector3 player, float reachSqr, out float d2)
+        {
+            float dx = b.pos.x - from.x, dz = b.pos.z - from.z;
+            d2 = dx * dx + dz * dz;
+            if ((only.HasValue && b.wasteClass != only.Value) || (jammedOnly && !b.jammed) || d2 > radiusSqr) return false;
+            float px = b.pos.x - player.x, pz = b.pos.z - player.z;
+            return px * px + pz * pz <= reachSqr;
         }
 
         public bool TryFindNearest(Vector3 from, out Vector3 pos, out WasteClass c, WasteClass? only = null,
@@ -186,13 +208,7 @@ namespace KaliRiverSweeper.Core
             float radiusSqr = radius * radius, reachSqr = reach * reach;
             for (int i = 0; i < items.Count; i++)
             {
-                Bundle b = items[i];
-                if ((only.HasValue && b.wasteClass != only.Value) || (jammedOnly && !b.jammed)) continue;
-                float dx = b.pos.x - from.x, dz = b.pos.z - from.z;
-                float d2 = dx * dx + dz * dz;
-                if (d2 > radiusSqr || d2 >= bestD) continue;
-                float px = b.pos.x - player.x, pz = b.pos.z - player.z;
-                if (px * px + pz * pz > reachSqr) continue;
+                if (!Matches(items[i], from, only, radiusSqr, jammedOnly, player, reachSqr, out float d2) || d2 >= bestD) continue;
                 bestD = d2;
                 best = i;
             }

@@ -440,7 +440,7 @@ namespace KaliRiverSweeper.Player
                         int hazardQty = gm.medicalCargo + gm.biohazardCargo;
                         if (!gm.IsSellLocked && hazardQty > 0)
                         {
-                            gm.NotifyInfo($"Tahan [Q] 0.5 detik untuk buang kargo (penalti -{hazardQty * 2} Trust sebelum Sell-Lock)...", true);
+                            gm.NotifyInfo($"Tahan [Q] 0.5 detik untuk buang kargo (penalti {KaliStorage.TrustDelta(hazardQty, false)} Trust sebelum Sell-Lock)...", true);
                         }
                         else
                         {
@@ -725,6 +725,7 @@ namespace KaliRiverSweeper.Player
                 climbOutAssistTimer = 0f;
                 SetSwimmingState(gm, false, false, false);
                 isInBoat = true;
+                if (gm != null) gm.isPlayerInBoat = true; // switch to the sampan hold at once
                 verticalVel = 0f;
                 TeleportPlayer(new Vector3(waterX, waterY + boatRideHeight, dockBounds.center.z));
                 OnBoatStateChanged?.Invoke(true);
@@ -740,6 +741,7 @@ namespace KaliRiverSweeper.Player
             float bankSurfaceY = Mathf.Max(dockBounds.max.y, 1.40f, waterY) + 1.0f;
 
             isInBoat = false;
+            if (gm != null) gm.isPlayerInBoat = false; // the load stays in the boat
             verticalVel = 0f;
             TeleportPlayer(new Vector3(landX, bankSurfaceY, dockBounds.center.z));
             OnBoatStateChanged?.Invoke(false);
@@ -898,8 +900,6 @@ namespace KaliRiverSweeper.Player
             if (controller != null) controller.enabled = true;
         }
 
-        private const float ScoopRadius = 2.0f;
-
         private void TryScoop()
         {
             RiverGameManager gm = RiverGameManager.Instance;
@@ -910,7 +910,7 @@ namespace KaliRiverSweeper.Player
             toolSwingTimer = 1f;
 
             Vector3 aim = AimPointOnWater(gm, gm.ScoopReach(isInBoat));
-            if (gm.GrabFromRiver(aim, ScoopRadius, transform.position, isInBoat) > 0) gm.NotifyWaterSplash(aim);
+            if (gm.GrabFromRiver(aim, gm.ScoopRadius, transform.position, isInBoat) > 0) gm.NotifyWaterSplash(aim);
         }
 
         // Camera ray hit on the water plane, clamped to tool reach. Looking at the sky aims at reach ahead.
@@ -990,9 +990,9 @@ namespace KaliRiverSweeper.Player
             Vector3 aim = AimPointOnWater(gm, gm.ScoopReach(isInBoat));
             float prickPct = gm.GetEffectiveMedicalPrickChance();
 
-            bool hasTarget = gm.TryGetScoopTarget(aim, ScoopRadius, transform.position, isInBoat, out WasteClass targetClass, out bool jammedOnly);
+            bool hasTarget = gm.TryGetScoopTarget(aim, gm.ScoopRadius, transform.position, isInBoat, out WasteClass targetClass, out bool jammedOnly);
             bool inReach = hasTarget;
-            AimHint = !hasTarget ? gm.GetScoopHazardHint(aim, ScoopRadius, transform.position, isInBoat) ?? string.Empty
+            AimHint = !hasTarget ? gm.GetScoopHazardHint(aim, gm.ScoopRadius, transform.position, isInBoat) ?? string.Empty
                 : targetClass == WasteClass.Normal && !jammedOnly && gm.EquippedTool.Role != ToolRole.Serok
                     ? "Sampah biasa: 1 per serok — SEROK [1] lebih cepat" : string.Empty;
 

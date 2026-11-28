@@ -38,7 +38,8 @@ namespace KaliRiverSweeper.Env
                 Transform sp = null;
                 foreach (var t in all)
                 {
-                    if (t.name.EndsWith(ServicePointSuffix, StringComparison.Ordinal) &&
+                    // TODO(Wesley): Ivan's drop boxes ("Kotak ...") share the station keyword; marks stay at the station.
+                    if (t.name.EndsWith(ServicePointSuffix, StringComparison.Ordinal) && !t.name.StartsWith("Kotak ", StringComparison.Ordinal) &&
                         t.name.IndexOf(m.keyword, StringComparison.OrdinalIgnoreCase) >= 0) { sp = t; break; }
                 }
                 if (sp == null)

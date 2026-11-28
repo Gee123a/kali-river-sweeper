@@ -500,6 +500,7 @@ namespace KaliRiverSweeper.Editor
 
                 AttachPrefabIfPresent(root.transform, "Assets/_Project/Environment/Prefabs/PF_Env_KampungDressing.prefab", Vector3.zero);
                 AttachPrefabIfPresent(root.transform, "Assets/_Project/Environment/Prefabs/PF_Env_QuestLandmarks.prefab", Vector3.zero);
+                SpawnDropBoxes(infraGroup.transform, root.transform);
 
                 Physics.SyncTransforms();
                 var npcGroups = CollectNpcGroups(data);
@@ -815,7 +816,6 @@ namespace KaliRiverSweeper.Editor
         /// </summary>
         private static void CreateStationServicePoint(MapItem item, Transform stationTransform)
         {
-            const float Radius = 2.0f;
             const float GapFromWall = 2.5f;
 
             Bounds b = new Bounds(stationTransform.position, Vector3.one * 2f);
@@ -830,13 +830,73 @@ namespace KaliRiverSweeper.Editor
             float dirX = cxWorld >= b.center.x ? 1f : -1f;
             float x = (dirX > 0f ? b.max.x : b.min.x) + dirX * GapFromWall;
 
-            GameObject sp = new GameObject($"{item.name}_ServicePoint");
-            sp.transform.SetParent(stationTransform, worldPositionStays: true);
-            sp.transform.position = new Vector3(x, BankTopY, b.center.z);
+            AddServicePoint(stationTransform, item.name, new Vector3(x, BankTopY, b.center.z));
+        }
+
+        private static void AddServicePoint(Transform station, string stationName, Vector3 position)
+        {
+            const float Radius = 2.0f;
+            GameObject sp = new GameObject($"{stationName}_ServicePoint");
+            sp.transform.SetParent(station, worldPositionStays: true);
+            sp.transform.position = position;
             SphereCollider sc = sp.AddComponent<SphereCollider>();
             sc.isTrigger = true;
             Vector3 ls = sp.transform.lossyScale;
             sc.radius = Radius / Mathf.Max(0.0001f, Mathf.Max(Mathf.Abs(ls.x), Mathf.Abs(ls.z)));
+        }
+
+        // R2-I3 drop boxes. Names start with "Kotak " and contain the station token, so prompts, deposit and
+        // chevrons treat them as that station. West bank near the map middle, service points ~9 m from the water.
+        private static void SpawnDropBoxes(Transform infra, Transform world)
+        {
+            // Medical + biohazard: a second copy of the B3 kiosk, turned so its front (local -X) faces the river (+X).
+            GameObject west = AttachPrefabIfPresent(infra, "Assets/_Project/Environment/Prefabs/PF_Env_DropOffB3.prefab", null, "Kios B3 Tengah");
+            if (west == null) west = CreateGroup("Kios B3 Tengah", infra);
+            west.transform.SetPositionAndRotation(new Vector3(-16.8f, BankTopY, -4.4f), Quaternion.Euler(0f, 180f, 0f));
+            AddKioskDropPoints(west.transform, "Tengah", -0.85f, 0.85f);
+
+            // Wesley's east kiosk by Dermaga Tengah; offsets keep both points 1.5 m clear of the dressing lamp beside it.
+            GameObject east = FindDescendantByName(world, "DropOffB3_DermagaTengah");
+            if (east != null) AddKioskDropPoints(east.transform, "Timur", 0.18f, 1.88f);
+
+            // Trash: placeholder box until R2-W1.
+            const string trashName = "Kotak Bank Sampah Tengah";
+            Transform holder = CreateGroup(trashName, infra).transform;
+            holder.position = new Vector3(-16.8f, BankTopY, -8.4f);
+            GameObject box = GameObject.CreatePrimitive(PrimitiveType.Cube);
+            box.name = "KotakSampah_Placeholder";
+            box.transform.SetParent(holder, false);
+            box.transform.localPosition = new Vector3(0f, 0.6f, 0f);
+            box.transform.localScale = new Vector3(1.6f, 1.2f, 1.4f);
+            ApplyTint(box, new Color(0.08f, 0.42f, 0.22f));
+            var label = new GameObject("TMP_Label").AddComponent<TMPro.TextMeshPro>();
+            label.transform.SetParent(holder, false);
+            label.transform.localPosition = new Vector3(0.81f, 0.65f, 0f); // just off the river face
+            label.transform.localRotation = Quaternion.Euler(0f, -90f, 0f);
+            label.rectTransform.sizeDelta = new Vector2(1.3f, 0.9f);
+            label.alignment = TMPro.TextAlignmentOptions.Center;
+            label.enableAutoSizing = true; // fill the box face
+            label.fontSizeMin = 1f;
+            label.fontSizeMax = 6f;
+            label.color = Color.white;
+            label.text = "KOTAK DROP\nBANK SAMPAH";
+            AddServicePoint(holder, trashName, holder.position + new Vector3(3.3f, 0f, 0f)); // 2.5 m out from the box face
+        }
+
+        // Kiosk local space: front is -X, medical bin at z -0.72, biohazard locker at z +0.72.
+        private static void AddKioskDropPoints(Transform kiosk, string side, float medicalPointZ, float biohazardPointZ)
+        {
+            AddDropPoint(kiosk, $"Kotak Pos Medis {side}", new Vector3(0f, 0f, -0.72f), new Vector3(-2.9f, 0f, medicalPointZ));
+            AddDropPoint(kiosk, $"Kotak Karantina Biohazard {side}", new Vector3(0f, 0f, 0.72f), new Vector3(-2.9f, 0f, biohazardPointZ));
+        }
+
+        private static void AddDropPoint(Transform kiosk, string name, Vector3 binLocal, Vector3 pointLocal)
+        {
+            Transform bin = CreateGroup(name, kiosk).transform; // the "counter" the player has to face
+            bin.position = kiosk.TransformPoint(binLocal);
+            Vector3 point = kiosk.TransformPoint(pointLocal);
+            point.y = BankTopY;
+            AddServicePoint(bin, name, point);
         }
 
         private static void CreateStationRiverDockTrigger(MapItem item, Transform stationTransform)
