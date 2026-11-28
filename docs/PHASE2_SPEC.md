@@ -48,7 +48,7 @@ Lift (`BatchCount`) per click:
 3. Re-run `docs/playtest/river_loop_sim.py --table adopted` after any number change.
 
 ## JC branches review (2026-11-29)
-`jc-river-loop`, `jc-toolswing-unity`, `jc-headlook` merge cleanly (trial merge). Not merged yet.
+`jc-river-loop`, `jc-toolswing-unity`, `jc-headlook`: **merged**, prefabs built, river uses the instanced bundles (QA 27/27). Tool swing is built but not wired to the player.
 - Six instanced bundles have no colliders and one instanced material; names carry `Medis` / `Biohazard`. After merge: run the JC build menus, point the importer's bundle lists at `PF_Trash_InstBundle_*` with scale 1, re-measure frame time.
 - Truck prefab: origin at ground, forward +Z, child `Socket_Load`. Fits R3-I2.
 - Easter egg prefabs carry a trigger box on the root as the pickup volume (R4-I2).

@@ -67,44 +67,10 @@ namespace KaliRiverSweeper.Editor
 
         private static KaliMapBackdropBuilder.SceneAssetCache activeAssetCache;
 
-        private static readonly string[] NormalTrashNames = new[]
-        {
-            "PF_Trash_BungkusIndomy",
-            "PF_Trash_SachetKecapBingo",
-            "PF_Trash_SachetMoli",
-            "PF_Trash_BotolLifeman",
-            "PF_Trash_BungkusSariBoti",
-            "PF_Trash_BungkusRisol",
-            "PF_Trash_StyrofoamMakanan",
-            "PF_Trash_BotolSprit",
-            "PF_Trash_KotakRokok",
-            "PF_Trash_SandalSwallow",
-            "PF_Trash_AquaBottle_600ml",
-            "PF_Trash_AquaGalon_19L",
-            "PF_Trash_PopMieCup",
-            "PF_Trash_KresekBag",
-            "PF_Trash_KasurKapuk",
-            "PF_Trash_BanBekas",
-            "PF_Trash_EcengGondok",
-            "PF_Trash_BatangPisang",
-            "PF_Trash_BundleKresek",
-            "PF_Trash_RaftBotol",
-            "PF_Trash_SlabStyrofoam"
-        };
-
-        private static readonly string[] MedicalTrashNames = new[]
-        {
-            "PF_Trash_MedicalBag",
-            "PF_Trash_SyringeBox",
-            "PF_Trash_BundleMedis"
-        };
-
-        private static readonly string[] BiohazardTrashNames = new[]
-        {
-            "PF_Trash_BiohazardDrum",
-            "PF_Trash_RadioactiveBarrel",
-            "PF_Trash_DrumBiohazard"
-        };
+        // River bundles: JC's instancing set (under 100 triangles, one shared material), authored at river size.
+        private static readonly string[] NormalTrashNames = { "NormalKresek", "NormalBotol", "NormalStyrofoam", "NormalCampur" };
+        private static readonly string[] MedicalTrashNames = { "Medis" };
+        private static readonly string[] BiohazardTrashNames = { "Biohazard" };
 
         private static readonly string[] NikiRootPrefabs = new[]
         {
@@ -598,7 +564,7 @@ namespace KaliRiverSweeper.Editor
             List<GameObject> list = new List<GameObject>();
             foreach (string n in names)
             {
-                GameObject p = LoadFirstPrefab($"Assets/_Project/Props/Trash/Prefabs/{n}.prefab");
+                GameObject p = LoadFirstPrefab($"Assets/_Project/Props/Bundles/Prefabs/PF_Trash_InstBundle_{n}.prefab");
                 if (p != null) list.Add(p);
             }
             return list.ToArray();
@@ -1067,24 +1033,8 @@ namespace KaliRiverSweeper.Editor
                     mesh = mf.sharedMesh,
                     material = new Material(mr.sharedMaterial) { enableInstancing = true },
                     wasteClass = wc,
-                    scale = BundleVisualScale(prefab.name) * mf.transform.localScale.x,
+                    scale = mf.transform.localScale.x,
                 });
-            }
-        }
-
-        // Full-size authored props; every other prefab is scaled to 2.2.
-        private static float BundleVisualScale(string prefabName)
-        {
-            switch (prefabName)
-            {
-                case "PF_Trash_BundleKresek":
-                case "PF_Trash_RaftBotol":
-                case "PF_Trash_SlabStyrofoam":
-                case "PF_Trash_BundleMedis":
-                case "PF_Trash_DrumBiohazard":
-                    return 1f;
-                default:
-                    return 2.2f;
             }
         }
 

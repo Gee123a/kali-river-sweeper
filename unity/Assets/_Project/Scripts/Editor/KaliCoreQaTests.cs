@@ -736,6 +736,12 @@ namespace KaliRiverSweeper.Editor
                 {
                     Physics.SyncTransforms();
                     Collider[] colliders = instance.GetComponentsInChildren<Collider>(true);
+                    // Visual-only prefabs: instanced river bundles (drawn by KaliBundleField) and first-person rigs.
+                    if (prefabName.StartsWith("PF_Trash_InstBundle_", StringComparison.Ordinal) || prefabName == "PF_PlayerArms" || prefabName == "PF_ToolHolderRig")
+                    {
+                        Assert(colliders.Length == 0, $"{prefabName} is visual-only and must have no collider");
+                        continue;
+                    }
                     Assert(colliders.Length > 0, $"{prefabName} has at least one collider");
 
                     Bounds colliderBounds = colliders[0].bounds;
