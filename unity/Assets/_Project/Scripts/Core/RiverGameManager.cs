@@ -116,18 +116,20 @@ namespace KaliRiverSweeper.Core
         [Range(1, 20)] public int highestUnlockedToolIndex = 1;
 
         [Header("Linear River Water & Flood State")]
-        public const float BaseWaterLevelY = -0.25f;
-        // Spec D: water rises from blockage (barrier pile), barely from floating trash, plus storm rain.
-        public const float WaterRisePerPiledUnit = 0.022f;
-        public const float WaterRisePerFloatingUnit = 0.004f;
+        public const float BaseWaterLevelY = 0f; // river level at run start (3000 bundles)
+        // Water rises with the river fill (RecalculateWaterMetrics), plus storm rain.
         public const float MaxRainRiseY = 0.55f;
         public const float RainDecayPerSecond = 0.0275f; // 0.55 m drains to 0 in ~20 s after a storm
         public float rainRiseY;
         public float bankOverflowWaterY = 1.40f;
         public float sellLockWaterY = 1.85f;
         public float fatalFloodWaterY = 2.45f;
-        public int activeRiverTrashCount;
-        public int piledRiverTrashCount = 4;
+        // Phase 1: bundles live in KaliBundleField. Invariant: mountainHp / HpPerBundle == MountainStock + BundleField.Count.
+        public const int MountainHpStart = 1000000, HpPerBundle = 50, RiverCapacity = 8000, RiverStartBundles = 3000, PourFloor = 3000;
+        public const float PourPerSecond = 17f;
+        public int mountainHp = MountainHpStart;
+        public int stockNormal, stockMedical, stockBiohazard; // trash still inside the mountain
+        public int MountainStock => stockNormal + stockMedical + stockBiohazard;
         public float currentWaterLevelY;
         [Range(0f, 1f)] public float waterClarity = 0.12f;
         [Range(0f, 1f)] public float floodPressure = 0.18f;
@@ -152,7 +154,7 @@ namespace KaliRiverSweeper.Core
         public string lastStatusMessage = "Kumpulkan sampah dari sungai & jual ke stasiun yang tepat.";
         public string LastEndingDiagnosis { get; private set; } = string.Empty;
 
-        public int TotalTrashInRiver => Mathf.Max(0, activeRiverTrashCount) + Mathf.Max(0, piledRiverTrashCount);
+        public int TotalTrashInRiver => BundleField != null ? BundleField.Count : 0;
         public bool IsBankOverflowing => currentWaterLevelY >= bankOverflowWaterY;
         public bool IsSellLocked => currentWaterLevelY >= sellLockWaterY;
         public bool IsBiohazardDotActive => biohazardCargo > 0 && !isPlayerInBoat && biohazardExposureTimer >= biohazardGraceSeconds;
@@ -212,11 +214,8 @@ namespace KaliRiverSweeper.Core
         public const float BoomIntervalSeconds = 5f;
         public const int BoomPayoutRupiah = 1500;
         public const float StormWarningLeadSeconds = 30f;
-        public const float StormSurgeStartInterval = 8f;
-        public const float StormSurgeEndInterval = 3f;
 
         private float boomTimer;
-        private float stormSurgeTimer;
         private bool stormWarned;
         private bool stateDirty;
         private float notifyThrottleTimer;
@@ -230,7 +229,8 @@ namespace KaliRiverSweeper.Core
         public readonly int[] hotbar = { 1, 0, 0, 0 };
         public int activeSlot;
         private const float NotifyIntervalSeconds = 0.10f; // ~10 Hz throttle for Update ticks
-        private const int MaxVisualBarrierProps = 22;
+        private float pourAccumulator;
+        private float visualFraction = 1f; // gunung visuals last pushed to the nodes
 
         private void Awake()
         {
@@ -239,8 +239,12 @@ namespace KaliRiverSweeper.Core
             monsoonCountdownRemaining = monsoonFirstStormDelay;
             RecalculateWaterMetrics();
             Shader.SetGlobalFloat(WaterClarityId, waterClarity);
-            CaptureSeedPiles();
             ApplyStateEffects();
+        }
+
+        private void Start()
+        {
+            ResetRiver();
         }
 
         public void SetState(KaliGameState next)
@@ -265,7 +269,6 @@ namespace KaliRiverSweeper.Core
         public void StartRun()
         {
             if (State != KaliGameState.Title) return;
-            if (!startSeeded) SeedStartTrash(FindObjectOfType<RiverTrashSpawner>()); // first Play; ResetRun seeds the rest
             SetState(KaliGameState.Playing);
         }
 
@@ -296,7 +299,7 @@ namespace KaliRiverSweeper.Core
         {
             if (State != KaliGameState.Playing || activeEnding != GameEnding.None) return;
 
-            // 1. Monsoon storms repeat forever; they never end the run (only flood, health, dredge or flush do).
+            // 1. Monsoon storms repeat forever; they never end the run (only flood, health or flush do).
             // monsoonCountdownRemaining = seconds to the next storm while calm, seconds left while a storm runs.
             monsoonCountdownRemaining = Mathf.Max(0f, monsoonCountdownRemaining - dt);
             if (!stormWarned && !isMonsoonStorm && monsoonCountdownRemaining <= StormWarningLeadSeconds)
@@ -307,17 +310,10 @@ namespace KaliRiverSweeper.Core
             if (!isMonsoonStorm && monsoonCountdownRemaining <= 0f) StartStorm();
             if (isMonsoonStorm)
             {
-                // Rain ramps 0 -> MaxRainRiseY over the storm; upstream surge: piled trash arrives faster (8s -> 3s).
+                // Rain ramps 0 -> MaxRainRiseY over the storm.
                 float progress = Mathf.Clamp01(1f - monsoonCountdownRemaining / monsoonStormDuration);
                 rainRiseY = MaxRainRiseY * progress;
                 RecalculateWaterMetrics();
-                stormSurgeTimer += dt;
-                if (stormSurgeTimer >= Mathf.Lerp(StormSurgeStartInterval, StormSurgeEndInterval, progress))
-                {
-                    stormSurgeTimer = 0f;
-                    piledRiverTrashCount++;
-                    RecalculateWaterMetrics();
-                }
                 if (monsoonCountdownRemaining <= 0f) EndStorm();
             }
             else if (rainRiseY > 0f)
@@ -325,6 +321,7 @@ namespace KaliRiverSweeper.Core
                 rainRiseY = Mathf.Max(0f, rainRiseY - RainDecayPerSecond * dt);
                 RecalculateWaterMetrics();
             }
+            TickRiver(dt);
             MarkStateDirty();
 
             if (objDeposit && !objHazard)
@@ -342,7 +339,15 @@ namespace KaliRiverSweeper.Core
                     boomTimer = 0f;
                     // Rupiah only: passive income must not count toward Kopdes tool milestones.
                     rupiah += BoomPayoutRupiah;
-                    if (piledRiverTrashCount > 0) piledRiverTrashCount--;
+                    // Boom pulls up to 5 jammed Normal bundles at the gate; the mountain loses their HP.
+                    Vector3 gate = GateCenter(currentWaterLevelY);
+                    int boomed = BundleField != null ? BundleField.Grab(gate, 60f, WasteClass.Normal, 5, jammedOnly: true) : 0;
+                    if (boomed > 0)
+                    {
+                        mountainHp -= boomed * HpPerBundle;
+                        SyncMountain(gate);
+                        if (activeEnding != GameEnding.None) return;
+                    }
                     RecalculateWaterMetrics();
                     MarkStateDirty();
                 }
@@ -436,105 +441,131 @@ namespace KaliRiverSweeper.Core
             }
         }
 
-        public void RegisterActiveTrash(int units = 1)
+        private static KaliBundleField BundleField =>
+            KaliBundleField.Instance != null ? KaliBundleField.Instance : FindObjectOfType<KaliBundleField>();
+
+        // Reset to the start river: full mountain, 3000 bundles seeded from stock. Safe with no field present.
+        public void ResetRiver()
         {
-            activeRiverTrashCount += Mathf.Max(1, units);
+            KaliBundleField field = BundleField;
+            if (field == null) return;
+            field.Clear();
+            mountainHp = MountainHpStart;
+            stockNormal = 16000;
+            stockMedical = 2800;
+            stockBiohazard = 1200;
+            field.SeedRiver(2400, 420, 180);
+            stockNormal -= 2400;
+            stockMedical -= 420;
+            stockBiohazard -= 180;
+            pourAccumulator = 0f;
+            RestoreAllGunungNodes();
+            visualFraction = 1f;
+            gunungSampahHealth = 1f;
             RecalculateWaterMetrics();
-            MarkStateDirty();
         }
 
-        public void UnregisterActiveTrash(int units = 1)
+        // Pour from mountain stock while stock lasts (slower once the river is full or the mountain is low); then drift + jam.
+        private void TickRiver(float dt)
         {
-            activeRiverTrashCount = Mathf.Max(0, activeRiverTrashCount - Mathf.Max(1, units));
-            RecalculateWaterMetrics();
-            MarkStateDirty();
-        }
-
-        public void AddPiledTrash(int units = 1)
-        {
-            piledRiverTrashCount += Mathf.Max(1, units);
-            RecalculateWaterMetrics();
-            MarkStateDirty();
-        }
-
-        public void RemovePiledTrash(int units = 1)
-        {
-            piledRiverTrashCount = Mathf.Max(0, piledRiverTrashCount - Mathf.Max(1, units));
-            RecalculateWaterMetrics();
-            MarkStateDirty();
-        }
-
-        public void ConvertActiveToPiled(int units = 1)
-        {
-            int u = Mathf.Max(1, units);
-            activeRiverTrashCount = Mathf.Max(0, activeRiverTrashCount - u);
-            piledRiverTrashCount += u;
-            RecalculateWaterMetrics();
-            MarkStateDirty();
-        }
-
-        public bool ShouldAbsorbVisualBarrierProp()
-        {
-            return piledRiverTrashCount >= MaxVisualBarrierProps;
-        }
-
-        public int TryScoopPiledBarrierTrash(int maxUnits)
-        {
-            if (activeEnding != GameEnding.None) return 0;
-            if (EquippedTool.Role != ToolRole.Garuk)
+            KaliBundleField field = BundleField;
+            if (field == null) return;
+            if (MountainStock > 0)
             {
-                RaiseRoleAlert(ToolRole.Garuk, "tumpukan Pintu Air");
-                return 0;
+                float hpFraction = mountainHp / (float)MountainHpStart;
+                float rate = field.Count < PourFloor ? PourPerSecond : PourPerSecond * (0.5f + 0.5f * hpFraction);
+                if (kampungBinsInstalled) rate *= 0.8f;
+                pourAccumulator += rate * dt;
+                int due = Mathf.FloorToInt(pourAccumulator);
+                pourAccumulator -= due;
+                int units = Mathf.Min(due, MountainStock);
+                int pn = 0, pm = 0, pb = 0;
+                for (int i = 0; i < units; i++)
+                {
+                    // Class picked in proportion to the remaining stock.
+                    int r = UnityEngine.Random.Range(0, MountainStock);
+                    if (r < stockNormal) { stockNormal--; pn++; }
+                    else if (r < stockNormal + stockMedical) { stockMedical--; pm++; }
+                    else { stockBiohazard--; pb++; }
+                }
+                if (pn > 0) field.Pour(WasteClass.Normal, pn);
+                if (pm > 0) field.Pour(WasteClass.Medical, pm);
+                if (pb > 0) field.Pour(WasteClass.Biohazard, pb);
             }
+            field.Step(dt, currentWaterLevelY, isMonsoonStorm ? 1.5f : 1f);
+            RecalculateWaterMetrics();
+        }
+
+        // One click. Serok takes up to batch Normal; Capit Medical; Ganco Biohazard; Garuk jammed Normal first.
+        // A role with none of its own class in reach takes at most 1 Normal (Garuk: jammed first, then 1 Normal).
+        public int GrabFromRiver(Vector3 aimPoint, float radius)
+        {
+            KaliBundleField field = BundleField;
+            if (activeEnding != GameEnding.None || field == null) return 0;
             int space = cargoCapacity - cargoCount;
-            if (space <= 0 || piledRiverTrashCount <= 0) return 0;
-
-            int take = Mathf.Min(maxUnits, Mathf.Min(space, piledRiverTrashCount));
-            piledRiverTrashCount -= take;
-
-            // ponytail: the rake pulls the bulk plastic jam; hazards in the pile need Capit/Ganco, so raked units count as Normal.
-            ApplyCargoGainAndMedicalCheck(WasteClass.Normal, take);
-
-            RecalculateWaterMetrics();
-            NotifyState();
-            return take;
-        }
-
-        public bool TryAddCargo(int amount = 1)
-        {
-            return TryPickupWaste(WasteClass.Normal, amount);
-        }
-
-        public bool TryPickupWaste(WasteClass wasteClass, int amount = 1)
-        {
-            if (activeEnding != GameEnding.None) return false;
-            if (!CanPickup(wasteClass))
-            {
-                RaiseRoleAlert(ToolCatalog.RoleFor(wasteClass), WasteNoun(wasteClass));
-                return false;
-            }
-            if (cargoCount >= cargoCapacity)
+            if (space <= 0)
             {
                 RaiseAlert("Kargo penuh! Buang ke stasiun atau tekan [Q] di daratan tinggi.", true);
-                return false;
+                NotifyState();
+                return 0;
             }
 
-            int added = Mathf.Min(ClampScoopUnits(wasteClass, Mathf.Max(1, amount)), cargoCapacity - cargoCount);
-            ApplyCargoGainAndMedicalCheck(wasteClass, added);
+            ToolDefinition tool = EquippedTool;
+            int cap = Mathf.Min(Mathf.Max(1, tool.BatchCount), space);
+            WasteClass wc;
+            int taken;
+            switch (tool.Role)
+            {
+                case ToolRole.Capit: wc = WasteClass.Medical; break;
+                case ToolRole.Ganco: wc = WasteClass.Biohazard; break;
+                default: wc = WasteClass.Normal; break;
+            }
+            taken = tool.Role == ToolRole.Garuk
+                ? field.Grab(aimPoint, radius, wc, cap, jammedOnly: true)
+                : field.Grab(aimPoint, radius, wc, cap);
+            if (taken == 0 && tool.Role != ToolRole.Serok)
+            {
+                wc = WasteClass.Normal;
+                taken = field.Grab(aimPoint, radius, wc, 1);
+            }
+            if (taken == 0)
+            {
+                HintHazardInReach(field, aimPoint, radius);
+                return 0;
+            }
+
+            mountainHp -= taken * HpPerBundle;
+            ApplyCargoGainAndMedicalCheck(wc, taken);
+            SyncMountain(aimPoint);
             RecalculateWaterMetrics();
             NotifyState();
-            return true;
+            return taken;
+        }
+
+        private void HintHazardInReach(KaliBundleField field, Vector3 aim, float radius)
+        {
+            for (int i = (int)WasteClass.Medical; i <= (int)WasteClass.Biohazard; i++)
+            {
+                WasteClass hc = (WasteClass)i;
+                if (CanPickup(hc)) continue;
+                if (field.TryFindNearest(aim, out Vector3 pos, out _, hc) && HorizontalDistance(pos, aim) <= radius)
+                {
+                    RaiseRoleAlert(ToolCatalog.RoleFor(hc), WasteNoun(hc));
+                    return;
+                }
+            }
+        }
+
+        private static float HorizontalDistance(Vector3 a, Vector3 b)
+        {
+            a.y = 0f;
+            b.y = 0f;
+            return Vector3.Distance(a, b);
         }
 
         // Spec C2 pickup rules: Medical needs Capit, Biohazard needs Ganco, Normal works with any role.
         public bool CanPickup(WasteClass wasteClass) =>
             wasteClass == WasteClass.Normal || EquippedTool.Role == ToolCatalog.RoleFor(wasteClass);
-
-        // Non-Serok roles take at most 1 Normal unit per scoop; Serok (and the specialist role on its own class) takes the bundle.
-        public int ClampScoopUnits(WasteClass wasteClass, int units) =>
-            wasteClass == WasteClass.Normal && EquippedTool.Role != ToolRole.Serok ? Mathf.Min(1, units) : units;
-
-        public bool CanDredgeGunung => excavatorUnlocked || (EquippedTool.Role == ToolRole.Ganco && EquippedTool.GunungDamagePerSwing > 0f);
 
         public static string WasteNoun(WasteClass wc) => wc switch
         {
@@ -988,12 +1019,24 @@ namespace KaliRiverSweeper.Core
         /// <summary>
         /// Anti-deadlock high-ground cargo dump (Q key). Clears cargo with zero Rupiah when hubs are Sell-Locked.
         /// </summary>
-        public int DumpCargoOnHighGround()
+        public int DumpCargoOnHighGround(Vector3? riverPoint = null)
         {
             if (activeEnding != GameEnding.None || cargoCount <= 0) return 0;
 
             int dropped = cargoCount;
             int hazardQty = medicalCargo + biohazardCargo;
+
+            // Phase 1: dumped bundles go back into the river near riverPoint and the mountain regains their HP.
+            KaliBundleField field = BundleField;
+            if (field != null)
+            {
+                Vector3 at = riverPoint ?? new Vector3(0f, currentWaterLevelY, KaliBundleField.SourceZ);
+                if (normalCargo > 0) field.AddAt(WasteClass.Normal, at, normalCargo);
+                if (medicalCargo > 0) field.AddAt(WasteClass.Medical, at, medicalCargo);
+                if (biohazardCargo > 0) field.AddAt(WasteClass.Biohazard, at, biohazardCargo);
+                mountainHp += dropped * HpPerBundle;
+                SyncMountain(at);
+            }
 
             normalCargo = 0;
             medicalCargo = 0;
@@ -1181,40 +1224,33 @@ namespace KaliRiverSweeper.Core
             OnWaterSplash?.Invoke(worldPos);
         }
 
-        public void DamageGunungSampah(float amount, Vector3? impactPos = null)
+        // Every mountain HP change goes through here: tier events, gunung visuals (>= 0.5% steps), clean-breach win.
+        private void SyncMountain(Vector3 pos)
         {
-            if (!CanDredgeGunung || gunungSampahHealth <= 0f || activeEnding != GameEnding.None) return;
-
-            int prevTier = Mathf.CeilToInt(gunungSampahHealth * 4f);
-
-            GunungNodeController[] nodes = FindObjectsOfType<GunungNodeController>(true);
-            if (nodes != null && nodes.Length > 0)
+            float prev = gunungSampahHealth;
+            gunungSampahHealth = mountainHp / (float)MountainHpStart;
+            if (Mathf.CeilToInt(gunungSampahHealth * 4f) < Mathf.CeilToInt(prev * 4f)) OnGunungTierBreached?.Invoke(pos);
+            if (Mathf.Abs(gunungSampahHealth - visualFraction) >= 0.005f)
             {
-                float sum = 0f;
-                for (int i = 0; i < nodes.Length; i++) sum += Mathf.Clamp01(nodes[i].nodeHealth);
-                gunungSampahHealth = Mathf.Clamp01(sum / nodes.Length);
+                visualFraction = gunungSampahHealth;
+                foreach (GunungNodeController node in FindObjectsOfType<GunungNodeController>(true)) node.SetFraction(gunungSampahHealth);
             }
-            else
-            {
-                gunungSampahHealth = Mathf.Clamp01(gunungSampahHealth - amount);
-            }
-
-            int nextTier = Mathf.CeilToInt(gunungSampahHealth * 4f);
-            if (nextTier < prevTier)
-            {
-                Vector3 breachPos = impactPos.HasValue ? impactPos.Value : (nodes != null && nodes.Length > 0 ? nodes[0].transform.position : new Vector3(0f, currentWaterLevelY, 0f));
-                OnGunungTierBreached?.Invoke(breachPos);
-            }
-
-            RecalculateWaterMetrics();
-            if (gunungSampahHealth <= 0.01f) CompleteCleanBreach();
-            else NotifyState();
+            if (mountainHp <= 0) CompleteCleanBreach();
         }
 
-        public void NotifyCannotDredgeGunung()
+        private void EmptyMountainAndRiver()
         {
-            RaiseAlert("Butuh GANCO #13 Ganco Ganda Winch+ (slot 3) atau Pindad Excavator untuk mengeruk Gunung Sampah!", true);
-            NotifyState();
+            KaliBundleField field = BundleField;
+            if (field != null) field.Clear();
+            mountainHp = 0;
+            stockNormal = stockMedical = stockBiohazard = 0;
+            gunungSampahHealth = 0f;
+        }
+
+        private static Vector3 GateCenter(float waterY)
+        {
+            float mapY = KaliBundleField.BarrierZ / RiverMath.MapScale + RiverMath.WorldH * 0.5f;
+            return RiverMath.ToWorld3D(RiverMath.RiverCenterMapX(mapY), mapY, waterY);
         }
 
         public void NotifyInfo(string msg, bool isDanger = false)
@@ -1240,9 +1276,7 @@ namespace KaliRiverSweeper.Core
             }
 
             flushedKg += Mathf.RoundToInt(gunungSampahHealth * 1200f) + TotalTrashInRiver * 5;
-            gunungSampahHealth = 0f;
-            activeRiverTrashCount = 0;
-            piledRiverTrashCount = 0;
+            EmptyMountainAndRiver();
             rainRiseY = 0f;
             RecalculateWaterMetrics();
             TriggerEnding(GameEnding.CompromisedOceanFlush);
@@ -1252,9 +1286,7 @@ namespace KaliRiverSweeper.Core
         public void CompleteCleanBreach()
         {
             if (activeEnding != GameEnding.None) return;
-            gunungSampahHealth = 0f;
-            activeRiverTrashCount = 0;
-            piledRiverTrashCount = 0;
+            EmptyMountainAndRiver();
             rainRiseY = 0f;
             waterClarity = 1f;
             floodPressure = 0.05f;
@@ -1374,14 +1406,12 @@ namespace KaliRiverSweeper.Core
 
         private void RecalculateWaterMetrics()
         {
-            int totalTrash = TotalTrashInRiver;
-            currentWaterLevelY = BaseWaterLevelY
-                + Mathf.Max(0, piledRiverTrashCount) * WaterRisePerPiledUnit
-                + Mathf.Max(0, activeRiverTrashCount) * WaterRisePerFloatingUnit
-                + rainRiseY;
+            int count = TotalTrashInRiver;
+            // Water rises only as the river fills past 3000 bundles (fatal 2.45 m at 8000); storm rain adds on top.
+            currentWaterLevelY = fatalFloodWaterY * Mathf.Clamp01((count - RiverStartBundles) / 5000f) + rainRiseY;
             floodPressure = Mathf.Clamp01(Mathf.Max(0f, currentWaterLevelY) / fatalFloodWaterY);
 
-            float trashClarity = Mathf.Clamp01(1f - (totalTrash / 95f));
+            float trashClarity = Mathf.Clamp01(1f - count / (float)RiverCapacity);
             float gunungClarity = 1f - gunungSampahHealth;
             waterClarity = Mathf.Clamp(0.08f + trashClarity * 0.42f + gunungClarity * 0.50f, 0.05f, 1f);
         }
@@ -1473,56 +1503,13 @@ namespace KaliRiverSweeper.Core
 
         private void ResetRun()
         {
-            CaptureSeedPiles(); // edit-mode / late managers capture before ResetStageState destroys the baked piles
             ResetStageState(targetCumulativeRupiah: 0, targetRupiah: 0, targetToolIdx: 1,
                 galah: false, sampan: false, boom: false, bins: false, excavator: false, monsoon: false);
-            piledRiverTrashCount = 4;
             monsoonCountdownRemaining = monsoonFirstStormDelay;
-            RestoreAllGunungNodes();
-            gunungSampahHealth = 1f;
-            RecalculateWaterMetrics();
-
-            RiverTrashSpawner spawner = FindObjectOfType<RiverTrashSpawner>();
-            if (spawner != null) spawner.ResetSpawnerState();
-
-            ReseedPiles(spawner);
-            SeedStartTrash(spawner);
+            ResetRiver();
 
             KaliRiverSweeper.Player.KaliPlayerController player = FindObjectOfType<KaliRiverSweeper.Player.KaliPlayerController>();
             if (player != null) player.ResetToInitialSpawn();
-        }
-
-        // Baked map trash_pile items (snagged: buoyancy without drift) are destroyed by a restart, so remember where they were.
-        // ponytail: re-seed spot + class through the spawner (prefab may differ from the bake), not a full prefab snapshot.
-        private List<(Vector3 pos, WasteClass wc)> seedPiles;
-        private bool startSeeded;
-
-        private void SeedStartTrash(RiverTrashSpawner spawner)
-        {
-            startSeeded = true;
-            if (spawner != null) spawner.SeedDriftingTrash();
-        }
-
-        private void CaptureSeedPiles()
-        {
-            if (seedPiles != null) return;
-            seedPiles = new List<(Vector3, WasteClass)>();
-            foreach (RiverTrashItem item in FindObjectsOfType<RiverTrashItem>())
-            {
-                RiverFlowBuoyancy buoy = item.GetComponent<RiverFlowBuoyancy>();
-                if (buoy != null && !buoy.driftDownstream && !item.isCollected) seedPiles.Add((item.transform.position, item.wasteClass));
-            }
-        }
-
-        private void ReseedPiles(RiverTrashSpawner spawner)
-        {
-            if (spawner == null || seedPiles == null) return;
-            foreach ((Vector3 pos, WasteClass wc) in seedPiles)
-            {
-                GameObject go = spawner.SpawnTrashAt(pos, wc, 1);
-                RiverFlowBuoyancy buoy = go.GetComponent<RiverFlowBuoyancy>();
-                if (buoy != null) buoy.driftDownstream = false;
-            }
         }
 
         private void RaiseAlert(string msg, bool isDanger)
@@ -1556,12 +1543,6 @@ namespace KaliRiverSweeper.Core
             bool monsoon)
         {
             activeEnding = GameEnding.None;
-            // Remove live trash so activeRiverTrashCount (decremented in RiverTrashItem.OnDisable) matches the scene
-            foreach (RiverTrashItem item in FindObjectsOfType<RiverTrashItem>())
-            {
-                item.TryUnregister(); // Synchronous: Destroy() defers OnDisable, and isRegistered guards double decrement
-                if (Application.isPlaying) Destroy(item.gameObject); else DestroyImmediate(item.gameObject); // edit-mode QA calls this too
-            }
             LastEndingDiagnosis = string.Empty;
             SetWeather(monsoon);
             playerHealth = maxPlayerHealth;
@@ -1595,7 +1576,6 @@ namespace KaliRiverSweeper.Core
             communityTrust = 40;
             isTrustAuditPenaltyActive = false;
             boomTimer = 0f;
-            stormSurgeTimer = 0f;
             stormWarned = false;
             stormsSurvived = 0;
             nextEmergencyTriageTime = 0f;

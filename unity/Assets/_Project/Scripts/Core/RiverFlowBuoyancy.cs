@@ -61,13 +61,11 @@ namespace KaliRiverSweeper.Core
         public float trashBoomZ = -18.125f;
 
         private float phaseOffset;
-        private RiverTrashItem trashItem;
         private bool settledAtBarrier;
 
         private void Awake()
         {
             phaseOffset = Random.Range(0f, Mathf.PI * 2f);
-            trashItem = GetComponent<RiverTrashItem>();
         }
 
         private void Update()
@@ -103,15 +101,6 @@ namespace KaliRiverSweeper.Core
                 {
                     settledAtBarrier = true;
                     pos.z = downstreamBarrierZ + Mathf.Sin(phaseOffset) * 1.4f;
-                    if (trashItem != null && !trashItem.isPiledAtBarrier)
-                    {
-                        trashItem.MarkPiledAtBarrier();
-                        if (gm != null && gm.ShouldAbsorbVisualBarrierProp())
-                        {
-                            trashItem.AbsorbIntoNumericPile();
-                            return;
-                        }
-                    }
                 }
             }
 

@@ -37,10 +37,12 @@ namespace KaliRiverSweeper.Editor
                     savedPlayers.Add((player.transform, player.transform.position, player.transform.rotation));
                 }
 
+                Track(new GameObject("QA_BundleField")).AddComponent<KaliBundleField>(); // Awake/OnEnable make it KaliBundleField.Instance
                 GameObject go = Track(new GameObject("QA_RiverGameManager"));
                 Manager = go.AddComponent<RiverGameManager>();
                 InvokeNonPublic(Manager, "Awake");
                 Manager.SetState(KaliGameState.Playing); // spec I: Tick only runs in Playing (the scene starts in Title)
+                Manager.ResetRiver(); // what Start() does in a real run
             }
 
             public GameObject Track(GameObject go)
@@ -89,12 +91,16 @@ namespace KaliRiverSweeper.Editor
         {
             Action[] suite = new Action[]
             {
-                VerifyWaterThresholdsAndAntiDeadlockDump,
+                VerifyRiverWaterLevelsAndFlood,
+                VerifyRiverSeedSpanAndPourConservation,
+                VerifyGrabFromRiverRolesAndDump,
+                VerifyBundleJamAndFlowResume,
+                VerifyMountainHpWinAndRestart,
                 VerifyWastePickupStationsFinesAndPengepul,
                 VerifyBiohazardDotAndHealthFail,
                 VerifyToolCatalogAndUnlocks,
                 VerifyEventsGunungBreachAndFourEndings,
-                VerifyRiverMathSpawnerAndComponents,
+                VerifyRiverMathAndComponents,
                 VerifyChildColliderLookupAndSingleEndingGuard,
                 VerifyPrefabHitboxProportions,
                 VerifyDermagaRiverPortLimits,
@@ -103,13 +109,12 @@ namespace KaliRiverSweeper.Editor
                 VerifyDayNightCycle,
                 VerifyKampungRowsAndMapEdge,
                 VerifyAmbientRiverNpcs,
-                VerifyObjectiveChainAndSeededTrash,
+                VerifyObjectiveChain,
                 VerifyToolRolesAndPickupRules,
                 VerifyGameStatesAndRestartReseed,
                 VerifyWaypointChevronTokensAndMaterials,
                 VerifyNpcPickLineAndEsTehPurchase,
                 VerifyNpcFacingTalkRule,
-                VerifyTrashVisualScale,
                 VerifyBakedSceneVillagersAndDirector,
                 VerifyBakedEnvDressingClearance,
                 VerifyMonsoonStormCycle
@@ -124,81 +129,171 @@ namespace KaliRiverSweeper.Editor
             Debug.Log($"[KALI QA] PASS: {suite.Length}/{suite.Length} core verification suites passed ({assertCount} Assert calls).");
         }
 
-        private static void VerifyWaterThresholdsAndAntiDeadlockDump()
+        // Spec e: water 0 at 3000 bundles, linear to 2.45 m at 8000; a full river floods. Storm rain adds 0.55 m.
+        private static void VerifyRiverWaterLevelsAndFlood()
         {
             using (QaContext ctx = new QaContext())
             {
                 RiverGameManager gm = ctx.Manager;
-                AssertApprox(-0.25f, RiverGameManager.BaseWaterLevelY, 0.0001f, "BaseWaterLevelY");
-                // Spec D: waterY = base + piled x 0.022 + floating x 0.004 + rainRise (0 -> 0.55 m across the storm).
-                AssertApprox(0.022f, RiverGameManager.WaterRisePerPiledUnit, 0.0001f, "WaterRisePerPiledUnit");
-                AssertApprox(0.004f, RiverGameManager.WaterRisePerFloatingUnit, 0.0001f, "WaterRisePerFloatingUnit");
-                AssertApprox(0.55f, RiverGameManager.MaxRainRiseY, 0.0001f, "MaxRainRiseY");
-                Assert(gm.TotalTrashInRiver == 4 && gm.piledRiverTrashCount == 4, "Initial barrier pile is 4");
-                AssertApprox(-0.162f, gm.currentWaterLevelY, 0.001f, "Initial water level (4 piled)");
-                Assert(!gm.IsBankOverflowing && !gm.IsSellLocked, "Initial water must not overflow or lock sell");
+                AssertApprox(0f, gm.currentWaterLevelY, 0.0001f, "Run start water is 0 at 3000 bundles");
+                AssertApprox(0.55f, RiverGameManager.MaxRainRiseY, 0.0001f, "Storm rain rises 0.55 m");
+                Assert(!gm.IsBankOverflowing && !gm.IsSellLocked, "Start water must not overflow or lock sell");
 
-                gm.RegisterActiveTrash(100); // floating trash barely raises the river: +0.40 m
-                AssertApprox(0.238f, gm.currentWaterLevelY, 0.001f, "100 floating units -> +0.40 m");
-                gm.UnregisterActiveTrash(100);
-
-                gm.AddPiledTrash(70); // 74 piled -> 1.378
-                AssertApprox(1.378f, gm.currentWaterLevelY, 0.001f, "74 piled water level");
-                Assert(!gm.IsBankOverflowing, "74 piled must not overflow (< 1.40f)");
-
-                gm.AddPiledTrash(2); // 76 piled -> 1.422
-                AssertApprox(1.422f, gm.currentWaterLevelY, 0.001f, "76 piled water level");
-                Assert(gm.IsBankOverflowing && !gm.IsSellLocked, "76 piled must trigger IsBankOverflowing only");
-
-                gm.AddPiledTrash(20); // 96 piled -> 1.862 >= 1.85f
-                Assert(gm.IsSellLocked, "96 piled (>= 1.85f) must trigger IsSellLocked");
-
-                Assert(QaPickup(gm, WasteClass.Normal, 1), "Pickup normal under capacity");
-                Assert(QaPickup(gm, WasteClass.Biohazard, 1), "Pickup biohazard under capacity");
-                gm.biohazardExposureTimer = 7f;
-                Assert(gm.DiscardWasteAtStation(DiscardStationType.BankSampah, WasteClass.Normal) == 0, "BankSampah locked during Sell-Lock");
-                Assert(gm.SellAllAtPengepul() == 0, "Pengepul locked during Sell-Lock");
-
-                int trustBeforeDump = gm.communityTrust;
-                int dropped = gm.DumpCargoOnHighGround();
-                Assert(dropped == 2 && gm.cargoCount == 0, "DumpCargoOnHighGround clears all cargo");
-                AssertApprox(0f, gm.biohazardExposureTimer, 0.001f, "Dump resets biohazard timer");
-                Assert(gm.communityTrust == trustBeforeDump, "Emergency dump during Sell-Lock has zero trust penalty");
-
-                gm.RemovePiledTrash(92); // Clearing the barrier pile is what lowers the river
-                Assert(!gm.IsSellLocked && !gm.IsBankOverflowing, "Water level drops below sell lock after clearing the pile");
-                QaPickup(gm, WasteClass.Biohazard, 2);
-                int trustBeforePenaltyDump = gm.communityTrust;
-                gm.DumpCargoOnHighGround();
-                Assert(gm.communityTrust == trustBeforePenaltyDump - 4, "Non-emergency hazard dump deducts 2 trust per hazard unit");
-
-                GameEnding firedEnding = GameEnding.None;
-                gm.OnEndingTriggered += e => firedEnding = e;
-                gm.AddPiledTrash(127); // 4 + 127 = 131 piled -> 2.632 >= 2.45f
-                Assert(gm.currentWaterLevelY >= gm.fatalFloodWaterY, "131 piled reaches fatalFloodWaterY (2.45f)");
-                InvokeNonPublic(gm, "Update");
-                Assert(gm.activeEnding == GameEnding.FloodFail && firedEnding == GameEnding.FloodFail, "FloodFail triggered at >= 2.45f");
+                QaFillRiverTo(gm, 5500);
+                AssertApprox(1.225f, gm.currentWaterLevelY, 0.001f, "5500 bundles -> 1.225 m");
+                QaFillRiverTo(gm, 5858);
+                Assert(gm.IsBankOverflowing && !gm.IsSellLocked, "5858 bundles (>= 1.40 m) only overflows the bank");
+                QaFillRiverTo(gm, 6776);
+                Assert(gm.IsSellLocked, "6776 bundles (>= 1.85 m) locks sell");
+                QaFillRiverTo(gm, 7999);
+                Assert(gm.activeEnding == GameEnding.None && gm.currentWaterLevelY < gm.fatalFloodWaterY, "7999 bundles stays under the fatal 2.45 m");
+                QaFillRiverTo(gm, 8000);
+                Assert(gm.activeEnding == GameEnding.FloodFail, "8000 bundles floods (FloodFail)");
             }
 
-            // Rain: ramps 0 -> 0.55 m across the 45 s storm, decays after.
+            // Storm rain (0.55 m) cuts the headroom: the flood now comes at about 6900 bundles.
             using (QaContext ctx = new QaContext())
             {
                 RiverGameManager gm = ctx.Manager;
-                gm.SetWeather(true);
-                gm.monsoonCountdownRemaining = gm.monsoonStormDuration;
-                InvokeNonPublic(gm, "Tick", 0.01f);
-                Assert(gm.isMonsoonStorm && gm.rainRiseY < 0.01f, "Rain starts near 0 when the storm begins");
-                float stormStartWater = gm.currentWaterLevelY - gm.rainRiseY;
-                gm.monsoonCountdownRemaining = gm.monsoonStormDuration * 0.5f;
-                gm.piledRiverTrashCount = 4;
-                InvokeNonPublic(gm, "Tick", 0.0001f);
-                AssertApprox(0.275f, gm.rainRiseY, 0.005f, "Rain is half of 0.55 m halfway through the storm");
-                AssertApprox(-0.162f + 0.275f, gm.currentWaterLevelY, 0.006f, "Water includes rainRise");
-                gm.monsoonCountdownRemaining = 200f; // outside the storm window so Tick does not restart the storm
-                gm.SetWeather(false);
+                gm.rainRiseY = RiverGameManager.MaxRainRiseY;
+                QaFillRiverTo(gm, 6850);
+                Assert(gm.activeEnding == GameEnding.None, "6850 bundles with full storm rain is still safe");
+                QaFillRiverTo(gm, 6900);
+                Assert(gm.activeEnding == GameEnding.FloodFail, "6900 bundles with full storm rain floods");
+            }
+        }
+
+        // Spec a: ResetRiver seeds 3000 bundles across the whole river from a full mountain (HP = 50 x (stock + river)).
+        // Spec b: pouring moves stock into the river, leaves HP alone and stops at zero stock.
+        private static void VerifyRiverSeedSpanAndPourConservation()
+        {
+            using (QaContext ctx = new QaContext())
+            {
+                RiverGameManager gm = ctx.Manager;
+                KaliBundleField field = QaField;
+                Assert(gm.mountainHp == RiverGameManager.MountainHpStart, "ResetRiver: mountain HP 1,000,000");
+                Assert(field.Count == RiverGameManager.RiverStartBundles && gm.TotalTrashInRiver == 3000, "ResetRiver: 3000 bundles in the river");
+                Assert(gm.MountainStock == 17000 && gm.mountainHp / RiverGameManager.HpPerBundle == gm.MountainStock + field.Count, "stock + river == HP / 50 at start");
+                foreach (float z in new[] { KaliBundleField.SourceZ, 12f, KaliBundleField.BarrierZ })
+                {
+                    Vector3 near = QaNearest(QaCenter(z));
+                    Assert(Mathf.Abs(near.z - z) <= 20f, $"A bundle lies within 20 m of z={z} (nearest z={near.z:0.0})");
+                }
+
+                int hp0 = gm.mountainHp, river0 = field.Count;
                 InvokeNonPublic(gm, "Tick", 1f);
-                Assert(gm.rainRiseY < 0.275f && gm.rainRiseY > 0f, "Rain decays after the storm");
-                Assert(stormStartWater < gm.currentWaterLevelY, "Water stays above the pre-rain level while rain decays");
+                Assert(field.Count == river0 + 17 && gm.mountainHp == hp0, "Pour adds 17 bundles per second without changing HP");
+                Assert(gm.MountainStock + field.Count == gm.mountainHp / RiverGameManager.HpPerBundle, "Pour conserves stock + river == HP / 50");
+
+                gm.stockNormal = 5; gm.stockMedical = 0; gm.stockBiohazard = 0;
+                InvokeNonPublic(gm, "Tick", 10f);
+                Assert(gm.MountainStock == 0 && field.Count == river0 + 17 + 5 && gm.mountainHp == hp0, "Pour stops at zero stock and leaves HP alone");
+            }
+        }
+
+        // Spec c: a grab costs 50 HP per bundle and respects role and cargo. Spec d: dump restores HP; station deposit touches neither.
+        private static void VerifyGrabFromRiverRolesAndDump()
+        {
+            using (QaContext ctx = new QaContext())
+            {
+                RiverGameManager gm = ctx.Manager;
+                gm.cargoCapacity = 30;
+                Vector3 anywhere = QaCenter(20f);
+                int hp0 = gm.mountainHp;
+
+                gm.SelectSlot(0); // Serok #01: batch of Normal
+                int serokBatch = ToolCatalog.GetTool(1).BatchCount;
+                int taken = gm.GrabFromRiver(anywhere, 1000f);
+                Assert(taken == Mathf.Min(serokBatch, 30) && gm.normalCargo == taken && gm.cargoCount == taken, $"Serok grabs its batch of Normal ({taken}/{serokBatch})");
+                Assert(gm.mountainHp == hp0 - taken * RiverGameManager.HpPerBundle, "Each grabbed bundle costs 50 HP");
+
+                gm.hotbar[1] = 3; gm.SelectSlot(1); // #03 Capit: Medical only
+                int space = gm.cargoCapacity - gm.cargoCount;
+                int capitBatch = ToolCatalog.GetTool(3).BatchCount;
+                int normalBefore = gm.normalCargo;
+                int medTaken = gm.GrabFromRiver(anywhere, 1000f);
+                Assert(medTaken == Mathf.Min(capitBatch, space) && gm.medicalCargo == medTaken && gm.normalCargo == normalBefore, $"Capit grabs Medical only ({medTaken}/{capitBatch})");
+
+                gm.hotbar[2] = 8; gm.SelectSlot(2); // #08 Ganco: Biohazard only
+                space = gm.cargoCapacity - gm.cargoCount;
+                int ganBatch = ToolCatalog.GetTool(8).BatchCount;
+                int bioTaken = gm.GrabFromRiver(anywhere, 1000f);
+                Assert(bioTaken == Mathf.Min(ganBatch, space) && gm.biohazardCargo == bioTaken, $"Ganco grabs Biohazard only ({bioTaken}/{ganBatch})");
+
+                // A wrong role takes at most one Normal (no Medical at the aim point).
+                gm.SelectSlot(1);
+                Vector3 normalAt = QaNearest(QaCenter(-30f), WasteClass.Normal);
+                int nBefore = gm.normalCargo, mBefore = gm.medicalCargo;
+                int stray = gm.GrabFromRiver(normalAt, 0.01f);
+                Assert(stray == 1 && gm.normalCargo == nBefore + 1 && gm.medicalCargo == mBefore, "A wrong-role grab takes at most one Normal");
+
+                // Dump: cargo goes back into the river and HP comes back.
+                int cargo = gm.cargoCount, riverBefore = gm.TotalTrashInRiver, hpBefore = gm.mountainHp;
+                int dropped = gm.DumpCargoOnHighGround();
+                Assert(dropped == cargo && gm.cargoCount == 0 && gm.TotalTrashInRiver == riverBefore + cargo && gm.mountainHp == hpBefore + cargo * RiverGameManager.HpPerBundle, "Dump returns cargo to the river and restores HP");
+                Assert(gm.MountainStock + gm.TotalTrashInRiver == gm.mountainHp / RiverGameManager.HpPerBundle, "stock + river == HP / 50 after grabs and dump");
+
+                // Station deposit changes neither HP nor the river.
+                gm.SelectSlot(0);
+                gm.GrabFromRiver(anywhere, 1000f);
+                int hpS = gm.mountainHp, riverS = gm.TotalTrashInRiver;
+                int sold = gm.DiscardWasteAtStation(DiscardStationType.BankSampah, WasteClass.Normal);
+                Assert(sold > 0 && gm.mountainHp == hpS && gm.TotalTrashInRiver == riverS, "Station deposit changes neither HP nor the river");
+            }
+        }
+
+        // Spec g: the river jams from the full gate slice upstream; Garuk takes jammed bundles first; flow resumes after the gate drains.
+        private static void VerifyBundleJamAndFlowResume()
+        {
+            using (QaContext ctx = new QaContext())
+            {
+                RiverGameManager gm = ctx.Manager;
+                KaliBundleField field = QaField;
+                field.Clear();
+                field.AddAt(WasteClass.Biohazard, QaCenter(75.5f), 200); // fills the last 2 m slice past its 125 cap
+                field.AddAt(WasteClass.Normal, QaCenter(70f), 50);      // upstream, meets the full slice
+                field.Step(10f, 0f, 1f);
+                int jamBefore = field.JamCount;
+                Assert(jamBefore > 200, $"Upstream bundles stop at the full gate slice (jammed {jamBefore})");
+
+                int drained = field.Grab(QaCenter(75.5f), 1000f, WasteClass.Biohazard, 100);
+                Assert(drained == 100, "Grab removes 100 gate bundles");
+                field.Step(10f, 0f, 1f);
+                Assert(field.JamCount < jamBefore, $"Bundles flow again once the gate slice has room ({jamBefore} -> {field.JamCount})");
+
+                gm.hotbar[3] = 11; gm.SelectSlot(3); // #11 Garuk
+                int garuk = gm.GrabFromRiver(QaNearest(QaCenter(71f), WasteClass.Normal), 0.01f);
+                Assert(garuk == 1 && gm.normalCargo == 1, "Garuk takes a jammed Normal");
+            }
+        }
+
+        // Spec f: mountain HP 0 wins. Spec h: RestartRun resets HP, stock, river, water and the run.
+        private static void VerifyMountainHpWinAndRestart()
+        {
+            using (QaContext ctx = new QaContext(isolateSceneGunungNodes: true))
+            {
+                RiverGameManager gm = ctx.Manager;
+                GameEnding ending = GameEnding.None;
+                gm.OnEndingTriggered += e => ending = e;
+                gm.mountainHp = RiverGameManager.HpPerBundle;
+                gm.SelectSlot(0);
+                int taken = gm.GrabFromRiver(QaCenter(20f), 1000f);
+                Assert(taken > 0 && gm.mountainHp == 0 && gm.activeEnding == GameEnding.TrueSdgVictory && ending == GameEnding.TrueSdgVictory, "Mountain HP 0 wins (TrueSdgVictory)");
+                Assert(gm.TotalTrashInRiver == 0 && gm.MountainStock == 0, "Clean breach empties the river and the mountain");
+            }
+
+            using (QaContext ctx = new QaContext(isolateSceneGunungNodes: true))
+            {
+                RiverGameManager gm = ctx.Manager;
+                gm.SelectSlot(0);
+                gm.GrabFromRiver(QaCenter(20f), 1000f);
+                QaFillRiverTo(gm, 8000);
+                Assert(gm.activeEnding == GameEnding.FloodFail, "Flood ends the run before restart");
+                gm.RestartRun();
+                Assert(gm.activeEnding == GameEnding.None && gm.State == KaliGameState.Playing, "RestartRun clears the ending");
+                Assert(gm.mountainHp == RiverGameManager.MountainHpStart && gm.MountainStock == 17000 && gm.TotalTrashInRiver == 3000, "RestartRun resets HP, stock and the 3000-bundle river");
+                AssertApprox(0f, gm.currentWaterLevelY, 0.0001f, "RestartRun resets the water to 0");
+                Assert(gm.cargoCount == 0 && gm.mountainHp / RiverGameManager.HpPerBundle == gm.MountainStock + gm.TotalTrashInRiver, "RestartRun clears cargo and keeps stock + river == HP / 50");
             }
         }
 
@@ -374,31 +469,16 @@ namespace KaliRiverSweeper.Editor
             using (QaContext ctx = new QaContext())
             {
                 RiverGameManager gm = ctx.Manager;
-                // Task 4L: Trash Boom pays rupiah only (no milestone progress) and drains piled trash
+                // Task 4L: Trash Boom pays rupiah only (no milestone progress); its pull costs 50 HP per bundle
+                gm.stockNormal = gm.stockMedical = gm.stockBiohazard = 0; // no pour: only the boom moves the river
                 int cumBefore = gm.cumulativeEarnings;
-                int piledBefore = gm.piledRiverTrashCount;
+                int hpBefore = gm.mountainHp, riverBefore = gm.TotalTrashInRiver;
                 gm.trashBoomActive = true;
                 int before = gm.rupiah;
                 InvokeNonPublic(gm, "Tick", RiverGameManager.BoomIntervalSeconds + 0.01f);
                 Assert(gm.rupiah - before == RiverGameManager.BoomPayoutRupiah && gm.cumulativeEarnings == cumBefore, "Trash Boom payout is rupiah-only");
-                Assert(gm.piledRiverTrashCount == Mathf.Max(0, piledBefore - 1), "Trash Boom drains one piled unit per cycle");
-            }
-
-            // Task 4L: monsoon surge adds upstream piled trash during the storm and escalates
-            using (QaContext ctx = new QaContext())
-            {
-                RiverGameManager gm = ctx.Manager;
-                gm.SetWeather(true);
-                gm.monsoonCountdownRemaining = gm.monsoonStormDuration - 0.01f;
-                int piled0 = gm.piledRiverTrashCount;
-                for (int i = 0; i < 90; i++) InvokeNonPublic(gm, "Tick", 0.1f); // early storm: 9s
-                int earlyAdded = gm.piledRiverTrashCount - piled0;
-                Assert(gm.isMonsoonStorm && earlyAdded == 1, "Early storm surge adds ~1 unit per 8s (got " + earlyAdded + ")");
-                gm.monsoonCountdownRemaining = 10f;
-                int piled1 = gm.piledRiverTrashCount;
-                for (int i = 0; i < 90; i++) InvokeNonPublic(gm, "Tick", 0.1f); // late storm: 9s
-                int lateAdded = gm.piledRiverTrashCount - piled1;
-                Assert(lateAdded >= 2, "Late storm surge escalates (got " + lateAdded + " in 9s)");
+                int pulled = riverBefore - gm.TotalTrashInRiver;
+                Assert(pulled >= 0 && pulled <= 5 && gm.mountainHp == hpBefore - pulled * RiverGameManager.HpPerBundle, "Trash Boom pulls up to 5 jammed bundles and HP follows");
             }
 
             // Shop / economy API
@@ -437,7 +517,7 @@ namespace KaliRiverSweeper.Editor
 
         private static void VerifyEventsGunungBreachAndFourEndings()
         {
-            // 1. OnWaterSplash, OnGunungTierBreached, and TrueSdgVictory via Clean Breach
+            // 1. OnWaterSplash and OnGunungTierBreached (fired by the grab path)
             using (QaContext ctx = new QaContext(isolateSceneGunungNodes: true))
             {
                 RiverGameManager gm = ctx.Manager;
@@ -456,37 +536,14 @@ namespace KaliRiverSweeper.Editor
                 InvokeNonPublic(node, "Awake");
                 AssertApprox(0f, node.baseY, 0.001f, "GunungNode baseY anchored at 0");
 
-                // Tool #01 cannot dredge
-                gm.DamageGunungSampah(0.30f, gunungGo.transform.position);
-                AssertApprox(1f, gm.gunungSampahHealth, 0.001f, "Starter tool cannot damage Gunung");
-
-                // Unlock & buy #13 Ganco Ganda Winch
-                InvokeNonPublic(gm, "AddEarnings", 140000);
-                Assert(gm.IsToolUnlocked(13), "140k unlocks #13 Ganco Ganda Winch");
-                Assert(gm.BuyTool(13), "BuyTool #13 Ganco Ganda Winch");
-
                 int tierBreaches = 0;
                 Vector3 lastBreachPos = Vector3.zero;
                 gm.OnGunungTierBreached += p => { tierBreaches++; lastBreachPos = p; };
-                GameEnding victoryEnding = GameEnding.None;
-                gm.OnEndingTriggered += e => victoryEnding = e;
-
-                Vector3 hitPos = new Vector3(2f, 3f, -68f);
-                GunungNodeController[] allNodes = UnityEngine.Object.FindObjectsOfType<GunungNodeController>(true);
-                for (int i = 0; i < allNodes.Length; i++) { allNodes[i].Restore(); allNodes[i].ApplyDamage(0.30f); } // 1.0 -> 0.70 (Tier 4 -> 3)
-                gm.DamageGunungSampah(0.10f, hitPos);
-                Assert(tierBreaches == 1 && lastBreachPos == hitPos, "OnGunungTierBreached fires with impactPos on tier drop");
-
-                for (int i = 0; i < allNodes.Length; i++) allNodes[i].ApplyDamage(0.30f); // 0.70 -> 0.40 (Tier 3 -> 2)
-                gm.DamageGunungSampah(0.10f, hitPos);
-                Assert(tierBreaches == 2, "Second Gunung tier breach");
-
-                for (int i = 0; i < allNodes.Length; i++) allNodes[i].ApplyDamage(0.40f); // 0.40 -> 0.00 (Tier 2 -> 0 -> CompleteCleanBreach)
-                gm.DamageGunungSampah(0.10f, hitPos);
-                Assert(tierBreaches == 3, "Final Gunung tier breach");
-                Assert(gm.activeEnding == GameEnding.TrueSdgVictory && victoryEnding == GameEnding.TrueSdgVictory, "Clean breach triggers TrueSdgVictory");
-                AssertApprox(1f, gm.waterClarity, 0.001f, "TrueSdgVictory restores waterClarity to 1.0");
-                AssertApprox(RiverGameManager.BaseWaterLevelY, gm.currentWaterLevelY, 0.001f, "TrueSdgVictory resets water to BaseWaterLevelY");
+                gm.mountainHp = 750050; // 75.005%: one bundle drops it under 75% (tier 4 -> 3)
+                gm.SelectSlot(0);
+                Vector3 aim = QaNearest(QaCenter(20f), WasteClass.Normal);
+                Assert(gm.GrabFromRiver(aim, 0.01f) == 1, "Serok grabs the bundle under the aim point");
+                Assert(tierBreaches == 1 && lastBreachPos == aim, "OnGunungTierBreached fires with the grab point on tier drop");
             }
 
             // 2. CompromisedOceanFlush ending
@@ -495,7 +552,7 @@ namespace KaliRiverSweeper.Editor
                 RiverGameManager gm = ctx.Manager;
                 GameEnding flushEnding = GameEnding.None;
                 gm.OnEndingTriggered += e => flushEnding = e;
-                gm.AddPiledTrash(100); // 104 piled -> 2.04 m (Sell-Lock)
+                QaFillRiverTo(gm, 6800); // 1.86 m (Sell-Lock)
                 gm.TriggerEmergencyFlush(confirmed: true);
                 Assert(gm.activeEnding == GameEnding.CompromisedOceanFlush && flushEnding == GameEnding.CompromisedOceanFlush, "CompromisedOceanFlush ending");
                 Assert(gm.flushedKg > 0 && gm.TotalTrashInRiver == 0 && gm.gunungSampahHealth == 0f, "Emergency flush clears river and records flushedKg");
@@ -520,7 +577,7 @@ namespace KaliRiverSweeper.Editor
             }
         }
 
-        private static void VerifyRiverMathSpawnerAndComponents()
+        private static void VerifyRiverMathAndComponents()
         {
             AssertApprox(-65f, RiverMath.MinWorldX, 0.001f, "RiverMath MinWorldX");
             AssertApprox(65f, RiverMath.MaxWorldX, 0.001f, "RiverMath MaxWorldX");
@@ -532,51 +589,11 @@ namespace KaliRiverSweeper.Editor
             Assert(RiverMath.IsInRiver(midChannel), "Centerline point is in river");
             Assert(!RiverMath.IsInRiver(new Vector3(-55f, 0f, 0f)), "Far west bank is outside river");
 
-            using (QaContext ctx = new QaContext())
-            {
-                RiverGameManager gm = ctx.Manager;
-                GameObject dummyPrefab = ctx.Track(new GameObject("QA_TrashTemplate"));
-                GameObject spawnerGo = ctx.Track(new GameObject("QA_Spawner"));
-                RiverTrashSpawner spawner = spawnerGo.AddComponent<RiverTrashSpawner>();
-                spawner.biohazardPrefabs = new[] { dummyPrefab };
-                spawner.normalPrefabs = new[] { dummyPrefab };
-
-                int beforeActive = gm.activeRiverTrashCount;
-                GameObject spawned = ctx.Track(spawner.SpawnTrashAt(midChannel, WasteClass.Biohazard));
-                RiverTrashItem item = spawned.GetComponent<RiverTrashItem>();
-                Assert(item != null && item.wasteClass == WasteClass.Biohazard, "SpawnTrashAt sets WasteClass");
-                Assert(spawned.GetComponent<RiverFlowBuoyancy>() != null && spawned.GetComponent<Collider>() != null, "Spawned trash has buoyancy + collider");
-                Assert(item.trashUnits >= 2 && item.trashUnits <= 4, $"Spawned bundle carries 2-4 trashUnits (got {item.trashUnits})");
-                AssertApprox(spawner.bundleVisualScale, spawned.transform.localScale.x, 0.001f, "Spawned bundle is scaled x2.2");
-                Assert(gm.activeRiverTrashCount == beforeActive + item.trashUnits, "Spawned trash registers its trashUnits");
-                AssertApprox(4.0f, spawner.baseSpawnInterval, 0.001f, "Spawn interval 4.0 s (2.0 s in the storm)");
-                AssertApprox(0.5f, spawner.monsoonIntervalMultiplier, 0.001f, "Storm interval x0.5");
-                Assert(spawner.maxVisualFloatingTrash == 120, "Visual trash cap 120");
-
-                // Spec E spawn mix 80/14/6 via the shared roll (river spawns and barrier piles).
-                Assert(RiverGameManager.RollWasteClass(0.799f) == WasteClass.Normal && RiverGameManager.RollWasteClass(0.80f) == WasteClass.Medical, "Normal share = 80%");
-                Assert(RiverGameManager.RollWasteClass(0.939f) == WasteClass.Medical && RiverGameManager.RollWasteClass(0.94f) == WasteClass.Biohazard, "Medical share = 14%, Biohazard = 6%");
-                AssertApprox(0.5f, ToolCatalog.PrickChanceScale, 0.0001f, "Prick chance halved");
-                AssertApprox(0.25f, ToolCatalog.GetTool(3).MedicalPrickChance, 0.0001f, "#3 Centong (Capit starter) prick 50% -> 25%");
-
-                item.TryUnregister();
-                Assert(gm.activeRiverTrashCount == beforeActive, "TryUnregister decrements active count");
-
-                // Barrier pile conversion and visual absorption threshold (>= 22)
-                gm.piledRiverTrashCount = 21;
-                Assert(!gm.ShouldAbsorbVisualBarrierProp(), "ShouldAbsorbVisualBarrierProp false below 22");
-                gm.piledRiverTrashCount = 22;
-                Assert(gm.ShouldAbsorbVisualBarrierProp(), "ShouldAbsorbVisualBarrierProp true at 22");
-
-                GameObject barrierTrash = ctx.Track(spawner.SpawnTrashAt(midChannel, WasteClass.Normal));
-                RiverTrashItem barrierItem = barrierTrash.GetComponent<RiverTrashItem>();
-                int activeBeforePile = gm.activeRiverTrashCount;
-                int piledBeforePile = gm.piledRiverTrashCount;
-                barrierItem.MarkPiledAtBarrier();
-                Assert(barrierItem.isPiledAtBarrier, "MarkPiledAtBarrier sets flag");
-                Assert(gm.activeRiverTrashCount == activeBeforePile - barrierItem.trashUnits, "MarkPiledAtBarrier decrements active count by bundle units");
-                Assert(gm.piledRiverTrashCount == piledBeforePile + barrierItem.trashUnits, "MarkPiledAtBarrier increments piled count by bundle units");
-            }
+            // Spec E spawn mix 80/14/6 (shared roll for the pour's class pick).
+            Assert(RiverGameManager.RollWasteClass(0.799f) == WasteClass.Normal && RiverGameManager.RollWasteClass(0.80f) == WasteClass.Medical, "Normal share = 80%");
+            Assert(RiverGameManager.RollWasteClass(0.939f) == WasteClass.Medical && RiverGameManager.RollWasteClass(0.94f) == WasteClass.Biohazard, "Medical share = 14%, Biohazard = 6%");
+            AssertApprox(0.5f, ToolCatalog.PrickChanceScale, 0.0001f, "Prick chance halved");
+            AssertApprox(0.25f, ToolCatalog.GetTool(3).MedicalPrickChance, 0.0001f, "#3 Centong (Capit starter) prick 50% -> 25%");
         }
 
         private static void VerifyChildColliderLookupAndSingleEndingGuard()
@@ -677,11 +694,6 @@ namespace KaliRiverSweeper.Editor
                 player.RefreshNearbyHub();
                 Assert(hubEvents == 2 && !lastNear && !player.HasNearbyHub && lastHubName == string.Empty, "OnNearbyHubChanged emits on hub exit");
 
-                MethodInfo dmgGunung = typeof(KaliPlayerController).GetMethod("TryDamageGunungCollider", BindingFlags.Static | BindingFlags.NonPublic);
-                if (dmgGunung == null) throw new InvalidOperationException("Missing KaliPlayerController.TryDamageGunungCollider");
-                bool damaged = (bool)dmgGunung.Invoke(null, new object[] { gunungCol, gm, gm.EquippedTool });
-                Assert(damaged && node.nodeHealth < 1f && gm.gunungSampahHealth < 1f, "Child collider damages parent GunungNodeController");
-
                 MethodInfo hasName = typeof(KaliPlayerController).GetMethod("HasHierarchyName", BindingFlags.Static | BindingFlags.NonPublic);
                 if (hasName == null) throw new InvalidOperationException("Missing KaliPlayerController.HasHierarchyName");
                 Assert((bool)hasName.Invoke(null, new object[] { gunungChild.transform, "Gunung Sampah" }), "HasHierarchyName finds ancestor token");
@@ -699,7 +711,7 @@ namespace KaliRiverSweeper.Editor
                 InvokeNonPublic(gm, "ApplyPlayerDamage", gm.playerHealth + 1f, true);
                 Assert(gm.activeEnding == GameEnding.HealthFail, "HealthFail set before flood check");
 
-                gm.AddPiledTrash(131); // currentWaterLevelY >= fatalFloodWaterY (2.45f)
+                QaFillRiverTo(gm, 8000); // 8000 bundles = 2.45 m (fatalFloodWaterY)
                 Assert(gm.currentWaterLevelY >= gm.fatalFloodWaterY, "Flood threshold active");
                 InvokeNonPublic(gm, "Tick", 0.1f);
 
@@ -914,7 +926,7 @@ namespace KaliRiverSweeper.Editor
 
                 // 4. EmergencyFlush Sell-Lock + confirm guard
                 Assert(!gm.TriggerEmergencyFlush(confirmed: true), "EmergencyFlush blocked when not Sell-Locked");
-                gm.AddPiledTrash(100); // 104 piled -> 2.04 m >= 1.85m
+                QaFillRiverTo(gm, 6800); // 1.86 m >= 1.85m
                 Assert(gm.IsSellLocked, "120+ trash triggers Sell-Lock");
                 Assert(!gm.TriggerEmergencyFlush(confirmed: false), "EmergencyFlush blocked without confirmation");
 
@@ -924,14 +936,8 @@ namespace KaliRiverSweeper.Editor
                 Assert(gm.TriggerEmergencyFlush(confirmed: true) && gm.activeEnding == GameEnding.CompromisedOceanFlush,
                     "Confirmed EmergencyFlush during Sell-Lock triggers CompromisedOceanFlush");
 
-                GameObject rsTemplate = ctx.Track(new GameObject("QA_RestartTrashTemplate"));
-                RiverTrashSpawner rsSpawner = ctx.Track(new GameObject("QA_RestartSpawner")).AddComponent<RiverTrashSpawner>();
-                rsSpawner.normalPrefabs = new[] { rsTemplate };
-                ctx.Track(rsSpawner.SpawnTrashAt(Vector3.zero, WasteClass.Normal));
                 gm.RestartRun();
-                int liveUnits = 0;
-                foreach (RiverTrashItem live in UnityEngine.Object.FindObjectsOfType<RiverTrashItem>()) liveUnits += live.trashUnits;
-                Assert(gm.activeRiverTrashCount == liveUnits, "RestartRun registers only the re-seeded map piles");
+                Assert(gm.TotalTrashInRiver == RiverGameManager.RiverStartBundles && gm.mountainHp == RiverGameManager.MountainHpStart, "RestartRun re-seeds the 3000-bundle river and full HP");
                 Assert(gm.activeEnding == GameEnding.None && gm.rupiah == 0 && gm.wrongDiscardCount == 0 && gm.unpaidFineDebt == 0 && gm.communityTrust == 40,
                     "RestartRun resets ending, economy, audit debt, and trust");
             }
@@ -1461,7 +1467,7 @@ namespace KaliRiverSweeper.Editor
             Physics.SyncTransforms();
         }
 
-        private static void VerifyObjectiveChainAndSeededTrash()
+        private static void VerifyObjectiveChain()
         {
             // Spec F: the objective chain advances on real events; the storm overrides; restart resets it.
             using (QaContext ctx = new QaContext())
@@ -1498,62 +1504,51 @@ namespace KaliRiverSweeper.Editor
                 gm.DiscardWasteAtStation(DiscardStationType.PosMedisB3, WasteClass.Medical);
                 Assert(gm.CurrentObjective == steps[3], "A correct medical deposit completes steps 2 and 3 at once");
             }
-
-            // Spec D: the map trash_pile clusters bake as live, registered, readable items (30-40 units at t=0).
-            using (QaContext ctx = new QaContext())
-            {
-                RiverGameManager gm = ctx.Manager;
-                Type importer = typeof(MapJsonImporter);
-                const BindingFlags Any = BindingFlags.NonPublic | BindingFlags.Public | BindingFlags.Static;
-                string raw = System.IO.File.ReadAllText("Assets/_Project/Data/kali-river-map.json");
-                object data = JsonUtility.FromJson(raw, importer.GetNestedType("MapData", Any));
-                Array items = (Array)data.GetType().GetField("items").GetValue(data);
-                MethodInfo spawnCluster = importer.GetMethod("SpawnTrashCluster", Any);
-                Assert(spawnCluster != null, "MapJsonImporter.SpawnTrashCluster exists");
-
-                GameObject root = ctx.Track(new GameObject("QA_SeedTrash"));
-                Vector3 spawn = RiverMath.ToWorld3D(310f, 1210f, 0f);
-                int piles = 0;
-                foreach (object it in items)
-                {
-                    if ((string)it.GetType().GetField("type").GetValue(it) != "trash_pile") continue;
-                    piles++;
-                    GameObject pile = new GameObject((string)it.GetType().GetField("name").GetValue(it));
-                    pile.transform.SetParent(root.transform);
-                    spawnCluster.Invoke(null, new object[] { it, pile.transform });
-                }
-                Assert(piles == 8, $"Map has 8 trash_pile clusters (got {piles})");
-
-                int units = 0, normal = 0, medical = 0, bio = 0, tutorialNormal = 0;
-                foreach (RiverTrashItem item in root.GetComponentsInChildren<RiverTrashItem>(true))
-                {
-                    RiverFlowBuoyancy buoy = item.GetComponent<RiverFlowBuoyancy>();
-                    Assert(buoy != null && !buoy.driftDownstream, $"{item.name}: snagged buoyancy (bobs, no drift)");
-                    Assert(item.GetComponentInChildren<Collider>(true) != null, $"{item.name}: has a collider");
-                    item.TryRegister();
-                    units += item.trashUnits;
-                    if (item.wasteClass == WasteClass.Normal) normal++; else if (item.wasteClass == WasteClass.Medical) medical++; else bio++;
-                    if (item.transform.parent.name.Contains("Tutorial"))
-                    {
-                        Assert(item.wasteClass == WasteClass.Normal, "Tutorial piles are all Normal");
-                        Assert(Vector3.Distance(item.transform.position, spawn) < 35f, "Tutorial pile items are within 35 m of spawn");
-                        tutorialNormal++;
-                    }
-                }
-                Assert(units >= 30 && units <= 40, $"Seeded trash is 30-40 units (got {units})");
-                Assert(gm.activeRiverTrashCount == units, "Seeded items register as live river trash");
-                Assert(tutorialNormal == 10, $"Both Sampah Tutorial piles are pickable (got {tutorialNormal} items)");
-                Assert(medical > 0 && bio > 0 && normal >= 0.75f * (normal + medical + bio), $"Seed mix ~80/14/6 (N{normal} M{medical} B{bio})");
-            }
         }
 
-        // Equips the role a waste class needs (QA gives #10 / #08 if that slot is empty), then picks up.
+        private static KaliBundleField QaField => KaliBundleField.Instance ?? UnityEngine.Object.FindObjectOfType<KaliBundleField>();
+
+        // Channel centre-line point at world z (same mapping as RiverGameManager.GateCenter).
+        private static Vector3 QaCenter(float z)
+        {
+            float mapY = z / RiverMath.MapScale + RiverMath.WorldH * 0.5f;
+            return RiverMath.ToWorld3D(RiverMath.RiverCenterMapX(mapY), mapY, 0f);
+        }
+
+        // Exact position of the nearest bundle (of class c when given) to from.
+        private static Vector3 QaNearest(Vector3 from, WasteClass? c = null)
+        {
+            Assert(QaField.TryFindNearest(from, out Vector3 pos, out _, c), "Expected a bundle in the river");
+            return pos;
+        }
+
+        // Test shortcut for Pour: moves stock into the river (HP/50 == stock + river still holds), then recomputes water and checks flood.
+        private static void QaFillRiverTo(RiverGameManager gm, int target)
+        {
+            int k = target - gm.TotalTrashInRiver;
+            if (k > 0)
+            {
+                gm.stockNormal -= k;
+                QaField.Pour(WasteClass.Normal, k);
+            }
+            InvokeNonPublic(gm, "RecalculateWaterMetrics"); // Tick returns early once an ending is set
+            InvokeNonPublic(gm, "Tick", 0f);                // flood check
+        }
+
+        // Equips the role a waste class needs (QA gives #10 / #08 if that slot is empty), then grabs real bundles of that class.
         private static bool QaPickup(RiverGameManager gm, WasteClass wc, int amount = 1)
         {
             int slot = (int)ToolCatalog.RoleFor(wc);
             if (gm.hotbar[slot] == 0) gm.hotbar[slot] = wc == WasteClass.Medical ? ToolCatalog.SnakeGrabberIndex : 8;
             gm.SelectSlot(slot);
-            return gm.TryPickupWaste(wc, amount);
+            int got = 0;
+            while (got < amount && QaField.TryFindNearest(Vector3.zero, out Vector3 at, out _, wc))
+            {
+                int n = gm.GrabFromRiver(at, 0.01f); // exact spot: that one bundle only
+                if (n == 0) break;
+                got += n;
+            }
+            return got > 0;
         }
 
         private static void VerifyToolRolesAndPickupRules()
@@ -1567,7 +1562,7 @@ namespace KaliRiverSweeper.Editor
             }
             Assert(starters[0] == 1 && starters[1] == 3 && starters[2] == 8 && starters[3] == 11, "Tier-0 starter <= Rp 6.000 per role: #01 Serok, #03 Capit, #08 Ganco, #11 Garuk");
             Assert(ToolCatalog.GetTool(10).Role == ToolRole.Capit && ToolCatalog.GetTool(10).MedicalPrickChance == 0f, "#10 Capitan Ular is Capit with 0% prick");
-            Assert(ToolCatalog.GetTool(13).Role == ToolRole.Ganco && ToolCatalog.GetTool(13).GunungDamagePerSwing > 0f, "#13 is the first Ganco that dredges Gunung");
+            Assert(ToolCatalog.GetTool(13).Role == ToolRole.Ganco, "#13 is a Ganco");
             foreach (int i in new[] { 2, 5, 6, 7, 9, 12, 14 }) Assert(ToolCatalog.GetTool(i).Role == ToolRole.Serok, $"#{i} is Serok");
             foreach (int i in new[] { 4 }) Assert(ToolCatalog.GetTool(i).Role == ToolRole.Capit, $"#{i} is Capit");
             foreach (int i in new[] { 16, 17 }) Assert(ToolCatalog.GetTool(i).Role == ToolRole.Ganco, $"#{i} is Ganco");
@@ -1592,34 +1587,22 @@ namespace KaliRiverSweeper.Editor
                 Assert(gm.hotbar[0] == 1 && gm.hotbar[1] == 0 && gm.hotbar[2] == 0 && gm.hotbar[3] == 0, "Run starts with only the Serok starter in slot 1");
                 gm.cargoCapacity = 30;
 
-                // Medical needs Capit, Biohazard needs Ganco: blocked with a clear hint, nothing added.
-                Assert(!gm.TryPickupWaste(WasteClass.Medical, 1) && gm.medicalCargo == 0, "Medical blocked without Capit");
+                // Medical needs Capit, Biohazard needs Ganco: blocked with a clear hint, nothing taken.
+                Assert(gm.GrabFromRiver(QaNearest(QaCenter(20f), WasteClass.Medical), 0.01f) == 0 && gm.medicalCargo == 0, "Medical blocked without Capit");
                 Assert(gm.lastStatusMessage.Contains("CAPIT (slot 2)") && gm.lastStatusMessage.Contains("Kopdes"), "Medical hint names CAPIT slot 2: " + gm.lastStatusMessage);
-                Assert(!gm.TryPickupWaste(WasteClass.Biohazard, 1) && gm.biohazardCargo == 0, "Biohazard blocked without Ganco");
+                Assert(gm.GrabFromRiver(QaNearest(QaCenter(20f), WasteClass.Biohazard), 0.01f) == 0 && gm.biohazardCargo == 0, "Biohazard blocked without Ganco");
                 Assert(gm.lastStatusMessage.Contains("GANCO (slot 3)"), "Biohazard hint names GANCO slot 3: " + gm.lastStatusMessage);
-                gm.piledRiverTrashCount = 10;
-                Assert(gm.TryScoopPiledBarrierTrash(3) == 0 && gm.piledRiverTrashCount == 10 && gm.cargoCount == 0, "Barrier pile blocked without Garuk");
-                Assert(gm.lastStatusMessage.Contains("GARUK (slot 4)"), "Pile hint names GARUK slot 4: " + gm.lastStatusMessage);
 
-                // Serok takes the whole Normal bundle.
-                Assert(gm.TryPickupWaste(WasteClass.Normal, 3) && gm.normalCargo == 3, "Serok takes a 3-unit Normal bundle");
-
-                // Buy starters: each goes into its role slot.
+                // Buy Capit: a Normal grab takes one at most; Medical is picked up.
                 InvokeNonPublic(gm, "AddEarnings", 100000);
                 Assert(gm.BuyTool(3) && gm.hotbar[1] == 3 && gm.equippedToolIndex == 3, "#03 Capit -> slot 2");
-                Assert(gm.TryPickupWaste(WasteClass.Normal, 3) && gm.normalCargo == 4, "Non-Serok takes max 1 Normal unit per scoop");
-                Assert(gm.normalCargo == 4 && gm.ClampScoopUnits(WasteClass.Normal, 4) == 1, "Capit Normal batch = 1");
-                Assert(gm.TryPickupWaste(WasteClass.Medical, 2) && gm.medicalCargo == 2, "Capit picks up Medical");
-                Assert(!gm.TryPickupWaste(WasteClass.Biohazard, 1), "Capit cannot haul Biohazard");
-                Assert(gm.lastStatusMessage.Contains("GANCO (slot 3)"), "A different blocked class alerts at once (no cross-class throttle)");
+                Assert(gm.GrabFromRiver(QaNearest(QaCenter(30f), WasteClass.Normal), 0.01f) == 1 && gm.normalCargo == 1, "Non-Serok takes one Normal per scoop");
+                Assert(QaPickup(gm, WasteClass.Medical, 2) && gm.medicalCargo == 2, "Capit picks up Medical");
+                Assert(gm.GrabFromRiver(QaNearest(QaCenter(20f), WasteClass.Biohazard), 0.01f) == 0 && gm.biohazardCargo == 0, "Capit cannot haul Biohazard");
                 Assert(gm.BuyTool(8) && gm.hotbar[2] == 8, "#08 Ganco -> slot 3");
-                Assert(gm.TryPickupWaste(WasteClass.Biohazard, 1) && gm.biohazardCargo == 1, "Ganco hauls Biohazard");
-                Assert(!gm.CanDredgeGunung, "#08 Ganco cannot dredge Gunung");
+                Assert(QaPickup(gm, WasteClass.Biohazard, 1) && gm.biohazardCargo == 1, "Ganco hauls Biohazard");
                 AssertApprox(0f, gm.GetEffectiveMedicalPrickChance(), 0.0001f, "Ganco has no prick risk");
                 Assert(gm.BuyTool(11) && gm.hotbar[3] == 11, "#11 Garuk -> slot 4");
-                int pile0 = gm.piledRiverTrashCount;
-                int took = gm.TryScoopPiledBarrierTrash(ToolCatalog.GetTool(11).BatchCount);
-                Assert(took == 2 && gm.piledRiverTrashCount == pile0 - 2, "Garuk clears the barrier pile (batch 2)");
                 Assert(gm.RoleBlockReason(ToolRole.Capit, "limbah medis").Contains("Ganti ke CAPIT [2]"), "Owned role hint says switch to [2]");
 
                 // Auto trade-in: buying #10 replaces #03 in slot 2 for 50% credit.
@@ -1631,11 +1614,8 @@ namespace KaliRiverSweeper.Editor
                 Assert(gm.hotbar[1] == 10 && !gm.IsToolOwned(3) && gm.activeSlot == 1, "#03 removed, #10 equipped in slot 2");
                 AssertApprox(0f, gm.GetEffectiveMedicalPrickChance(), 0.0001f, "#10 Capitan Ular 0% prick");
 
-                // Gunung: only Ganco #13+ (or excavator).
                 gm.rupiah = 100000;
-                Assert(gm.BuyTool(13) && gm.hotbar[2] == 13 && gm.CanDredgeGunung, "#13 Ganco dredges Gunung");
-                SelectAndAssert(gm, 0);
-                Assert(!gm.CanDredgeGunung, "Serok cannot dredge Gunung");
+                Assert(gm.BuyTool(13) && gm.hotbar[2] == 13, "#13 Ganco takes slot 3");
             }
         }
 
@@ -1677,35 +1657,18 @@ namespace KaliRiverSweeper.Editor
                 Assert(gm.State == KaliGameState.Playing, "TogglePause resumes Playing");
                 AssertApprox(1f, Time.timeScale, 0.0001f, "Resume sets timeScale 1");
 
-                gm.AddPiledTrash(200); // flood past fatalFloodWaterY ends the run
+                QaFillRiverTo(gm, 8000); // 2.45 m: flood ends the run
                 InvokeNonPublic(gm, "Tick", 1f);
                 Assert(gm.activeEnding == GameEnding.FloodFail && gm.State == KaliGameState.Ended, "Ending -> Ended");
                 AssertApprox(0f, Time.timeScale, 0.0001f, "Ended freezes time");
                 gm.TogglePause();
                 Assert(gm.State == KaliGameState.Ended, "Esc does not leave Ended");
 
-                // RestartRun -> Playing and re-seeds the baked map piles (snagged items) that the reset destroys.
-                RiverTrashSpawner spawner = ctx.Track(new GameObject("QA_ReseedSpawner")).AddComponent<RiverTrashSpawner>();
-                for (int i = 0; i < 3; i++)
-                {
-                    GameObject pile = ctx.Track(GameObject.CreatePrimitive(PrimitiveType.Cube));
-                    pile.name = "QA_SeedPile_" + i;
-                    pile.transform.position = new Vector3(7000f + i, 0f, 7000f);
-                    RiverTrashItem it = pile.AddComponent<RiverTrashItem>();
-                    it.wasteClass = i == 2 ? WasteClass.Medical : WasteClass.Normal;
-                    pile.AddComponent<RiverFlowBuoyancy>().driftDownstream = false;
-                }
-                typeof(RiverGameManager).GetField("seedPiles", BindingFlags.Instance | BindingFlags.NonPublic).SetValue(gm, null);
-                InvokeNonPublic(gm, "CaptureSeedPiles");
-                int seeded = CountSnaggedPiles(out int seededMedical);
-                Assert(seeded >= 3 && seededMedical >= 1, $"Seed piles captured (got {seeded})");
-
+                // RestartRun -> Playing and re-seeds the river (3000 bundles) with a full mountain.
                 gm.RestartRun();
                 Assert(gm.State == KaliGameState.Playing && gm.activeEnding == GameEnding.None, "RestartRun -> Playing");
                 AssertApprox(1f, Time.timeScale, 0.0001f, "RestartRun resumes time");
-                int reseeded = CountSnaggedPiles(out int reseededMedical);
-                Assert(reseeded == seeded && reseededMedical == seededMedical, $"RestartRun re-seeds the map piles ({reseeded}/{seeded})");
-                Assert(GameObject.Find("QA_SeedPile_0") == null, "RestartRun replaced the old pile objects");
+                Assert(gm.TotalTrashInRiver == RiverGameManager.RiverStartBundles && gm.mountainHp == RiverGameManager.MountainHpStart, "RestartRun re-seeds the 3000-bundle river and full mountain HP");
                 Assert(stateEvents >= 6, $"OnGameStateChanged fired per transition (got {stateEvents})");
             }
         }
@@ -1829,12 +1792,6 @@ namespace KaliRiverSweeper.Editor
             }
         }
 
-        private static void VerifyTrashVisualScale()
-        {
-            Assert(Mathf.Approximately(RiverTrashSpawner.VisualScaleFor("PF_Trash_BundleKresek", 2.2f), 1f), "Full-size authored prop keeps scale 1.0");
-            Assert(Mathf.Approximately(RiverTrashSpawner.VisualScaleFor("PF_Trash_BungkusIndomy", 2.2f), 2.2f), "Other bundles use the default bundle scale");
-        }
-
         private static void VerifyBakedSceneVillagersAndDirector()
         {
             string[] expected = { "Pak RT", "Bu Siti", "Pak Darto", "Raka", "Mbok Nah" };
@@ -1918,26 +1875,13 @@ namespace KaliRiverSweeper.Editor
             }
         }
 
-        private static int CountSnaggedPiles(out int medical)
-        {
-            int n = 0;
-            medical = 0;
-            foreach (RiverTrashItem item in UnityEngine.Object.FindObjectsOfType<RiverTrashItem>())
-            {
-                RiverFlowBuoyancy b = item.GetComponent<RiverFlowBuoyancy>();
-                if (b == null || b.driftDownstream || item.isCollected) continue;
-                n++;
-                if (item.wasteClass == WasteClass.Medical) medical++;
-            }
-            return n;
-        }
-
-        // Monsoon rework: storms start at 180 s, last 45 s, repeat every 180 s start to start. Only flood, health, dredge or flush end a run.
+        // Monsoon: storms start at 180 s, last 45 s, repeat every 180 s start to start. Only flood, health, mountain HP 0 or flush end a run.
         private static void VerifyMonsoonStormCycle()
         {
             using (QaContext ctx = new QaContext())
             {
                 RiverGameManager gm = ctx.Manager;
+                gm.stockNormal = gm.stockMedical = gm.stockBiohazard = 0; // no pour: this block checks timing and an idle low river
                 Assert(!gm.isMonsoonStorm && gm.monsoonCountdownRemaining == 180f, "Calm run starts with the first storm 180 s away");
                 RunSeconds(gm, 150);
                 Assert(!gm.isMonsoonStorm && gm.lastStatusMessage.Contains("30 detik"), "30 s warning alert at 150 s");
@@ -1958,7 +1902,7 @@ namespace KaliRiverSweeper.Editor
             {
                 RiverGameManager gm = ctx.Manager;
                 RunSeconds(gm, 180);
-                gm.AddPiledTrash(200);
+                QaFillRiverTo(gm, 8000);
                 RunSeconds(gm, 1);
                 Assert(gm.isMonsoonStorm && gm.activeEnding == GameEnding.FloodFail, "Flood still ends the run during a storm");
             }
@@ -1966,10 +1910,12 @@ namespace KaliRiverSweeper.Editor
             using (QaContext ctx = new QaContext(isolateSceneGunungNodes: true))
             {
                 RiverGameManager gm = ctx.Manager;
-                gm.excavatorUnlocked = true;
                 RunSeconds(gm, 180);
-                gm.DamageGunungSampah(1f);
-                Assert(gm.activeEnding == GameEnding.TrueSdgVictory, "Dredging Gunung to 0 during a storm still wins");
+                Assert(gm.isMonsoonStorm, "Storm is running at 180 s");
+                gm.mountainHp = RiverGameManager.HpPerBundle;
+                gm.SelectSlot(0);
+                gm.GrabFromRiver(QaNearest(QaCenter(20f), WasteClass.Normal), 0.01f);
+                Assert(gm.activeEnding == GameEnding.TrueSdgVictory, "Mountain HP 0 during a storm still wins");
             }
 
             using (QaContext ctx = new QaContext())

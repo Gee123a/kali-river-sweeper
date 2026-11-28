@@ -452,7 +452,7 @@ namespace KaliRiverSweeper.Player
                     {
                         qHoldTimer = 0f;
                         qHoldWarned = false;
-                        gm.DumpCargoOnHighGround();
+                        gm.DumpCargoOnHighGround(transform.position);
                     }
                 }
             }
@@ -526,7 +526,7 @@ namespace KaliRiverSweeper.Player
             bool pointerOverUi = EventSystem.current != null && EventSystem.current.IsPointerOverGameObject();
             if (WasLeftMousePressed() && !isFreeCam && !pointerOverUi)
             {
-                TryScoopOrDredge();
+                TryScoop();
             }
         }
 
@@ -898,186 +898,42 @@ namespace KaliRiverSweeper.Player
             if (controller != null) controller.enabled = true;
         }
 
-        private void TryScoopOrDredge()
+        private const float ScoopRadius = 2.0f;
+
+        private void TryScoop()
         {
             RiverGameManager gm = RiverGameManager.Instance;
             if (gm == null || Time.time < nextScoopTime) return;
-            if (gm.cargoCount >= gm.cargoCapacity)
-            {
-                gm.NotifyInfo("Kargo penuh! Setor ke stasiun atau tahan [Q] di daratan tinggi.", true);
-                return;
-            }
 
             ToolDefinition tool = gm.EquippedTool;
             nextScoopTime = Time.time + tool.Cooldown;
             toolSwingTimer = 1f;
 
-            float reach = tool.Reach + (gm.excavatorUnlocked && isInBoat ? 3.5f : 0f);
-            Vector3 eyeOrigin = cam != null ? cam.transform.position : (transform.position + Vector3.up * 0.7f);
-            Vector3 eyeForward = cam != null ? cam.transform.forward : transform.forward;
-
-            // 1. Collect camera-aimed floating trash, barrier pile, and Gunung Sampah candidates
-            Vector3 scanCenter = eyeOrigin + eyeForward * (reach * 0.55f);
-            Collider[] hits = Physics.OverlapSphere(scanCenter, reach * 0.65f, ~0, QueryTriggerInteraction.Collide);
-
-            List<(Collider col, RiverTrashItem item, float score, float dist)> trashCandidates = new List<(Collider, RiverTrashItem, float, float)>();
-            Collider bestGunungCol = null;
-            float bestGunungScore = float.MaxValue;
-            float bestGunungDist = float.MaxValue;
-            Collider bestPileCol = null;
-            float bestPileScore = float.MaxValue;
-
-            foreach (Collider col in hits)
-            {
-                if (col == null || col.gameObject == gameObject) continue;
-
-                Vector3 toTarget = SafeClosestPoint(col, eyeOrigin) - eyeOrigin;
-                float dist = toTarget.magnitude;
-                if (dist > reach + 0.5f) continue;
-
-                float dot = dist > 0.05f ? Vector3.Dot(eyeForward, toTarget / dist) : 1f;
-                if (dot < 0.25f && dist > 2.2f) continue; // Ignore targets behind the camera
-
-                // Lower score = higher priority (centered in crosshair + closer)
-                float score = dist * (1.35f - dot);
-
-                RiverTrashItem trashItem = col.GetComponentInParent<RiverTrashItem>();
-                if (trashItem == null)
-                {
-                    RiverFlowBuoyancy buoyancy = col.GetComponentInParent<RiverFlowBuoyancy>();
-                    if (buoyancy != null)
-                    {
-                        trashItem = buoyancy.gameObject.AddComponent<RiverTrashItem>();
-                    }
-                }
-
-                if (trashItem != null && !trashItem.isCollected)
-                {
-                    trashCandidates.Add((col, trashItem, score, dist));
-                }
-                else if (HasHierarchyName(col.transform, "PintuAirPile"))
-                {
-                    if (score < bestPileScore) { bestPileScore = score; bestPileCol = col; }
-                }
-                else if (HasHierarchyName(col.transform, "Gunung Sampah") || col.GetComponentInParent<GunungNodeController>() != null)
-                {
-                    if (score < bestGunungScore) { bestGunungScore = score; bestGunungDist = dist; bestGunungCol = col; }
-                }
-            }
-
-            // Direct crosshair ray check: only prioritize Gunung Sampah ahead of floating trash if directly aimed closer than any floating trash
-            if (Physics.Raycast(eyeOrigin, eyeForward, out RaycastHit directHit, reach, ~0, QueryTriggerInteraction.Ignore))
-            {
-                Collider dCol = directHit.collider;
-                if (dCol != null && (HasHierarchyName(dCol.transform, "Gunung Sampah") || dCol.GetComponentInParent<GunungNodeController>() != null))
-                {
-                    float closestTrashDist = float.MaxValue;
-                    for (int i = 0; i < trashCandidates.Count; i++)
-                    {
-                        if (trashCandidates[i].dist < closestTrashDist) closestTrashDist = trashCandidates[i].dist;
-                    }
-                    if (directHit.distance <= closestTrashDist + 0.25f)
-                    {
-                        TryDamageGunungCollider(dCol, gm, tool);
-                        return;
-                    }
-                }
-            }
-
-            // 2. Scoop aimed floating trash props FIRST (never hijacked by PintuAirPile trigger box)
-            if (trashCandidates.Count > 0)
-            {
-                trashCandidates.Sort((a, b) => a.score.CompareTo(b.score));
-                int batchLimit = Mathf.Max(1, tool.BatchCount);
-                int scooped = 0;
-                bool blocked = false;
-                WasteClass blockedClass = WasteClass.Normal;
-                Vector3 lastScoopPos = transform.position;
-
-                for (int i = 0; i < trashCandidates.Count && scooped < batchLimit; i++)
-                {
-                    RiverTrashItem item = trashCandidates[i].item;
-                    // Spec C2: Medical needs Capit, Biohazard needs Ganco; skip them and keep scooping what this role can take.
-                    if (!gm.CanPickup(item.wasteClass))
-                    {
-                        if (!blocked) { blocked = true; blockedClass = item.wasteClass; }
-                        continue;
-                    }
-                    int take = Mathf.Min(gm.ClampScoopUnits(item.wasteClass, item.trashUnits), gm.cargoCapacity - gm.cargoCount);
-                    if (take > 0 && gm.TryPickupWaste(item.wasteClass, take))
-                    {
-                        lastScoopPos = item.transform.position;
-                        item.ConsumeUnits(take);
-                        scooped++;
-                        if (tool.Role != ToolRole.Serok && item.wasteClass == WasteClass.Normal) break; // non-Serok: 1 Normal unit per scoop
-                    }
-                    else
-                    {
-                        break; // Cargo full
-                    }
-                }
-                if (scooped > 0)
-                {
-                    gm.NotifyWaterSplash(new Vector3(lastScoopPos.x, gm.currentWaterLevelY, lastScoopPos.z));
-                    return;
-                }
-                if (blocked)
-                {
-                    gm.TryPickupWaste(blockedClass); // raises the throttled "Butuh <ROLE> (slot N)" hint
-                    return;
-                }
-                // Nothing scooped (e.g. cargo full): fall through to pile / Gunung branches
-            }
-
-            // 3. Fallback: scoop piled barrier trash at downstream Pintu Air
-            if (bestPileCol != null && gm.piledRiverTrashCount > 0)
-            {
-                int pileScooped = gm.TryScoopPiledBarrierTrash(tool.BatchCount);
-                if (pileScooped > 0)
-                {
-                    gm.NotifyWaterSplash(new Vector3(bestPileCol.transform.position.x, gm.currentWaterLevelY, bestPileCol.transform.position.z));
-                }
-                return;
-            }
-
-            // 4. Dredge Gunung Sampah if aimed at a mountain node
-            if (bestGunungCol != null && bestGunungDist <= reach + 0.5f)
-            {
-                TryDamageGunungCollider(bestGunungCol, gm, tool);
-            }
+            Vector3 aim = AimPointOnWater(gm, tool.Reach + (gm.excavatorUnlocked && isInBoat ? 3.5f : 0f));
+            if (gm.GrabFromRiver(aim, ScoopRadius) > 0) gm.NotifyWaterSplash(aim);
         }
 
-        private static bool TryDamageGunungCollider(Collider col, RiverGameManager gm, ToolDefinition tool)
+        // Camera ray hit on the water plane, clamped to tool reach. Looking at the sky aims at reach ahead.
+        private Vector3 AimPointOnWater(RiverGameManager gm, float reach)
         {
-            if (!gm.CanDredgeGunung)
-            {
-                gm.NotifyCannotDredgeGunung();
-                return false;
-            }
+            Vector3 origin = cam != null ? cam.transform.position : transform.position + Vector3.up * 0.7f;
+            Vector3 forward = cam != null ? cam.transform.forward : transform.forward;
+            float waterY = gm.currentWaterLevelY;
+            Vector3 flat = Vector3.ProjectOnPlane(forward, Vector3.up);
+            if (flat.sqrMagnitude < 1e-6f) flat = transform.forward; // ponytail: looking straight up or down
+            float t = forward.y < -0.001f ? (waterY - origin.y) / forward.y : -1f;
+            Vector3 aim = t > 0f ? origin + forward * t : transform.position + flat.normalized * reach;
+            Vector3 offset = aim - transform.position;
+            offset.y = 0f;
+            if (offset.magnitude > reach) offset = offset.normalized * reach;
+            return new Vector3(transform.position.x + offset.x, waterY, transform.position.z + offset.z);
+        }
 
-            float dmg = gm.excavatorUnlocked ? Mathf.Max(0.20f, tool.GunungDamagePerSwing) : tool.GunungDamagePerSwing;
-            GunungNodeController nodeCtrl = col.GetComponentInParent<GunungNodeController>();
-            if (nodeCtrl != null)
-            {
-                nodeCtrl.ApplyDamage(dmg * 1.5f);
-            }
-            else
-            {
-                // Bottom-anchored fallback scaling using ratio (avoids stale cached bounds)
-                float prevBottomY = col.bounds.min.y;
-                float prevHalfY = col.bounds.extents.y;
-                Vector3 scale = col.transform.localScale;
-                float oldScaleY = Mathf.Max(0.01f, scale.y);
-                scale.y = Mathf.Max(0.25f, oldScaleY * 0.85f);
-                col.transform.localScale = scale;
-                Vector3 pos = col.transform.position;
-                pos.y = prevBottomY + prevHalfY * (scale.y / oldScaleY);
-                col.transform.position = pos;
-                Physics.SyncTransforms();
-            }
-
-            gm.DamageGunungSampah(dmg * 0.5f, col.transform.position);
-            return true;
+        private static float HorizontalDistance(Vector3 a, Vector3 b)
+        {
+            a.y = 0f;
+            b.y = 0f;
+            return Vector3.Distance(a, b);
         }
 
         private void OnEquippedToolChanged(ToolDefinition tool)
@@ -1136,11 +992,11 @@ namespace KaliRiverSweeper.Player
         private void RefreshAimTarget()
         {
             RiverGameManager gm = RiverGameManager.Instance;
+            KaliBundleField field = KaliBundleField.Instance;
             if (gm == null) return;
 
             float reach = gm.EquippedTool.Reach + (gm.excavatorUnlocked && isInBoat ? 3.5f : 0f);
-            Vector3 eyeOrigin = cam != null ? cam.transform.position : (transform.position + Vector3.up * 0.7f);
-            Vector3 eyeForward = cam != null ? cam.transform.forward : transform.forward;
+            Vector3 aim = AimPointOnWater(gm, reach);
             float prickPct = gm.GetEffectiveMedicalPrickChance();
 
             bool hasTarget = false;
@@ -1148,28 +1004,16 @@ namespace KaliRiverSweeper.Player
             bool inReach = false;
             string hint = null;
 
-            if (Physics.Raycast(eyeOrigin, eyeForward, out RaycastHit hit, reach + 4f, ~0, QueryTriggerInteraction.Collide))
+            if (field != null && field.TryFindNearest(aim, out Vector3 bundlePos, out WasteClass bundleClass)
+                && HorizontalDistance(bundlePos, aim) <= ScoopRadius)
             {
-                RiverTrashItem item = hit.collider != null ? hit.collider.GetComponentInParent<RiverTrashItem>() : null;
-                if (item != null && !item.isCollected)
-                {
-                    hasTarget = true;
-                    targetClass = item.wasteClass;
-                    inReach = hit.distance <= reach + 0.5f;
-                    if (item.wasteClass != WasteClass.Normal)
-                        hint = gm.RoleBlockReason(ToolCatalog.RoleFor(item.wasteClass), RiverGameManager.WasteNoun(item.wasteClass));
-                    else if (gm.EquippedTool.Role != ToolRole.Serok)
-                        hint = "Sampah biasa: 1 per serok — SEROK [1] lebih cepat";
-                }
-                else if (hit.collider != null && HasHierarchyName(hit.collider.transform, "PintuAirPile"))
-                {
-                    hint = gm.RoleBlockReason(ToolRole.Garuk, "tumpukan Pintu Air");
-                }
-                else if (hit.collider != null && !gm.CanDredgeGunung
-                    && (HasHierarchyName(hit.collider.transform, "Gunung Sampah") || hit.collider.GetComponentInParent<GunungNodeController>() != null))
-                {
-                    hint = "Gunung Sampah: butuh GANCO #13+ [3] atau Excavator";
-                }
+                hasTarget = true;
+                targetClass = bundleClass;
+                inReach = HorizontalDistance(bundlePos, transform.position) <= reach + 0.5f;
+                if (bundleClass != WasteClass.Normal)
+                    hint = gm.RoleBlockReason(ToolCatalog.RoleFor(bundleClass), RiverGameManager.WasteNoun(bundleClass));
+                else if (gm.EquippedTool.Role != ToolRole.Serok)
+                    hint = "Sampah biasa: 1 per serok — SEROK [1] lebih cepat";
             }
             AimHint = hint ?? string.Empty;
 
