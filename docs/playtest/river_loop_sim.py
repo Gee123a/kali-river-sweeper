@@ -1,0 +1,780 @@
+#!/usr/bin/env python3
+"""River loop simulator for docs/plan.md sections 1-6 (The Million-Piece River).
+
+Standard library only. World state (pour, storm rain, flood, player health) advances in
+DT slices; player actions run at their exact end times, so clicks and walks are not rounded.
+Plan values are the defaults. PRESETS holds named override sets.
+
+  python3 docs/playtest/river_loop_sim.py                      # plan values, 20 seeds
+  python3 docs/playtest/river_loop_sim.py --seeds 100          # flagged 100-seed run
+  python3 docs/playtest/river_loop_sim.py --preset recommended --seeds 100
+  python3 docs/playtest/river_loop_sim.py --set POUR_BASE=20 --set STORM_RISE=1000
+  python3 docs/playtest/river_loop_sim.py --sanity             # hand calc, bench vs theory, oracle bound
+"""
+import argparse
+import math
+import random
+import statistics as st
+from collections import Counter
+
+# ---------------- plan constants: [agreed] / [default] ----------------
+HP_START = 1_000_000                       # [agreed] Gunung Sampah HP
+HP_PER_BUNDLE = 50                         # [agreed]
+TOTAL_BUNDLES = HP_START // HP_PER_BUNDLE  # 20000 bundles in the mountain at the start
+MIX = {"N": 0.80, "M": 0.14, "B": 0.06}   # [default] plan 6
+PAY = {"N": 200, "M": 450, "B": 700}      # [default] plan 6, Rp per bundle at the right station
+RIVER_CAP = 8000                           # [default] overflow = FloodFail
+RIVER_START = 3000                         # [default]
+POUR_BASE = 17.0                           # [default] bundles/s
+POUR_FLOOR = 3000                          # [default] top-up floor: below it, pour runs at base rate
+FIRST_STORM, STORM_LEN, STORM_PERIOD = 180.0, 45.0, 180.0   # [default] as built
+STORM_RISE = 1630.0                        # [derived] old 0.55 m rain rise / 2.70 m span * 8000 bundles
+STORM_DRAIN_S = 20.0                       # [derived] old drain 0.0275 m/s over 0.55 m
+HANDS_CAP, SACK_CAP, SAMPAN_CAP = 40, 150, 600   # [default] plan 4 storage (OPTION B may raise these)
+
+# ---------------- structural options: plan value = off (see PRESETS) ----------------
+POUR_EARLY = POUR_BASE     # OPTION A: pour rate at t=0 (equal to POUR_BASE = no ramp)
+POUR_RAMP_T = 0.0          # OPTION A: seconds for the pour to ramp from POUR_EARLY to POUR_BASE (0 = flat)
+POUR_STEP = 0.0            # OPTION A: pour *= (1 + POUR_STEP) ** storage level (sack, sampan, excavator); 0 = off
+
+# ---------------- assumptions (plan is silent) ----------------
+POUR_SLOW_MIN = 0.5        # ASSUMPTION: above the floor, pour = base * (0.5 + 0.5 * HP fraction)
+PENGEPUL_FRAC = 0.5        # ASSUMPTION: Gudang Pengepul takes every class at 50% of price
+TRUCK_TIME = 40.0          # [default] plan 5
+TRUCK_FRAC = 0.7           # [default] plan 5, truck pays 70% of station price
+TRUCK_MIN_LOAD = 600       # ASSUMPTION: Optimizer calls the truck at 600 bundles aboard
+SACK_PRICE = 3000          # ASSUMPTION
+SAMPAN_PRICE = 40000       # ASSUMPTION (old progression sim UPG)
+EXC_PRICE = 120000         # ASSUMPTION (old progression sim UPG)
+EXC_CAP = 2000             # [default] plan 4
+EXC_SCOOP = 300            # [default] plan 4
+EXC_SCOOP_TIME = 2.0       # ASSUMPTION
+EXC_REACH = 12.0           # ASSUMPTION (m radius)
+EXC_CLASSES = ("N",)       # [open] plan 3: Normal only. ("N","M","B") = excavator sweeps all classes
+WALK, BOAT = 8.5, 10.0     # old sim: 50/50 walk, boatSpeed 10
+RIVER_AREA = 4080.0        # ASSUMPTION: 136 m river (old z span) x 30 m wide
+CLICK_OVH = 0.25           # ASSUMPTION: aim and overhead per click (s)
+STATION_TIME = 1.5         # old sim
+SHOP_TIME = 2.0            # old sim
+DUMP_TIME = 0.5            # ASSUMPTION (Q dump)
+CALL_TIME = 0.5            # ASSUMPTION (E on excavator / truck call)
+WAIT_TIME = 1.0            # ASSUMPTION (idle poll when nothing to do)
+BIO_GRACE = 30.0           # old sim: safe carry time for biohazard
+BIO_PATIENCE = 25.0        # ASSUMPTION: deliver biohazard once carried this long
+PLAYER_HP = 100.0          # old sim
+PRICK_DMG = 10.0           # old sim
+MEDIS_HEAL = 10.0          # old sim: +10 per medical sale
+REGEN = 0.8                # old sim: 0.8 HP/s regen
+REGEN_BELOW = 0.61         # derived: old 1.40 m water line = 61% of the 2.70 m span
+GRANTS = {5: 150.0, 10: 300.0, 13: 300.0, 16: 360.0, 12: 420.0, 18: 600.0, 19: 600.0}  # ASSUMPTION: quest/egg tool times (s)
+RUN_CAP = 1800.0           # plan: hard cap
+DT = 0.25                  # world step (s)
+SAMPLE_T = (0, 120, 240, 360, 480, 600, 720, 900, 1200)
+
+# ---------------- tools ----------------
+# idx: (role, lift [plan 3], source, reach m [ToolCatalog], cooldown s [ToolCatalog],
+#       medical prick chance after the 0.5 scale [ToolCatalog], Kopdes price Rp [ToolCatalog])
+TOOLS = {
+    1: ("Serok", 1, "start", 4.2, 0.45, 0.00, 0),
+    2: ("Serok", 3, "Kopdes", 4.5, 0.42, 0.00, 3000),
+    3: ("Capit", 1, "Kopdes", 4.8, 0.39, 0.25, 5000),
+    4: ("Capit", 2, "Kopdes", 5.0, 0.38, 0.12, 22000),
+    5: ("Serok", 8, "easter", 5.2, 0.36, 0.00, 9000),
+    6: ("Serok", 12, "Kopdes", 6.2, 0.34, 0.00, 18000),
+    7: ("Serok", 20, "Kopdes", 6.8, 0.32, 0.00, 30000),
+    8: ("Ganco", 1, "Kopdes", 7.0, 0.34, 0.00, 6000),
+    9: ("Serok", 30, "Kopdes", 7.4, 0.32, 0.00, 45000),
+    10: ("Capit", 4, "quest", 7.8, 0.28, 0.00, 55000),
+    11: ("Garuk", 8, "Kopdes", 5.5, 0.40, 0.00, 6000),
+    12: ("Serok", 60, "quest", 8.8, 0.26, 0.00, 75000),
+    13: ("Ganco", 5, "quest", 9.0, 0.30, 0.00, 65000),
+    14: ("Serok", 150, "Kopdes", 9.6, 0.25, 0.00, 120000),
+    15: ("Garuk", 25, "Kopdes", 9.8, 0.24, 0.00, 50000),
+    16: ("Ganco", 12, "easter", 10.4, 0.24, 0.00, 150000),
+    17: ("Ganco", 16, "Kopdes", 11.2, 0.22, 0.00, 210000),
+    18: ("Garuk", 60, "quest", 11.6, 0.20, 0.00, 110000),
+    19: ("Garuk", 80, "easter", 12.2, 0.18, 0.00, 180000),
+    20: ("Garuk", 200, "Kopdes", 13.0, 0.16, 0.00, 280000),
+}
+KOPDES = [i for i, v in TOOLS.items() if v[2] == "Kopdes"]
+STORAGE = ("sack", "sampan", "excavator")
+STATION_FOR = {"B": "karantina", "M": "medis", "N": "bank"}
+
+# z along river (m), lateral walk (m), accepted classes. Geometry from progression_sim.py ST.
+# ASSUMPTION: player collects at the river point z=0; lateral offset counted once per leg.
+STATIONS = {
+    "river": (0.0, 0.0, ""),
+    "bank": (58.0, 30.0, "N"),
+    "medis": (0.0, 37.0, "M"),
+    "karantina": (-31.0, 30.0, "B"),
+    "pengepul": (70.0, 22.0, "NMB"),
+    "kopdes": (46.0, 30.0, ""),
+}
+
+# ---------------- player buy lists (Kopdes targets, storage by name) ----------------
+# Policy: Serok/Garuk first (cheap N lift), sack, sampan, then Capit 4 (Capit 3 prick 25% per click is lethal).
+CAREFUL_USES_EXC = 0       # OPTION E (test): 1 = careful also buys (in CAREFUL_BUY) and uses the excavator
+CAREFUL_BUY = [2, 11, "sack", "sampan", 4, 6, 8, 9, 14, 17, 7, 15, 20]
+# Policy: cheap N lift, sack, sampan, Capit 4 + Serok 12, excavator once the N lift is in place.
+OPTIMIZER_BUY = [2, 11, "sack", "sampan", 4, 6, "excavator", 8, 9, 14, 15, 17, 7, 20]
+DROP_NEAR = {"STATION.bank.z": 6, "STATION.bank.l": 10, "STATION.medis.z": 0, "STATION.medis.l": 8, "STATION.karantina.z": -6, "STATION.karantina.l": 8}   # OPTION B: bank, medis and karantina clustered at the river edge (mobile drop point)
+PRESETS = {
+    "plan": {},
+    "min": {**DROP_NEAR, "STORM_RISE": 1100, "EXC_ALL": 1, "SAMPAN_PRICE": 25000},          # fewest changes
+    "rec": {**DROP_NEAR, "STORM_RISE": 1100, "EXC_ALL": 1, "SAMPAN_PRICE": 25000, "SAMPAN_CAP": 1000},
+    "alt": {**DROP_NEAR, "STORM_RISE": 1000, "EXC_ALL": 1, "SAMPAN_PRICE": 25000, "SAMPAN_CAP": 1000, "HANDS_CAP": 60},
+}
+_SNAP = {k: v for k, v in globals().items() if k.isupper()}
+_SNAP_TABLES = (dict(TOOLS), dict(GRANTS), dict(STATIONS))
+
+
+def reset_defaults():
+    globals().update(_SNAP)
+    TOOLS.clear(); TOOLS.update(_SNAP_TABLES[0])
+    GRANTS.clear(); GRANTS.update(_SNAP_TABLES[1])
+    STATIONS.clear(); STATIONS.update(_SNAP_TABLES[2])
+
+
+def area_frac(reach):
+    return min(1.0, math.pi * reach * reach / RIVER_AREA)
+
+
+def travel(s, a, b):
+    za, la, _ = STATIONS[a]
+    zb, lb, _ = STATIONS[b]
+    boat = s.sampan and "karantina" not in (a, b)
+    return abs(za - zb) / (BOAT if boat else WALK) + (la + lb) / WALK
+
+
+# ---------------- tool and storage helpers ----------------
+def target_done(s, tgt):
+    if tgt == "sack":
+        return s.sack
+    if tgt == "sampan":
+        return s.sampan
+    if tgt == "excavator":
+        return s.exc
+    held = s.slots[TOOLS[tgt][0]]
+    return held is not None and TOOLS[held][1] >= TOOLS[tgt][1]
+
+
+def price_of(s, tgt):
+    if tgt == "sack":
+        return SACK_PRICE
+    if tgt == "sampan":
+        return SAMPAN_PRICE
+    if tgt == "excavator":
+        return EXC_PRICE
+    role = TOOLS[tgt][0]
+    held = s.slots[role]
+    trade = TOOLS[held][6] // 2 if held and held != tgt else 0   # plan 3: 50% trade-in
+    return TOOLS[tgt][6] - trade
+
+
+def buy(s, tgt):
+    s.rp -= price_of(s, tgt)
+    if tgt == "sack":
+        s.sack = True
+    elif tgt == "sampan":
+        s.sampan = True
+    elif tgt == "excavator":
+        s.exc = True
+    else:
+        s.slots[TOOLS[tgt][0]] = tgt
+    if isinstance(tgt, str):
+        s.storage_t.setdefault(tgt, s.t)
+
+
+# ---------------- world ----------------
+class Sim:
+    def __init__(self, seed, flood_on=True, bench=None):
+        self.rng = random.Random(seed)
+        self.t = 0.0
+        self.end = None
+        self.flood_on = flood_on
+        self.grants_on = bench is None
+        self.river = {c: round(RIVER_START * MIX[c]) for c in "NMB"}
+        self.stock_c = {c: round(TOTAL_BUNDLES * MIX[c]) - self.river[c] for c in "NMB"}
+        self.slots = {"Serok": 1, "Capit": None, "Ganco": None, "Garuk": None}   # plan 3: one slot per role
+        self.sack = self.sampan = self.exc = False
+        if bench:
+            self.river = dict(bench["river"])
+            self.stock_c = {c: 0 for c in "NMB"}
+            self.slots.update(bench.get("slots", {}))
+            self.sack = bench.get("sack", False)
+            self.sampan = bench.get("sampan", False)
+            self.exc = bench.get("exc", False)
+        self.hp_units = sum(self.river.values()) + sum(self.stock_c.values())   # HP / 50
+        self.carried = {c: 0 for c in "NMB"}
+        self.exc_load = {c: 0 for c in "NMB"}
+        self.truck = None                      # (pay time, load by class)
+        self.rp = 0
+        self.rain = 0.0
+        self.pour_acc = 0.0
+        self.health = PLAYER_HP
+        self.bio_t = 0.0
+        self.pos = "river"
+        self.granted = set()
+        self.next_decide = 0.0
+        self.acct = {"walk": 0.0, "click": 0.0, "wait": 0.0}
+        self.storage_t = {}
+        self.sold = 0
+        self.paid_units = 0
+        self.pricks = 0
+        self.dot = 0.0
+        self.refused = 0
+        self.dumped = 0
+        self.trucks = 0
+        self.paid = 0.0
+        self.samples = [(0.0, self.stock_c["M"] + self.river["M"], self.stock_c["B"] + self.river["B"])]
+        self.last_sample = 0.0
+        self.mark = None
+        self.check()
+
+    # --- derived quantities ---
+    def river_n(self):
+        return sum(self.river.values())
+
+    def stock(self):
+        return sum(self.stock_c.values())
+
+    def carried_n(self):
+        return sum(self.carried.values())
+
+    def exc_n(self):
+        return sum(self.exc_load.values())
+
+    def hold_cap(self):
+        return SAMPAN_CAP if self.sampan else (SACK_CAP if self.sack else HANDS_CAP)   # boat replaces hands/sack (plan 4)
+
+    def pour_rate(self):
+        rate = POUR_EARLY + (POUR_BASE - POUR_EARLY) * min(1.0, self.t / POUR_RAMP_T) if POUR_RAMP_T > 0 else POUR_BASE
+        return rate * (1 + POUR_STEP) ** (self.sack + self.sampan + self.exc)
+
+    def best_tool(self, c):
+        roles = {"N": ("Serok", "Garuk"), "M": ("Capit",), "B": ("Ganco",)}[c]
+        best = None
+        for r in roles:
+            i = self.slots[r]
+            if i and (best is None or TOOLS[i][1] > TOOLS[best][1]):
+                best = i
+        return best
+
+    def grab(self, c):
+        """Bundles one click takes: min(lift, free hold, bundles in reach). Returns (tool, n)."""
+        tool = self.best_tool(c)
+        if tool is None or self.river[c] == 0:
+            return None, 0
+        lift, reach = TOOLS[tool][1], TOOLS[tool][3]
+        in_reach = min(self.river[c], math.ceil(self.river[c] * area_frac(reach)))   # ASSUMPTION: uniform density
+        return tool, max(0, min(lift, self.hold_cap() - self.carried_n(), in_reach))
+
+    # --- conservation-checked moves ---
+    def take(self, c, n, into):
+        before = self.hp_units
+        assert 0 < n <= self.river[c]
+        self.river[c] -= n
+        self.hp_units -= n                        # HP drops ONLY here (pickup)
+        into[c] += n
+        assert self.hp_units == before - n
+
+    def give_back(self, c, n):                    # Q dump: bundles return to the river, HP restored
+        before = self.hp_units
+        self.river[c] += n
+        self.hp_units += n
+        self.carried[c] -= n
+        self.dumped += n
+        assert self.hp_units == before + n
+
+    def check(self):
+        assert self.hp_units == self.stock() + self.river_n(), "HP/50 != mountain stock + river"
+        assert min(self.river.values()) >= 0 and min(self.stock_c.values()) >= 0
+
+    def draw_stock(self):
+        r = self.rng.randrange(self.stock())
+        cum = 0
+        for c in "NMB":
+            cum += self.stock_c[c]
+            if r < cum:
+                break
+        self.stock_c[c] -= 1
+        return c
+
+    def sell(self, where, strict=False):
+        accepts = STATIONS[where][2]
+        for c in "BMN":
+            n = self.carried[c]
+            if not n or c not in accepts:
+                if n and strict:
+                    self.refused += n          # careless: stays aboard, then Q-dumped
+                continue
+            mult = PENGEPUL_FRAC if where == "pengepul" else 1.0
+            self.rp += int(n * PAY[c] * mult)
+            self.sold += n
+            self.paid_units += n
+            self.carried[c] = 0
+            if c == "M" and where == "medis":
+                self.health = min(PLAYER_HP, self.health + MEDIS_HEAL)
+            if c == "B" and where == "karantina":
+                self.bio_t = 0.0
+
+    def dump(self):
+        for c in "NMB":
+            if self.carried[c]:
+                self.give_back(c, self.carried[c])
+
+    def scoop(self):
+        avail = sum(self.river[c] for c in EXC_CLASSES)
+        reach_n = min(avail, math.ceil(avail * area_frac(EXC_REACH)))
+        room = min(EXC_SCOOP, EXC_CAP - self.exc_n(), reach_n)
+        took = 0
+        for c in EXC_CLASSES:
+            k = min(room - took, self.river[c])
+            if k > 0:
+                self.take(c, k, self.exc_load)
+                took += k
+        return took
+
+    def call_truck(self):
+        self.truck = (self.t + TRUCK_TIME, dict(self.exc_load))
+        self.exc_load = {c: 0 for c in "NMB"}
+        self.trucks += 1
+
+    def pay_truck(self):
+        _, load = self.truck
+        self.truck = None
+        self.rp += int(sum(load[c] * PAY[c] for c in load) * TRUCK_FRAC)
+        self.paid_units += sum(load.values())
+        self.paid += sum(load[c] * PAY[c] for c in load) * TRUCK_FRAC
+
+    def advance(self, dt):
+        self.t += dt
+        if self.grants_on:
+            for i, when in GRANTS.items():
+                if i not in self.granted and self.t >= when:
+                    self.granted.add(i)
+                    role = TOOLS[i][0]
+                    held = self.slots[role]
+                    if held is None or TOOLS[i][1] > TOOLS[held][1]:
+                        self.slots[role] = i
+        k = (self.t - FIRST_STORM) % STORM_PERIOD
+        if self.t >= FIRST_STORM and k < STORM_LEN:
+            self.rain = STORM_RISE * k / STORM_LEN
+        else:
+            self.rain = max(0.0, self.rain - STORM_RISE / STORM_DRAIN_S * dt)
+        if self.truck and self.t >= self.truck[0]:
+            self.pay_truck()
+        if self.stock() > 0:
+            frac = self.hp_units / TOTAL_BUNDLES
+            rate = self.pour_rate()
+            if self.river_n() >= POUR_FLOOR:
+                rate *= POUR_SLOW_MIN + (1 - POUR_SLOW_MIN) * frac
+            self.pour_acc += rate * dt
+            n = min(int(self.pour_acc), self.stock())
+            self.pour_acc -= n
+            for _ in range(n):
+                self.river[self.draw_stock()] += 1     # pouring does not touch HP
+        else:
+            self.pour_acc = 0.0
+        if self.end is None and self.flood_on and self.river_n() + self.rain >= RIVER_CAP:
+            self.end = "FloodFail"
+        if self.carried["B"] > 0:
+            self.bio_t += dt
+            if self.bio_t >= BIO_GRACE:
+                d = min(4.0, 1.5 + 0.5 * (self.carried["B"] - 1)) * dt   # old bio_dot
+                self.health -= d
+                self.dot += d
+        else:
+            self.bio_t = max(0.0, self.bio_t - 3 * dt)
+            if self.river_n() + self.rain < REGEN_BELOW * RIVER_CAP:
+                self.health = min(PLAYER_HP, self.health + REGEN * dt)
+        if self.end is None and self.health <= 0:
+            self.end = "HealthFail"
+        # win: all HP picked up AND every bundle sold (excavator load and truck in transit count)
+        if self.end is None and self.hp_units == 0 and self.carried_n() == 0 and self.exc_n() == 0 and self.truck is None:
+            self.end = "Win"
+        if self.t - self.last_sample >= 60.0:
+            self.last_sample = self.t
+            self.samples.append((self.t, self.stock_c["M"] + self.river["M"], self.stock_c["B"] + self.river["B"]))
+        self.check()
+
+
+# ---------------- players ----------------
+def careless_options(s):
+    opts = [i for i in KOPDES if not target_done(s, i)]
+    opts += [x for x in ("sack", "sampan", "excavator") if not target_done(s, x)]
+    return opts
+
+
+class Player:
+    """idle: never acts. careless: random buys, all to Bank Sampah. careful: list buys, correct stations.
+    optimizer: storage first, excavator + truck. oracle: ideal, instant (sanity bound).
+    bench_n / bench_exc: fixed kit for measuring the theoretical rates."""
+
+    def __init__(self, kind):
+        self.kind = kind
+        self.uses_exc = kind == "optimizer" or (kind == "careful" and CAREFUL_USES_EXC)
+        self.buy_list = {"careful": CAREFUL_BUY, "optimizer": OPTIMIZER_BUY}.get(kind, [])
+
+    def go(self, s, dest):
+        if s.pos == dest:
+            return 0.0
+        d = travel(s, s.pos, dest)
+        s.pos = dest
+        return d
+
+    def next_buy(self, s):
+        # strict list order: the player saves for the next item (see CAREFUL_BUY / OPTIMIZER_BUY)
+        for tgt in self.buy_list:
+            if not target_done(s, tgt):
+                return tgt
+        return None
+
+    def shop(self, s):
+        while True:
+            tgt = self.next_buy(s)
+            if tgt is None or price_of(s, tgt) > s.rp:
+                break
+            buy(s, tgt)
+
+    def careless_shop(self, s):
+        while True:
+            opts = [o for o in careless_options(s) if price_of(s, o) <= s.rp]
+            if not opts:
+                break
+            buy(s, s.rng.choice(opts))
+
+    def deliver(self, s):
+        if self.kind in ("careless",):
+            route = ["bank"]
+        else:
+            route = [STATION_FOR[c] for c in "BMN" if s.carried[c]]
+        d = 0.0
+        for where in route:
+            d += self.go(s, where)
+            s.sell(where, strict=self.kind == "careless")
+            d += STATION_TIME
+        if self.kind == "careless" and s.carried_n():
+            s.dump()                           # refused M/B go back to the river via Q
+            d += DUMP_TIME
+            if s.river["N"] == 0 and s.stock_c["N"] == 0 and s.end is None:
+                s.end = "Stuck"                # only M/B left and Bank Sampah refuses them: can never win
+        d += self.go(s, "river")
+        return d, "walk"
+
+    def decide(self, s):
+        k = self.kind
+        if k == "idle":
+            return DT, "wait"
+        if k == "oracle":
+            return self.oracle(s)
+        if k == "bench_n":
+            if s.carried_n() >= s.hold_cap():
+                return self.deliver(s)
+            tool, n = s.grab("N")
+            d = self.go(s, "river")
+            s.take("N", n, s.carried)
+            return d + TOOLS[tool][4] + CLICK_OVH, "click"
+        if k == "bench_exc":
+            if s.truck is None and s.exc_n() > 0:
+                s.call_truck()
+                return CALL_TIME, "walk"
+            if s.scoop():
+                return EXC_SCOOP_TIME, "click"
+            return WAIT_TIME, "wait"
+
+        # shopping trip: walk to Kopdes, buy, then carry on
+        if k == "careless":
+            if any(price_of(s, o) <= s.rp for o in careless_options(s)):
+                d = self.go(s, "kopdes")
+                self.careless_shop(s)
+                return d + SHOP_TIME, "walk"
+        elif self.next_buy(s) is not None and price_of(s, self.next_buy(s)) <= s.rp:
+            d = self.go(s, "kopdes")
+            self.shop(s)
+            return d + SHOP_TIME, "walk"
+
+        # biohazard on board past its patience: deliver first, before any excavator work (else DoT kills)
+        if s.carried["B"] > 0 and s.bio_t >= BIO_PATIENCE:
+            return self.deliver(s)
+
+        # excavator (Optimizer): truck call, then scoops while the hold has room
+        if self.uses_exc and s.exc:
+            # call at TRUCK_MIN_LOAD, or for the remainder once no normal trash is left for the scoop
+            last = s.river["N"] == 0 and s.stock_c["N"] == 0
+            if s.truck is None and s.exc_n() > 0 and (s.exc_n() >= min(TRUCK_MIN_LOAD, EXC_CAP) or last):
+                d = self.go(s, "river")
+                s.call_truck()
+                return d + CALL_TIME, "walk"
+            # scoop only while a full scoop is left (small pour trickles are hand work; otherwise M/B starve)
+            if s.exc_n() < EXC_CAP and sum(s.river[c] for c in EXC_CLASSES) >= EXC_SCOOP:
+                d = self.go(s, "river")
+                if s.scoop():
+                    return d + EXC_SCOOP_TIME, "click"
+                if d > 0:
+                    return d, "walk"
+
+        # deliver when full, or biohazard has been carried too long
+        if s.carried_n() >= s.hold_cap() or (s.carried["B"] > 0 and s.bio_t >= BIO_PATIENCE):
+            return self.deliver(s)
+
+        # collect one click
+        # keep the mix of what is left aboard: take the class furthest below its share of the trash still in the
+        # mountain (ties: B, M, N). Early that is the plan 80/14/6; late, only the classes still left are chased.
+        # Equal counts instead would make the slow B/M tools cap the whole hold.
+        order = sorted("BMN", key=lambda c: (s.carried[c] / max(1, s.river[c] + s.stock_c[c]), "BMN".index(c)))
+        if k == "careless":
+            order = s.rng.sample(["N", "M", "B"], 3)
+        elif s.carried_n() < 0.8 * s.hold_cap() and any(s.river[c] and s.best_tool(c) for c in "NM"):
+            order = [c for c in order if c != "B"]   # biohazard only at the end of a load: short carry, no DoT
+        for c in order:
+            tool, n = s.grab(c)
+            if tool is not None and n > 0:
+                d = self.go(s, "river")
+                s.take(c, n, s.carried)
+                if c == "M" and s.rng.random() < TOOLS[tool][5]:   # prick once per click
+                    s.health -= PRICK_DMG
+                    s.pricks += 1
+                return d + TOOLS[tool][4] + CLICK_OVH, "click"
+        if s.carried_n() > 0:
+            return self.deliver(s)
+        return WAIT_TIME, "wait"
+
+    def oracle(self, s):
+        # ideal: removes and sells instantly, keeping the river just under the top-up floor while stock lasts
+        target = max(0, s.river_n() - (POUR_FLOOR - 1)) if s.stock() > 0 else s.river_n()
+        for c in "NMB":
+            m = min(target, s.river[c])
+            if m:
+                s.take(c, m, s.carried)
+                s.carried[c] = 0
+                s.sold += m
+                s.paid_units += m
+                target -= m
+        return DT, "wait"
+
+
+# ---------------- run loop ----------------
+def run(kind, seed, flood_on=True, bench=None, cap=RUN_CAP):
+    s = Sim(seed, flood_on, bench)
+    p = Player(kind)
+    while s.end is None:
+        if s.t >= cap:
+            s.end = "Cap"
+            break
+        if bench and s.mark is None and s.t >= 100.0:
+            s.mark = (s.t, s.paid_units)
+        if s.t >= s.next_decide:
+            dur, k = p.decide(s)
+            s.acct[k] += dur
+            s.next_decide = s.t + max(dur, 1e-6)
+        s.advance(min(DT, s.next_decide - s.t, cap - s.t) or 1e-9)
+    return s
+
+
+def at(samples, T, idx):
+    v = samples[0][idx]
+    for smp in samples:
+        if smp[0] <= T:
+            v = smp[idx]
+        else:
+            break
+    return v
+
+
+def fmt_med(xs):
+    return f"{st.median(xs):.0f}s" if xs else "never"
+
+
+def summarize(label, kind, seeds):
+    runs = [run(kind, i) for i in range(seeds)]
+    ends = Counter(r.end for r in runs)
+    wins = [r.t for r in runs if r.end == "Win"]
+    floods = [r.t for r in runs if r.end == "FloodFail"]
+    left = [r.hp_units for r in runs if r.end in ("FloodFail", "HealthFail")]
+    total_t = sum(r.t for r in runs)
+    share = {k: sum(r.acct[k] for r in runs) / total_t for k in ("walk", "click", "wait")}
+    print(f"\n== {label}  ({seeds} seeds)")
+    print(f"  endings: {dict(ends)}   win rate {len(wins)/seeds:.0%}")
+    print(f"  win time median {fmt_med(wins)} (min {min(wins):.0f}s)" if wins else "  win time median never")
+    print(f"  flood median {fmt_med(floods)} | bundles left at loss (median) "
+          f"{st.median(left):.0f}" if left else "  no losses")
+    for k in ("sack", "sampan", "excavator"):
+        ts = [r.storage_t[k] for r in runs if k in r.storage_t]
+        print(f"  reached {k:<10} median {fmt_med(ts):>7}  ({len(ts)}/{seeds} runs)")
+    print(f"  time share: walk {share['walk']:.0%}  click {share['click']:.0%}  wait {share['wait']:.0%}")
+    print("  medical / biohazard left (mountain+river, median):")
+    print("    t(s)   " + " ".join(f"{T:>6}" for T in SAMPLE_T))
+    print("    M      " + " ".join(f"{st.median(at(r.samples, T, 1) for r in runs):>6.0f}" for T in SAMPLE_T))
+    print("    B      " + " ".join(f"{st.median(at(r.samples, T, 2) for r in runs):>6.0f}" for T in SAMPLE_T))
+    print(f"  pricks median {st.median(r.pricks for r in runs):.0f} | refused {st.median(r.refused for r in runs):.0f} "
+          f"| dumped {st.median(r.dumped for r in runs):.0f} | trucks {st.median(r.trucks for r in runs):.0f}")
+    return runs
+
+
+def sanity(seeds):
+    print("== SANITY 1: idle flood, hand calculation vs sim")
+    t0 = (RIVER_CAP - RIVER_START) / POUR_BASE
+    print(f"  no storm:      (RIVER_CAP - RIVER_START) / POUR_BASE = ({RIVER_CAP}-{RIVER_START})/{POUR_BASE} = {t0:.1f} s")
+    ts = (RIVER_CAP - RIVER_START + STORM_RISE * FIRST_STORM / STORM_LEN) / (POUR_BASE + STORM_RISE / STORM_LEN)
+    if FIRST_STORM <= ts <= FIRST_STORM + STORM_LEN:
+        print(f"  with storm 1:  solve R0 + P*t + RISE*(t-180)/45 = CAP -> t = {ts:.1f} s (inside the 180-225 s ramp)")
+    else:
+        print(f"  with storm 1:  no flood in the ramp; flood stays at {t0:.1f} s")
+    simt = [run("idle", i).t for i in range(min(seeds, 5))]
+    print(f"  sim idle flood times (first {len(simt)} seeds): " + ", ".join(f"{x:.2f}" for x in simt))
+
+    print("\n== SANITY 2: theoretical bundles/s per storage level vs bench sim (no flood, river 9000, t 100-700 s)")
+    levels = [("L0 hands + Sendok (tool 1)", False, False, 1, 40),
+              ("L1 sack + Gayung (tool 2)", True, False, 2, 150),
+              ("L2 sampan + Saringan (tool 6)", True, True, 6, 600)]
+    for name, sack, sampan, tool, cap in levels:
+        lift, cd = TOOLS[tool][1], TOOLS[tool][4]
+        one_way = 58.0 / (BOAT if sampan else WALK) + 30.0 / WALK
+        theory = cap / ((cap / lift) * (cd + CLICK_OVH) + 2 * one_way + STATION_TIME)
+        r = run("bench_n", 0, flood_on=False, bench={"river": {"N": 40000, "M": 0, "B": 0},
+                "slots": {"Serok": tool}, "sack": sack, "sampan": sampan}, cap=2100.0)
+        t0_, u0_ = r.mark
+        sim = (r.paid_units - u0_) / (r.t - t0_)
+        print(f"  {name:<32} theory {theory:6.2f}/s   sim {sim:6.2f}/s")
+    r = run("bench_exc", 0, flood_on=False, bench={"river": {"N": 40000, "M": 0, "B": 0},
+            "slots": {"Serok": 1}, "exc": True}, cap=2100.0)
+    t0_, u0_ = r.mark
+    theory = min(EXC_CAP / TRUCK_TIME, EXC_SCOOP / EXC_SCOOP_TIME)
+    print(f"  {'L3 excavator (truck)':<32} theory {theory:6.2f}/s   sim {(r.paid_units - u0_) / (r.t - t0_):6.2f}/s")
+
+    print("\n== SANITY 3: perfect-player upper bound (oracle removes and sells instantly)")
+    o = run("oracle", 0)
+    print(f"  bound = (TOTAL - RIVER_START) / POUR_BASE = ({TOTAL_BUNDLES}-{RIVER_START})/{POUR_BASE} "
+          f"= {(TOTAL_BUNDLES - RIVER_START) / POUR_BASE:.1f} s")
+    print(f"  oracle: end {o.end} at {o.t:.1f} s")
+
+
+def apply_overrides(d):
+    """Keys: CONSTANT | TOOL.<id>.<lift|price|cooldown|reach> | GRANT.<id> (seconds, -1 = none) | STATION.<name>.<z|l>."""
+    for k, v in d.items():
+        if k.startswith("TOOL."):
+            _, i, field = k.split(".")
+            i = int(i)
+            role, lift, src, reach, cd, prick, price = TOOLS[i]
+            if field == "lift":
+                lift = int(v)
+            elif field == "price":
+                price = int(v)
+            elif field == "cooldown":
+                cd = float(v)
+            elif field == "reach":
+                reach = float(v)
+            else:
+                raise SystemExit(f"unknown tool field {field}")
+            TOOLS[i] = (role, lift, src, reach, cd, prick, price)
+        elif k.startswith("GRANT."):
+            i = int(k.split(".")[1])
+            if v < 0:
+                GRANTS.pop(i, None)
+            else:
+                GRANTS[i] = float(v)
+        elif k.startswith("STATION."):
+            _, name, field = k.split(".")
+            z, l, acc = STATIONS[name]
+            if field == "z":
+                z = float(v)
+            elif field == "l":
+                l = float(v)
+            else:
+                raise SystemExit(f"unknown station field {field}")
+            STATIONS[name] = (z, l, acc)
+        elif k == "EXC_ALL":                      # plan [open] 3: 1 = excavator sweeps N, M and B (not only N)
+            globals()["EXC_CLASSES"] = ("N", "M", "B") if v >= 1 else ("N",)
+        else:
+            if k not in globals() or not k.isupper():
+                raise SystemExit(f"unknown constant {k}")
+            cur = globals()[k]
+            globals()[k] = int(v) if isinstance(cur, int) and float(v).is_integer() else float(v)
+
+
+def main():
+    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    ap.add_argument("--seeds", type=int, default=20)
+    ap.add_argument("--preset", default="plan", choices=sorted(PRESETS))
+    ap.add_argument("--set", action="append", default=[], metavar="NAME=VALUE")
+    ap.add_argument("--sanity", action="store_true")
+    ap.add_argument("--table", nargs="*", metavar="PRESET", help="result table for these presets (default: all)")
+    args = ap.parse_args()
+    if args.table is not None:
+        table(args.table or list(PRESETS), args.seeds)
+        return
+    apply_overrides(PRESETS[args.preset])
+    overrides = {}
+    for item in args.set:
+        k, v = item.split("=", 1)
+        overrides[k] = float(v)
+    apply_overrides(overrides)
+    print(f"preset={args.preset} overrides={overrides or '{}'} seeds={args.seeds}")
+    if args.sanity:
+        sanity(args.seeds)
+        return
+    results = {}
+    for label, kind in (("Idle (AFK)", "idle"), ("Careless", "careless"),
+                        ("Careful", "careful"), ("Optimizer", "optimizer")):
+        results[kind] = summarize(label, kind, args.seeds)
+    print("\n== TARGETS")
+    for line in targets_text(results, args.seeds):
+        print(line)
+
+
+def collect(seeds):
+    return {kind: [run(kind, i) for i in range(seeds)] for kind in ("idle", "careless", "careful", "optimizer")}
+
+
+def verdict(res, seeds):
+    """Target check, one dict per preset (used by the table and by the text report)."""
+    def wins(kind):
+        return [r.t for r in res[kind] if r.end == "Win"]
+    def med(xs):
+        return st.median(xs) if xs else None
+    idle = [r.t for r in res["idle"] if r.end == "FloodFail"]
+    v = {"idle": med(idle), "careless_win": len(wins("careless")) / seeds,
+         "capped": sum(1 for k in res for r in res[k] if r.end == "Cap")}
+    for kind in ("careful", "optimizer"):
+        v[kind + "_win"] = len(wins(kind)) / seeds
+        v[kind + "_med"] = med(wins(kind))
+    v["ok"] = {
+        "idle": v["idle"] is not None and 240 <= v["idle"] <= 330,
+        "careful": v["careful_win"] >= 0.5 and v["careful_med"] is not None and 720 <= v["careful_med"] <= 1200,
+        "optimizer": v["optimizer_win"] >= 0.5 and v["optimizer_med"] is not None and 720 <= v["optimizer_med"] <= 1200,
+        "careless": v["careless_win"] < 0.5,
+        "cap": v["capped"] == 0,
+    }
+    v["pass"] = all(v["ok"].values())
+    return v
+
+
+def targets_text(results, seeds):
+    v = verdict(results, seeds)
+    ok = lambda b: "PASS" if b else "FAIL"
+    f = lambda x: "never" if x is None else f"{x:.0f}"
+    return [
+        f"  idle flood median in 240-330 s: {f(v['idle'])} s  {ok(v['ok']['idle'])}",
+        f"  careful: win rate {v['careful_win']:.0%} (>=50%), median win {f(v['careful_med'])} s (720-1200)  {ok(v['ok']['careful'])}",
+        f"  optimizer: win rate {v['optimizer_win']:.0%} (>=50%), median win {f(v['optimizer_med'])} s (720-1200)  {ok(v['ok']['optimizer'])}",
+        f"  careless mostly loses: win rate {v['careless_win']:.0%}  {ok(v['ok']['careless'])}",
+        f"  no run past {RUN_CAP:.0f} s cap: {v['capped']} capped  {ok(v['ok']['cap'])}",
+    ]
+
+
+def table(names, seeds):
+    print(f"{'preset':<22}{'idle':>7}{'carefulW':>10}{'carMed':>8}{'optW':>7}{'optMed':>8}{'carlessW':>10}{'cap':>5}  pass")
+    for name in names:
+        reset_defaults()
+        apply_overrides(PRESETS[name])
+        v = verdict(collect(seeds), seeds)
+        f = lambda x: "-" if x is None else f"{x:.0f}"
+        print(f"{name:<22}{f(v['idle']):>7}{v['careful_win']:>10.0%}{f(v['careful_med']):>8}"
+              f"{v['optimizer_win']:>7.0%}{f(v['optimizer_med']):>8}{v['careless_win']:>10.0%}{v['capped']:>5}  "
+              f"{'PASS' if v['pass'] else 'fail'}")
+    reset_defaults()
+
+
+if __name__ == "__main__":
+    main()

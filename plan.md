@@ -121,3 +121,21 @@ Art never blocks code: Ivan ships placeholder shapes first.
 
 - Wesley's kiosk, hills, jetties, trash readability and floor marks are merged. The hills, jetties, trees, fences and paths are not placed in the map yet.
 - Decide the **[open]** items in sections 3 and 6.
+
+## 10. Phase 0 findings (2026-11-29)
+
+**Simulator** (`docs/playtest/river_loop_sim.py`, 100 seeds). Plan values fail: idle floods at 216 s and careful players never win. The `rec` preset passes (idle 294 s; careful wins about 90% at about 1081 s; optimizer about 100% at about 1059 s). **Not adopted yet**:
+
+| Change | Plan | `rec` |
+|---|---|---|
+| Drop-off points | spread out | grouped at the river edge |
+| Storm fill rise (bundles) | 1630 | 1100 |
+| Excavator sweeps | trash only | all classes |
+| Sampan price | Rp 40,000 | Rp 25,000 |
+| Sampan capacity | 600 | 1000 |
+
+Median wins are about 18 minutes, above the 15 minute aim. The model ignores walking in the river, local density and real player skill.
+
+**Frame test** (Edit Mode on Ivan's Mac, 1920x1080, shadows off, about 235 triangles per bundle; not Play Mode, not the demo laptop). Scene render median: 0 bundles 8.5 ms, 2,000 9.6 ms, 4,000 35 ms, 8,000 86 ms. CPU update and submit at 8,000: 2.3 ms.
+- Draw at most about 2,000-3,000 with the current meshes. Re-test with JC's under-100-triangle meshes (R1-J1). Logical bundle count can stay higher than the drawn count.
+- Filling from the gate upstream leaves the water near the player empty even at 8,000. R1-I2 must spread bundles along the whole river.
