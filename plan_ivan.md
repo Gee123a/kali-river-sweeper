@@ -126,13 +126,14 @@ Phases 1, 2, 4 and most of 5 are built, not Play Mode tested. Vehicles and truck
 - [ ] All six quests, egg pickup, sounds, arm poses with short and hanging tools, villager head turn.
 
 **Open from Phase 2 review**
+- [ ] Shop tools still unlock by cumulative rupiah, although plan.md section 8 says that rule is replaced. Decide: keep or remove.
 - [x] Pengepul payouts do not deduct unpaid fine debt. *(done)*
 - [ ] East drop points are 6.6-6.9 m from the water (spec 8-10 m).
 - [ ] Play Mode check: Gudang Pengepul service point in high water.
 - [x] Re-run `docs/playtest/river_loop_sim.py --table adopted` against the built numbers. *(done: `adopted` passes, idle flood 294 s, careful 64%, optimizer 97%)*
 
 - [ ] **R6-I1 Balance** with the simulator and QA (folds in 6E).
-- [ ] **R6-I2 Docs**: update PRD, MECHANICS_SPEC, PROGRESSION_REDESIGN to match.
+- [x] **R6-I2 Docs**: update PRD, MECHANICS_SPEC, PROGRESSION_REDESIGN to match. *(done for PRD, MECHANICS_SPEC, PROGRESSION_REDESIGN)*
 
 ### Priority 1: Progression, QA & Unity Version Decision (Active Track)
 - [x] **Task 4K: QA-Suite Fixes (`Scripts/Editor/KaliCoreQaTests.cs`)** *(Depends on Task 4L)*:

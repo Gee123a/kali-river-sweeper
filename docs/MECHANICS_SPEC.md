@@ -3,6 +3,8 @@
 Low-poly look, **real-world logic**. A player should be able to guess every rule from what they see.
 Builds on [PROGRESSION_REDESIGN.md](./PROGRESSION_REDESIGN.md) and [PLAYTEST_PROGRESSION.md](./PLAYTEST_PROGRESSION.md).
 
+> **As-built status (2026-11-29, R6-I2):** A, B, C2, E, F and I are built as written, except where a line below says otherwise. D and G are updated to the code. Numbers and mechanics that the code no longer uses are marked *superseded*. The playthrough table is kept as history.
+
 ## Playthrough findings → root cause
 | What Ivan felt | Root cause (code) |
 |---|---|
@@ -29,8 +31,8 @@ Builds on [PROGRESSION_REDESIGN.md](./PROGRESSION_REDESIGN.md) and [PLAYTEST_PRO
   - `Bank Sampah menerima: Normal ×5 → Rp 20.000`
   - grey line: `Medis ×2 → bawa ke Pos Medis`
 - **No accidental fines.** Fines and trust loss happen only from deliberate bad choices:
-  - Gudang Pengepul "jual semua" (hold [E] 1 s; cheap rates; trust -8 per medical item / -12 per biohazard item)
-  - [Q] dump on land
+  - Gudang Pengepul "jual semua" (hold [E] 1 s; 50% rates; trust -1 per 5 hazard bundles, max -10 per sale). *Superseded: was -8 / -12 per item.*
+  - [Q] dump outside Sell-Lock (same trust rule; free during Sell-Lock)
 - **The dock sheet becomes an "Accepts" card:**
   - station name
   - accepted class with an icon and price
@@ -46,28 +48,24 @@ Builds on [PROGRESSION_REDESIGN.md](./PROGRESSION_REDESIGN.md) and [PLAYTEST_PRO
 - **The Kopdes shop opens with [E] at its service point** (mouse UI, cursor unlocked, movement paused while open).
   - It lists tools whose tier is open (tier rules: PROGRESSION_REDESIGN §2).
   - Each entry shows price, stats (reach, batch, cooldown, prick %, can dredge Gunung) and state (owned / locked: reason / affordable).
-- **Buying puts the tool in a free slot.** If all 4 are full, the player picks which slot to **trade in**: that tool is returned and 50% of its price is credited. This makes the Task 4L trade-in literal.
+- *Superseded by C2:* buying puts the tool in its **role's** slot, and the old tool there is traded in automatically for 50% (shop tools only).
 - **Upgrades** (Kampung bins, Sampan, Trash Boom, Excavator) sit in a second tab. Sampan and Trash Boom later become quest rewards (redesign §2).
 - `RiverGameManager` owns the hotbar state (`int[] hotbar`, `SelectSlot`, `OnHotbarChanged`). The UI only listens.
 
 ## D. Trash & water — readable and physical
 - **Readable size:** river trash spawns as floating **bundles** (kresek bag, bottle raft, styrofoam slab). Each visual bundle is ~0.5–1.0 m and is scaled up 2.2× from prop scale. The low-poly exaggeration stays honest: each bundle carries 2–4 `trashUnits`.
 - **Floats on top:** trash sits +0.06 m above the water surface with a bob. Turbid water must never hide it.
-- **Volume:**
-  - spawn interval 4.2 s → ~2.0 s
-  - visual cap 72 → 120 (check FPS)
-  - storm interval × 0.5
-  - 30–40 units seeded at start from the map `trash_pile` clusters (P0)
-- **Water rises from blockage, not from floating trash.** This is the real backwater mechanism:
-  - `waterY = base + piledAtBarrier × 0.022 + floating × 0.004 + rainRise`
+- **Volume (as built):** the mountain pours 17 bundles/s into a river that starts with 3,000 bundles. The mountain stock is HP / 50 = 20,000 bundles. *Superseded: the spawn-interval, visual-cap and storm-interval numbers.*
+- **Water rises with the bundle count (as built):** `waterY = 2.45 m × clamp((bundles − 3000) / 5000) + rainRise`. *Superseded: the pile-based formula (`0.022` / `0.004`).*
   - `rainRise` ramps 0 → +0.55 m over each storm, then drains to 0 in ~20 s.
 - **Monsoon storms repeat (no timer ending):** first storm at 180 s of play, 45 s long, then every 180 s start to start (180, 360, 540 …). Alerts: 30 s before, on start, and on end (`Badai reda - air surut.`). The upstream surge (8 s → 3 s per piled unit) runs during each storm. Piled trash stays until the player clears it. Only flood, `0 HP`, dredging Gunung to 0% or an emergency flush end a run.
-  - Clearing the **barrier pile** (Pintu Air / Trash Boom) is what lowers the river, which makes it a real place to defend.
-- **Thresholds stay:** bank overflow 1.40, Sell-Lock 1.85, fatal 2.45. Retune so an idle player floods at ~200–240 s and an active sweeper peaks at Siaga 2–1 in the storm. Check with `docs/playtest/progression_sim.py` (update its water model).
+  - Clearing bundles from the river lowers the water, including the jammed **barrier pile** at Pintu Air (Garuk role). The Trash Boom also pulls jammed bundles at the gate.
+  - The storm speeds the upstream drift ×1.5 (as built).
+- **Thresholds stay (as built):** bank overflow 1.40 m (~5,860 bundles), Sell-Lock 1.85 m (~6,780), fatal 2.45 m (8,000). Retune so an idle player floods at ~200–240 s and an active sweeper peaks at Siaga 2–1 in the storm. Check with `docs/playtest/progression_sim.py` (update its water model).
 
 ## E. Hazards — rare and fair
 - **Spawn mix** (household plastic dominates real Indonesian rivers): Normal 80%, Medical 14%, Biohazard 6%.
-- **Medical prick:** damage 18 → 10, and the chance per tool is halved. #10 Capitan Ular stays at 0%.
+- **Medical prick (as built):** damage 10 HP (was 18), one roll per click. Chance is halved: 25% #3, 12% #4, 0% #10 Capitan Ular.
 - **Biohazard:**
   - 30 s safe carry, then 1.5 HP/s + 0.5 per extra drum (cap 4 HP/s).
   - Geiger ticks speed up through the last 10 s.
@@ -86,8 +84,8 @@ Builds on [PROGRESSION_REDESIGN.md](./PROGRESSION_REDESIGN.md) and [PLAYTEST_PRO
 - Pak RT stands at spawn and delivers step 1 as dialogue once Task 6D lands.
 
 ## G. Money & progression (summary — full rules in PROGRESSION_REDESIGN)
-- **Income:** correct station deposits (4k / 9k / 14k × trust mult × clean-combo), quests, Trash Boom (rupiah only).
-- **Tools** need an open tier (trust + quest) **and** rupiah.
+- **Income:** station deposits (Rp 200 / 450 / 700 per bundle × trust mult), Trash Boom (Rp 1,500 every 5 s). Quests pay trust, not Rp. No clean-combo.
+- **Tools** need cumulative Rp ≥ price, **and** Rp to buy. *Superseded: trust and quest tier gates and the combo streak are cancelled and not built.*
 
 ## H. NPC wiring (summary — Task 6D)
 - [E] Bicara, state-based lines, reactions to clarity and storm, quest givers.
@@ -99,6 +97,7 @@ Builds on [PROGRESSION_REDESIGN.md](./PROGRESSION_REDESIGN.md) and [PLAYTEST_PRO
 | Shop UI polish, hotbar HUD art, Accepts card art, objective pill art | Niki. A minimal functional version ships from Ivan first so the game is playable; Niki restyles. |
 | Bundle trash meshes (kresek bundle, bottle raft, styrofoam slab) | JC |
 | Water shader readability (trash visible on turbid water), service-point floor decals at each counter | Wesley |
+| Audio (R5-I1 to R5-I5: clips, director, SFX) | Ivan (moved from Niki) |
 
 ## C2. Tool roles — why 4 slots (v2.1, replaces the "any tool in any slot" hotbar)
 One slot per **role**; each role is the only way to handle one kind of trash, so the player switches for a reason.
