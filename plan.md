@@ -29,7 +29,7 @@ Markers: **[agreed]** said by Ivan. **[default]** proposed, change if wrong. **[
 | Target winning run | about 15 minutes | default |
 
 - Water level follows fill: `waterY = base + fill / capacity * (fatal - base) + storm rise`.
-- Monsoon storms stay as built (3:00, 45 s, every 180 s). The temporary rain rise eats into the headroom.
+- Monsoon storms stay as built (3:00, 45 s, every 180 s). **[agreed]** The storm's temporary rise takes **1,100 bundles** of headroom (drains in about 20 s).
 - **Biggest balance risk:** the player must reach a removal rate close to the pour rate (storage level 2) before the river fills. The simulator has to prove this first (R0-I1).
 
 ## 3. Tools: lift per click and source
@@ -60,7 +60,7 @@ Markers: **[agreed]** said by Ivan. **[default]** proposed, change if wrong. **[
 | 20 | Skimmer hidrolik | Garuk | 200 | Kopdes |
 
 - One slot per role and 50% trade-in stay.
-- **[open]** Medical is about 14% of bundles (about 2,800) but Capit lifts at most 4, which is about 700 clicks. Raise Capit lift, or let the excavator sweep all classes?
+- **[agreed]** The excavator sweeps **all classes** (trash, medical, biohazard). Tool roles still apply to hand tools.
 
 ## 4. Storage
 
@@ -87,6 +87,7 @@ Markers: **[agreed]** said by Ivan. **[default]** proposed, change if wrong. **[
 - **[default]** The boat stays on water: dock, then carry.
 - **[agreed, idea stage]** A pickup truck takes the excavator's load. `[E]` calls it; it drives up, loads, leaves; payment about 40 s later at about 70% of station price. Never crosses the bridge. One truck at a time.
 - **[default]** Stations accept only their own class. During high water Gudang Pengepul stays open, so a full load can never trap the player.
+- **[agreed]** **Drop boxes near the river:** one each for trash, medical and biohazard, near the middle of the map, about 8-10 m walk from the water. The main stations stay where they are. **[default]** Boxes pay station price. Wesley's B3 kiosk by Dermaga Tengah covers medical and biohazard on the east bank.
 
 ## 6. Money and hazards
 
@@ -103,7 +104,7 @@ Each phase ends with: compile clean, `KALI QA` pass, independent check, commit. 
 |---|---|---|---|
 | 0 | Prove it works | R0-I1 simulator of the new loop; R0-I2 frame-rate spike with 8,000 floating bundles | targets reachable; at least 60 FPS on the demo laptop, else lower the drawn count |
 | 1 | Core river | R1-I1 mountain HP and pouring; R1-I2 bundle field, jam, water from fill; R1-I3 remove dredging; R1-J1; R1-W1 | river full from the start; HP drops only on pickup; overflow works |
-| 2 | Tools and storage | R2-I1 lift table; R2-I2 storage levels, pay, delivery; R2-J1; R2-N1; R2-N2 | table and storage rules pass QA |
+| 2 | Tools and storage | R2-I1 lift table; R2-I2 storage levels, pay, delivery; R2-I3 drop boxes; R2-W1; R2-J1; R2-N1; R2-N2 | table and storage rules pass QA |
 | 3 | Vehicles and truck | R3-I1 boarding storage, hand unload; R3-I2 truck service (placeholder); R3-J1 (= JC Task 7C); R3-W1; R3-N1 | excavator load reaches money both ways |
 | 4 | Quests and easter eggs | R4-I1 quest system giving tools (extends 6C); R4-I2 easter egg pickups; R4-J1; R4-W1; R4-N1 | every tool obtainable |
 | 5 | Look and feel | R5-N1 audio; R5-W1 water and jam readability | dense river reads clearly |
@@ -120,11 +121,11 @@ Art never blocks code: Ivan ships placeholder shapes first.
 ## 9. Before building
 
 - Wesley's kiosk, hills, jetties, trash readability and floor marks are merged. The hills, jetties, trees, fences and paths are not placed in the map yet.
-- Decide the **[open]** items in sections 3 and 6.
+- Decide the **[open]** items in section 6.
 
 ## 10. Phase 0 findings (2026-11-29)
 
-**Simulator** (`docs/playtest/river_loop_sim.py`, 100 seeds). Plan values fail: idle floods at 216 s and careful players never win. The `rec` preset passes (idle 294 s; careful wins about 90% at about 1081 s; optimizer about 100% at about 1059 s). **Not adopted yet**:
+**Simulator** (`docs/playtest/river_loop_sim.py`, 100 seeds). Plan values fail: idle floods at 216 s and careful players never win. The `rec` preset passes (idle 294 s; careful wins about 90% at about 1081 s; optimizer about 100% at about 1059 s). Adopted on 2026-11-29: drop boxes near the river, excavator sweeps all, storm rise 1,100. With only these (preset `adopted`): idle floods at 294 s, careful wins 64% at about 1187 s, optimizer 97% at about 1087 s: all targets pass. Careful losses in a 20-seed run are health failures. Sampan price (25,000) and capacity (1,000) from `rec` were **not** adopted:
 
 | Change | Plan | `rec` |
 |---|---|---|
@@ -134,7 +135,7 @@ Art never blocks code: Ivan ships placeholder shapes first.
 | Sampan price | Rp 40,000 | Rp 25,000 |
 | Sampan capacity | 600 | 1000 |
 
-Median wins are about 18 minutes, above the 15 minute aim. The model ignores walking in the river, local density and real player skill.
+Winning runs take about 18-20 minutes, above the 15 minute aim. The model ignores walking in the river, local density and real player skill.
 
 **Frame test** (Edit Mode on Ivan's Mac, 1920x1080, shadows off, about 235 triangles per bundle; not Play Mode, not the demo laptop). Scene render median: 0 bundles 8.5 ms, 2,000 9.6 ms, 4,000 35 ms, 8,000 86 ms. CPU update and submit at 8,000: 2.3 ms.
 - Draw at most about 2,000-3,000 with the current meshes. Re-test with JC's under-100-triangle meshes (R1-J1). Logical bundle count can stay higher than the drawn count.
