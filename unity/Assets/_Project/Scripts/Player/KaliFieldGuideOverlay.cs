@@ -176,7 +176,7 @@ namespace KaliRiverSweeper.Player
             // 1c. Minimal 4-slot role hotbar (bottom-centre, above the dock sheet). Niki restyles later.
             if (gm != null) DrawHotbar(gm);
 
-            // 1c'. Aim hint under the crosshair: which slot the aimed trash / pile / Gunung needs.
+            // 1c'. Aim hint under the crosshair: which slot the aimed trash needs.
             if (player != null && !string.IsNullOrEmpty(player.AimHint) && gm != null && gm.State == KaliGameState.Playing)
             {
                 float hw = Mathf.Min(460f, Screen.width - 40f);
@@ -223,7 +223,7 @@ namespace KaliRiverSweeper.Player
                 "  Klik Kanan (Tahan/Klik) : Putar & Kunci Kamera\n" +
                 "  Klik Kiri : Pakai alat  |  [1]-[4] / Scroll / [ ] : Ganti slot  |  [Esc] Jeda\n" +
                 "  Slot = peran: [1] SEROK sampah biasa (cepat) | [2] CAPIT limbah medis\n" +
-                "  [3] GANCO drum biohazard & Gunung (#13+) | [4] GARUK tumpukan Pintu Air\n\n" +
+                "  [3] GANCO drum biohazard | [4] GARUK sampah tersangkut di Pintu Air\n\n" +
                 "STASIUN (berdiri di depan loket, hadap gedung):\n" +
                 "  [E] Setor: stasiun hanya ambil jenis yg cocok, sisanya tetap di kargo\n" +
                 "  Normal -> Bank Sampah [B] | Medis -> Pos Medis B3 [M] | Biohazard -> Karantina [K]\n" +
@@ -280,7 +280,7 @@ namespace KaliRiverSweeper.Player
             GUI.Box(new Rect(x - 40f, y, w + 80f, 128f),
                 "WASD jalan · Klik kanan kunci kamera · Klik kiri pakai alat · [E] stasiun/Kopdes · [Esc] jeda\n" +
                 "Slot = peran: [1] SEROK sampah biasa · [2] CAPIT limbah medis\n" +
-                "[3] GANCO drum biohazard & Gunung (#13+) · [4] GARUK tumpukan Pintu Air\n" +
+                "[3] GANCO drum biohazard · [4] GARUK sampah tersangkut di Pintu Air\n" +
                 "Normal → Bank Sampah · Medis → Pos Medis · Biohazard → Karantina", objectiveStyle);
         }
 

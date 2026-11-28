@@ -42,6 +42,31 @@ namespace KaliRiverSweeper.Core
             }
         }
 
+        // Mirrors the mountain's HP fraction. Ignores changes under 0.5% to keep per-frame calls cheap.
+        public void SetFraction(float fraction)
+        {
+            fraction = Mathf.Clamp01(fraction);
+            if (Mathf.Abs(fraction - nodeHealth) < 0.005f) return;
+            nodeHealth = fraction;
+            if (fraction <= 0.01f)
+            {
+                nodeHealth = 0f;
+                gameObject.SetActive(false);
+                return;
+            }
+
+            gameObject.SetActive(true);
+            Vector3 sc = transform.localScale;
+            sc.y = initialScaleY * Mathf.Max(0.08f, fraction);
+            transform.localScale = sc;
+            if (scaleFromCenterPrimitive)
+            {
+                Vector3 pos = transform.position;
+                pos.y = baseY + sc.y * 0.5f;
+                transform.position = pos;
+            }
+        }
+
         public void Restore()
         {
             nodeHealth = 1f;

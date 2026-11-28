@@ -98,9 +98,9 @@
 Planned, not built. Numbers are starting values until the simulator confirms them.
 - [x] **R0-I1 Simulator for the new loop**: 1,000,000 HP, 50 HP bundles, pour + top-up, fill-based water, lift table, storage levels, truck; report idle flood time, winning time, win rate. *(done; storm rise 1,100 in preset `adopted`)*
 - [ ] **R0-I2 Frame-rate spike**: 8,000 floating bundles drawn as instanced data (not one GameObject each) with pickup queries; 60 FPS on the demo laptop or lower the drawn count. *(partial: Edit Mode estimate only, see plan.md section 10; Play Mode on demo laptop left)*
-- [ ] **R1-I1 Mountain HP and pouring** (`RiverGameManager`, spawner): HP drops only on pickup, dump restores it, pouring stops at zero stock; win at 0 HP.
-- [ ] **R1-I2 Bundle field and jam**: trash never despawns, jams at Pintu Air and fills upstream; water level from fill; river starts well filled.
-- [ ] **R1-I3 Remove Gunung dredging** (hints, damage numbers, excavator dredge, QA).
+- [x] **R1-I1 Mountain HP and pouring** (`RiverGameManager`, spawner): HP drops only on pickup, dump restores it, pouring stops at zero stock; win at 0 HP. *(done: HP drops only on pickup, dump restores it, win at 0; QA 27/27; not Play Mode tested)*
+- [x] **R1-I2 Bundle field and jam**: trash never despawns, jams at Pintu Air and fills upstream; water level from fill; river starts well filled. *(done: `KaliBundleField`, jam, water from fill above 3,000; not Play Mode tested)*
+- [x] **R1-I3 Remove Gunung dredging** (hints, damage numbers, excavator dredge, QA). *(done: dredging removed)*
 - [ ] **R2-I1 Lift table** from `plan.md` section 3 in `ToolCatalog`; medical prick once per click.
 - [ ] **R2-I2 Storage and pay**: 40 / 150 / 600 / 2,000, grab = min(lift, free, reach), new pay per bundle, Pengepul open in high water.
 - [ ] **R2-I3 River drop boxes**: trash, medical and biohazard drop points near the river with [E] deposit and waypoint chevrons (includes wiring the B3 kiosk triggers).

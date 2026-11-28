@@ -499,11 +499,7 @@ namespace KaliRiverSweeper.Editor
                 GameObject lightingGroup = CreateGroup("Lighting", root.transform);
 
                 managersGroup.AddComponent<RiverGameManager>();
-                RiverTrashSpawner spawner = managersGroup.AddComponent<RiverTrashSpawner>();
-                spawner.SetTrashRoot(trashGroup.transform);
-                spawner.normalPrefabs = LoadTrashPrefabPool(NormalTrashNames);
-                spawner.medicalPrefabs = LoadTrashPrefabPool(MedicalTrashNames);
-                spawner.biohazardPrefabs = LoadTrashPrefabPool(BiohazardTrashNames);
+                managersGroup.AddComponent<KaliBundleField>().variants = BuildBundleVariants();
                 KaliWaypointChevrons chevrons = managersGroup.AddComponent<KaliWaypointChevrons>();
                 chevrons.idleMaterial = MakeUnlitMaterial("KaliWaypoint_Idle", "#1B8A7A");
                 chevrons.activeMaterial = MakeUnlitMaterial("KaliWaypoint_Active", "#F59E0B");
@@ -800,12 +796,7 @@ namespace KaliRiverSweeper.Editor
                 return;
             }
 
-            if (item.type == "trash_pile")
-            {
-                SpawnTrashCluster(item, trash);
-                AttachPrefabIfPresent(trash, MethaneBubblesPrefabPath, RiverMath.ToWorld3D(item.x, item.y, 0f), $"VFX_MethaneSludgeBubbles_{item.name}");
-                return;
-            }
+            if (item.type == "trash_pile") return; // ponytail: river trash now comes from KaliBundleField, not baked piles
 
             Transform targetParent = item.type switch
             {
@@ -1054,71 +1045,46 @@ namespace KaliRiverSweeper.Editor
             ApplyTint(pileZone, new Color(0.47f, 0.35f, 0.24f));
         }
 
-        private static void SpawnTrashCluster(MapItem item, Transform parent)
+        private static KaliBundleField.Variant[] BuildBundleVariants()
         {
-            Vector3 center = RiverMath.ToWorld3D(item.x, item.y, 0f);
-            const int count = 5;
+            var list = new List<KaliBundleField.Variant>();
+            AddBundleVariants(list, NormalTrashNames, WasteClass.Normal);
+            AddBundleVariants(list, MedicalTrashNames, WasteClass.Medical);
+            AddBundleVariants(list, BiohazardTrashNames, WasteClass.Biohazard);
+            return list.ToArray();
+        }
 
-            // Stable FNV-1a hash of item.id so cluster layout is identical across imports
-            uint hash = 2166136261u;
-            foreach (char ch in item.id ?? string.Empty)
+        private static void AddBundleVariants(List<KaliBundleField.Variant> list, string[] names, WasteClass wc)
+        {
+            foreach (GameObject prefab in LoadTrashPrefabPool(names))
             {
-                hash ^= ch;
-                hash *= 16777619u;
-            }
-            var rng = new System.Random((int)(hash & 0x7FFFFFFF));
-            float spread = Mathf.Clamp(Mathf.Max(item.w, item.h) * RiverMath.MapScale * 0.5f, 1.5f, 6f);
-            float Jitter() => (float)(rng.NextDouble() * 2.0 * spread - spread);
+                MeshFilter mf = prefab.GetComponentInChildren<MeshFilter>();
+                MeshRenderer mr = mf != null ? mf.GetComponent<MeshRenderer>() : null;
+                if (mr == null || mf.sharedMesh == null || mr.sharedMaterial == null) continue;
 
-            bool tutorial = (item.name ?? string.Empty).Contains("Tutorial");
-            for (int i = 0; i < count; i++)
-            {
-                // Spec E mix over the 8 map piles (40 items): 32 Normal / 6 Medical / 2 Biohazard. Tutorial piles near
-                // spawn are all Normal so step 1 -> step 2 (Bank Sampah) works; drums only in the upstream muara piles.
-                WasteClass wc = tutorial || i < 3 ? WasteClass.Normal
-                    : (i == 3 && item.y < 350f ? WasteClass.Biohazard : (i == 4 ? WasteClass.Medical : WasteClass.Normal));
-                GameObject[] pool = LoadTrashPrefabPool(wc switch
+                list.Add(new KaliBundleField.Variant
                 {
-                    WasteClass.Medical => MedicalTrashNames,
-                    WasteClass.Biohazard => BiohazardTrashNames,
-                    _ => NormalTrashNames
+                    mesh = mf.sharedMesh,
+                    material = new Material(mr.sharedMaterial) { enableInstancing = true },
+                    wasteClass = wc,
+                    scale = BundleVisualScale(prefab.name) * mf.transform.localScale.x,
                 });
-                GameObject prefab = pool.Length > 0 ? pool[rng.Next(pool.Length)] : null;
+            }
+        }
 
-                Vector3 offset = new Vector3(Jitter(), 0f, Jitter());
-                GameObject trashObj;
-                if (prefab != null)
-                {
-                    trashObj = (GameObject)PrefabUtility.InstantiatePrefab(prefab, parent);
-                    trashObj.transform.SetPositionAndRotation(center + offset, Quaternion.Euler(0f, (float)(rng.NextDouble() * 360.0), 0f));
-                    trashObj.transform.localScale *= KaliRiverSweeper.Core.RiverTrashSpawner.VisualScaleFor(prefab.name, 2.2f); // same rule as runtime spawner
-                }
-                else
-                {
-                    PrimitiveType prim = wc == WasteClass.Biohazard ? PrimitiveType.Cylinder : PrimitiveType.Cube;
-                    trashObj = GameObject.CreatePrimitive(prim);
-                    trashObj.name = $"{item.name}_{wc}_{i}";
-                    trashObj.transform.SetParent(parent);
-                    trashObj.transform.position = center + offset;
-                    trashObj.transform.localScale = wc == WasteClass.Biohazard
-                        ? new Vector3(0.75f, 0.85f, 0.75f)
-                        : (wc == WasteClass.Medical ? new Vector3(0.65f, 0.45f, 0.55f) : new Vector3(0.70f, 0.35f, 0.50f));
-                    Color fallbackCol = wc == WasteClass.Biohazard
-                        ? new Color(0.66f, 0.33f, 0.97f)
-                        : (wc == WasteClass.Medical ? new Color(0.92f, 0.70f, 0.03f) : new Color(0.56f, 0.45f, 0.33f));
-                    ApplyTint(trashObj, fallbackCol);
-                }
-
-                RiverTrashItem trashItem = trashObj.GetComponent<RiverTrashItem>();
-                if (trashItem == null) trashItem = trashObj.AddComponent<RiverTrashItem>();
-                trashItem.wasteClass = wc;
-                trashItem.trashUnits = 1; // 8 piles x 5 = 40 units seeded at t=0 (spec D: 30-40)
-
-                RiverFlowBuoyancy buoy = trashObj.GetComponent<RiverFlowBuoyancy>();
-                if (buoy == null) buoy = trashObj.AddComponent<RiverFlowBuoyancy>();
-                // ponytail: map piles are snagged (bob in place, no drift) so the tutorial piles stay in front of spawn.
-                buoy.driftDownstream = false;
-                if (trashObj.GetComponentInChildren<Collider>(true) == null) trashObj.AddComponent<BoxCollider>();
+        // Full-size authored props; every other prefab is scaled to 2.2.
+        private static float BundleVisualScale(string prefabName)
+        {
+            switch (prefabName)
+            {
+                case "PF_Trash_BundleKresek":
+                case "PF_Trash_RaftBotol":
+                case "PF_Trash_SlabStyrofoam":
+                case "PF_Trash_BundleMedis":
+                case "PF_Trash_DrumBiohazard":
+                    return 1f;
+                default:
+                    return 2.2f;
             }
         }
 

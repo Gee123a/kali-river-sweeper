@@ -1,6 +1,6 @@
 # KALI Master Plan: The Million-Piece River
 
-Status: **planned, nothing built**. Per-member tasks live in [plan_ivan.md](./plan_ivan.md), [plan_jc.md](./plan_jc.md), [plan_wesley.md](./plan_wesley.md), [plan_niki.md](./plan_niki.md) under "New River Loop". Task IDs are `R<phase>-<member><n>` (I Ivan, J JC, W Wesley, N Niki).
+Status: **Phase 1 built (not Play Mode tested); Phase 2 designed in [docs/PHASE2_SPEC.md](./docs/PHASE2_SPEC.md)**. Per-member tasks live in [plan_ivan.md](./plan_ivan.md), [plan_jc.md](./plan_jc.md), [plan_wesley.md](./plan_wesley.md), [plan_niki.md](./plan_niki.md) under "New River Loop". Task IDs are `R<phase>-<member><n>` (I Ivan, J JC, W Wesley, N Niki).
 
 Where this plan conflicts with `docs/PRD.md`, `docs/MECHANICS_SPEC.md` or `docs/PROGRESSION_REDESIGN.md`, **this plan wins**. Those docs are updated in Phase 6.
 
@@ -28,7 +28,7 @@ Markers: **[agreed]** said by Ivan. **[default]** proposed, change if wrong. **[
 | Idle player floods at | about 5:00 | default |
 | Target winning run | about 15 minutes | default |
 
-- Water level follows fill: `waterY = base + fill / capacity * (fatal - base) + storm rise`.
+- Water level follows fill **above the starting 3,000 bundles**: `waterY = fatal * clamp01((count - 3000) / 5000) + storm rise` (fatal 2.45 m), so a run starts at the normal water line. Built in Phase 1.
 - Monsoon storms stay as built (3:00, 45 s, every 180 s). **[agreed]** The storm's temporary rise takes **1,100 bundles** of headroom (drains in about 20 s).
 - **Biggest balance risk:** the player must reach a removal rate close to the pour rate (storage level 2) before the river fills. The simulator has to prove this first (R0-I1).
 
