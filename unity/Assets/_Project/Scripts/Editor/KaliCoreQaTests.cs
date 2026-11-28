@@ -9,7 +9,7 @@ using KaliRiverSweeper.Player;
 
 namespace KaliRiverSweeper.Editor
 {
-    public static class KaliCoreQaTests
+    public static partial class KaliCoreQaTests
     {
         private sealed class QaContext : IDisposable
         {
@@ -121,7 +121,12 @@ namespace KaliRiverSweeper.Editor
                 VerifyLiftTableAndScoopRadius,
                 VerifyStorageLevelsAndHolders,
                 VerifyPayTrustFinesAndPrick,
-                VerifyBakedDropBoxes
+                VerifyBakedDropBoxes,
+                VerifyAudio,
+                VerifyQuests,
+                VerifyEasterEggs,
+                VerifyToolSwingAndHeadLook,
+                VerifyWesleyScenery
             };
 
             assertCount = 0;
@@ -427,7 +432,7 @@ namespace KaliRiverSweeper.Editor
                 // #10 Capitan Ular guarantees 0% medical prick risk once bought & equipped
                 InvokeNonPublic(gm, "AddEarnings", 80000);
                 Assert(gm.equippedToolIndex == 1, "AddEarnings does not auto-equip #10 Capitan Ular");
-                Assert(gm.BuyTool(ToolCatalog.SnakeGrabberIndex) && gm.equippedToolIndex == ToolCatalog.SnakeGrabberIndex, "BuyTool #10 Capitan Ular equips it");
+                Assert(gm.GrantTool(ToolCatalog.SnakeGrabberIndex) && gm.equippedToolIndex == ToolCatalog.SnakeGrabberIndex, "GrantTool #10 Capitan Ular equips it");
                 AssertApprox(0f, gm.EquippedTool.MedicalPrickChance, 0.0001f, "#10 Capitan Ular 0% prick chance");
 
                 gm.cargoCapacity = 25;
@@ -660,7 +665,7 @@ namespace KaliRiverSweeper.Editor
             {
                 RiverGameManager gm = ctx.Manager;
                 InvokeNonPublic(gm, "AddEarnings", 140000);
-                Assert(gm.BuyTool(13), "BuyTool #13 Ganco Ganda Winch");
+                Assert(gm.GrantTool(13), "GrantTool #13 Ganco Ganda Winch");
 
                 Vector3 isolatedPos = new Vector3(5000f, 5000f, 5000f);
                 GameObject hubRoot = MakeStation(ctx, "Bank Sampah Berkah", isolatedPos);
@@ -1671,17 +1676,21 @@ namespace KaliRiverSweeper.Editor
                 Assert(gm.BuyTool(11) && gm.hotbar[3] == 11, "#11 Garuk -> slot 4");
                 Assert(gm.RoleBlockReason(ToolRole.Capit, "limbah medis").Contains("Ganti ke CAPIT [2]"), "Owned role hint says switch to [2]");
 
-                // Auto trade-in: buying #10 replaces #03 in slot 2 for 50% credit.
+                // Auto trade-in: buying shop #04 replaces #03 in slot 2 for 50% credit of #03's catalog price.
                 SelectAndAssert(gm, 0);
-                int credit = gm.GetTradeInCredit(10);
-                Assert(credit == 2500 && gm.GetToolPrice(10) == 55000 - 2500, "GetToolPrice(#10) is net of the 50% trade-in of #03");
+                int heldCredit = Mathf.RoundToInt(ToolCatalog.GetTool(3).UnlockRupiah * RiverGameManager.ToolTradeInCredit);
+                int expectedPrice = ToolCatalog.GetTool(4).UnlockRupiah - heldCredit;
+                Assert(gm.GetTradeInCredit(4) == heldCredit && gm.GetToolPrice(4) == expectedPrice, "GetToolPrice(#04) is net of the 50% trade-in of #03");
                 int before = gm.rupiah;
-                Assert(gm.BuyTool(10) && before - gm.rupiah == 52500, "Trade-in charges price minus credit");
-                Assert(gm.hotbar[1] == 10 && !gm.IsToolOwned(3) && gm.activeSlot == 1, "#03 removed, #10 equipped in slot 2");
-                AssertApprox(0f, gm.GetEffectiveMedicalPrickChance(), 0.0001f, "#10 Capitan Ular 0% prick");
+                Assert(gm.BuyTool(4) && before - gm.rupiah == expectedPrice, "Trade-in charges price minus credit");
+                Assert(gm.hotbar[1] == 4 && !gm.IsToolOwned(3) && gm.activeSlot == 1, "#03 removed, #04 equipped in slot 2");
 
-                gm.rupiah = 100000;
-                Assert(gm.BuyTool(13) && gm.hotbar[2] == 13, "#13 Ganco takes slot 3");
+                // Granted quest tools are free: holding #10 gives no trade-in credit when buying a shop tool.
+                Assert(gm.GrantTool(13) && gm.hotbar[2] == 13, "Granted #13 Ganco takes slot 3");
+                Assert(gm.GrantTool(ToolCatalog.SnakeGrabberIndex) && gm.hotbar[1] == ToolCatalog.SnakeGrabberIndex, "Granted #10 Capitan Ular takes slot 2");
+                AssertApprox(0f, gm.GetEffectiveMedicalPrickChance(), 0.0001f, "#10 Capitan Ular 0% prick");
+                int beforeShop = gm.rupiah;
+                Assert(gm.GetTradeInCredit(3) == 0 && gm.BuyTool(3) && beforeShop - gm.rupiah == ToolCatalog.GetTool(3).UnlockRupiah, "Shop buy while holding granted #10 gets no trade-in credit");
             }
         }
 
@@ -1700,9 +1709,12 @@ namespace KaliRiverSweeper.Editor
                 KaliGameState lastState = KaliGameState.Playing;
                 int stateEvents = 0;
                 gm.OnGameStateChanged += st => { lastState = st; stateEvents++; };
+                int runResets = 0;
+                gm.OnRunReset += () => runResets++;
 
                 gm.ReturnToTitle();
                 Assert(gm.State == KaliGameState.Title && lastState == KaliGameState.Title, "ReturnToTitle -> Title");
+                Assert(runResets == 1, "ReturnToTitle raises OnRunReset once");
                 float countdown = gm.monsoonCountdownRemaining;
                 InvokeNonPublic(gm, "Tick", 5f);
                 AssertApprox(countdown, gm.monsoonCountdownRemaining, 0.0001f, "Title freezes gameplay Tick");

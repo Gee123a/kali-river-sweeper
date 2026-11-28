@@ -19,6 +19,17 @@ namespace KaliRiverSweeper.Editor
 
         private const string TrunkMatPath = "Assets/_Project/Environment/Materials/M_Env_KayuTiang.mat";
         private const string TerrainMatPath = "Assets/_Project/Environment/Materials/M_Env_TanahBantaran.mat";
+        private const string BackdropHillsPrefabPath = "Assets/_Project/Environment/Prefabs/PF_Env_BackdropHills.prefab";
+
+        // Wesley's tree prefabs. The species is picked from the tree's position, so a re-bake gives the same grove.
+        private static readonly string[] WesleyTreePrefabPaths =
+        {
+            "Assets/_Project/Environment/Prefabs/PF_Env_PohonKelapa.prefab",
+            "Assets/_Project/Environment/Prefabs/PF_Env_PohonPisang.prefab",
+            "Assets/_Project/Environment/Prefabs/PF_Env_PohonKetapang.prefab"
+        };
+        // Old procedural tree height at scale 1 (trunk base -0.1 m to crown top 5.0 m).
+        private const float ProceduralTreeHeightM = 5.1f;
 
         internal sealed class SceneAssetCache
         {
@@ -88,6 +99,9 @@ namespace KaliRiverSweeper.Editor
             bool addCollider,
             bool isStatic = true)
         {
+            GameObject wesleyTree = TryCreateWesleyTree(parent, worldPos, yawDeg, scale, tiltDeg, name, addCollider, isStatic);
+            if (wesleyTree != null) return wesleyTree;
+
             if (cache == null)
             {
                 cache = new SceneAssetCache();
@@ -137,6 +151,63 @@ namespace KaliRiverSweeper.Editor
                 MarkStaticDecor(root);
             }
 
+            return root;
+        }
+
+        // Places a Wesley tree prefab at the old procedural tree's pivot, height and collider. Returns null if no prefab
+        // is available, so the caller falls back to the procedural tree. Draws no random numbers.
+        private static GameObject TryCreateWesleyTree(
+            Transform parent,
+            Vector3 worldPos,
+            float yawDeg,
+            float scale,
+            float tiltDeg,
+            string name,
+            bool addCollider,
+            bool isStatic)
+        {
+            int hash;
+            unchecked
+            {
+                hash = Mathf.RoundToInt(worldPos.x * 10f) * 73856093 ^ Mathf.RoundToInt(worldPos.z * 10f) * 19349663;
+            }
+            GameObject prefab = AssetDatabase.LoadAssetAtPath<GameObject>(WesleyTreePrefabPaths[(hash & 0x7fffffff) % WesleyTreePrefabPaths.Length]);
+            if (prefab == null) return null;
+
+            GameObject root = (GameObject)PrefabUtility.InstantiatePrefab(prefab, parent);
+            root.name = string.IsNullOrEmpty(name) ? "Tree_LowPoly" : name;
+            root.transform.localRotation = Quaternion.identity;
+            root.transform.localScale = Vector3.one;
+            root.transform.position = worldPos;
+
+            // Measure the prefab at unit scale, then scale it uniformly to the old tree height.
+            if (!KaliKampungBuilder.TryGetLocalBounds(root, out Bounds b) || b.size.y < 0.5f)
+            {
+                UnityEngine.Object.DestroyImmediate(root);
+                return null;
+            }
+            root.transform.SetPositionAndRotation(worldPos, Quaternion.Euler(tiltDeg, yawDeg, tiltDeg * 0.5f));
+            root.transform.localScale = Vector3.one * (ProceduralTreeHeightM * scale / b.size.y);
+
+            // Old trees had one capsule (rear grove) or none (backdrop). Replace the prefab's collider with exactly that.
+            foreach (Collider c in root.GetComponentsInChildren<Collider>(true))
+            {
+                UnityEngine.Object.DestroyImmediate(c);
+            }
+            if (addCollider)
+            {
+                // Capsule is in root-local units, so scale it by prefab height vs the 5.1 m the values were tuned for.
+                float k = b.size.y / ProceduralTreeHeightM;
+                CapsuleCollider col = root.AddComponent<CapsuleCollider>();
+                col.radius = 0.25f * k;
+                col.height = 3.2f * k;
+                col.center = new Vector3(0f, 1.6f * k, 0f);
+            }
+
+            if (isStatic)
+            {
+                MarkStaticDecor(root);
+            }
             return root;
         }
 
@@ -218,14 +289,25 @@ namespace KaliRiverSweeper.Editor
                 terrainMat = GetSharedTintMaterial(cache, new Color(0.24f, 0.34f, 0.21f));
             }
 
-            GameObject hillsGo = new GameObject("Backdrop_RollingHills");
-            hillsGo.transform.SetParent(backdropRing.transform, false);
-            MeshFilter hillsMf = hillsGo.AddComponent<MeshFilter>();
-            hillsMf.sharedMesh = BuildBackdropHillsMesh();
-            MeshRenderer hillsMr = hillsGo.AddComponent<MeshRenderer>();
-            hillsMr.sharedMaterial = terrainMat;
-            hillsMr.shadowCastingMode = ShadowCastingMode.Off;
-            hillsMr.receiveShadows = true;
+            GameObject hillsPrefab = AssetDatabase.LoadAssetAtPath<GameObject>(BackdropHillsPrefabPath);
+            GameObject hillsGo;
+            if (hillsPrefab != null)
+            {
+                // Wesley's horizon ring: same play-area hole and heights as the procedural mesh below.
+                hillsGo = (GameObject)PrefabUtility.InstantiatePrefab(hillsPrefab, backdropRing.transform);
+                hillsGo.name = "Backdrop_RollingHills";
+            }
+            else
+            {
+                hillsGo = new GameObject("Backdrop_RollingHills");
+                hillsGo.transform.SetParent(backdropRing.transform, false);
+                MeshFilter hillsMf = hillsGo.AddComponent<MeshFilter>();
+                hillsMf.sharedMesh = BuildBackdropHillsMesh();
+                MeshRenderer hillsMr = hillsGo.AddComponent<MeshRenderer>();
+                hillsMr.sharedMaterial = terrainMat;
+                hillsMr.shadowCastingMode = ShadowCastingMode.Off;
+                hillsMr.receiveShadows = true;
+            }
             MarkStaticDecor(hillsGo);
             backdropObjectCount++;
 

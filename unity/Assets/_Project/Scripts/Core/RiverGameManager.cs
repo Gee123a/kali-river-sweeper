@@ -188,6 +188,11 @@ namespace KaliRiverSweeper.Core
         public event Action<bool> OnWeatherChanged;
         public event Action<Vector3> OnWaterSplash;
         public event Action<Vector3> OnGunungTierBreached;
+        public event Action OnMedicalPrick;
+        public event Action<int> OnCargoDumped;                          // bundles dumped with Q
+        public event Action<string> OnPurchase;                          // tool, upgrade or es teh name
+        public event Action<WasteClass, int, Vector3> OnBundlesGrabbed;  // class, count, aim point
+        public event Action OnRunReset;                                  // new run: quests and easter eggs restore themselves
         public event Action<GameEnding> OnEndingTriggered;
 
         // Extended events for 20-tool milestones & hazard/station feedback
@@ -569,7 +574,62 @@ namespace KaliRiverSweeper.Core
             SyncMountain(aimPoint);
             RecalculateWaterMetrics();
             NotifyState();
+            if (taken > 0) OnBundlesGrabbed?.Invoke(wc, taken, aimPoint);
             return taken;
+        }
+
+        public void AddTrust(int delta)
+        {
+            communityTrust = Mathf.Clamp(communityTrust + delta, 0, 100);
+            UpdateTrustAuditState();
+            NotifyState();
+        }
+
+        // Pak Darto lends his boat for free.
+        public void GrantSampan()
+        {
+            if (sampanUnlocked) return;
+            ApplyTier(UpgradeTier.WoodenSampan);
+            NotifyState();
+        }
+
+        // Moves trash from the mountain stock into the river at pos (quest spawns). HP is unchanged.
+        public int SpawnQuestBundles(WasteClass wc, Vector3 pos, int count)
+        {
+            KaliBundleField field = BundleField;
+            if (field == null) return 0;
+            int have = wc == WasteClass.Medical ? stockMedical : wc == WasteClass.Biohazard ? stockBiohazard : stockNormal;
+            int n = Mathf.Min(count, have);
+            if (n <= 0) return 0;
+            if (wc == WasteClass.Medical) stockMedical -= n;
+            else if (wc == WasteClass.Biohazard) stockBiohazard -= n;
+            else stockNormal -= n;
+            field.AddAt(wc, pos, n);
+            RecalculateWaterMetrics();
+            NotifyState();
+            return n;
+        }
+
+        // Quest and easter-egg tools are given, not sold. Equips unless the slot already holds a bigger lift.
+        public bool GrantTool(int toolIndex)
+        {
+            if (toolIndex < 1 || toolIndex > 20 || IsToolOwned(toolIndex)) return false;
+            ToolDefinition tool = ToolCatalog.GetTool(toolIndex);
+            int slot = (int)tool.Role;
+            if (hotbar[slot] > 0 && ToolCatalog.GetTool(hotbar[slot]).BatchCount >= tool.BatchCount)
+            {
+                RaiseAlert($"Kamu sudah punya alat yang lebih besar daripada #{tool.Index:00} {tool.DisplayName}.", false);
+                return false;
+            }
+            hotbar[slot] = toolIndex;
+            if (tool.Tier >= 1) galahUnlocked = true;
+            activeSlot = slot;
+            equippedToolIndex = toolIndex;
+            OnHotbarChanged?.Invoke();
+            OnEquippedToolChanged?.Invoke(EquippedTool);
+            RaiseAlert($"Dapat alat #{tool.Index:00} {tool.DisplayName}! (slot {slot + 1})", false);
+            NotifyState();
+            return true;
         }
 
         public string GetScoopHazardHint(Vector3 aim, float radius, Vector3 player, bool inBoat)
@@ -657,6 +717,7 @@ namespace KaliRiverSweeper.Core
                 {
                     infectionIncidents++;
                     ApplyPlayerDamage(medicalPrickDamage, notifyImmediate: false);
+                    OnMedicalPrick?.Invoke(); // before the alert, so audio skips the generic danger beep
                     RaiseAlert($"Tertusuk limbah medis! (-{medicalPrickDamage:0} HP) Gunakan #10 Capitan Ular!", true);
                 }
             }
@@ -702,6 +763,7 @@ namespace KaliRiverSweeper.Core
             rupiah -= EsTehPrice;
             playerHealth = Mathf.Min(maxPlayerHealth, playerHealth + EsTehHeal);
             NotifyInfo($"Es Teh diminum: +{EsTehHeal} HP (Rp {EsTehPrice:N0}).");
+            OnPurchase?.Invoke("Es Teh");
             return true;
         }
 
@@ -1009,6 +1071,12 @@ namespace KaliRiverSweeper.Core
             biohazardExposureTimer = 0f;
             SyncCargoTotal();
 
+            // Unpaid fines are collected here too, so debt cannot be dodged by selling to Pengepul.
+            int debtPaid = Mathf.Min(unpaidFineDebt, payout);
+            unpaidFineDebt -= debtPaid;
+            payout -= debtPaid;
+            totalFinesPaid += debtPaid;
+            string debtNote = debtPaid > 0 ? $" (potong utang denda Rp {debtPaid:N0})" : string.Empty;
             AddEarnings(payout);
             if (hazardQty > 0)
             {
@@ -1016,12 +1084,12 @@ namespace KaliRiverSweeper.Core
                 int prevTrust = communityTrust;
                 communityTrust = Mathf.Max(0, communityTrust - trustPenalty);
                 UpdateTrustAuditState();
-                RaiseAlert($"Pengepul borong semua: +Rp {payout:N0} (Penalti -{trustPenalty} Trust karena limbah B3/Biohazard!)", true);
+                RaiseAlert($"Pengepul borong semua: +Rp {payout:N0}{debtNote} (Penalti -{trustPenalty} Trust karena limbah B3/Biohazard!)", true);
                 OnStationAuditReceipt?.Invoke(new StationAuditReceipt(DiscardStationType.GudangPengepul, false, "PELANGGARAN B3", payout, communityTrust - prevTrust));
             }
             else
             {
-                RaiseAlert($"Pengepul borong semua: +Rp {payout:N0} (Harga murah)", false);
+                RaiseAlert($"Pengepul borong semua: +Rp {payout:N0}{debtNote} (Harga murah)", false);
                 OnStationAuditReceipt?.Invoke(new StationAuditReceipt(DiscardStationType.GudangPengepul, true, "LOLOS SORTIR", payout, 0));
             }
 
@@ -1070,6 +1138,7 @@ namespace KaliRiverSweeper.Core
             RecalculateWaterMetrics();
             RaiseAlert($"Dumped {dropped} cargo safely on high ground (Rp 0).", false);
             NotifyState();
+            OnCargoDumped?.Invoke(dropped);
             return dropped;
         }
 
@@ -1137,6 +1206,12 @@ namespace KaliRiverSweeper.Core
             if (toolIndex < 1 || toolIndex > 20 || IsToolOwned(toolIndex)) return false;
 
             ToolDefinition tool = ToolCatalog.GetTool(toolIndex);
+            if (ToolCatalog.SourceOf(toolIndex) != ToolSource.Shop)
+            {
+                string from = ToolCatalog.SourceOf(toolIndex) == ToolSource.Quest ? "misi warga" : "harta karun dekat Gunung Sampah";
+                RaiseAlert($"#{tool.Index:00} {tool.DisplayName} tidak dijual: dapatkan dari {from}.", false);
+                return false;
+            }
             if (!IsToolUnlocked(toolIndex))
             {
                 RaiseAlert($"#{tool.Index:00} {tool.DisplayName} belum terbuka — kumpulkan Rp {tool.UnlockRupiah - cumulativeEarnings:N0} lagi dari sungai.", true);
@@ -1165,10 +1240,12 @@ namespace KaliRiverSweeper.Core
             string tradeNote = oldTool > 0 ? $" (tukar #{oldTool:00}, kredit Rp {GetCreditFor(oldTool):N0})" : string.Empty;
             RaiseAlert($"Alat #{tool.Index:00} {tool.DisplayName} dibeli & dipakai di slot {slot + 1} {ToolCatalog.RoleName(tool.Role)}!{tradeNote}", false);
             NotifyState();
+            OnPurchase?.Invoke(tool.DisplayName);
             return true;
         }
 
-        private static int GetCreditFor(int toolIndex) => Mathf.RoundToInt(ToolCatalog.GetTool(toolIndex).UnlockRupiah * ToolTradeInCredit);
+        // Only shop tools trade in; quest and easter-egg tools were given for free, so they return no cash.
+        private static int GetCreditFor(int toolIndex) => ToolCatalog.SourceOf(toolIndex) != ToolSource.Shop ? 0 : Mathf.RoundToInt(ToolCatalog.GetTool(toolIndex).UnlockRupiah * ToolTradeInCredit);
 
         public bool IsUpgradeOwned(UpgradeTier tier) => tier switch
         {
@@ -1189,6 +1266,7 @@ namespace KaliRiverSweeper.Core
             UpdateTrustAuditState();
             RaiseAlert("Tempat Sampah Kampung terpasang! Sampah desa turun 60%.", false);
             NotifyState();
+            OnPurchase?.Invoke("Tempat Sampah Kampung");
             return true;
         }
 
@@ -1205,6 +1283,7 @@ namespace KaliRiverSweeper.Core
             rupiah -= cost;
             ApplyTier(tier);
             NotifyState();
+            OnPurchase?.Invoke(tier.ToString());
             return true;
         }
 
@@ -1584,6 +1663,7 @@ namespace KaliRiverSweeper.Core
 
             KaliRiverSweeper.Player.KaliPlayerController player = FindObjectOfType<KaliRiverSweeper.Player.KaliPlayerController>();
             if (player != null) player.ResetToInitialSpawn();
+            OnRunReset?.Invoke();
         }
 
         private void RaiseAlert(string msg, bool isDanger)

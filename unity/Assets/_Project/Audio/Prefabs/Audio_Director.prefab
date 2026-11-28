@@ -47,19 +47,37 @@ MonoBehaviour:
   bgmKalimasTheme: {fileID: 8300000, guid: ab89983632869496c9862f11eb3f9a5d, type: 3}
   ambRiverCalm: {fileID: 8300000, guid: a74c799aac0114337ae89ac0bbe32318, type: 3}
   ambMonsoonStorm: {fileID: 8300000, guid: bcaff61b0e121470eb8d72f50ae36f60, type: 3}
+  ambBoatEngine: {fileID: 8300000, guid: 784ec18e0668b44bb8b1af4baab0bf92, type: 3}
+  ambTrashDense: {fileID: 8300000, guid: 5df5ffbb3c2254159a0555665a8b7390, type: 3}
   sfxWaterSplash: {fileID: 8300000, guid: 3c71b41634cc345689ee22a56476b2cf, type: 3}
+  sfxScoopBig: {fileID: 8300000, guid: 4b6682dfe1f864472bda5d92a65859f2, type: 3}
   sfxGunungAvalanche: {fileID: 8300000, guid: b0eae4deca56d45f982410ddf677ccca, type: 3}
   sfxSirenSiaga: {fileID: 8300000, guid: 562d5830283284dc0b6e2571341d6bb4, type: 3}
   sfxBiohazardGeiger: {fileID: 8300000, guid: 01abe4562c01149c4b51cd483c6d5fdf, type: 3}
   sfxMedicalPrickAlert: {fileID: 8300000, guid: 96edb5a3283644072b06f9a219087ec7, type: 3}
+  sfxDangerBeep: {fileID: 8300000, guid: df61b3e2fd26440059ee244f62c2cb1c, type: 3}
+  sfxDump: {fileID: 8300000, guid: 14c01a8b5efdc4086a0476a22b05a7ac, type: 3}
+  sfxPurchase: {fileID: 8300000, guid: 202169f243da5428a9d3820b0d6d5e27, type: 3}
   sfxStationPass: {fileID: 8300000, guid: 077b3e069c6274647b7140da132c01f7, type: 3}
   sfxStationFineBuzzer: {fileID: 8300000, guid: 32441cf3e1a1443a195aae11b01e13fb, type: 3}
   sfxToolUnlockFanfare: {fileID: 8300000, guid: d56871a7ccee040aba5719f40feb5197, type: 3}
   sfxEquipClick: {fileID: 8300000, guid: 355ba3c01dbc44f0aac6bac423e13039, type: 3}
   sfxVictorySdg: {fileID: 8300000, guid: b42b686423c0f431fa3855c84207e1f7, type: 3}
   sfxEndingFail: {fileID: 8300000, guid: bb6947bc5b2fe434ab841bff0fe6a3bd, type: 3}
+  sfxFootstep1: {fileID: 8300000, guid: 3c54dbf96e0ce4e009560d428da4e70f, type: 3}
+  sfxFootstep2: {fileID: 8300000, guid: 010751d7ac7414a09a7561a1753dd643, type: 3}
+  sfxFootstep3: {fileID: 8300000, guid: b92c7ce8ca81a4f2580e0746d19f22dc, type: 3}
+  sfxExcavatorEngine: {fileID: 8300000, guid: e0b0b053aa866493fab5f7154152f6e8, type: 3}
+  sfxTruckEngine: {fileID: 8300000, guid: a5d1c0b0b1e8741af96673f0cf4c874b, type: 3}
   sfxNpcTalkBlip: {fileID: 8300000, guid: 51e2141146e054f64844784a32b8ae0b, type: 3}
   sfxQuestComplete: {fileID: 8300000, guid: 4017766ac49cb4033b6942da409d51f0, type: 3}
+  voStorm: {fileID: 8300000, guid: ae2c45de63906441194a4d57775b33c7, type: 3}
+  voBark1: {fileID: 8300000, guid: 5b56ab7c1f4684affaed6f71daf2ba95, type: 3}
+  voBark2: {fileID: 8300000, guid: 1d1af37b9e7164c48be9558d577aca68, type: 3}
+  voBark3: {fileID: 8300000, guid: 8d0674288be3f4f4b942b2d7fa4fda2f, type: 3}
+  voBark4: {fileID: 8300000, guid: 39dcd6b9806e045aa953256e368d657d, type: 3}
+  sfxKidsLaugh: {fileID: 8300000, guid: a925a084dc1a94649a45cd66d0327f3b, type: 3}
+  sfxKidsCheer: {fileID: 8300000, guid: 2f559f99c84ec4726baa404d61554408, type: 3}
   bgmVolume: 0.28
   ambienceVolume: 0.45
   sfxVolume: 0.75
