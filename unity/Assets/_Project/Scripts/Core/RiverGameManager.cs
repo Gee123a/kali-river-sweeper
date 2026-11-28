@@ -9,7 +9,8 @@ namespace KaliRiverSweeper.Core
         Galah4m = 1,
         WoodenSampan = 2,
         TrashBoom = 3,
-        AmphibiousExcavator = 4
+        AmphibiousExcavator = 4,
+        Sack = 5
     }
 
     // Spec I: Title -> Playing <-> Paused -> Ended. Gameplay Tick and player input run only in Playing.
@@ -79,7 +80,7 @@ namespace KaliRiverSweeper.Core
         public int normalCargo;
         public int medicalCargo;
         public int biohazardCargo;
-        public int cargoCapacity = 8;
+        public int cargoCapacity = 40; // the cargo fields mirror the ACTIVE holder (SyncHolder)
         public int totalScooped;
         public int recycledKg;
         public int flushedKg;
@@ -97,7 +98,21 @@ namespace KaliRiverSweeper.Core
         public float medicalPrickDamage = 10f;
         public float biohazardGraceSeconds = 30f;
         public float biohazardExposureTimer;
-        public bool isPlayerInBoat; // set by KaliPlayerController; a sealed boat hold pauses biohazard exposure
+        private bool inBoat;
+        // Set by KaliPlayerController. Switches to / from the sampan hold; the sealed hold also pauses biohazard exposure.
+        public bool isPlayerInBoat
+        {
+            get => inBoat;
+            set
+            {
+                if (inBoat == value) return;
+                inBoat = value;
+                SyncHolder();
+                NotifyState();
+            }
+        }
+        private KaliStorage storage = new KaliStorage(); // loads of the holders that are not active
+        public KaliStorage.Holder CargoHolder { get; private set; }
 
         [Header("Swim Stamina & Drowning")]
         public float swimStamina = 100f;
@@ -146,6 +161,7 @@ namespace KaliRiverSweeper.Core
 
         [Header("Unlocks, Vessels & Choices")]
         public bool galahUnlocked;
+        public bool sackOwned;
         public bool sampanUnlocked;
         public bool trashBoomActive;
         public bool excavatorUnlocked;
@@ -238,6 +254,7 @@ namespace KaliRiverSweeper.Core
             Instance = this;
             monsoonCountdownRemaining = monsoonFirstStormDelay;
             RecalculateWaterMetrics();
+            SyncHolder();
             Shader.SetGlobalFloat(WaterClarityId, waterClarity);
             ApplyStateEffects();
         }
@@ -498,6 +515,10 @@ namespace KaliRiverSweeper.Core
 
         public float ScoopReach(bool inBoat) => EquippedTool.Reach + (excavatorUnlocked && inBoat ? 3.5f : 0f);
 
+        // A bigger lift sweeps a wider patch so one click can actually fill it. Aim preview and grab share it.
+        public static float ScoopRadiusFor(int lift) => Mathf.Clamp(1.5f + Mathf.Sqrt(lift) * 0.25f, 2f, 5f);
+        public float ScoopRadius => ScoopRadiusFor(EquippedTool.BatchCount);
+
         public bool TryGetScoopTarget(Vector3 aimPoint, float radius, Vector3 player, bool inBoat,
             out WasteClass wc, out bool jammedOnly)
         {
@@ -541,7 +562,7 @@ namespace KaliRiverSweeper.Core
 
             ToolDefinition tool = EquippedTool;
             bool fallback = wc == WasteClass.Normal && tool.Role != ToolRole.Serok && !jammedOnly;
-            int cap = fallback ? 1 : Mathf.Min(Mathf.Max(1, tool.BatchCount), space);
+            int cap = KaliStorage.GrabAmount(fallback ? 1 : tool.BatchCount, space, int.MaxValue); // field.Grab limits to what is in reach
             int taken = field.Grab(aimPoint, radius, wc, cap, jammedOnly, player, reach);
             mountainHp -= taken * HpPerBundle;
             ApplyCargoGainAndMedicalCheck(wc, taken);
@@ -630,15 +651,13 @@ namespace KaliRiverSweeper.Core
 
             if (wasteClass == WasteClass.Medical)
             {
+                // One prick roll per click, however many bundles the lift took.
                 float prickChance = GetEffectiveMedicalPrickChance();
-                for (int i = 0; i < added; i++)
+                if (added > 0 && prickChance > 0f && UnityEngine.Random.value < prickChance)
                 {
-                    if (prickChance > 0f && UnityEngine.Random.value < prickChance)
-                    {
-                        infectionIncidents++;
-                        ApplyPlayerDamage(medicalPrickDamage, notifyImmediate: false);
-                        RaiseAlert($"Tertusuk limbah medis! (-{medicalPrickDamage:0} HP) Gunakan #10 Capitan Ular!", true);
-                    }
+                    infectionIncidents++;
+                    ApplyPlayerDamage(medicalPrickDamage, notifyImmediate: false);
+                    RaiseAlert($"Tertusuk limbah medis! (-{medicalPrickDamage:0} HP) Gunakan #10 Capitan Ular!", true);
                 }
             }
             else if (wasteClass == WasteClass.Biohazard)
@@ -713,19 +732,20 @@ namespace KaliRiverSweeper.Core
         public int DiscardLegalAtStation(DiscardStationType station)
         {
             if (activeEnding != GameEnding.None) return 0;
+            // Gudang Pengepul stays open in high water, so a full load can never trap the player.
+            if (station == DiscardStationType.GudangPengepul)
+            {
+                return SellAllAtPengepul();
+            }
+
             if (IsSellLocked)
             {
                 if (station == DiscardStationType.PosMedisB3 && TryEmergencyPosMedisTriage())
                 {
                     return 0;
                 }
-                RaiseAlert("SELL-LOCK! Stasiun terendam banjir. Tahan [Q] untuk buang kargo di daratan tinggi!", true);
+                RaiseAlert(SellLockMessage, true);
                 return 0;
-            }
-
-            if (station == DiscardStationType.GudangPengepul)
-            {
-                return SellAllAtPengepul();
             }
 
             WasteClass legalClass = GetLegalWasteClassForStation(station);
@@ -767,12 +787,22 @@ namespace KaliRiverSweeper.Core
             _ => "Normal"
         };
 
-        private static int StationRate(WasteClass wc) => wc switch
+        private const string SellLockMessage = "SELL-LOCK! Stasiun terendam banjir. Jual ke Gudang Pengepul atau tahan [Q] di daratan tinggi!";
+
+        // Gudang Pengepul: half price for every class; hazardous waste also costs trust like a wrong delivery.
+        private static int PengepulPayout(int normal, int medical, int biohazard) =>
+            normal * KaliStorage.PengepulPayPerBundle(WasteClass.Normal)
+            + medical * KaliStorage.PengepulPayPerBundle(WasteClass.Medical)
+            + biohazard * KaliStorage.PengepulPayPerBundle(WasteClass.Biohazard);
+
+        private static int PengepulTrustLoss(int hazardQty) => -KaliStorage.TrustDelta(hazardQty, false);
+
+        // Correct station: base pay x trust multiplier, rounded once for the whole delivery.
+        private int StationPayout(WasteClass wc, int qty)
         {
-            WasteClass.Medical => 9000,
-            WasteClass.Biohazard => 14000,
-            _ => 4000
-        };
+            UpdateTrustAuditState();
+            return (int)Math.Round(qty * KaliStorage.PayPerBundle(wc, communityTrust, isTrustAuditPenaltyActive));
+        }
 
         private static string Rp(int amount) => "Rp " + amount.ToString("#,0", System.Globalization.CultureInfo.InvariantCulture).Replace(',', '.');
 
@@ -785,20 +815,18 @@ namespace KaliRiverSweeper.Core
             if (station == DiscardStationType.GudangPengepul)
             {
                 if (cargoCount <= 0) return "Gudang Pengepul borong semua kelas (harga murah). Kargo kosong.";
-                int pay = normalCargo * 2000 + medicalCargo * 3000 + biohazardCargo * 4500;
-                int trustLoss = medicalCargo * 8 + biohazardCargo * 12;
+                int pay = PengepulPayout(normalCargo, medicalCargo, biohazardCargo);
+                int trustLoss = PengepulTrustLoss(medicalCargo + biohazardCargo);
                 string line1 = $"Gudang Pengepul borong semua ×{cargoCount} → {Rp(pay)} (murah)";
                 return trustLoss > 0 ? line1 + $"\nMedis/Biohazard ikut dijual: -{trustLoss} Trust" : line1;
             }
 
             WasteClass legal = GetLegalWasteClassForStation(station);
             int qty = GetCargoForClass(legal);
-            UpdateTrustAuditState();
-            float trustMult = communityTrust >= 70 ? 1.15f : (isTrustAuditPenaltyActive ? 0.75f : 1.0f);
             string head = $"{StationName(station)} menerima: {ClassName(legal)}";
             string first = qty > 0
-                ? $"{head} ×{qty} → {Rp(Mathf.RoundToInt(qty * StationRate(legal) * trustMult))}"
-                : $"{head} ({Rp(StationRate(legal))}/item) — tidak ada di kargo";
+                ? $"{head} ×{qty} → {Rp(StationPayout(legal, qty))}"
+                : $"{head} ({Rp(KaliStorage.PayPerBundle(legal))}/item) — tidak ada di kargo";
 
             string rest = string.Empty;
             foreach (WasteClass wc in new[] { WasteClass.Normal, WasteClass.Medical, WasteClass.Biohazard })
@@ -820,19 +848,19 @@ namespace KaliRiverSweeper.Core
         public int DiscardWasteAtStation(DiscardStationType station, WasteClass wasteClass)
         {
             if (activeEnding != GameEnding.None) return 0;
+            if (station == DiscardStationType.GudangPengepul)
+            {
+                return DiscardSingleAtPengepul(wasteClass);
+            }
+
             if (IsSellLocked)
             {
                 if (station == DiscardStationType.PosMedisB3 && TryEmergencyPosMedisTriage())
                 {
                     return 0;
                 }
-                RaiseAlert("SELL-LOCK! Stasiun terendam banjir. Tahan [Q] untuk buang kargo di daratan tinggi!", true);
+                RaiseAlert(SellLockMessage, true);
                 return 0;
-            }
-
-            if (station == DiscardStationType.GudangPengepul)
-            {
-                return DiscardSingleAtPengepul(wasteClass);
             }
 
             int qty = GetCargoForClass(wasteClass);
@@ -848,10 +876,8 @@ namespace KaliRiverSweeper.Core
 
             if (isMatch)
             {
-                int basePayout = qty * StationRate(wasteClass);
-                UpdateTrustAuditState();
-                float trustMult = communityTrust >= 70 ? 1.15f : (isTrustAuditPenaltyActive ? 0.75f : 1.0f);
-                int grossPayout = Mathf.RoundToInt(basePayout * trustMult);
+                int grossPayout = StationPayout(wasteClass, qty);
+                decimal rate = KaliStorage.PayPerBundle(wasteClass, communityTrust, isTrustAuditPenaltyActive);
 
                 int debtPaid = 0;
                 if (unpaidFineDebt > 0)
@@ -863,9 +889,8 @@ namespace KaliRiverSweeper.Core
                 int netPayout = grossPayout - debtPaid;
                 AddEarnings(netPayout);
                 recycledKg += qty * 5;
-                int trustGain = qty * 4;
                 int prevTrust = communityTrust;
-                communityTrust = Mathf.Min(100, communityTrust + trustGain);
+                communityTrust = Mathf.Min(100, communityTrust + KaliStorage.TrustDelta(qty, true));
                 UpdateTrustAuditState();
 
                 if (wasteClass == WasteClass.Medical)
@@ -883,7 +908,7 @@ namespace KaliRiverSweeper.Core
                 RefreshObjective();
 
                 string modTag = debtPaid > 0 ? $" (potong utang denda Rp {debtPaid:N0})" :
-                    (trustMult > 1.01f ? " (Bonus Terpercaya +15%)" : (trustMult < 0.99f ? " (Penalti Sidak DLH -25%)" : string.Empty));
+                    (rate > KaliStorage.PayPerBundle(wasteClass) ? " (Bonus Terpercaya +15%)" : (rate < KaliStorage.PayPerBundle(wasteClass) ? " (Penalti Sidak DLH -25%)" : string.Empty));
                 string msg = $"Setor {qty}x {wasteClass} bersih: +Rp {netPayout:N0}{modTag}";
                 RaiseAlert(msg, false);
                 OnStationAuditReceipt?.Invoke(new StationAuditReceipt(station, true, "LOLOS SORTIR", netPayout, communityTrust - prevTrust));
@@ -891,13 +916,7 @@ namespace KaliRiverSweeper.Core
                 return netPayout;
             }
 
-            int finePerItem = wasteClass switch
-            {
-                WasteClass.Biohazard => 8000,
-                WasteClass.Medical => 5000,
-                _ => 2500
-            };
-            int fine = qty * finePerItem;
+            int fine = KaliStorage.WrongStationFine(wasteClass, qty);
             int paidNow = Mathf.Min(rupiah, fine);
             int shortfall = fine - paidNow;
             rupiah -= paidNow;
@@ -905,8 +924,7 @@ namespace KaliRiverSweeper.Core
             unpaidFineDebt += shortfall;
             wrongDiscardCount += qty;
 
-            int extraDebtTrustLoss = shortfall > 0 ? Mathf.Max(2, shortfall / 5000 * 2) : 0;
-            int trustLoss = qty * (wasteClass == WasteClass.Biohazard ? 12 : (wasteClass == WasteClass.Medical ? 8 : 4)) + extraDebtTrustLoss;
+            int trustLoss = -KaliStorage.TrustDelta(qty, false);
             int oldTrust = communityTrust;
             communityTrust = Mathf.Max(0, communityTrust - trustLoss);
             UpdateTrustAuditState();
@@ -927,17 +945,16 @@ namespace KaliRiverSweeper.Core
         public int DiscardAllAtStation(DiscardStationType station)
         {
             if (activeEnding != GameEnding.None) return 0;
-            if (IsSellLocked)
-            {
-                RaiseAlert("SELL-LOCK! Stasiun terendam banjir. Tekan [Q] untuk buang kargo di daratan tinggi!", true);
-                return 0;
-            }
-            if (cargoCount <= 0) return 0;
-
             if (station == DiscardStationType.GudangPengepul)
             {
                 return SellAllAtPengepul();
             }
+            if (IsSellLocked)
+            {
+                RaiseAlert(SellLockMessage, true);
+                return 0;
+            }
+            if (cargoCount <= 0) return 0;
 
             int net = 0;
             if (normalCargo > 0) net += DiscardWasteAtStation(station, WasteClass.Normal);
@@ -951,15 +968,14 @@ namespace KaliRiverSweeper.Core
             int qty = GetCargoForClass(wasteClass);
             if (qty <= 0) return 0;
 
-            int rate = wasteClass == WasteClass.Biohazard ? 4500 : (wasteClass == WasteClass.Medical ? 3000 : 2000);
-            int payout = qty * rate;
+            int payout = qty * KaliStorage.PengepulPayPerBundle(wasteClass);
             ClearCargoForClass(wasteClass);
             SyncCargoTotal();
             AddEarnings(payout);
 
             if (wasteClass != WasteClass.Normal)
             {
-                int trustPenalty = qty * (wasteClass == WasteClass.Biohazard ? 12 : 8);
+                int trustPenalty = PengepulTrustLoss(qty);
                 pengepulHazardDumped += qty;
                 int prevTrust = communityTrust;
                 communityTrust = Mathf.Max(0, communityTrust - trustPenalty);
@@ -981,16 +997,11 @@ namespace KaliRiverSweeper.Core
         public int SellAllAtPengepul()
         {
             if (activeEnding != GameEnding.None) return 0;
-            if (IsSellLocked)
-            {
-                RaiseAlert("SELL-LOCK! Stasiun terendam banjir. Tahan [Q] untuk buang kargo di daratan tinggi!", true);
-                return 0;
-            }
             if (cargoCount <= 0) return 0;
 
-            int payout = normalCargo * 2000 + medicalCargo * 3000 + biohazardCargo * 4500;
+            int payout = PengepulPayout(normalCargo, medicalCargo, biohazardCargo);
             int hazardQty = medicalCargo + biohazardCargo;
-            int trustPenalty = medicalCargo * 8 + biohazardCargo * 12;
+            int trustPenalty = PengepulTrustLoss(hazardQty);
 
             normalCargo = 0;
             medicalCargo = 0;
@@ -1034,9 +1045,12 @@ namespace KaliRiverSweeper.Core
             if (field != null)
             {
                 Vector3 at = riverPoint ?? new Vector3(0f, currentWaterLevelY, KaliBundleField.SourceZ);
-                if (normalCargo > 0) field.AddAt(WasteClass.Normal, at, normalCargo);
-                if (medicalCargo > 0) field.AddAt(WasteClass.Medical, at, medicalCargo);
-                if (biohazardCargo > 0) field.AddAt(WasteClass.Biohazard, at, biohazardCargo);
+                // A dump never floods: the river takes only what keeps the water below Sell-Lock, the rest goes back up the mountain.
+                float fill = Mathf.Max(0f, sellLockWaterY - 0.01f - rainRiseY) / fatalFloodWaterY;
+                int room = Mathf.Max(0, RiverStartBundles + Mathf.FloorToInt(fill * (RiverCapacity - RiverStartBundles)) - field.Count);
+                stockNormal += DumpIntoRiver(field, WasteClass.Normal, at, normalCargo, ref room);
+                stockMedical += DumpIntoRiver(field, WasteClass.Medical, at, medicalCargo, ref room);
+                stockBiohazard += DumpIntoRiver(field, WasteClass.Biohazard, at, biohazardCargo, ref room);
                 mountainHp += dropped * HpPerBundle;
                 SyncMountain(at);
             }
@@ -1050,13 +1064,22 @@ namespace KaliRiverSweeper.Core
             // Dumping on high ground during Sell-Lock is an emergency anti-deadlock action (0 penalty).
             if (!wasSellLocked && hazardQty > 0)
             {
-                communityTrust = Mathf.Max(0, communityTrust - hazardQty * 2);
+                communityTrust = Mathf.Max(0, communityTrust + KaliStorage.TrustDelta(hazardQty, false));
             }
 
             RecalculateWaterMetrics();
             RaiseAlert($"Dumped {dropped} cargo safely on high ground (Rp 0).", false);
             NotifyState();
             return dropped;
+        }
+
+        // Returns how many did not fit.
+        private static int DumpIntoRiver(KaliBundleField field, WasteClass wc, Vector3 at, int count, ref int room)
+        {
+            int n = Mathf.Min(count, room);
+            if (n > 0) field.AddAt(wc, at, n);
+            room -= n;
+            return count - n;
         }
 
         // Backwards-compatible legacy Choice A wrappers
@@ -1074,9 +1097,10 @@ namespace KaliRiverSweeper.Core
             return tier switch
             {
                 UpgradeTier.Galah4m => 20000,
-                UpgradeTier.WoodenSampan => 40000,
+                UpgradeTier.Sack => KaliStorage.PurchasePrice(KaliStorage.Holder.Sack),
+                UpgradeTier.WoodenSampan => KaliStorage.PurchasePrice(KaliStorage.Holder.Sampan),
                 UpgradeTier.TrashBoom => 75000,
-                UpgradeTier.AmphibiousExcavator => 120000,
+                UpgradeTier.AmphibiousExcavator => KaliStorage.PurchasePrice(KaliStorage.Holder.Excavator),
                 _ => 999999
             };
         }
@@ -1149,6 +1173,7 @@ namespace KaliRiverSweeper.Core
         public bool IsUpgradeOwned(UpgradeTier tier) => tier switch
         {
             UpgradeTier.Galah4m => galahUnlocked,
+            UpgradeTier.Sack => sackOwned,
             UpgradeTier.WoodenSampan => sampanUnlocked,
             UpgradeTier.TrashBoom => trashBoomActive,
             UpgradeTier.AmphibiousExcavator => excavatorUnlocked,
@@ -1170,6 +1195,11 @@ namespace KaliRiverSweeper.Core
         public bool BuyUpgrade(UpgradeTier tier)
         {
             if (IsUpgradeOwned(tier)) return false;
+            if (tier == UpgradeTier.Sack && excavatorUnlocked)
+            {
+                RaiseAlert("Excavator sudah menampung muatan, karung tidak akan terpakai.", false);
+                return false;
+            }
             int cost = GetUpgradeCost(tier);
             if (rupiah < cost) return false;
             rupiah -= cost;
@@ -1444,12 +1474,52 @@ namespace KaliRiverSweeper.Core
 
         private void ApplyTier(UpgradeTier tier)
         {
+            StashCargo();
             switch (tier)
             {
                 case UpgradeTier.Galah4m: galahUnlocked = true; break;
-                case UpgradeTier.WoodenSampan: sampanUnlocked = true; cargoCapacity = Mathf.Max(cargoCapacity, 22); break;
+                // A new on-foot holder replaces the old one and takes its load, so nothing is stranded.
+                case UpgradeTier.Sack: sackOwned = true; MoveLoad(KaliStorage.Holder.Hands, KaliStorage.Holder.Sack); break;
+                case UpgradeTier.WoodenSampan: sampanUnlocked = true; break;
                 case UpgradeTier.TrashBoom: trashBoomActive = true; break;
-                case UpgradeTier.AmphibiousExcavator: excavatorUnlocked = true; cargoCapacity = 60; break;
+                case UpgradeTier.AmphibiousExcavator:
+                    excavatorUnlocked = true; // ponytail: counts once owned until Phase 3 boarding
+                    MoveLoad(KaliStorage.Holder.Hands, KaliStorage.Holder.Excavator);
+                    MoveLoad(KaliStorage.Holder.Sack, KaliStorage.Holder.Excavator);
+                    break;
+            }
+            LoadHolder();
+        }
+
+        // Call after anything that changes which holder is active.
+        private void SyncHolder()
+        {
+            StashCargo();
+            LoadHolder();
+        }
+
+        private void StashCargo()
+        {
+            for (int c = 0; c < 3; c++) storage.Remove(CargoHolder, (WasteClass)c, int.MaxValue);
+            for (int c = 0; c < 3; c++) storage.Add(CargoHolder, (WasteClass)c, GetCargoForClass((WasteClass)c));
+        }
+
+        private void LoadHolder()
+        {
+            CargoHolder = KaliStorage.ActiveHolder(sackOwned, sampanUnlocked, excavatorUnlocked, inBoat, false);
+            normalCargo = storage.CountOf(CargoHolder, WasteClass.Normal);
+            medicalCargo = storage.CountOf(CargoHolder, WasteClass.Medical);
+            biohazardCargo = storage.CountOf(CargoHolder, WasteClass.Biohazard);
+            cargoCapacity = KaliStorage.Capacity(CargoHolder);
+            SyncCargoTotal();
+        }
+
+        private void MoveLoad(KaliStorage.Holder from, KaliStorage.Holder to)
+        {
+            for (int c = 0; c < 3; c++)
+            {
+                WasteClass wc = (WasteClass)c;
+                storage.Remove(from, wc, storage.Add(to, wc, storage.CountOf(from, wc)));
             }
         }
 
@@ -1557,11 +1627,7 @@ namespace KaliRiverSweeper.Core
             lowSwimStaminaWarned = false;
             drowningAlertCooldown = 0f;
             lastDamageWasDrowning = false;
-            normalCargo = 0;
-            medicalCargo = 0;
-            biohazardCargo = 0;
             biohazardExposureTimer = 0f;
-            SyncCargoTotal();
             rainRiseY = 0f;
             objPickup = objDeposit = objHazard = objTool = false;
             objHazardTimer = 0f;
@@ -1597,7 +1663,10 @@ namespace KaliRiverSweeper.Core
             trashBoomActive = boom;
             kampungBinsInstalled = bins;
             excavatorUnlocked = excavator;
-            cargoCapacity = excavator ? 60 : (sampan ? 22 : 8);
+            sackOwned = false;
+            inBoat = false;
+            storage = new KaliStorage(); // every holder empties
+            LoadHolder();
             OnEquippedToolChanged?.Invoke(EquippedTool);
         }
 
