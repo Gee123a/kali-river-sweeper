@@ -526,8 +526,7 @@ namespace KaliRiverSweeper.UI
         {
             if (tool == null || toast == null || toastText == null) return;
 
-            string badge = tool.GunungDamagePerSwing > 0f ? "  · BISA KERUK" : string.Empty;
-            toastQueue.Enqueue("Alat Baru: #" + tool.Index.ToString("00", Invariant) + " " + tool.DisplayName + badge);
+            toastQueue.Enqueue("Alat Baru: #" + tool.Index.ToString("00", Invariant) + " " + tool.DisplayName);
         }
 
         private static Color SiagaDotColor(int siagaLevel)

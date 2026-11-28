@@ -23,7 +23,7 @@ namespace KaliRiverSweeper.Core
     {
         Serok = 0, // scoop/net: floating Normal bundles, batch grows with tier
         Capit = 1, // grabber: the only role that can pick up Medical
-        Ganco = 2, // hook: the only role that can haul Biohazard; from #13 also dredges Gunung
+        Ganco = 2, // hook: the only role that can haul Biohazard
         Garuk = 3  // rake/pump: the only role that can clear the Pintu Air barrier pile
     }
 
@@ -87,7 +87,7 @@ namespace KaliRiverSweeper.Core
         // Spec E: every tool's medical prick chance is halved from the table values below (#10 stays 0).
         public const float PrickChanceScale = 0.5f;
 
-        // Spec C2 role ladders (indices kept 1..20). Prick only on Capit tools (per tier, #10 = 0%); Gunung dredge only on Ganco #13+.
+        // Spec C2 role ladders (indices kept 1..20). Prick only on Capit tools (per tier, #10 = 0%);
         // Serok #1 2 5 6 7 9 12 14 · Capit #3 4 10 · Ganco #8 13 16 17 · Garuk #11 15 18 19 20. Each role has a Tier-0 starter <= Rp 6.000.
         private static readonly ToolDefinition[] Tools = new[]
         {
@@ -103,10 +103,10 @@ namespace KaliRiverSweeper.Core
             new ToolDefinition(10, ToolRole.Capit, "SM_Tool_CapitanUlar",           "Capitan Ular",             1, 55000,  7.8f, 2, 0.28f, 0.00f, 0.00f, "+Z", "Long B3 snake grabber (0% medical prick risk!)."),
             new ToolDefinition(11, ToolRole.Garuk, "SM_Tool_AritSabitPanjang",      "Arit Sabit Panjang",       0, 6000,   5.5f, 2, 0.40f, 0.00f, 0.00f, "+Z", "Long sickle hacking the jammed Pintu Air pile."),
             new ToolDefinition(12, ToolRole.Serok, "SM_Tool_SerokanJumbo4_5m",      "Serokan Jumbo 4.5m",       2, 75000,  8.8f, 5, 0.26f, 0.00f, 0.00f, "+Z", "4.5m Petung bamboo jumbo net for dense drift."),
-            new ToolDefinition(13, ToolRole.Ganco, "SM_Tool_GancoGandaWinch",       "Ganco Ganda Winch",        2, 65000,  9.0f, 2, 0.30f, 0.00f, 0.06f, "+Z", "Twin grappling hook + winch; can chip Gunung Sampah."),
+            new ToolDefinition(13, ToolRole.Ganco, "SM_Tool_GancoGandaWinch",       "Ganco Ganda Winch",        2, 65000,  9.0f, 2, 0.30f, 0.00f, 0.06f, "+Z", "Twin grappling hook + winch for Biohazard drums."),
             new ToolDefinition(14, ToolRole.Serok, "SM_Tool_JalaCincinLempar",      "Jala Cincin Lempar",       2, 120000, 9.6f, 6, 0.25f, 0.00f, 0.00f, "-Z", "Weighted cast ring net sweeping wide trash zones."),
             new ToolDefinition(15, ToolRole.Garuk, "SM_Tool_PompaSiphonManual",     "Pompa Siphon Manual",      2, 50000,  9.8f, 4, 0.24f, 0.00f, 0.00f, "-Z", "Manual PVC siphon lifting the barrier sludge."),
-            new ToolDefinition(16, ToolRole.Ganco, "SM_Tool_BlokMagnet50kg",        "Blok Magnet 50kg",         3, 150000, 10.4f, 2, 0.24f, 0.00f, 0.08f, "-Z", "50kg salvage magnet hauling drums and Gunung scrap."),
+            new ToolDefinition(16, ToolRole.Ganco, "SM_Tool_BlokMagnet50kg",        "Blok Magnet 50kg",         3, 150000, 10.4f, 2, 0.24f, 0.00f, 0.08f, "-Z", "50kg salvage magnet hauling drums."),
             new ToolDefinition(17, ToolRole.Ganco, "SM_Tool_SenapanPanahTali",      "Senapan Panah Tali",       3, 210000, 11.2f, 3, 0.22f, 0.00f, 0.10f, "+Z", "Pneumatic tethered harpoon snaring fast drums."),
             new ToolDefinition(18, ToolRole.Garuk, "SM_Tool_PompaMesinRumput49cc",  "Pompa Mesin Rumput 49cc",  2, 110000, 11.6f, 5, 0.20f, 0.00f, 0.00f, "-Z", "49cc motorized vacuum pump for the barrier pile."),
             new ToolDefinition(19, ToolRole.Garuk, "SM_Tool_PenebasGergajiGanda",   "Penebas Gergaji Ganda",    3, 180000, 12.2f, 6, 0.18f, 0.00f, 0.00f, "+Z", "Twin reciprocating saw slasher clearing choke."),

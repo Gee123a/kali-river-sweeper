@@ -25,7 +25,8 @@ namespace KaliRiverSweeper.Player
         private readonly List<Transform> targets = new List<Transform>();
         private readonly List<MeshRenderer> chevrons = new List<MeshRenderer>();
         private MeshRenderer trashChevron;
-        private RiverTrashItem nearestTrash;
+        private Vector3 nearestTrashPos;
+        private bool hasNearestTrash;
         private float nextTrashSearch;
         private KaliPlayerController player;
 
@@ -98,12 +99,11 @@ namespace KaliRiverSweeper.Player
             if ((trashStep || hazardStep) && Time.time >= nextTrashSearch)
             {
                 nextTrashSearch = Time.time + TrashSearchInterval;
-                nearestTrash = FindNearestTrash(hazardStep);
+                hasNearestTrash = FindNearestTrash(hazardStep, out nearestTrashPos);
             }
-            bool trashShown = (trashStep || hazardStep) && nearestTrash != null && !nearestTrash.isCollected;
-            if (trashShown)
+            if ((trashStep || hazardStep) && hasNearestTrash)
             {
-                Place(trashChevron, nearestTrash.transform.position + Vector3.up * TrashHoverHeight, true, true, cam);
+                Place(trashChevron, nearestTrashPos + Vector3.up * TrashHoverHeight, true, true, cam);
             }
             else
             {
@@ -126,24 +126,27 @@ namespace KaliRiverSweeper.Player
             mr.sharedMaterial = active ? activeMaterial : idleMaterial;
         }
 
-        private RiverTrashItem FindNearestTrash(bool nonNormalOnly)
+        private bool FindNearestTrash(bool nonNormalOnly, out Vector3 pos)
         {
+            pos = Vector3.zero;
+            KaliBundleField field = KaliBundleField.Instance;
+            if (field == null) return false;
             if (player == null) player = FindObjectOfType<KaliPlayerController>();
-            if (player == null) return null;
+            if (player == null) return false;
 
-            RiverTrashItem best = null;
-            float bestSqr = float.MaxValue;
-            foreach (RiverTrashItem item in FindObjectsOfType<RiverTrashItem>())
+            Vector3 from = player.transform.position;
+            if (!nonNormalOnly) return field.TryFindNearest(from, out pos, out _);
+
+            // Medical/biohazard step: nearest of the two non-normal classes.
+            bool hasMed = field.TryFindNearest(from, out Vector3 medPos, out _, WasteClass.Medical);
+            bool hasBio = field.TryFindNearest(from, out Vector3 bioPos, out _, WasteClass.Biohazard);
+            if (hasMed && (!hasBio || (medPos - from).sqrMagnitude <= (bioPos - from).sqrMagnitude))
             {
-                if (item.isCollected || (nonNormalOnly && item.wasteClass == WasteClass.Normal)) continue;
-                float sqr = (item.transform.position - player.transform.position).sqrMagnitude;
-                if (sqr < bestSqr)
-                {
-                    bestSqr = sqr;
-                    best = item;
-                }
+                pos = medPos;
+                return true;
             }
-            return best;
+            if (hasBio) pos = bioPos;
+            return hasBio;
         }
 
         // Down-pointing V, 1.2 m wide, 0.8 m tall, 0.22 m arm thickness, centred on its origin. Both faces.
