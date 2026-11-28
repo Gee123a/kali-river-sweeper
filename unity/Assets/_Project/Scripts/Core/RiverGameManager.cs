@@ -465,7 +465,7 @@ namespace KaliRiverSweeper.Core
             RecalculateWaterMetrics();
         }
 
-        // Pour from mountain stock while stock lasts (slower once the river is full or the mountain is low); then drift + jam.
+        // Pour from mountain stock while stock lasts: base rate below the floor, slower above it as the mountain empties; then drift + jam.
         private void TickRiver(float dt)
         {
             KaliBundleField field = BundleField;
@@ -496,9 +496,31 @@ namespace KaliRiverSweeper.Core
             RecalculateWaterMetrics();
         }
 
-        // One click. Serok takes up to batch Normal; Capit Medical; Ganco Biohazard; Garuk jammed Normal first.
-        // A role with none of its own class in reach takes at most 1 Normal (Garuk: jammed first, then 1 Normal).
-        public int GrabFromRiver(Vector3 aimPoint, float radius)
+        public float ScoopReach(bool inBoat) => EquippedTool.Reach + (excavatorUnlocked && inBoat ? 3.5f : 0f);
+
+        public bool TryGetScoopTarget(Vector3 aimPoint, float radius, Vector3 player, bool inBoat,
+            out WasteClass wc, out bool jammedOnly)
+        {
+            return TryGetScoopTarget(BundleField, aimPoint, radius, player, ScoopReach(inBoat), out wc, out jammedOnly);
+        }
+
+        // Serok takes Normal; Capit Medical; Ganco Biohazard; Garuk jammed Normal first.
+        // A role with no match in reach falls back to at most one Normal.
+        private bool TryGetScoopTarget(KaliBundleField field, Vector3 aimPoint, float radius, Vector3 player, float reach,
+            out WasteClass wc, out bool jammedOnly)
+        {
+            ToolRole role = EquippedTool.Role;
+            wc = role == ToolRole.Capit ? WasteClass.Medical : role == ToolRole.Ganco ? WasteClass.Biohazard : WasteClass.Normal;
+            jammedOnly = role == ToolRole.Garuk;
+            if (field == null || activeEnding != GameEnding.None) return false;
+            if (field.TryFindNearest(aimPoint, out _, out _, wc, radius, jammedOnly, player, reach)) return true;
+            if (role == ToolRole.Serok) return false;
+            wc = WasteClass.Normal;
+            jammedOnly = false;
+            return field.TryFindNearest(aimPoint, out _, out _, wc, radius, jammedOnly, player, reach);
+        }
+
+        public int GrabFromRiver(Vector3 aimPoint, float radius, Vector3 player, bool inBoat = false)
         {
             KaliBundleField field = BundleField;
             if (activeEnding != GameEnding.None || field == null) return 0;
@@ -510,30 +532,17 @@ namespace KaliRiverSweeper.Core
                 return 0;
             }
 
-            ToolDefinition tool = EquippedTool;
-            int cap = Mathf.Min(Mathf.Max(1, tool.BatchCount), space);
-            WasteClass wc;
-            int taken;
-            switch (tool.Role)
+            float reach = ScoopReach(inBoat);
+            if (!TryGetScoopTarget(field, aimPoint, radius, player, reach, out WasteClass wc, out bool jammedOnly))
             {
-                case ToolRole.Capit: wc = WasteClass.Medical; break;
-                case ToolRole.Ganco: wc = WasteClass.Biohazard; break;
-                default: wc = WasteClass.Normal; break;
-            }
-            taken = tool.Role == ToolRole.Garuk
-                ? field.Grab(aimPoint, radius, wc, cap, jammedOnly: true)
-                : field.Grab(aimPoint, radius, wc, cap);
-            if (taken == 0 && tool.Role != ToolRole.Serok)
-            {
-                wc = WasteClass.Normal;
-                taken = field.Grab(aimPoint, radius, wc, 1);
-            }
-            if (taken == 0)
-            {
-                HintHazardInReach(field, aimPoint, radius);
+                RaiseRoleAlert(GetScoopHazardHint(aimPoint, radius, player, inBoat));
                 return 0;
             }
 
+            ToolDefinition tool = EquippedTool;
+            bool fallback = wc == WasteClass.Normal && tool.Role != ToolRole.Serok && !jammedOnly;
+            int cap = fallback ? 1 : Mathf.Min(Mathf.Max(1, tool.BatchCount), space);
+            int taken = field.Grab(aimPoint, radius, wc, cap, jammedOnly, player, reach);
             mountainHp -= taken * HpPerBundle;
             ApplyCargoGainAndMedicalCheck(wc, taken);
             SyncMountain(aimPoint);
@@ -542,25 +551,19 @@ namespace KaliRiverSweeper.Core
             return taken;
         }
 
-        private void HintHazardInReach(KaliBundleField field, Vector3 aim, float radius)
+        public string GetScoopHazardHint(Vector3 aim, float radius, Vector3 player, bool inBoat)
         {
+            KaliBundleField field = BundleField;
+            if (field == null) return null;
+            float reach = ScoopReach(inBoat);
             for (int i = (int)WasteClass.Medical; i <= (int)WasteClass.Biohazard; i++)
             {
                 WasteClass hc = (WasteClass)i;
                 if (CanPickup(hc)) continue;
-                if (field.TryFindNearest(aim, out Vector3 pos, out _, hc) && HorizontalDistance(pos, aim) <= radius)
-                {
-                    RaiseRoleAlert(ToolCatalog.RoleFor(hc), WasteNoun(hc));
-                    return;
-                }
+                if (field.TryFindNearest(aim, out _, out _, hc, radius, player: player, reach: reach))
+                    return RoleBlockReason(ToolCatalog.RoleFor(hc), WasteNoun(hc));
             }
-        }
-
-        private static float HorizontalDistance(Vector3 a, Vector3 b)
-        {
-            a.y = 0f;
-            b.y = 0f;
-            return Vector3.Distance(a, b);
+            return null;
         }
 
         // Spec C2 pickup rules: Medical needs Capit, Biohazard needs Ganco, Normal works with any role.
@@ -589,9 +592,8 @@ namespace KaliRiverSweeper.Core
         private float nextRoleAlertTime;
 
         // ponytail: the same blocked-pickup hint repeats at most every 2 s (scoop spam), a different one shows at once.
-        private void RaiseRoleAlert(ToolRole need, string what)
+        private void RaiseRoleAlert(string msg)
         {
-            string msg = RoleBlockReason(need, what);
             if (msg == null) return;
             float now = Time.realtimeSinceStartup;
             if (msg == lastRoleAlert && now < nextRoleAlertTime) return;
@@ -1025,6 +1027,7 @@ namespace KaliRiverSweeper.Core
 
             int dropped = cargoCount;
             int hazardQty = medicalCargo + biohazardCargo;
+            bool wasSellLocked = IsSellLocked;
 
             // Phase 1: dumped bundles go back into the river near riverPoint and the mountain regains their HP.
             KaliBundleField field = BundleField;
@@ -1045,11 +1048,12 @@ namespace KaliRiverSweeper.Core
             SyncCargoTotal();
 
             // Dumping on high ground during Sell-Lock is an emergency anti-deadlock action (0 penalty).
-            if (!IsSellLocked && hazardQty > 0)
+            if (!wasSellLocked && hazardQty > 0)
             {
                 communityTrust = Mathf.Max(0, communityTrust - hazardQty * 2);
             }
 
+            RecalculateWaterMetrics();
             RaiseAlert($"Dumped {dropped} cargo safely on high ground (Rp 0).", false);
             NotifyState();
             return dropped;

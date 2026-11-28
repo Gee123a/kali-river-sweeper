@@ -909,8 +909,8 @@ namespace KaliRiverSweeper.Player
             nextScoopTime = Time.time + tool.Cooldown;
             toolSwingTimer = 1f;
 
-            Vector3 aim = AimPointOnWater(gm, tool.Reach + (gm.excavatorUnlocked && isInBoat ? 3.5f : 0f));
-            if (gm.GrabFromRiver(aim, ScoopRadius) > 0) gm.NotifyWaterSplash(aim);
+            Vector3 aim = AimPointOnWater(gm, gm.ScoopReach(isInBoat));
+            if (gm.GrabFromRiver(aim, ScoopRadius, transform.position, isInBoat) > 0) gm.NotifyWaterSplash(aim);
         }
 
         // Camera ray hit on the water plane, clamped to tool reach. Looking at the sky aims at reach ahead.
@@ -927,13 +927,6 @@ namespace KaliRiverSweeper.Player
             offset.y = 0f;
             if (offset.magnitude > reach) offset = offset.normalized * reach;
             return new Vector3(transform.position.x + offset.x, waterY, transform.position.z + offset.z);
-        }
-
-        private static float HorizontalDistance(Vector3 a, Vector3 b)
-        {
-            a.y = 0f;
-            b.y = 0f;
-            return Vector3.Distance(a, b);
         }
 
         private void OnEquippedToolChanged(ToolDefinition tool)
@@ -992,30 +985,16 @@ namespace KaliRiverSweeper.Player
         private void RefreshAimTarget()
         {
             RiverGameManager gm = RiverGameManager.Instance;
-            KaliBundleField field = KaliBundleField.Instance;
             if (gm == null) return;
 
-            float reach = gm.EquippedTool.Reach + (gm.excavatorUnlocked && isInBoat ? 3.5f : 0f);
-            Vector3 aim = AimPointOnWater(gm, reach);
+            Vector3 aim = AimPointOnWater(gm, gm.ScoopReach(isInBoat));
             float prickPct = gm.GetEffectiveMedicalPrickChance();
 
-            bool hasTarget = false;
-            WasteClass targetClass = WasteClass.Normal;
-            bool inReach = false;
-            string hint = null;
-
-            if (field != null && field.TryFindNearest(aim, out Vector3 bundlePos, out WasteClass bundleClass)
-                && HorizontalDistance(bundlePos, aim) <= ScoopRadius)
-            {
-                hasTarget = true;
-                targetClass = bundleClass;
-                inReach = HorizontalDistance(bundlePos, transform.position) <= reach + 0.5f;
-                if (bundleClass != WasteClass.Normal)
-                    hint = gm.RoleBlockReason(ToolCatalog.RoleFor(bundleClass), RiverGameManager.WasteNoun(bundleClass));
-                else if (gm.EquippedTool.Role != ToolRole.Serok)
-                    hint = "Sampah biasa: 1 per serok — SEROK [1] lebih cepat";
-            }
-            AimHint = hint ?? string.Empty;
+            bool hasTarget = gm.TryGetScoopTarget(aim, ScoopRadius, transform.position, isInBoat, out WasteClass targetClass, out bool jammedOnly);
+            bool inReach = hasTarget;
+            AimHint = !hasTarget ? gm.GetScoopHazardHint(aim, ScoopRadius, transform.position, isInBoat) ?? string.Empty
+                : targetClass == WasteClass.Normal && !jammedOnly && gm.EquippedTool.Role != ToolRole.Serok
+                    ? "Sampah biasa: 1 per serok — SEROK [1] lebih cepat" : string.Empty;
 
             if (hasTarget != lastAimHasTarget || targetClass != lastAimClass || inReach != lastAimInReach || !Mathf.Approximately(prickPct, lastAimPrick))
             {
