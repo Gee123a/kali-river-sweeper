@@ -25,7 +25,8 @@
 ### Strictly Forbidden (DO NOT READ OR MODIFY)
 - `unity/Assets/_Project/Scripts/**`, `Data/**` *(Owned by Ivan)*
 - `unity/Assets/_Project/Environment/**`, `Shaders/**` *(Owned by Wesley)*
-- `unity/Assets/_Project/VFX/**`, `UI/**`, `Audio/**` *(Owned by Niki)*
+- `unity/Assets/_Project/VFX/**`, `UI/**` *(Owned by Niki)*
+- `unity/Assets/_Project/Audio/**` *(Owned by Ivan since 2026-11-29)*
 
 ### Context Files to Read
 1. `AGENTS.md` (Scale, Blender export rules, exact `MapJsonImporter.cs` prefab paths)
