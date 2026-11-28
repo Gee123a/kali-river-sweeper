@@ -41,6 +41,7 @@ namespace KaliRiverSweeper.Core
         private struct Bundle
         {
             public Vector3 pos; // y unused: height comes from the last Step's water level
+            public float lateral;
             public float yaw;
             public float phase;
             public float scale;
@@ -146,27 +147,14 @@ namespace KaliRiverSweeper.Core
         }
 
         // Removes up to maxCount bundles of class c within radius (XZ), nearest first. Returns how many were removed.
-        public int Grab(Vector3 center, float radius, WasteClass c, int maxCount, bool jammedOnly = false)
+        public int Grab(Vector3 center, float radius, WasteClass c, int maxCount, bool jammedOnly = false,
+            Vector3 player = default, float reach = float.PositiveInfinity)
         {
             EnsureInit();
-            float r2 = radius * radius;
             int got = 0;
             while (got < maxCount)
             {
-                int best = -1;
-                float bestD = float.MaxValue;
-                for (int i = 0; i < items.Count; i++)
-                {
-                    Bundle b = items[i];
-                    if (b.wasteClass != c || (jammedOnly && !b.jammed)) continue;
-                    float dx = b.pos.x - center.x, dz = b.pos.z - center.z;
-                    float d2 = dx * dx + dz * dz;
-                    if (d2 <= r2 && d2 < bestD)
-                    {
-                        bestD = d2;
-                        best = i;
-                    }
-                }
+                int best = FindNearest(center, c, radius, jammedOnly, player, reach);
                 if (best < 0) break;
 
                 Remove(best);
@@ -175,31 +163,40 @@ namespace KaliRiverSweeper.Core
             return got;
         }
 
-        public bool TryFindNearest(Vector3 from, out Vector3 pos, out WasteClass c, WasteClass? only = null)
+        public bool TryFindNearest(Vector3 from, out Vector3 pos, out WasteClass c, WasteClass? only = null,
+            float radius = float.PositiveInfinity, bool jammedOnly = false, Vector3 player = default,
+            float reach = float.PositiveInfinity)
         {
             EnsureInit();
+            int best = FindNearest(from, only, radius, jammedOnly, player, reach);
             pos = Vector3.zero;
             c = WasteClass.Normal;
-            int best = -1;
-            float bestD = float.MaxValue;
-            for (int i = 0; i < items.Count; i++)
-            {
-                Bundle b = items[i];
-                if (only.HasValue && b.wasteClass != only.Value) continue;
-                float dx = b.pos.x - from.x, dz = b.pos.z - from.z;
-                float d2 = dx * dx + dz * dz;
-                if (d2 < bestD)
-                {
-                    bestD = d2;
-                    best = i;
-                }
-            }
             if (best < 0) return false;
 
             Bundle found = items[best];
             pos = new Vector3(found.pos.x, lastWaterY + FloatOffset, found.pos.z);
             c = found.wasteClass;
             return true;
+        }
+
+        private int FindNearest(Vector3 from, WasteClass? only, float radius, bool jammedOnly, Vector3 player, float reach)
+        {
+            int best = -1;
+            float bestD = float.MaxValue;
+            float radiusSqr = radius * radius, reachSqr = reach * reach;
+            for (int i = 0; i < items.Count; i++)
+            {
+                Bundle b = items[i];
+                if ((only.HasValue && b.wasteClass != only.Value) || (jammedOnly && !b.jammed)) continue;
+                float dx = b.pos.x - from.x, dz = b.pos.z - from.z;
+                float d2 = dx * dx + dz * dz;
+                if (d2 > radiusSqr || d2 >= bestD) continue;
+                float px = b.pos.x - player.x, pz = b.pos.z - player.z;
+                if (px * px + pz * pz > reachSqr) continue;
+                bestD = d2;
+                best = i;
+            }
+            return best;
         }
 
         // Drift +Z; a bundle stops before a full slice and at Pintu Air (jammed), and resumes when there is room.
@@ -215,30 +212,38 @@ namespace KaliRiverSweeper.Core
                 Bundle b = items[i];
                 int from = SliceOf(b.pos.z);
                 float target = Mathf.Min(BarrierZ, b.pos.z + drift);
-                bool blocked = false;
-                if (from + 1 < SliceCount)
-                {
-                    float edge = SourceZ + (from + 1) * SliceLen;
-                    if (target >= edge && sliceCount[from + 1] >= cap)
-                    {
-                        target = Mathf.Max(b.pos.z, edge - 0.001f);
-                        blocked = true;
-                    }
-                }
                 int to = SliceOf(target);
+                int blockedIn = -1;
+                for (int next = from + 1; next <= to; next++)
+                {
+                    if (sliceCount[next] < cap) continue;
+                    blockedIn = next - 1;
+                    break;
+                }
+
+                if (blockedIn < 0 && b.jammed && from == to && from + 1 < SliceCount && sliceCount[from + 1] >= cap)
+                    blockedIn = from;
+                if (blockedIn < 0 && (target >= BarrierZ || (b.jammed && from == SliceCount - 1)))
+                    blockedIn = SliceCount - 1;
+                if (blockedIn >= 0)
+                {
+                    to = blockedIn;
+                    // Reuse the stable bob phase to spread the queue, without jitter or a shared edge line.
+                    target = SourceZ + to * SliceLen + Mathf.Lerp(0.001f, SliceLen - 0.001f, b.phase / (Mathf.PI * 2f));
+                }
                 if (to != from)
                 {
                     sliceCount[from]--;
                     sliceCount[to]++;
                 }
-                b.pos.z = target;
-                b.jammed = blocked || target >= BarrierZ;
+                if (target != b.pos.z) b.pos = ChannelPoint(target, b.lateral * 0.5f + 0.5f);
+                b.jammed = blockedIn >= 0;
                 if (b.jammed) jamCount++;
                 items[i] = b;
             }
         }
 
-        // Instanced draw for one camera (null = Camera.main). Bundles within NearDrawDist first, then every k-th farther one.
+        // Instanced draw for one camera (null = Camera.main). Near bundles first, then an even sample of visible far bundles.
         public void Draw(Camera cam)
         {
             EnsureInit();
@@ -257,13 +262,13 @@ namespace KaliRiverSweeper.Core
             Vector3 camPos = cam.transform.position;
             float nearSqr = NearDrawDist * NearDrawDist;
             float farSqr = cam.farClipPlane * cam.farClipPlane;
-            int stride = Mathf.Max(1, Mathf.CeilToInt(items.Count / (float)maxDrawn));
             float time = Time.time;
-            int drawn = 0, farSeen = 0;
+            int drawn = 0, visibleFar = 0, farSample = 0;
 
             for (int pass = 0; pass < 2 && drawn < maxDrawn; pass++)
             {
-                bool nearPass = pass == 0;
+                int farBudget = Mathf.Min(visibleFar, maxDrawn - drawn);
+                if (pass == 1 && farBudget == 0) break;
                 for (int i = 0; i < items.Count; i++)
                 {
                     if (drawn >= maxDrawn) break;
@@ -274,11 +279,17 @@ namespace KaliRiverSweeper.Core
                     float d2 = dx * dx + dz * dz;
                     if (d2 > farSqr) continue;
                     bool near = d2 <= nearSqr;
-                    if (near != nearPass) continue;
+                    if (near && pass == 1) continue;
 
                     Vector3 p = new Vector3(b.pos.x, lastWaterY + FloatOffset + Mathf.Sin(time * BobSpeed + b.phase) * BobAmplitude, b.pos.z);
                     if (!GeometryUtility.TestPlanesAABB(planes, new Bounds(p, Vector3.one * b.scale * 2f))) continue;
-                    if (!near && farSeen++ % stride != 0) continue;
+                    if (!near)
+                    {
+                        if (pass == 0) { visibleFar++; continue; }
+                        farSample += farBudget;
+                        if (farSample < visibleFar) continue;
+                        farSample -= visibleFar;
+                    }
 
                     int v = b.variant;
                     buffers[v][fills[v]++] = Matrix4x4.TRS(p, Quaternion.Euler(0f, b.yaw, 0f), Vector3.one * b.scale);
@@ -309,6 +320,7 @@ namespace KaliRiverSweeper.Core
             items.Add(new Bundle
             {
                 pos = p,
+                lateral = Mathf.Clamp((p.x - ChannelCenterX(p.z)) / ChannelHalfWidth(p.z), -1f, 1f),
                 yaw = Random.value * 360f,
                 phase = Random.value * Mathf.PI * 2f,
                 scale = v >= 0 ? variants[v].scale * Random.Range(0.9f, 1.1f) : 1f,
