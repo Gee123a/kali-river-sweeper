@@ -61,6 +61,7 @@ Planned, not built. Numbers are starting values until the simulator confirms the
 - [x] **R1-J1 Low-poly floating bundle meshes for instancing** *(merged; prefabs built in Unity 2022.3; not Play Mode tested)*: 3-4 variants plus medical and biohazard, under about 100 tris each, one shared material with GPU instancing on.
 - [x] **R2-J1 Sack / cart prop** *(merged; prefabs built in Unity 2022.3; not Play Mode tested)* (`PF_Prop_Karung`, `PF_Prop_Gerobak`) for storage level 1.
 - [x] **R3-J1 Pickup truck** *(merged; prefabs built in Unity 2022.3; not Play Mode tested)* = Task 7C below (`PF_Prop_TrukSampah`).
+- Wired by Ivan on 2026-11-29 (not Play Mode tested): arms rig and swing, villager head look, easter eggs, quest marker.
 - [x] **R4-J1 Easter egg presentation** *(merged; prefabs built in Unity 2022.3; not Play Mode tested)* for tools #5, #16, #19 (small glint or half-buried pose using the existing tool prefabs).
 
 ### Priority 1: Ambient NPC Animations & Props (Feeds Ivan's NPC System)
