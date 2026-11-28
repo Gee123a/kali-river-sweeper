@@ -104,7 +104,8 @@ Phases 1 and 2 are built in code. Numbers are in [plan.md](./plan.md).
   - Ivan's Phase 2 added a tiny `TODO(Niki)` shop edit: lift per click, over-capacity warning and the sack button. Open: source / locked reason. Old Trash Boom text still says Rp 2.500 per 4 s (code: Rp 1.500 per 5 s).
   - HUD strip still says selling is locked in high water, but Gudang Pengepul now stays open.
 - [ ] **R3-N1 Truck UI**: call prompt, arrival countdown, payment toast.
-- [ ] **R4-N1 Quest and easter egg notices** (extends Task 6B Quest HUD).
+- [ ] **R4-N1 Quest and easter egg notices** (extends Task 6B Quest HUD). Quests and eggs are built: subscribe to `KaliQuestManager.OnQuestStarted/Progress/Completed/Failed` and `KaliEasterEgg.OnCollected`; today an IMGUI tracker stands in.
+  - Shop still shows Beli buttons for quest tools (#10, #12, #13, #18) and egg tools (#5, #16, #19); buying is refused. Show their source instead (`ToolCatalog.SourceOf`).
 - **R5-N1 Audio** *(moved to Ivan on 2026-11-29 as R5-I4)*
 
 ### Priority 0-A: Core Mechanics v2 UI ([docs/MECHANICS_SPEC.md](./docs/MECHANICS_SPEC.md) §B, C, F)

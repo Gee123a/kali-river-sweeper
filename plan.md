@@ -1,6 +1,6 @@
 # KALI Master Plan: The Million-Piece River
 
-Status: **Phases 1 and 2 built (not Play Mode tested)**; Phase 2 design: [docs/PHASE2_SPEC.md](./docs/PHASE2_SPEC.md). Per-member tasks live in [plan_ivan.md](./plan_ivan.md), [plan_jc.md](./plan_jc.md), [plan_wesley.md](./plan_wesley.md), [plan_niki.md](./plan_niki.md) under "New River Loop". Task IDs are `R<phase>-<member><n>` (I Ivan, J JC, W Wesley, N Niki).
+Status: **Phases 1, 2 and 4 built, Phase 5 audio mostly built (not Play Mode tested); Phase 3 vehicles not started**; Phase 2 design: [docs/PHASE2_SPEC.md](./docs/PHASE2_SPEC.md). Per-member tasks live in [plan_ivan.md](./plan_ivan.md), [plan_jc.md](./plan_jc.md), [plan_wesley.md](./plan_wesley.md), [plan_niki.md](./plan_niki.md) under "New River Loop". Task IDs are `R<phase>-<member><n>` (I Ivan, J JC, W Wesley, N Niki).
 
 Where this plan conflicts with `docs/PRD.md`, `docs/MECHANICS_SPEC.md` or `docs/PROGRESSION_REDESIGN.md`, **this plan wins**. Those docs are updated in Phase 6.
 
@@ -126,6 +126,8 @@ Art never blocks code: Ivan ships placeholder shapes first.
 **Changes on 2026-11-29**
 - **[agreed]** Audio moves from Niki to Ivan (`unity/Assets/_Project/Audio/`). Tasks R5-I1 to R5-I5 in [plan_ivan.md](./plan_ivan.md).
 - **[agreed]** Only 3 Warung Madura on the map; stilt houses are painted (7 wall and 5 roof colours). The floating warung lanterns are gone.
+
+- **Quests (built):** Belajar Memilah (+10 trust), Jarum di Tangga Cuci (#10), Kail Nyangkut (#13 + free sampan), Bola Hanyut (#12), Gotong Royong (Trash Boom), Evakuasi in storms (#18). Es Teh stays a paid purchase; trust tiers and combo are cancelled.
 
 ## 10. Phase 0 findings (2026-11-29)
 
