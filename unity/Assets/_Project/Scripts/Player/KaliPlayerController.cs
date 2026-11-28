@@ -101,7 +101,12 @@ namespace KaliRiverSweeper.Player
         private GameObject activeToolVisual;
         private Quaternion toolSocketBaseRot = Quaternion.identity;
         private float toolSwingTimer;
+        private Animator toolAnimator; // JC arms rig (PF_PlayerArms / PF_ToolHolderRig); null = procedural fallback
+        private static readonly int ScoopTriggerId = Animator.StringToHash("Scoop");
+        private static readonly int HookTriggerId = Animator.StringToHash("Hook");
         private GameObject boatVisual;
+        private Transform leftArmBone, leftHandBone; // cached at equip; LateUpdate re-zeroes them (Animator scale curves)
+        private bool hideLeftArm;
 
         private void Awake()
         {
@@ -142,6 +147,7 @@ namespace KaliRiverSweeper.Player
         private void Start()
         {
             if (toolSocket != null) toolSocketBaseRot = toolSocket.localRotation;
+            toolAnimator = toolSocket != null ? toolSocket.GetComponentInParent<Animator>() : null;
             if (RiverGameManager.Instance != null)
             {
                 RiverGameManager.Instance.OnEquippedToolChanged += OnEquippedToolChanged;
@@ -514,7 +520,7 @@ namespace KaliRiverSweeper.Player
 
             if (WasKeyPressed(KeyAction.E) && !isFreeCam)
             {
-                if (!TryInteractWithNearbyHub())
+                if (!TryInteractWithNearbyHub() && !(gm != null && gm.State == KaliGameState.Playing && KaliEasterEgg.TryCollectNearest(transform.position, 2.5f)))
                 {
                     if (isInBoat || !KaliRiverSweeper.Core.KaliNpcInteractable.TryTalkNearest(transform))
                     {
@@ -907,7 +913,16 @@ namespace KaliRiverSweeper.Player
 
             ToolDefinition tool = gm.EquippedTool;
             nextScoopTime = Time.time + tool.Cooldown;
-            toolSwingTimer = 1f;
+            if (toolAnimator != null && toolAnimator.runtimeAnimatorController != null)
+            {
+                // README: hooks, sickles and rakes use GancoHookSwing; serok / capit use SerokanScoop.
+                bool hook = tool.Role == ToolRole.Ganco || tool.Role == ToolRole.Garuk;
+                toolAnimator.SetTrigger(hook ? HookTriggerId : ScoopTriggerId);
+            }
+            else
+            {
+                toolSwingTimer = 1f; // fallback: procedural rock when no arms rig is wired
+            }
 
             Vector3 aim = AimPointOnWater(gm, gm.ScoopReach(isInBoat));
             if (gm.GrabFromRiver(aim, gm.ScoopRadius, transform.position, isInBoat) > 0) gm.NotifyWaterSplash(aim);
@@ -968,6 +983,48 @@ namespace KaliRiverSweeper.Player
                     col.enabled = false;
                 }
             }
+
+            // README step 3: buckets (-Z) and tools too short to reach the left fist have no shaft to hold.
+            SetLeftArmHidden(tool.HeadDir == "-Z" || (activeToolVisual != null && !ReachesShaft(activeToolVisual.transform)));
+        }
+
+        // Equip-time only (no per-frame Find). Sibling L_Arm of ToolHolder and its L_Hand; no-op without the arms rig.
+        private void SetLeftArmHidden(bool hidden)
+        {
+            hideLeftArm = hidden;
+            Vector3 scale = hidden ? Vector3.zero : Vector3.one;
+            leftArmBone = toolSocket.parent != null ? toolSocket.parent.Find("L_Arm") : null;
+            leftHandBone = toolSocket.Find("L_Hand");
+            if (leftArmBone != null) leftArmBone.localScale = scale;
+            if (leftHandBone != null) leftHandBone.localScale = scale;
+        }
+
+        // The arms Animator keys scale on these bones, so re-zero them after animation while hidden.
+        private void LateUpdate()
+        {
+            if (!hideLeftArm) return;
+            if (leftArmBone != null) leftArmBone.localScale = Vector3.zero;
+            if (leftHandBone != null) leftHandBone.localScale = Vector3.zero;
+        }
+
+        public const float ShaftReachM = 0.40f; // left fist sits 0.42 m up the shaft (Rigging/README.md)
+
+        // ponytail: mesh AABB corners in the tool root's local space; the shaft runs along local +Y (measured in Unity).
+        public static bool ReachesShaft(Transform tool)
+        {
+            float maxY = float.NegativeInfinity;
+            foreach (MeshFilter mf in tool.GetComponentsInChildren<MeshFilter>(true))
+            {
+                if (mf.sharedMesh == null) continue;
+                Bounds b = mf.sharedMesh.bounds;
+                for (int i = 0; i < 8; i++)
+                {
+                    Vector3 corner = b.center + Vector3.Scale(b.extents, new Vector3((i & 1) == 0 ? -1f : 1f, (i & 2) == 0 ? -1f : 1f, (i & 4) == 0 ? -1f : 1f));
+                    float y = tool.InverseTransformPoint(mf.transform.TransformPoint(corner)).y;
+                    if (y > maxY) maxY = y;
+                }
+            }
+            return maxY >= ShaftReachM;
         }
 
         private static bool HasHierarchyName(Transform t, string token) => FindHierarchyMatch(t, token) != null;

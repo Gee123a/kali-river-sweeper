@@ -520,6 +520,9 @@ namespace KaliRiverSweeper.Editor
                 }
 
                 EnsureEventSystem(root.transform);
+                KaliQuestSetup.Setup(root.transform);
+                KaliEasterEggSetup.Setup(root.transform);
+                KaliToolSwingSetup.Setup(root.transform);
 
                 Debug.Log(
                     $"[KALI] Imported {data.items.Length} JSON items + kampung expansion from {path} into _KALI_World | " +
@@ -977,6 +980,7 @@ namespace KaliRiverSweeper.Editor
             UniversalAdditionalCameraData camData = mainCam.GetComponent<UniversalAdditionalCameraData>();
             if (camData == null) camData = mainCam.gameObject.AddComponent<UniversalAdditionalCameraData>();
             camData.renderPostProcessing = true;
+            if (mainCam.GetComponent<AudioListener>() == null) mainCam.gameObject.AddComponent<AudioListener>();
 
             GameObject socket = new GameObject("ToolSocket");
             socket.transform.SetParent(mainCam.transform);

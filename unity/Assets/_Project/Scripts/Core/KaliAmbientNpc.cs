@@ -384,6 +384,7 @@ namespace KaliRiverSweeper.Core
 
         private float EvaluateTargetVisibility()
         {
+            if (KaliQuestManager.Instance != null && KaliQuestManager.Instance.KeepVisible(groupId)) return 1f;
             float dayVis = 1f;
             KaliDayNightCycle cycle = KaliDayNightCycle.Instance;
             if (cycle != null)
