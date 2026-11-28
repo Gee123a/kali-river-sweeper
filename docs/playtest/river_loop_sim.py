@@ -121,7 +121,7 @@ DROP_NEAR = {"STATION.bank.z": 6, "STATION.bank.l": 10, "STATION.medis.z": 0, "S
 PRESETS = {
     "plan": {},
     "min": {**DROP_NEAR, "STORM_RISE": 1100, "EXC_ALL": 1, "SAMPAN_PRICE": 25000},          # fewest changes
-    "rec": {**DROP_NEAR, "STORM_RISE": 1100, "EXC_ALL": 1, "SAMPAN_PRICE": 25000, "SAMPAN_CAP": 1000},
+    "adopted": {**DROP_NEAR, "STORM_RISE": 1100, "EXC_ALL": 1}, "rec": {**DROP_NEAR, "STORM_RISE": 1100, "EXC_ALL": 1, "SAMPAN_PRICE": 25000, "SAMPAN_CAP": 1000},
     "alt": {**DROP_NEAR, "STORM_RISE": 1000, "EXC_ALL": 1, "SAMPAN_PRICE": 25000, "SAMPAN_CAP": 1000, "HANDS_CAP": 60},
 }
 _SNAP = {k: v for k, v in globals().items() if k.isupper()}

@@ -89,6 +89,7 @@ Previous commit `7509ca6` (`SM_Env_RiverValleyTerrain` & `KaliWaterClarityPrevie
 ### New River Loop (do next; master plan: [plan.md](./plan.md))
 Planned, not built. Numbers are starting values until the simulator confirms them.
 - [ ] **R1-W1 Water and bank range for a fill-driven river**: check banks, jetties and stations from the normal level to the flood level; jam area at Pintu Air reads as clogged.
+- [ ] **R2-W1 River drop boxes**: trash drop box plus medical / biohazard boxes near the middle of the map, about 8-10 m walk from the water on the player side (reuse or extend `PF_Env_DropOffB3`).
 - [ ] **R3-W1 Excavator pad and truck stop**: ramp at the river edge so the parked excavator reaches water, and a truck stop beside it (west bank).
 - [ ] **R4-W1 Easter egg spots** at the mountain foot, reachable on foot, not touching the mountain mesh.
 - [ ] **R5-W1 Dense-river readability**: water shader and colours with thousands of bundles (extends Step 7A).
