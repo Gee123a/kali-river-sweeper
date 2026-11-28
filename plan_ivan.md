@@ -24,12 +24,13 @@
 - `unity/Assets/_Project/Scripts/**` (`Core/`, `Player/`, `Editor/`)
 - `unity/Assets/_Project/Data/kali-river-map.json`
 - `unity/Assets/_Project/Scenes/**` *(Integration assembly)*
+- `unity/Assets/_Project/Audio/**` *(taken over from Niki on 2026-11-29)*
 - `tools/**` (`play-3d.html`, `map-editor.html`) *(whole `tools/` folder is gitignored: `play-3d.html` and `map-editor.html` are local-only, not tracked in git)*
 
 ### Strictly Forbidden (DO NOT MODIFY ARTISTS' FOLDERS)
 - `unity/Assets/_Project/Props/**`, `Rigging/**`, `Lighting/**` *(Owned by JC)*
 - `unity/Assets/_Project/Environment/**`, `Shaders/**` *(Owned by Wesley)*
-- `unity/Assets/_Project/VFX/**`, `UI/**`, `Audio/**` *(Owned by Niki)*
+- `unity/Assets/_Project/VFX/**`, `UI/**` *(Owned by Niki)*
 
 ### Context Files to Read
 1. `AGENTS.md`
@@ -95,19 +96,36 @@
 - [x] **Task 5A: Core Wiring Hardening** *(Play Mode verified at `1280x720`, 0 console errors)*.
 
 ### New River Loop (do next; master plan: [plan.md](./plan.md))
-Planned, not built. Numbers are starting values until the simulator confirms them.
+Phases 1 and 2 are built, not Play Mode tested.
 - [x] **R0-I1 Simulator for the new loop**: 1,000,000 HP, 50 HP bundles, pour + top-up, fill-based water, lift table, storage levels, truck; report idle flood time, winning time, win rate. *(done; storm rise 1,100 in preset `adopted`)*
 - [ ] **R0-I2 Frame-rate spike**: 8,000 floating bundles drawn as instanced data (not one GameObject each) with pickup queries; 60 FPS on the demo laptop or lower the drawn count. *(partial: Edit Mode estimate only, see plan.md section 10; Play Mode on demo laptop left)*
 - [x] **R1-I1 Mountain HP and pouring** (`RiverGameManager`, spawner): HP drops only on pickup, dump restores it, pouring stops at zero stock; win at 0 HP. *(done: HP drops only on pickup, dump restores it, win at 0; QA 27/27; not Play Mode tested)*
 - [x] **R1-I2 Bundle field and jam**: trash never despawns, jams at Pintu Air and fills upstream; water level from fill; river starts well filled. *(done: `KaliBundleField`, jam, water from fill above 3,000; not Play Mode tested)*
 - [x] **R1-I3 Remove Gunung dredging** (hints, damage numbers, excavator dredge, QA). *(done: dredging removed)*
-- [ ] **R2-I1 Lift table** from `plan.md` section 3 in `ToolCatalog`; medical prick once per click.
-- [ ] **R2-I2 Storage and pay**: 40 / 150 / 600 / 2,000, grab = min(lift, free, reach), new pay per bundle, Pengepul open in high water.
-- [ ] **R2-I3 River drop boxes**: trash, medical and biohazard drop points near the river with [E] deposit and waypoint chevrons (includes wiring the B3 kiosk triggers).
+- [x] **R2-I1 Lift table** from `plan.md` section 3 in `ToolCatalog`; medical prick once per click. *(done: lift table, scoop radius grows with lift; QA 31/31; not Play Mode tested)*
+- [x] **R2-I2 Storage and pay**: 40 / 150 / 600 / 2,000, grab = min(lift, free, reach), new pay per bundle, Pengepul open in high water. *(done: hands, sack, sampan, excavator; excavator hold counts once owned until R3-I1; `Q` dump capped below Sell-Lock, trust penalty max 10; not Play Mode tested)*
+- [x] **R2-I3 River drop boxes**: trash, medical and biohazard drop points near the river with [E] deposit and waypoint chevrons (includes wiring the B3 kiosk triggers). *(done: three west-bank boxes plus two service points at the east kiosk; placeholder art; chevrons and [E] not Play Mode tested)*
 - [ ] **R3-I1 Vehicle storage** only while aboard; `[E]` moves a load to hands; excavator parked within reach of the river (not drivable). Excavator sweeps all classes.
 - [ ] **R3-I2 Truck service**: call, drive up, load, leave, pay after about 40 s at about 70%; placeholder model until JC Task 7C.
 - [ ] **R4-I1 Quest rewards** give tools (#10, #12, #13, #18); extends 6C.
 - [ ] **R4-I2 Easter eggs** at the mountain foot (#5, #16, #19); they never change HP.
+**Audio (taken over from Niki, 2026-11-29)**
+- [ ] **R5-I1 Make the game audible** *(do first)*: no camera has an `AudioListener`, so nothing plays. Add it in `MapJsonImporter`, re-bake, add a QA assert.
+- [ ] **R5-I2 Alert sounds**: the needle-prick clip plays on every danger alert (full cargo, flood warnings). Play it only on a prick.
+- [ ] **R5-I3 Wire unused clips**: NPC talk blip on `KaliNpcInteractable.OnSpoke`; quest complete with R4-I1.
+- [ ] **R5-I4 Gameplay sounds** (was R5-N1): scoop size by lift, truck, dense-river ambience, dump, purchase and UI click, boat and excavator engines, footsteps; replace the short placeholder loops.
+- [ ] **R5-I5 Village audio** (from Niki Task 3 and 6D): kids laughter bank and cheer, villager barks, combo tick, tier-open fanfare, storm evacuation shout.
+
+**Other changes done on 2026-11-29**
+- [x] Codex review fixes: river drift follows the channel, per-slice jam, scoop preview matches the grab (`621d02c`).
+- [x] 3 Warung Madura, painted stilt houses, floating warung lanterns removed *(QA 31/31; seen in editor screenshots only)*.
+
+**Open from Phase 2 review**
+- [ ] Pengepul payouts do not deduct unpaid fine debt.
+- [ ] East drop points are 6.6-6.9 m from the water (spec 8-10 m).
+- [ ] Play Mode check: Gudang Pengepul service point in high water.
+- [ ] Re-run `docs/playtest/river_loop_sim.py --table adopted` against the built numbers.
+
 - [ ] **R6-I1 Balance** with the simulator and QA (folds in 6E).
 - [ ] **R6-I2 Docs**: update PRD, MECHANICS_SPEC, PROGRESSION_REDESIGN to match.
 

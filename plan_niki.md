@@ -1,6 +1,8 @@
-# AI Implementation Plan: Niki (VFX, UI & Audio/Narrative Lead)
+# AI Implementation Plan: Niki (VFX, UI & Narrative Lead)
 
-> **Instructions for AI**: You are the dedicated AI Unity VFX, UI & Audio assistant for **Nicholas Gerwin Mawardji (Niki)** on **KALI: Indonesian River Sweeper** (`Unity 2022.3.46f1 LTS URP`). Work strictly inside `VFX/`, `UI/`, and `Audio/`. Read Ivan's C# event signatures in `RiverGameManager.cs` before wiring any Canvas or Particle script so UI and VFX subscribe cleanly with zero merge conflicts.
+> **Audio moved to Ivan on 2026-11-29.** Do not edit `unity/Assets/_Project/Audio/` any more.
+
+> **Instructions for AI**: You are the dedicated AI Unity VFX & UI assistant for **Nicholas Gerwin Mawardji (Niki)** on **KALI: Indonesian River Sweeper** (`Unity 2022.3.46f1 LTS URP`). Work strictly inside `VFX/` and `UI/`. Read Ivan's C# event signatures in `RiverGameManager.cs` before wiring any Canvas or Particle script so UI and VFX subscribe cleanly with zero merge conflicts.
 
 ---
 
@@ -8,24 +10,24 @@
 
 - **Owner**: Nicholas Gerwin Mawardji (Niki)
 - **Student ID**: `0706012410015`
-- **Track**: URP VFX Systems, uGUI / TextMeshPro Interfaces, Audio Design & Sidang Demo Flow
+- **Track**: URP VFX Systems, uGUI / TextMeshPro Interfaces & Sidang Demo Flow
 - **Unity Version Alignment**: Current workspace operates on Unity `2022.3.46f1 LTS`. To address `CVE-2025-59489` security vulnerabilities, team will coordinate either upgrading to patched Unity `2022.3.67f2` or migrating to patched Unity 6 (`6000.0.58f2+` / `6000.3.29f1 LTS`) prior to final build packaging.
 - **Git Contributor Hygiene**: Local personal git author commits only. Zero AI bot author attribution, zero `Co-Authored-By` trailers.
 - **Primary Deliverables**:
   1. 4 VFX prefabs inside `Assets/_Project/VFX/`: `VFX_MonsoonRain`, `VFX_WaterSplashMuddy`, `VFX_MethaneSludgeBubbles`, `VFX_TrashAvalanche`.
   2. 3 Responsive UI Canvases inside `Assets/_Project/UI/`: `Canvas_HUD`, `Canvas_ShopBankSampah`, `Canvas_SDGImpactReport`.
-  3. River/storm/siren/scoop audio clips & mixer triggers (`Assets/_Project/Audio/`).
+  3. ~~Audio clips and mixer triggers~~ *(moved to Ivan on 2026-11-29)*
   4. Polished 3-minute Sidang live presentation script aligned to the normal-play demo flow (`T` time-of-day cycle).
 
 ### Allowed Files & Directories (READ & WRITE)
 - `unity/Assets/_Project/VFX/**`
 - `unity/Assets/_Project/UI/**` (including UI glue scripts inside `UI/Scripts/` subscribing to `RiverGameManager.Instance`)
-- `unity/Assets/_Project/Audio/**`
 
 ### Strictly Forbidden (DO NOT MODIFY OTHER FOLDERS)
 - `unity/Assets/_Project/Scripts/**`, `Data/**` *(Owned by Ivan - subscribe via public events only)*
 - `unity/Assets/_Project/Props/**`, `Rigging/**`, `Lighting/**` *(Owned by JC)*
 - `unity/Assets/_Project/Environment/**`, `Shaders/**` *(Owned by Wesley)*
+- `unity/Assets/_Project/Audio/**` *(Owned by Ivan since 2026-11-29)*
 
 ### Context Files to Read
 1. `AGENTS.md` (Public C# event signatures in `RiverGameManager.cs`)
@@ -70,9 +72,9 @@ Your UI & VFX components subscribe cleanly to these public members in `RiverGame
   - [x] Subscribe to `KaliPlayerController.OnShopRequested` (`[E]` at `Koperasi Desa / Kopdes`), replacing the temporary `[1-4]` Kopdes keyboard fallback in `KaliPlayerController.cs`.
   - [ ] Wire 20-tool shop (`BuyTool(int)`, `SelectTool(int)`, `IsToolUnlocked(int)`, `IsToolOwned(int)`, reading `ToolDefinition.UnlockRupiah`), `BuyKampungBins()` (`RiverGameManager.KampungBinsCost`), `BuyUpgrade(UpgradeTier)` (`RiverGameManager.GetUpgradeCost(UpgradeTier)`), and Choice A/C `TriggerEmergencyFlush()`. (partial: done BuyTool, SelectTool, IsToolUnlocked, IsToolOwned, GetToolPrice, BuyKampungBins, BuyUpgrade in KaliShopController; left TriggerEmergencyFlush UI hook)
   - *Dependency*: Uses Ivan's `RiverGameManager` & `KaliPlayerController.OnShopRequested` already in `main`; notify Ivan once merged so `Main.unity` is re-baked and the fallback notice can retire.
-- [ ] **Task 3: Audio (`Assets/_Project/Audio/`)** *(partial: ambience, siren, Geiger, prick, splash, buzzer and unlock chime wired in `KaliAudioDirector`; left kids laughter bank)*: create/wire ambient & SFX clips with clean event subscriptions (zero per-frame polling):
+- **Task 3: Audio** *(moved to Ivan on 2026-11-29; open items are now R5-I1 to R5-I5)* **(`Assets/_Project/Audio/`)** *(partial: ambience, siren, Geiger, prick, splash, buzzer and unlock chime wired in `KaliAudioDirector`; left kids laughter bank)*: create/wire ambient & SFX clips with clean event subscriptions (zero per-frame polling):
   - [x] Calm river ambience loop vs heavy monsoon rain loop (`OnWeatherChanged`).
-  - [ ] Kids laughter ambient bank SFX (for `Bocah-bocah` `npc_group` river zones).
+  - Kids laughter ambient bank SFX *(moved to Ivan on 2026-11-29, R5-I5)*
   - [x] Medical needle-prick warning SFX (`OnHazardOrAlert` / prick), Biohazard Geiger warning ticks (`IsBiohazardDotActive` / `BiohazardGraceRemaining`), and `Siaga 2 / 1` flood siren.
   - [x] Wet scoop splashes (`OnWaterSplash`), wrong-station fine buzzer (`OnStationAuditReceipt`), and tool unlock chime (`OnToolUnlocked`).
   - *Dependency*: Subscribes to Ivan's `RiverGameManager` events + optional kid-zone anchors from Ivan's Ambient NPC system (`plan_ivan.md`).
@@ -96,12 +98,14 @@ Your UI & VFX components subscribe cleanly to these public members in `RiverGame
 ---
 
 ### New River Loop (do next; master plan: [plan.md](./plan.md))
-Planned, not built. Numbers are starting values until the simulator confirms them.
+Phases 1 and 2 are built in code. Numbers are in [plan.md](./plan.md).
 - [ ] **R2-N1 HUD**: mountain HP counter (1,000,000), river fill meter, storage meter showing which storage is active; remove Gunung dredge wording.
 - [ ] **R2-N2 Shop**: lift per click, source (Kopdes / quest / easter egg, locked reason), warning "lifts more than you can carry", sack upgrade.
+  - Ivan's Phase 2 added a tiny `TODO(Niki)` shop edit: lift per click, over-capacity warning and the sack button. Open: source / locked reason. Old Trash Boom text still says Rp 2.500 per 4 s (code: Rp 1.500 per 5 s).
+  - HUD strip still says selling is locked in high water, but Gudang Pengepul now stays open.
 - [ ] **R3-N1 Truck UI**: call prompt, arrival countdown, payment toast.
 - [ ] **R4-N1 Quest and easter egg notices** (extends Task 6B Quest HUD).
-- [ ] **R5-N1 Audio**: scoop sizes by lift, truck, dense-river ambience.
+- **R5-N1 Audio** *(moved to Ivan on 2026-11-29 as R5-I4)*
 
 ### Priority 0-A: Core Mechanics v2 UI ([docs/MECHANICS_SPEC.md](./docs/MECHANICS_SPEC.md) §B, C, F)
 - [ ] **Task 7A: Restyle what Ivan ships functional-first**: Accepts card replacing the `[1][2][3]`/DENDA dock sheet (station name, accepted class icon + price, cargo preview from `GetDepositPreview`; pink only for real harm like Pengepul hazards); 4-slot hotbar HUD bound to `OnHotbarChanged` (icon, name, reach/batch, prick %); shop trade-in slot picker + upgrades tab polish; objective pill bound to `OnObjectiveChanged`. Ivan made minimal edits in `KaliHudController.cs` / `KaliShopController.cs` marked `TODO(Niki)` — pull first to avoid conflicts.
@@ -113,14 +117,14 @@ Spec: [docs/PROGRESSION_REDESIGN.md](./docs/PROGRESSION_REDESIGN.md) (evidence: 
 - [ ] **Task 6A: Dialogue UI (`UI/`)**: world-space speech bubble + `[E] Bicara` prompt, 1–2 lines, auto-hide after 4 s; subscribes to Ivan's `KaliNpcInteractable` events (no per-frame polling).
 - [ ] **Task 6B: Quest HUD**: quest tracker pill (title + progress `2/3` + timer), "!" marker sync, Quest Complete / Failed stamp, **one** "Tier Baru Terbuka!" banner per tier (replaces 20 tool toasts), Kepercayaan Warga bar with tier ticks 30/50/70/85, combo "Setoran Bersih ×N" chip.
 - [ ] **Task 6C: Bahasa script (`KaliNpcDialogue` line table, deliver as text/CSV for Ivan)**: 5 named villagers (Pak RT, Bu Siti, Pak Darto, Raka, Mbok Nah) × states (calm, dirty, storm, high trust, low trust) × quest offer/progress/done lines + chatter gossip pairs; short, natural kampung Bahasa.
-- [ ] **Task 6D: Village audio**: talk blips / short voice barks per villager, kids cheer + splash, quest accept/complete stingers, combo tick, tier-open fanfare, evacuation shout in storm.
+- **Task 6D: Village audio** *(moved to Ivan on 2026-11-29, R5-I3 and R5-I5)*
 - [ ] **Task 6E: SDG report**: add "Misi Warga" section (quests done, trust tier reached, best combo) to `Canvas_SDGImpactReport`.
 
 ### Status After Playtest-2 Sync (not Play Mode tested)
 - Done in code: Task 1B (report `PartialSurvival`), Task 4A copy/Main Lagi/auto-hide/raycaster/scorecard rank, HUD dock keys, alert strip and biohazard strip (4B), Task 2 shop subscription and calls, Task 3 ambience/siren/Geiger/prick/splash/buzzer/unlock SFX.
-- Partial: Task 2 (`TriggerEmergencyFlush` hook), Task 3 (no kids laughter SFX), Task 4A (word wrap, `Row_6` overlap), Task 4B (minimap alignment, `Box_Cleared` width, toast ellipsis), Tasks 6C and 6D (line table and village SFX partial).
+- Partial: Task 2 (`TriggerEmergencyFlush` hook), Task 4A (word wrap, `Row_6` overlap), Task 4B (minimap alignment, `Box_Cleared` width, toast ellipsis), Task 6C (line table).
 - Not started: Task 5 Sidang script (`docs/SIDANG_DEMO_SCRIPT.md` absent), Task 6A dialogue bubble on `KaliNpcInteractable.OnSpoke`, Task 6B quest HUD (needs `KaliQuestManager`), Task 6E "Misi Warga", Task 7A restyle, Task 7B Start/Pause menus. Ivan's IMGUI fallbacks stay active until these land.
-- Open: tier-open fanfare and evacuation shout SFX missing.
+- Audio items (Task 3, 6D) are Ivan's now.
 
 ## 4. Verification & Live Sidang Talking Points
 - Test every UI panel at `1920x1080` and `1280x720` with zero overlapping text.

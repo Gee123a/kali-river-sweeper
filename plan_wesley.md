@@ -24,7 +24,8 @@
 ### Strictly Forbidden (DO NOT MODIFY OTHER FOLDERS)
 - `unity/Assets/_Project/Scripts/**`, `Data/**` *(Owned by Ivan - C# contracts are locked)*
 - `unity/Assets/_Project/Props/**`, `Rigging/**`, `Lighting/**` *(Owned by JC)*
-- `unity/Assets/_Project/VFX/**`, `UI/**`, `Audio/**` *(Owned by Niki)*
+- `unity/Assets/_Project/VFX/**`, `UI/**` *(Owned by Niki)*
+- `unity/Assets/_Project/Audio/**` *(Owned by Ivan since 2026-11-29)*
 
 ### Context Files to Read
 1. `AGENTS.md` (Scale, `RiverMath` `130m x 180m` curve, `_WaterClarity`, Collider name hooks)
@@ -90,6 +91,7 @@ Previous commit `7509ca6` (`SM_Env_RiverValleyTerrain` & `KaliWaterClarityPrevie
 Planned, not built. Numbers are starting values until the simulator confirms them.
 - [ ] **R1-W1 Water and bank range for a fill-driven river**: check banks, jetties and stations from the normal level to the flood level; jam area at Pintu Air reads as clogged.
 - [ ] **R2-W1 River drop boxes**: trash drop box plus medical / biohazard boxes near the middle of the map, about 8-10 m walk from the water on the player side (reuse or extend `PF_Env_DropOffB3`).
+  - Ivan placed placeholder drop points (Phase 2) and two service points at your east kiosk; east points are 6.6-6.9 m from water. Your `EnvServicePointMarks` got a small `TODO(Wesley)` edit (no floor marks on drop boxes). `Gudang Pengepul/LampuBohlam_1` floats about 35 cm off the wall.
 - [ ] **R3-W1 Excavator pad and truck stop**: ramp at the river edge so the parked excavator reaches water, and a truck stop beside it (west bank).
 - [ ] **R4-W1 Easter egg spots** at the mountain foot, reachable on foot, not touching the mountain mesh.
 - [ ] **R5-W1 Dense-river readability**: water shader and colours with thousands of bundles (extends Step 7A).

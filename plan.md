@@ -1,6 +1,6 @@
 # KALI Master Plan: The Million-Piece River
 
-Status: **Phase 1 built (not Play Mode tested); Phase 2 designed in [docs/PHASE2_SPEC.md](./docs/PHASE2_SPEC.md)**. Per-member tasks live in [plan_ivan.md](./plan_ivan.md), [plan_jc.md](./plan_jc.md), [plan_wesley.md](./plan_wesley.md), [plan_niki.md](./plan_niki.md) under "New River Loop". Task IDs are `R<phase>-<member><n>` (I Ivan, J JC, W Wesley, N Niki).
+Status: **Phases 1 and 2 built (not Play Mode tested)**; Phase 2 design: [docs/PHASE2_SPEC.md](./docs/PHASE2_SPEC.md). Per-member tasks live in [plan_ivan.md](./plan_ivan.md), [plan_jc.md](./plan_jc.md), [plan_wesley.md](./plan_wesley.md), [plan_niki.md](./plan_niki.md) under "New River Loop". Task IDs are `R<phase>-<member><n>` (I Ivan, J JC, W Wesley, N Niki).
 
 Where this plan conflicts with `docs/PRD.md`, `docs/MECHANICS_SPEC.md` or `docs/PROGRESSION_REDESIGN.md`, **this plan wins**. Those docs are updated in Phase 6.
 
@@ -15,7 +15,7 @@ Markers: **[agreed]** said by Ivan. **[default]** proposed, change if wrong. **[
 - **[agreed]** Every tool, including hooks and the excavator, takes trash **from the river**. Nothing touches the mountain. Gunung dredging is removed.
 - **[default]** `mountain stock = HP / 50 - bundles in river` (picked-up bundles have already left HP). Pouring stops when the stock is 0.
 - **[default]** **Win:** HP reaches 0. **Lose:** flood, health, or emergency flush.
-- **[default]** Dumping cargo (`Q`) returns the bundles to the river and restores their HP.
+- **[default]** Dumping cargo (`Q`) returns the bundles to the river and restores their HP. The river only takes what keeps the water below Sell-Lock; the rest goes back into the mountain stock, so a dump never floods.
 
 ## 2. River fill and water
 
@@ -107,7 +107,7 @@ Each phase ends with: compile clean, `KALI QA` pass, independent check, commit. 
 | 2 | Tools and storage | R2-I1 lift table; R2-I2 storage levels, pay, delivery; R2-I3 drop boxes; R2-W1; R2-J1; R2-N1; R2-N2 | table and storage rules pass QA |
 | 3 | Vehicles and truck | R3-I1 boarding storage, hand unload; R3-I2 truck service (placeholder); R3-J1 (= JC Task 7C); R3-W1; R3-N1 | excavator load reaches money both ways |
 | 4 | Quests and easter eggs | R4-I1 quest system giving tools (extends 6C); R4-I2 easter egg pickups; R4-J1; R4-W1; R4-N1 | every tool obtainable |
-| 5 | Look and feel | R5-N1 audio; R5-W1 water and jam readability | dense river reads clearly |
+| 5 | Look and feel | R5-I1 to R5-I5 audio; R5-W1 water and jam readability | dense river reads clearly |
 | 6 | Balance, docs, QA | R6-I1 tune with simulator; R6-I2 update PRD, MECHANICS_SPEC, PROGRESSION_REDESIGN | targets met, docs match the game |
 
 Art never blocks code: Ivan ships placeholder shapes first.
@@ -122,6 +122,10 @@ Art never blocks code: Ivan ships placeholder shapes first.
 
 - Wesley's kiosk, hills, jetties, trash readability and floor marks are merged. The hills, jetties, trees, fences and paths are not placed in the map yet.
 - Decide the **[open]** items in section 6.
+
+**Changes on 2026-11-29**
+- **[agreed]** Audio moves from Niki to Ivan (`unity/Assets/_Project/Audio/`). Tasks R5-I1 to R5-I5 in [plan_ivan.md](./plan_ivan.md).
+- **[agreed]** Only 3 Warung Madura on the map; stilt houses are painted (7 wall and 5 roof colours). The floating warung lanterns are gone.
 
 ## 10. Phase 0 findings (2026-11-29)
 
