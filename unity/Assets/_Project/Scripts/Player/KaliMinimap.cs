@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using KaliRiverSweeper.Audio;
 using UnityEngine;
 using UnityEngine.UI;
 using KaliRiverSweeper.Core;
@@ -617,7 +618,12 @@ namespace KaliRiverSweeper.Player
             zoomOut = Input.GetKeyDown(KeyCode.Minus);
             wheel = Input.mouseScrollDelta.y;
 #endif
-            if (toggle) IsExpanded = !IsExpanded;
+            if (toggle)
+            {
+                IsExpanded = !IsExpanded;
+                KaliCues.Play(IsExpanded ? KaliCue.PaperOpen : KaliCue.PaperClose);
+            }
+            else if (step || zoomIn || zoomOut) KaliCues.Play(KaliCue.Tick);
             if (IsExpanded)
             {
                 if (zoomIn || wheel > 0.01f) bigRadius /= 1.25f;

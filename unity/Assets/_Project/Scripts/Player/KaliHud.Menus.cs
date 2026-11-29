@@ -2,6 +2,7 @@ using System;
 using UnityEngine;
 using UnityEngine.EventSystems;
 using UnityEngine.UI;
+using KaliRiverSweeper.Audio;
 using KaliRiverSweeper.Core;
 #if ENABLE_INPUT_SYSTEM
 using UnityEngine.InputSystem;
@@ -23,7 +24,7 @@ namespace KaliRiverSweeper.Player
         private Image menuDim;
         private RectTransform title, pause, ended, help;
         private Button endRestart;
-        private bool helpOpen;
+        private bool helpOpen, wasPaused;
         private CanvasGroup report;
         private bool otherStartMenu, otherPauseMenu;
         private float nextMenuScan;
@@ -43,7 +44,7 @@ namespace KaliRiverSweeper.Player
             toggleHelp = Input.GetKeyDown(KeyCode.H) || Input.GetKeyDown(KeyCode.F1);
             start = Input.GetKeyDown(KeyCode.Return) || Input.GetKeyDown(KeyCode.KeypadEnter);
 #endif
-            if (toggleHelp) helpOpen = !helpOpen;
+            if (toggleHelp) ToggleHelp();
             if (start && gm != null && gm.State == KaliGameState.Title && !otherStartMenu) gm.StartRun();
         }
 
@@ -60,14 +61,14 @@ namespace KaliRiverSweeper.Player
             Head(title, 120, Kalkir.Ink, 0f, 26f, 560f, TextAnchor.UpperCenter).text = "KALI";
             Mono(title, 20, Kalkir.Dim, 0f, 170f, 560f, TextAnchor.UpperCenter).text = "PENYAPU SUNGAI";
             MenuButton(title, "Mulai  [Enter]", 232f, () => RiverGameManager.Instance?.StartRun());
-            MenuButton(title, "Panduan  [H]", 304f, () => helpOpen = !helpOpen);
+            MenuButton(title, "Panduan  [H]", 304f, ToggleHelp);
             MenuButton(title, "Keluar", 376f, Application.Quit);
 
             pause = Menu(root, "Pause", 460f, 430f);
             Head(pause, 56, Kalkir.Ink, 0f, 26f, 460f, TextAnchor.UpperCenter).text = "Jeda";
             MenuButton(pause, "Lanjut  [Esc]", 110f, () => RiverGameManager.Instance?.TogglePause());
             MenuButton(pause, "Ulang dari awal", 182f, () => RiverGameManager.Instance?.RestartRun());
-            MenuButton(pause, "Panduan  [H]", 254f, () => helpOpen = !helpOpen);
+            MenuButton(pause, "Panduan  [H]", 254f, ToggleHelp);
             MenuButton(pause, "Menu utama", 326f, () => RiverGameManager.Instance?.ReturnToTitle());
 
             ended = Kalkir.At(Kalkir.Node("Ended", root), 0.5f, 0f, 0f, 24f, 520f, 56f);
@@ -103,6 +104,12 @@ namespace KaliRiverSweeper.Player
             text.text = body;
         }
 
+        private void ToggleHelp()
+        {
+            helpOpen = !helpOpen;
+            KaliCues.Play(helpOpen ? KaliCue.PaperOpen : KaliCue.PaperClose);
+        }
+
         private Button MenuButton(RectTransform parent, string label, float y, Action onClick, float x = -1f, float w = 340f)
         {
             Image face = Kalkir.Box(label, parent, Kalkir.Cream);
@@ -112,13 +119,17 @@ namespace KaliRiverSweeper.Player
             Text text = Kalkir.Text("Label", face.transform, headingFont, 28, Kalkir.Ink, TextAnchor.MiddleCenter);
             Kalkir.Stretch(text);
             text.text = label;
-            var button = face.gameObject.AddComponent<Button>();
+            Button button = Kalkir.Clickable(face);
             ColorBlock colors = button.colors;
             colors.highlightedColor = new Color(0.86f, 0.85f, 0.78f);
             colors.pressedColor = new Color(0.74f, 0.73f, 0.66f);
             colors.selectedColor = Color.white;
             button.colors = colors;
-            button.onClick.AddListener(() => onClick());
+            button.onClick.AddListener(() =>
+            {
+                if (onClick != (Action)ToggleHelp) KaliCues.Play(KaliCue.Tick); // the guide rustles on its own
+                onClick();
+            });
             face.gameObject.AddComponent<PressScale>();
             return button;
         }
@@ -148,6 +159,9 @@ namespace KaliRiverSweeper.Player
             bool showTitle = state == KaliGameState.Title && !otherStartMenu;
             bool showPause = state == KaliGameState.Paused && !otherPauseMenu;
             bool showEnd = state == KaliGameState.Ended;
+            // The pause sheet being laid on the desk / taken away.
+            if (showPause != wasPaused && !helpOpen) KaliCues.Play(showPause ? KaliCue.PaperOpen : KaliCue.PaperClose);
+            wasPaused = showPause;
             title.gameObject.SetActive(showTitle && !helpOpen);
             pause.gameObject.SetActive(showPause && !helpOpen);
             ended.gameObject.SetActive(showEnd);
