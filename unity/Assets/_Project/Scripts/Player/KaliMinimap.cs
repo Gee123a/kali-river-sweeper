@@ -46,11 +46,11 @@ namespace KaliRiverSweeper.Player
 
         private static readonly Rect World = new Rect(-75f, -100f, 150f, 200f);
         private const float PxPerMetre = 6f;
-        private static readonly Vector2 SmallSize = new Vector2(320f, 280f), BigSize = new Vector2(1120f, 880f);
+        private static readonly Vector2 SmallSize = new Vector2(300f, 240f), BigSize = new Vector2(1120f, 880f);
         private const float OpenSeconds = 0.35f;
         private const float MinRadius = 18f, MaxRadius = 110f;
         private static readonly float[] SmallRadii = { 30f, 50f, 85f };
-        private const float SmallTilt = 2.2f;
+        private const float SmallTilt = -0.6f;
 
         // HUD tokens (docs/HUD_SPEC_NIKI.md).
         private static readonly Color Ink = new Color32(0x1E, 0x1F, 0x1D, 255);
@@ -78,7 +78,7 @@ namespace KaliRiverSweeper.Player
         private Canvas canvas;
         private CanvasGroup group, legend;
         private Image dim;
-        private RectTransform sheet, window, pinLayer, compass, needle, hint, titleTag;
+        private RectTransform sheet, window, pinLayer, compass, needle, hint, titleTag, openTag;
         private Text hintText, mountainText;
         private RawImage map;
         private Texture2D mapTexture;
@@ -347,6 +347,10 @@ namespace KaliRiverSweeper.Player
             titleTag = NewSheet("TitleTag", sheet);
             titleTag.sizeDelta = new Vector2(164f, 24f);
             NewText("Label", titleTag, monoFont, 12, Ink).text = "PETA ALUR · KALI";
+
+            openTag = NewSheet("OpenTag", sheet);
+            openTag.sizeDelta = new Vector2(108f, 24f);
+            NewText("Label", openTag, monoFont, 12, Ink).text = "[M] Peta besar";
 
             NewTape("TapePin_TL", sheet, new Vector2(0f, 1f), new Vector2(14f, -12f));
             NewTape("TapePin_BR", sheet, new Vector2(1f, 0f), new Vector2(-14f, 12f));
@@ -639,16 +643,18 @@ namespace KaliRiverSweeper.Player
 
             Vector2 size = Vector2.Lerp(SmallSize, BigSize, t);
             Vector2 canvasSize = ((RectTransform)canvas.transform).rect.size;
-            Vector2 corner = new Vector2(canvasSize.x * 0.5f - 44f - SmallSize.x * 0.5f, canvasSize.y * 0.5f - 226f - SmallSize.y * 0.5f);
+            Vector2 corner = new Vector2(canvasSize.x * 0.5f - 36f - SmallSize.x * 0.5f, canvasSize.y * 0.5f - 32f - SmallSize.y * 0.5f);
             sheet.anchoredPosition = Vector2.Lerp(corner, new Vector2(150f, 8f), t);
             sheet.sizeDelta = size;
             sheet.localRotation = Quaternion.Euler(0f, 0f, Mathf.Lerp(SmallTilt, 0f, t)); // taped on askew, squared up to read
-            Vector2 inner = size - Vector2.one * Mathf.Lerp(18f, 40f, t);
+            Vector2 inner = size - Vector2.one * Mathf.Lerp(12f, 40f, t);
             window.sizeDelta = inner;
             pinLayer.sizeDelta = inner;
             ((RectTransform)sheet.Find("InnerRule")).sizeDelta = inner;
             compass.anchoredPosition = new Vector2(inner.x * 0.5f - 30f, inner.y * 0.5f - 30f);
             titleTag.anchoredPosition = new Vector2(-inner.x * 0.5f + 90f, -inner.y * 0.5f + 20f);
+            openTag.anchoredPosition = new Vector2(inner.x * 0.5f - 62f, -inner.y * 0.5f + 20f);
+            openTag.gameObject.SetActive(!IsExpanded);
 
             float ppm = Mathf.Min(inner.x, inner.y) * 0.5f / radius;
             var rt = map.rectTransform;
@@ -667,7 +673,7 @@ namespace KaliRiverSweeper.Player
             if (KaliQuestManager.Instance != null) KaliQuestManager.Instance.GetMarkedPositions(questSpots);
             while (questPins.Count < questSpots.Count)
             {
-                Pin p = NewSeal("Quest", pinLayer, SealKopdes, "!", 36f, true);
+                Pin p = NewSeal("Quest", pinLayer, SealKopdes, "!", 28f, true);
                 p.clamp = p.pulse = true;
                 questPins.Add(p);
             }
@@ -683,7 +689,8 @@ namespace KaliRiverSweeper.Player
 
             needle.localRotation = spin;
             hint.anchoredPosition = sheet.anchoredPosition + new Vector2(0f, -size.y * 0.5f - 24f);
-            hintText.text = IsExpanded ? "[M] TUTUP  ·  RODA / [-] [=] ZOOM" : "[M] PETA BESAR  ·  [N] ZOOM";
+            hintText.text = "[M] TUTUP  ·  RODA / [-] [=] ZOOM";
+            hintText.enabled = IsExpanded;
             dim.color = new Color(0f, 0f, 0f, 0.55f * t);
             legend.alpha = t;
         }
