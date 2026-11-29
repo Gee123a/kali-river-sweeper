@@ -62,7 +62,7 @@ namespace KaliRiverSweeper.Player
         private readonly Text[] markValue = new Text[3];
         private RectTransform questRule;
         // ecology
-        private Text mountain, clarity, monsoonLabel, monsoon, monsoonNote;
+        private Text mountain, clarity, monsoonLabel, monsoon, monsoonNote, clock;
         private RawImage mountainFill;
         private Image clarityFill;
         // ledger
@@ -241,6 +241,8 @@ namespace KaliRiverSweeper.Player
             Bar(sheet, 223f, 66f, 175f, 6f, Kalkir.Track);
             clarityFill = Bar(sheet, 223f, 66f, 175f, 6f, Kalkir.Teal);
             monsoonLabel = Mono(sheet, 14, Kalkir.Dim, 430f, 9f, 170f);
+            clock = Mono(sheet, 14, Kalkir.Dim, 430f, 37f, 164f, TextAnchor.UpperRight); // level with the countdown
+            clock.name = "Clock";
             monsoon = Mono(sheet, 25, Kalkir.Ink, 430f, 28f, 170f);
             monsoonNote = Mono(sheet, 14, Kalkir.Dim, 430f, 63f, 170f);
         }
@@ -548,6 +550,8 @@ namespace KaliRiverSweeper.Player
             monsoon.text = Kalkir.Clock(gm.monsoonCountdownRemaining);
             monsoon.color = storm || soon ? Kalkir.Alarm : Kalkir.Ink;
             monsoonNote.text = storm ? "hujan deras" : soon ? "segera datang" : "hujan belum turun";
+            KaliDayNightCycle day = KaliDayNightCycle.Instance;
+            clock.text = day != null ? "JAM " + day.ClockText : string.Empty;
         }
 
         private void RefreshLedger(RiverGameManager gm, float dt)

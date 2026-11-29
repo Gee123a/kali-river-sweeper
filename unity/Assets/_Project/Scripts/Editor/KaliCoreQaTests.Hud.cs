@@ -93,6 +93,17 @@ namespace KaliRiverSweeper.Editor
                     Assert(shown != null && shown.Contains("Petugas datang"), "At the box the sheet says when the petugas comes (" + shown + ")");
                     SetProperty(who, "NearbyHubName", "Bank Sampah Berkah");
                     Assert(Pickup() == string.Empty, "A main station shows no pickup timing");
+
+                    var cycle = UnityEngine.Object.FindObjectOfType<KaliDayNightCycle>();
+                    Assert(cycle != null, "The scene has a day cycle");
+                    var day = typeof(KaliDayNightCycle).GetProperty("Instance");
+                    object dayBefore = day.GetValue(null);
+                    day.GetSetMethod(true).Invoke(null, new object[] { cycle });
+                    hud.Refresh(gm, who, 1f);
+                    Text clock = System.Array.Find(host.GetComponentsInChildren<Text>(true), t => t.name == "Clock");
+                    string said = clock != null ? clock.text : null;
+                    day.GetSetMethod(true).Invoke(null, new[] { dayBefore });
+                    Assert(said == "JAM " + cycle.ClockText, "The HUD shows the day clock (" + said + ")");
                 }
                 finally
                 {
