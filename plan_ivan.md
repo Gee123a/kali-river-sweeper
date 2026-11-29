@@ -1,6 +1,6 @@
 # AI Implementation Plan: Ivan (Coordinator & Core Lead)
 
-> **Instructions for AI**: You are the dedicated AI coding assistant for **Stevanus Ivan Santoso (Ivan)**, Coordinator and Lead Core Architect of **KALI: Indonesian River Sweeper**. Focus strictly on C# gameplay systems, physics math, level data, integration hooks, browser prototypes, and academic ALP deliverables. Do not edit Blender models/lighting (`JC`), environment/shaders (`Wesley`), or VFX/UI/audio (`Niki`) inside their folders.
+> **Instructions for AI**: You are the dedicated AI coding assistant for **Stevanus Ivan Santoso (Ivan)**, Coordinator and Lead Core Architect of **KALI: Indonesian River Sweeper**. Focus strictly on C# gameplay systems, physics math, level data, integration hooks, browser prototypes, and academic ALP deliverables. Do not edit Blender models/lighting (`JC`), environment/shaders (`Wesley`), or VFX/UI (`Niki`) inside their folders. Audio, the HUD, menus, minimap and shop are Ivan's: taken over without asking, then agreed by Niki on 29 Nov. Read "Taken over from teammates" below before touching any of it.
 
 ---
 
@@ -39,6 +39,17 @@
 4. `docs/KALI_Asset_Master_Tracker.tsv`
 
 ---
+
+## Taken over from teammates (2026-11-29): settle these first
+
+The folder rules above were broken between 26 and 29 Nov. Details and options: [plan.md](./plan.md) "Who owns what now".
+
+- [x] **Niki:** agreed on 29 Nov to use Ivan's HUD, menus, minimap, shop and audio (after the fact); `574e9ea` stays unmerged. Niki keeps the SDG report, VFX, Sidang script and dialogue lines.
+- [ ] **Niki:** keep credit for their delivered work in the report and contribution record.
+- [ ] **JC:** `SK_PlayerArms` was rebuilt (`923f32e`), the prop prefab builder was rewritten (`dd8dd93`), prefabs were generated (`b20d29b`, `75473b5`, `0062fb4`, `6200651`), and the first lighting builder, rig and sky were built in `Lighting/` (`4c02fbe`, `146e7e4`). Ask whether to keep them.
+- [ ] **Wesley:** `SG_KaliWater` was edited (`4c02fbe`, `146e7e4`) and `Environment/` prefabs were changed and added (`a63234c`). Ask whether to keep them.
+- [ ] Push (after Ivan's OK) so teammates can see the current game.
+- [ ] `CLAUDE.md` and `AGENTS.md` still give Niki the HUD and shop: update them to the agreed split.
 
 ## 2. Roadmap & Milestone Tasks (Prioritized)
 
@@ -92,7 +103,7 @@
 
   > **📢 Wesley — Washer Re-Snap After `tangga cuci`:** When wash steps land in `Environment/`, washer NPC Y positions need updating in `kali-river-map.json`. Ivan's `PlaceWashers()` reads `npc_group` `y` from JSON and applies `Mathf.Max(−0.08f, binGroundY)`. Just provide the world-space Y of each step tier and Ivan will update the JSON — no changes to `Environment/` files from Ivan's side.
 
-  > **📢 Niki — NPC Splash Audio Hook:** `OnWaterSplash(Vector3 worldPos)` exists in `RiverGameManager.cs` and fires on player splash. Wire your `Audio/` splash clip to this event — no `Scripts/` edits needed from Niki's side.
+  > *(Closed 2026-11-29: the splash hook is wired in `KaliAudioDirector`.)*
 - [x] **Task 5A: Core Wiring Hardening** *(Play Mode verified at `1280x720`, 0 console errors)*.
 
 ### New River Loop (do next; master plan: [plan.md](./plan.md))
@@ -126,7 +137,7 @@ Phases 1, 2, 4 and most of 5 are built, not Play Mode tested. Vehicles and truck
 - [ ] All six quests, egg pickup, sounds, arm poses with short and hanging tools, villager head turn.
 
 **Open from Phase 2 review**
-- [ ] Shop tools still unlock by cumulative rupiah, although plan.md section 8 says that rule is replaced. Decide: keep or remove.
+- [x] Shop tools no longer unlock by cumulative rupiah: removed after playtest 3 (`663c72d`).
 - [x] Pengepul payouts do not deduct unpaid fine debt. *(done)*
 - [ ] East drop points are 6.6-6.9 m from the water (spec 8-10 m).
 - [ ] Play Mode check: Gudang Pengepul service point in high water.
@@ -149,7 +160,7 @@ Phases 1, 2, 4 and most of 5 are built, not Play Mode tested. Vehicles and truck
 - [ ] **Task 5: Integrate Teammate Assets & Resolve Shared Decisions** *(Depends on `plan_jc.md`, `plan_wesley.md`, `plan_niki.md`)*:
   - [ ] **From JC (`plan_jc.md`)** *(partial: done `PF_Prop_SolarInterceptor` mapped in `MapJsonImporter.cs:165` and "Solar Interceptor" instance in `Main.unity`, villager clips/props integrated, `jc-products` closed and branch deleted on origin; left: disable the procedural `ToolSocket` swing once JC wires `Anim_PlayerToolSwing`)*: wire `PF_Prop_SolarInterceptor` into `MapJsonImporter.cs`; disable `KaliPlayerController.cs`'s own `32°` procedural `ToolSocket` swing once JC wires `Anim_PlayerToolSwing`; integrate new villager NPC clips/props into `KaliAmbientNpc.cs`; confirm clean `jc-products` closure. *(2026-11-29: tool swing arms wired, procedural swing only as fallback, villager head look done; Play Mode check left)*
   - [ ] **From Wesley (`plan_wesley.md`)**: swap procedural tree stand-ins (`CreateLowPolyTree`), `Backdrop_RollingHills` ring, and plank jetties for Wesley's `kelapa`/`pisang` trees, backdrop hills mesh, `tangga cuci` steps (re-snapping washer NPCs), extra jetties, and optional fences/footpaths. *(partial: `PF_Env_KampungDressing` and `PF_Env_QuestLandmarks` placed by `MapJsonImporter` and re-baked; left backdrop tree/hills swap and extra jetties; washer snap onto `tangga cuci` needs a visual check)* *(2026-11-29: Wesley trees, backdrop hills and jetties swapped in; washer snap onto `tangga cuci` still needs a visual check)*
-  - [ ] **From Niki (`plan_niki.md`)**: integrate `Canvas_ShopBankSampah` (`OnShopRequested`, optionally retire Kopdes `[1-4]` keyboard fallback), `Audio/`, `Canvas_SDGImpactReport` (`PartialSurvival` + `"Main Lagi"`), and HUD P0 fixes; resolve shared open decisions (Equipped Tool `#XX` pill vs transient toast; 4-pin vs 6-pin minimap legend) and re-bake `Main.unity`. *(partial: done shop, audio, SDG report, Kopdes keyboard fallback retired, HUD alert/biohazard fixes and re-bake; left the two open UI decisions and HUD minimap alignment check)*
+  - [ ] **From Niki (`plan_niki.md`)**: integrate `Canvas_ShopBankSampah` (`OnShopRequested`, optionally retire Kopdes `[1-4]` keyboard fallback), `Audio/`, `Canvas_SDGImpactReport` (`PartialSurvival` + `"Main Lagi"`), and HUD P0 fixes; resolve shared open decisions (Equipped Tool `#XX` pill vs transient toast; 4-pin vs 6-pin minimap legend) and re-bake `Main.unity`. *(partial: done shop, audio, SDG report, Kopdes keyboard fallback retired, HUD alert/biohazard fixes and re-bake; left the two open UI decisions and HUD minimap alignment check)* *(2026-11-29: the shop, HUD and audio parts were replaced by Ivan's versions, which Niki agreed to afterwards; the SDG report, VFX, Sidang script and villager dialogue lines still come from Niki.)*
 
 ### Priority 3: Academic ALP Report & Secondary Repo Maintenance
 - [ ] **Task 6: Academic ALP Report & Final Sidang Build**: *Depends on Task 5 integrations + Niki's Sidang script (`plan_niki.md` Task 5)*. Capture demo screenshots (`T` time-of-day states + NPCs), run final Play Mode / build verification, and complete the ALP report.
@@ -174,7 +185,7 @@ Spec: [docs/PROGRESSION_REDESIGN.md](./docs/PROGRESSION_REDESIGN.md) (evidence: 
 
 ### Playtest-2 Fixes (merged to `main`, `3b77747`..`6e88c16`; not Play Mode tested)
 - [x] **Waypoint chevrons**: `KaliWaypointChevrons.cs` points at the current objective target; QA token tests in code, one instance in `Main.unity`.
-- [x] **Objective pill under the HUD**: IMGUI in `KaliFieldGuideOverlay.cs`, bound to `CurrentObjective`. Niki's HUD binding is still open (`plan_niki.md` Task 7A).
+- [x] **Objective pill under the HUD**: bound to `CurrentObjective`. *(2026-11-29: now drawn by `KaliHud`; `KaliFieldGuideOverlay` deleted.)*
 - [x] **One end-screen restart**: IMGUI `Main Lagi` shows only when `Canvas_SDGImpactReport` has no `Card/Btn_PlayAgain`.
 - [x] **`[E]` talk needs facing**: `KaliNpcInteractable.FacingDot = 0.5`, QA `VerifyNpcFacingTalkRule`.
 - [x] **Five named villagers** (Pak RT, Bu Siti, Pak Darto, Raka, Mbok Nah) from `KaliNpcBuilder.cs`, with role clips and `Talk_Gesture` (clip names confirmed in `SK_VillagerNPC.fbx`).
