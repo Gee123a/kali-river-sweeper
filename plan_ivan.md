@@ -153,6 +153,15 @@ Phases 1, 2, 4 and most of 5 are built, not Play Mode tested. Vehicles and truck
   - [ ] Decide whether the game needs saving.
   - [x] Boat load could not be sold: unload by hand at a jetty chosen (29 Nov).
   - [ ] When Unity is back: apply `docs/playtest/boat_unload.patch` after the balance patch, compile, run QA, play the unload loop.
+  - [x] Friction fix for bag walking and needle deaths written as `docs/playtest/friction_bags_needles.patch` (approved 29 Nov).
+  - [ ] Apply it third, compile, run QA, check walking and needle damage in Play Mode.
+  - [x] Hold to keep scooping, tap kept (`docs/playtest/hold_to_scoop.patch`, asked 30 Nov).
+  - [ ] Apply it fourth, compile, run QA, try tap and hold in Play Mode.
+  - [x] Movement fixes P1-P10 and bunny hop written as `docs/playtest/physics_bunnyhop.patch` (asked 30 Nov), fifth in order.
+  - [ ] Compile it, run `KALI QA` (new `VerifyMovementRules`) and do the movement checks in `plan.md` section 9.
+  - [x] Dermaga Tengah turned 180 degrees as `docs/playtest/jetty_turn.patch` (approved 30 Nov), sixth in order.
+  - [ ] Check it in Unity: look, walk bank to pontoon, board and land.
+  - [ ] Remaining friction (`docs/playtest/FRICTION_2026-11-29.md`): state the goal, safer bag-full message, settings, saving.
 - [x] **R6-I2 Docs**: update PRD, MECHANICS_SPEC, PROGRESSION_REDESIGN to match. *(done for PRD, MECHANICS_SPEC, PROGRESSION_REDESIGN)*
 
 ### Priority 1: Progression, QA & Unity Version Decision (Active Track)
