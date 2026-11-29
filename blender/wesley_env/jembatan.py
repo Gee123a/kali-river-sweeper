@@ -1,4 +1,4 @@
-"""SM_Env_JembatanUtama (Wesley) - low-poly wooden rope bridge, 1,200-2,000 tris.
+"""SM_Env_JembatanUtama (Wesley) - low-poly wooden rope bridge, 1,200-2,200 tris.
 
 Style from Wesley's references (stylised low-poly game bridges): jittered wooden deck
 planks, chunky square timber posts with stepped caps and rope wraps, sagging rope hand
@@ -7,8 +7,8 @@ docs/DESIGN.md "Split River Bamboo & Weathered Teak" (weathered, not saturated o
 
 Contract (MapJsonImporter / RiverMath): node "Jembatan Utama" map (551, 740) -> Unity
 (3.875, 0, 2.5), rot 0, groundY 0, concave MeshCollider. Same footprint as Ivan's
-greybox: walking deck top ~3.8 m (>= 3.6 boat clearance) over a 28.75 m span, 8.5 m
-plank ramps down to the +1.40 banks. Timber pile bents stand at +-7.2 m, so the centre
+greybox span: walking deck top 5.0 m (raised from 3.8; >= 3.6 boat clearance) over a 28.75 m span,
+10.5 m plank ramps down to the +1.40 banks. Timber pile bents stand at +-7.2 m, so the centre
 14.4 m (>= 12 m) stays free for boats.
 """
 import math
@@ -18,7 +18,7 @@ from wesley_env import papan_mesh as pm
 from wesley_env.meshkit import MeshKit
 
 NAME = "SM_Env_JembatanUtama"
-TRI_BUDGET = (1200, 2000)
+TRI_BUDGET = (1200, 2200)   # 2200 after the 2026-11-29 raise (longer ramps)
 
 WOOD, WOOD_DARK, POST, ROPE, PAPAN = range(5)
 MATERIALS = (
@@ -32,10 +32,10 @@ UV_NAME = pm.px(0, 176, 1024, 336)      # "JEMBATAN UTAMA" board in T_Env_PapanU
 UV_EDGE = pm.px(800, 800, 1000, 1000)
 
 BANK_Y, BED_Y = 1.40, -2.0
-DECK_TOP = 3.8
+DECK_TOP = 5.0          # raised from 3.8 (Wesley 2026-11-29): taller silhouette, ~2.5 m boat clearance even at flood 2.45
 PLANK_T = 0.14
 HALF_SPAN, HALF_W = 14.375, 1.9        # walking deck 3.8 m wide
-RAMP_LEN = 8.5
+RAMP_LEN = 10.5         # longer ramps keep the climb ~19 deg (was 15.8 deg at 3.8 / 8.5)
 PIER_X, BANK_BENT_X = 7.2, 12.0
 PLANK_W = 0.9
 
