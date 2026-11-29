@@ -952,7 +952,135 @@ def dropoff():
     return path
 
 
-ATLASES = {"bank_sampah": bank_sampah, "kopdes": kopdes, "pos_medis": pos_medis, "karantina": karantina, "umum": umum, "warung": warung, "pengepul": pengepul, "landmark": landmark, "layanan": layanan, "dropoff": dropoff}
+# ---------------------------------------------------------------- R2-W1 Bank Sampah drop-off kiosk (twin of the B3 kiosk)
+DROPSAMPAH_RECTS = {   # must match dropoff_sampah.py
+    "header": (0, 0, 1024, 200), "label": (0, 224, 1024, 624),
+    "hijau": (0, 648, 256, 768), "karung": (256, 648, 512, 768), "karung2": (512, 648, 768, 768),
+    "slot": (768, 648, 1024, 768),
+}
+
+
+def dropoff_sampah():
+    """T_Env_PapanDropOffSampah: green header, the big bin label and swatches (bin, rice sacks)."""
+    img = Image.new("RGB", (W, W), (40, 42, 46))
+    R = DROPSAMPAH_RECTS
+    d = ImageDraw.Draw(img)
+    x0, y0, x1, y1 = R["header"]
+    d.rectangle(R["header"], fill=(250, 250, 244))
+    d.rectangle((x0 + 14, y0 + 14, x1 - 14, y1 - 14), fill=GREEN_DEEP)
+    _icon_leaf(img, (x0 + 40, y0 + 34, x0 + 172, y0 + 166))
+    _icon_leaf(img, (x1 - 172, y0 + 34, x1 - 40, y0 + 166))
+    d = ImageDraw.Draw(img)
+    t = "DROP-OFF BANK SAMPAH"
+    text_center(d, (x0 + 190, y0 + 22, x1 - 190, y0 + 122), t, fit_font(d, t, "BarlowCondensed-Bold.ttf", 620, 96), (250, 250, 246), shadow=(12, 70, 36))
+    text_center(d, (x0 + 190, y0 + 118, x1 - 190, y1 - 24), "[E]  SETOR SAMPAH BIASA  \u2022  DEKAT SUNGAI", font("BarlowCondensed-SemiBold.ttf", 40), HAZ_YELLOW)
+    x0, y0, x1, y1 = R["label"]
+    d.rectangle(R["label"], fill=GREEN)
+    d.rounded_rectangle((x0 + 40, y0 + 36, x1 - 40, y1 - 36), radius=26, fill=(250, 250, 244))
+    _icon_leaf(img, (x0 + 80, y0 + 96, x0 + 288, y0 + 304))
+    d = ImageDraw.Draw(img)
+    text_center(d, (x0 + 310, y0 + 70, x1 - 70, y0 + 200), "BANK SAMPAH", fit_font(d, "BANK SAMPAH", "BarlowCondensed-Bold.ttf", 600, 130), GREEN_DEEP)
+    text_center(d, (x0 + 310, y0 + 200, x1 - 70, y0 + 270), "PLASTIK \u2022 BOTOL \u2022 KERTAS \u2022 KALENG", font("BarlowCondensed-SemiBold.ttf", 48), (60, 60, 64))
+    text_center(d, (x0 + 310, y0 + 270, x1 - 70, y0 + 340), "BUANG DI SINI, BUKAN DI KALI!", font("BarlowCondensed-Bold.ttf", 46), CROSS_RED)
+    d.rectangle(R["hijau"], fill=(30, 150, 72))
+    d.rectangle(R["karung"], fill=(226, 214, 180))
+    d.rectangle(R["karung2"], fill=(196, 206, 214))
+    d.rectangle(R["slot"], fill=(20, 22, 20))
+    rng = random.Random(5)
+    for key in ("karung", "karung2"):                                    # woven sack texture
+        bx0, by0, bx1, by1 = R[key]
+        for yy in range(by0, by1, 6):
+            d.line([(bx0, yy), (bx1, yy)], fill=tuple(max(0, c - 22) for c in img.getpixel((bx0 + 2, by0 + 2))), width=1)
+        for xx in range(bx0, bx1, 6):
+            d.line([(xx, by0), (xx, by1)], fill=tuple(max(0, c - 14) for c in img.getpixel((bx0 + 2, by0 + 2))), width=1)
+    out = grime(img, [R["header"], R["label"]], 41)
+    path = os.path.join(TEX, "T_Env_PapanDropOffSampah.png")
+    out.save(path, optimize=True)
+    return path
+
+
+# ---------------------------------------------------------------- R3-W1 excavator slipway + truck stop
+EKSK_RECTS = {   # must match ekskavator.py
+    "bay": (0, 0, 512, 1024), "papan_truk": (512, 0, 1024, 200), "papan_eksk": (512, 224, 1024, 424),
+    "ramp": (512, 448, 1024, 960), "kuning": (512, 976, 640, 1024), "beton": (640, 976, 768, 1024),
+    "hazard": (768, 976, 1024, 1024),
+}
+CONCRETE = (150, 148, 140)
+
+
+def _concrete(img, box, seed, base=CONCRETE):
+    x0, y0, x1, y1 = box
+    rng = random.Random(seed)
+    d = ImageDraw.Draw(img)
+    d.rectangle(box, fill=base)
+    for _ in range((x1 - x0) * (y1 - y0) // 60):
+        px, py = rng.randint(x0, x1 - 1), rng.randint(y0, y1 - 1)
+        v = rng.randint(-18, 14)
+        d.point((px, py), fill=tuple(max(0, min(255, c + v)) for c in base))
+
+
+def ekskavator():
+    """T_Env_PapanEkskavator: truck bay floor paint, two signs, slipway top, swatches."""
+    img = Image.new("RGB", (W, W), (40, 42, 46))
+    R = EKSK_RECTS
+    # truck bay (top view, +Z = up in the texture): yellow border, hatched ends, "TRUK SAMPAH"
+    _concrete(img, R["bay"], 3, (118, 118, 116))
+    d = ImageDraw.Draw(img)
+    x0, y0, x1, y1 = R["bay"]
+    for k in range(3):
+        d.rectangle((x0 + 18 + k, y0 + 18 + k, x1 - 18 - k, y1 - 18 - k), outline=HAZ_YELLOW)
+    d.rectangle((x0 + 18, y0 + 18, x1 - 18, y1 - 18), outline=HAZ_YELLOW, width=14)
+    for end_y in (y0 + 32, y1 - 142):                                      # hatched no-stop ends
+        for k in range(-6, 12):
+            sx = x0 + 32 + k * 40
+            d.line([(sx, end_y + 110), (sx + 110, end_y)], fill=HAZ_YELLOW, width=12)
+        d.rectangle((x0, end_y - 14, x1, end_y - 2), fill=(118, 118, 116))
+        d.rectangle((x0, end_y + 112, x1, end_y + 124), fill=(118, 118, 116))
+        d.rectangle((x0 + 18, end_y - 14, x1 - 18, end_y + 124), outline=HAZ_YELLOW, width=12)
+    for m in ((x0, y0, x0 + 17, y1), (x1 - 17, y0, x1, y1)):               # keep the hatch inside the frame
+        d.rectangle(m, fill=(118, 118, 116))
+    d.rectangle((x0 + 18, y0 + 18, x1 - 18, y1 - 18), outline=HAZ_YELLOW, width=14)
+    lay = Image.new("RGBA", (y1 - y0 - 340, x1 - x0 - 80), (0, 0, 0, 0))
+    ld = ImageDraw.Draw(lay)
+    text_center(ld, (0, 0, lay.width, lay.height), "TRUK SAMPAH", fit_font(ld, "TRUK SAMPAH", "BarlowCondensed-Bold.ttf", lay.width - 40, lay.height - 60), HAZ_YELLOW + (255,))
+    lay = lay.rotate(90, expand=True)
+    base = img.convert("RGBA"); base.alpha_composite(lay, (x0 + 40, y0 + 170)); img.paste(base.convert("RGB"))
+    d = ImageDraw.Draw(img)
+    # signs
+    x0, y0, x1, y1 = R["papan_truk"]
+    d.rectangle(R["papan_truk"], fill=(250, 250, 244))
+    d.rectangle((x0 + 10, y0 + 10, x1 - 10, y1 - 10), fill=(30, 84, 170))
+    text_center(d, (x0 + 20, y0 + 14, x1 - 20, y0 + 118), "TRUK SAMPAH", fit_font(d, "TRUK SAMPAH", "BarlowCondensed-Bold.ttf", 440, 100), (250, 250, 246), shadow=(14, 40, 90))
+    text_center(d, (x0 + 20, y0 + 116, x1 - 20, y1 - 16), "[E]  PANGGIL TRUK", font("BarlowCondensed-SemiBold.ttf", 48), HAZ_YELLOW)
+    x0, y0, x1, y1 = R["papan_eksk"]
+    hazard_stripes(img, R["papan_eksk"], band=30)
+    d = ImageDraw.Draw(img)
+    d.rectangle((x0 + 18, y0 + 18, x1 - 18, y1 - 18), fill=(250, 250, 244))
+    text_center(d, (x0 + 24, y0 + 22, x1 - 24, y0 + 110), "LANDASAN EKSKAVATOR", fit_font(d, "LANDASAN EKSKAVATOR", "BarlowCondensed-Bold.ttf", 440, 84), INK)
+    text_center(d, (x0 + 24, y0 + 108, x1 - 24, y1 - 22), "AWAS ALAT BERAT!", font("BarlowCondensed-Bold.ttf", 52), CROSS_RED)
+    # slipway top: concrete with anti-slip grooves (across the slope) and hazard edges
+    _concrete(img, R["ramp"], 7)
+    d = ImageDraw.Draw(img)
+    x0, y0, x1, y1 = R["ramp"]
+    for yy in range(y0 + 30, y1 - 20, 34):
+        d.line([(x0 + 40, yy), (x1 - 40, yy)], fill=(112, 110, 104), width=6)
+    for side in ((x0, y0, x0 + 34, y1), (x1 - 34, y0, x1, y1)):
+        tile = Image.new("RGB", (34, y1 - y0), HAZ_YELLOW)
+        td = ImageDraw.Draw(tile)
+        for k in range(-2, (y1 - y0) // 30 + 2, 2):
+            td.polygon([(0, k * 30), (34, k * 30 + 34), (34, k * 30 + 64), (0, k * 30 + 30)], fill=BLACK)
+        img.paste(tile, (side[0], side[1]))
+    d = ImageDraw.Draw(img)
+    d.rectangle(R["kuning"], fill=HAZ_YELLOW)
+    _concrete(img, R["beton"], 9)
+    hazard_stripes(img, R["hazard"], band=24)
+    out = grime(img, [R["papan_truk"], R["papan_eksk"]], 51)
+    path = os.path.join(TEX, "T_Env_PapanEkskavator.png")
+    out.save(path, optimize=True)
+    return path
+
+
+ATLASES = {"bank_sampah": bank_sampah, "kopdes": kopdes, "pos_medis": pos_medis, "karantina": karantina, "umum": umum, "warung": warung, "pengepul": pengepul, "landmark": landmark, "layanan": layanan, "dropoff": dropoff, "dropoff_sampah": dropoff_sampah, "ekskavator": ekskavator}
 
 
 def main():
