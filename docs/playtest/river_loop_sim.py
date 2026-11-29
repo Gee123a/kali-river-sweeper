@@ -127,7 +127,7 @@ KOPDES = [i for i, v in TOOLS.items() if v[2] == "Kopdes"]
 STORAGE = ("sack", "sampan", "excavator")
 STATION_FOR = {"B": "karantina", "M": "medis", "N": "bank"}
 
-# z along river (m), lateral walk (m), accepted classes. Geometry from progression_sim.py ST.
+# z along river (m), lateral walk (m), accepted classes. Geometry from the old simulator (removed).
 # ASSUMPTION: player collects at the river point z=0; lateral offset counted once per leg.
 STATIONS = {
     "river": (0.0, 0.0, ""),

@@ -156,14 +156,14 @@ Art never blocks code: Ivan ships placeholder shapes first.
 
 ## 9. When Unity is back
 
-1. Apply the agreed balance, the boat unload, the friction fix, hold-to-scoop and the movement fixes with bunny hop and the turned middle jetty, in this order (one command; they apply cleanly; **never compiled or run**; `git apply --check` rejects them together although applying them works):
+1. Apply the agreed balance, the boat unload, the friction fix, hold-to-scoop and the movement fixes with bunny hop, the turned middle jetty and the safe cuts, in this order (one command; they apply cleanly; **never compiled or run**; `git apply --check` rejects them together although applying them works):
 
    ```bash
-   git apply docs/playtest/balance_45min.patch docs/playtest/boat_unload.patch docs/playtest/friction_bags_needles.patch docs/playtest/hold_to_scoop.patch docs/playtest/physics_bunnyhop.patch docs/playtest/jetty_turn.patch
+   git apply docs/playtest/balance_45min.patch docs/playtest/boat_unload.patch docs/playtest/friction_bags_needles.patch docs/playtest/hold_to_scoop.patch docs/playtest/physics_bunnyhop.patch docs/playtest/jetty_turn.patch docs/playtest/safe_cuts.patch
    ```
 
 2. Compile, run all `KALI QA` suites and fix what fails.
-3. Play Mode: time one full run (aim 30-45 min); tap and hold the left button to scoop (a hold must not start from a menu click, and a full bag warns once); board, collect, land, unload with `[E]`, deliver; finish Kail Nyangkut (without the sack it must be started empty-handed); check shop cards with prices up to Rp 6,999,000; listen to the new sounds. Movement ([PHYSICS note](./docs/playtest/PHYSICS_2026-11-30.md)): chain Space on landing (bunny hop), sprint down both bridge ramps, stand on every floating dock while the water rises, drive the boat past bridge posts and into jetties, take it out during a flood and let the water fall, jump under the bridge and stilt houses. At Dermaga Tengah walk bank, deck, stairs and pontoon, then board, unload and land.
+3. Play Mode: time one full run (aim 30-45 min); tap and hold the left button to scoop (a hold must not start from a menu click, and a full bag warns once); board, collect, land, unload with `[E]`, deliver; finish Kail Nyangkut (without the sack it must be started empty-handed); check shop cards with prices up to Rp 6,999,000; listen to the new sounds. Movement ([PHYSICS note](./docs/playtest/PHYSICS_2026-11-30.md)): chain Space on landing (bunny hop), sprint down both bridge ramps, stand on every floating dock while the water rises, drive the boat past bridge posts and into jetties, take it out during a flood and let the water fall, jump under the bridge and stilt houses. At Dermaga Tengah walk bank, deck, stairs and pontoon, then board, unload and land. Safe cuts: let Unity reload the packages, check the Console is clean and the rain, splash and trash particles still play, then rebuild the map so the four old `_RiverDockTrigger` objects leave the scene.
 4. Then delete the **Game today** values here and update `docs/PRD.md`, and make the new values the simulator's `built` preset.
 
 - **[open]** No save system was found: a run must be finished in one sitting.
