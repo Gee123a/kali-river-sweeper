@@ -35,17 +35,17 @@
 ```
 
 1. **Dynamic `+Z` Current & Water Level (`RiverFlowBuoyancy.cs`, `RiverGameManager.cs`)**: Floating waste sheds from upstream `Gunung Sampah` (`-Z`) and drifts **`+Z` downstream** toward `Pintu Air` (`1.5x` faster in storms). `waterLevelY = 2.45m * clamp01((TotalTrashInRiver - 3000) / 5000) + rainRiseY` (rain up to `0.55m`): overflow at `1.40m` (~5,860 bundles), Sell-Lock at `1.85m` (~6,780), fatal flood at `2.45m` (8,000 bundles). The mountain pours `17` bundles/s while the river is under 3,000 and half that (`8.5`/s, down to `4.25`/s as its HP drops) at or above it, until its stock is empty; an idle run floods after about 9 minutes.
-2. **Tools From Three Sources, One Per Role (`ToolCatalog.cs`, `RiverGameManager.cs`)**: The 4 hotbar slots are roles: Serok (scoop), Capit (medical), Ganco (biohazard), Garuk (jam). Buying a tool puts it in its role slot and trades in the old one at 50% (shop tools only). Quest and easter-egg tools are granted, not sold (§3). Each Capit click rolls one medical prick (`-10 HP`) at `25%` (#3), `12%` (#4), or `0%` (#10 `Capitan Ular`). `Biohazard`: `30 s` safe carry, then `1.5 HP/s` + `0.5` per extra drum (cap `4 HP/s`); `0 HP` triggers `HealthFail`.
-3. **Stations, Drop Boxes & Pengepul (`RiverGameManager.cs`, `MapJsonImporter.cs`)**: `[E]` at a station deposits only the class it accepts: `Bank Sampah` (Normal), `Pos Medis B3` (Medical), `Karantina Biohazard` (Biohazard). Pay is `Rp 200 / 450 / 700` per bundle times the trust multiplier. Drop boxes near mid-map (trash, plus medical and biohazard kiosks) follow the same rules. `Gudang Pengepul` (hold `[E]` 1 s) buys all classes at 50% and costs trust `-1` per 5 hazard bundles (max `-10`); it stays open in Sell-Lock. The wrong-station fine code path exists, but `[E]` does not reach it.
+2. **Tools From Three Sources, One Per Role (`ToolCatalog.cs`, `RiverGameManager.cs`)**: The 4 hotbar slots are roles: Serok (scoop), Capit (medical), Ganco (biohazard), Garuk (jam). Buying a tool puts it in its role slot and trades in the old one at 50% (shop tools only). Easter-egg tools are found, not sold (§3). Each Capit click rolls one medical prick (`-10 HP`) at `25%` (#3), `12%` (#4), or `0%` (#10 `Capitan Ular`). `Biohazard`: `30 s` safe carry, then `1.5 HP/s` + `0.5` per extra drum (cap `4 HP/s`); `0 HP` triggers `HealthFail`.
+3. **Stations, Drop Boxes & Pengepul (`RiverGameManager.cs`, `MapJsonImporter.cs`)**: `[E]` at a station deposits only the class it accepts: `Bank Sampah` (Normal), `Pos Medis B3` (Medical), `Karantina Biohazard` (Biohazard). Pay is `Rp 200 / 450 / 700` per bundle times the trust multiplier. 20 drop points along both banks (the mid-map box and kiosks plus five three-bin sites) hold the waste; a petugas collects it 15 s after the first bag and the player is paid then, at station rates. `Gudang Pengepul` (hold `[E]` 1 s) buys all classes at 50% and costs trust `-1` per 5 hazard bundles (max `-10`); it stays open in Sell-Lock. The wrong-station fine code path exists, but `[E]` does not reach it.
 4. **Sell-Lock, High-Ground Dump (`Q`), Surface Swimming & `Dermaga` Boat Port**: Past `+1.85m`, stations flood (`Sell-Lock`) and reject sales (`Pos Medis B3` keeps emergency `+10 HP` triage accessible). Hold **`Q`** (`0.5s`) to dump cargo onto high ground: the river takes only what keeps water below Sell-Lock, the rest goes back to mountain stock, and the mountain regains HP. Dumping hazards outside Sell-Lock costs trust (max `-10`); during Sell-Lock it is free. Hold **`Shift+X`** (`1.5s`, Sell-Lock only) for Emergency Ocean Flush. On foot, players walk (`6.5 m/s`), sprint (`10.5 m/s`), or enter `RiverMath.IsInRiver` to **swim on the water surface** (`swimSpeed = 4.2`, `swimSprintSpeed = 6.2`, `swimStamina` `100` draining `8/16/4 s⁻¹` and recovering `18 s⁻¹` on dry land/`Jembatan`/`Dermaga`/boat; exhausting `swimStamina` to `0` triggers **drowning** at `14 HP/s` -> `HealthFail`). Boat boarding at `Dermaga` (`[E]`, `KaliPlayerController.TryToggleBoat`) is in code and is not gated by owning a sampan. Excavator boarding and truck service are **not built** (Phase 3).
-5. **Root-Cause Prevention & River Automation (`Koperasi Desa / Kopdes`)**: Buying **Kampung Trash Bins** (`30,000 IDR`) cuts the pour rate by 20% and gives `+25` trust. **Trash Boom** (`75,000 IDR`, or the Gotong Royong quest reward) pays `Rp 1,500` every 5 s and pulls up to 5 jammed bundles at the gate, which lowers mountain HP.
+5. **Root-Cause Prevention & River Automation (`Koperasi Desa / Kopdes`)**: Buying **Kampung Trash Bins** (`30,000 IDR`) cuts the pour rate by 20% and gives `+25` trust. **Trash Boom** (`75,000 IDR`, the automatic machine) pays `Rp 1,500` every 5 s and pulls up to 5 jammed bundles at the gate, which lowers mountain HP.
 6. **12-Minute Procedural Sky, Day/Night Cycle & Water Sun Glint (`KaliSky.shader`, `KaliDayNightCycle.cs`, `SG_KaliWater.shadergraph`)**: An independent 720-second day/night clock (shown as `HH:MM` on `Canvas_HUD`, not reset by `RestartRun()`) starts at evening Golden Hour (`17:30`) with the sun rising over `Pintu Air` (`+Z`) and setting behind `Gunung Sampah` (`-Z`). Atmosphere, trilight ambient, exponential fog, `SG_KaliWater` sun glint/sky tint, and URP Bloom/Tonemapping/ColorAdjustments respond dynamically to time of day (`T` cycles Golden Hour → Dusk → Night → Dawn → Noon), Monsoon overcast (`~6s` blend), and pollution smog (`waterClarity < 0.60`).
 
 ---
 
 ## 3. 20-Tool Roster (`ToolCatalog.cs`, as built)
 
-Shop tools cost Rupiah and unlock once cumulative Rupiah (`cumulativeEarnings`) reaches their price (`IsToolUnlocked`; buy with `BuyTool`). Quest and easter-egg tools are granted (`GrantTool`) and cannot be bought. `#01` starts owned. The role (hotbar slot) is shown in brackets. Trust and quest tier gates from the earlier design are **not built**. Prick is the effective chance after the `×0.5` scale in code.
+Shop tools cost Rupiah and unlock once cumulative Rupiah (`cumulativeEarnings`) reaches their price (`IsToolUnlocked`; buy with `BuyTool`). Easter-egg tools are granted (`GrantTool`) and cannot be bought. `#01` starts owned. The role (hotbar slot) is shown in brackets. Trust and quest tier gates from the earlier design are **not built**. Prick is the effective chance after the `×0.5` scale in code.
 
 | # | Mesh (`SM_Tool_*`) | Name | Role | Price (Rp) | Source | Reach / Lift | Medical Prick |
 | :---: | :--- | :--- | :---: | :---: | :---: | :---: | :---: |
@@ -58,15 +58,15 @@ Shop tools cost Rupiah and unlock once cumulative Rupiah (`cumulativeEarnings`) 
 | **07** | `SerokanWaring3m` | *Serokan Waring 3m* | Serok | `30,000` | Shop | `6.8m / 20` | `0%` |
 | **08** | `GancoBesi1Mata` | *Ganco Besi 1-Mata* | Ganco | `6,000` | Shop | `7.0m / 1` | `0%` |
 | **09** | `EmberCat20L` | *Ember Cat 20L* | Serok | `45,000` | Shop | `7.4m / 30` | `0%` |
-| **10** | `CapitanUlar` | *Capitan Ular* | Capit | `55,000` | Quest (Jarum) | `7.8m / 4` | **`0%`** |
+| **10** | `CapitanUlar` | *Capitan Ular* | Capit | `55,000` | Kopdes | `7.8m / 4` | **`0%`** |
 | **11** | `AritSabitPanjang` | *Arit Sabit Panjang* | Garuk | `6,000` | Shop | `5.5m / 8` | `0%` |
-| **12** | `SerokanJumbo4_5m` | *Serokan Jumbo 4.5m* | Serok | `75,000` | Quest (Bola) | `8.8m / 60` | `0%` |
-| **13** | `GancoGandaWinch` | *Ganco Ganda Winch* | Ganco | `65,000` | Quest (Kail) | `9.0m / 5` | `0%` |
+| **12** | `SerokanJumbo4_5m` | *Serokan Jumbo 4.5m* | Serok | `75,000` | Kopdes | `8.8m / 60` | `0%` |
+| **13** | `GancoGandaWinch` | *Ganco Ganda Winch* | Ganco | `65,000` | Kopdes | `9.0m / 5` | `0%` |
 | **14** | `JalaCincinLempar` | *Jala Cincin Lempar* | Serok | `120,000` | Shop | `9.6m / 150` | `0%` |
 | **15** | `PompaSiphonManual` | *Pompa Siphon Manual* | Garuk | `50,000` | Shop | `9.8m / 25` | `0%` |
 | **16** | `BlokMagnet50kg` | *Blok Magnet 50kg* | Ganco | `150,000` | Easter egg | `10.4m / 12` | `0%` |
 | **17** | `SenapanPanahTali` | *Senapan Panah Tali* | Ganco | `210,000` | Shop | `11.2m / 16` | `0%` |
-| **18** | `PompaMesinRumput49cc` | *Pompa Mesin Rumput 49cc* | Garuk | `110,000` | Quest (Evakuasi) | `11.6m / 60` | `0%` |
+| **18** | `PompaMesinRumput49cc` | *Pompa Mesin Rumput 49cc* | Garuk | `110,000` | Kopdes | `11.6m / 60` | `0%` |
 | **19** | `PenebasGergajiGanda` | *Penebas Gergaji Ganda* | Garuk | `180,000` | Easter egg | `12.2m / 80` | `0%` |
 | **20** | `GarukSkimmerHidrolik` | *Garuk Skimmer Hidrolik* | Garuk | `280,000` | Shop | `13.0m / 200` | `0%` |
 
@@ -78,10 +78,21 @@ Shop tools cost Rupiah and unlock once cumulative Rupiah (`cumulativeEarnings`) 
 | :--- | :---: | :---: | :--- |
 | Hands | `40` | start | — |
 | Sack | `150` | `Rp 3,000` | Kopdes |
-| Sampan | `600` | `Rp 40,000` | Kopdes, or the Kail quest reward (free) |
+| Sampan | `600` | `Rp 40,000` | Kopdes |
 | Excavator | `2,000` | `Rp 120,000` | Kopdes; counts once owned (boarding not built) |
 
-On foot the sack replaces hands; the sampan hold works only while aboard. A click grabs `min(lift, free storage, bundles in reach)`. Trash Boom `Rp 75,000` (or Gotong Royong reward). Galah 4 m (`Rp 20,000`) sets a flag only; no gameplay use was found.
+On foot the sack replaces hands; the sampan hold works only while aboard. A click grabs `min(lift, free storage, bundles in reach)`. Trash Boom `Rp 75,000`. Galah 4 m (`Rp 20,000`) sets a flag only; no gameplay use was found.
+
+**Village quests (`KaliQuestCatalog.cs`)**: prizes are cash and trust only.
+
+| Quest | Goal | Prize |
+| :--- | :--- | :--- |
+| Belajar Memilah | 5 clean bundles to each of the 3 stations | `Rp 2,000`, +5 trust |
+| Jarum di Tangga Cuci | 6 medical to Pos Medis in 150 s, one prick forgiven | `Rp 6,000`, +8 trust |
+| Kail Nyangkut | 25 bundles at jetty 2 in 45 s | `Rp 5,000`, +6 trust |
+| Bola Hanyut | catch 3 balls in a row, each faster | `Rp 4,000`, +5 trust |
+| Gotong Royong | sort 60 before the storm | `Rp 15,000`, +12 trust |
+| Evakuasi (storm) | help all 3 kids out, 3 s each, in 25 s | `Rp 3,000`, +8 / -10 trust |
 
 ---
 

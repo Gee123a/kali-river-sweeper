@@ -424,7 +424,7 @@ namespace KaliRiverSweeper.Player
                 else if (WasKeyPressed(KeyAction.Digit3)) gm.SelectSlot(2);
                 else if (WasKeyPressed(KeyAction.Digit4)) gm.SelectSlot(3);
 
-                float scroll = GetScrollDelta();
+                float scroll = KaliMinimap.IsExpanded ? 0f : GetScrollDelta(); // the open big map owns the wheel
                 if (scroll > 0.01f || WasKeyPressed(KeyAction.BracketRight))
                 {
                     gm.CycleTool(1);
@@ -672,6 +672,9 @@ namespace KaliRiverSweeper.Player
                 OnShopRequested.Invoke();
                 return true;
             }
+
+            KaliDropBoxManager boxes = KaliDropBoxManager.Instance;
+            if (boxes != null && TryFindNearestHub(out _, out _, out string hubName) && boxes.TryDeposit(hubName, gm)) return true;
 
             if (station == DiscardStationType.GudangPengepul)
             {

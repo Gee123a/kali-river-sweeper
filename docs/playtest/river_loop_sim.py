@@ -67,7 +67,7 @@ PRICK_DMG = 10.0           # old sim
 MEDIS_HEAL = 10.0          # old sim: +10 per medical sale
 REGEN = 0.8                # old sim: 0.8 HP/s regen
 REGEN_BELOW = 0.61         # derived: old 1.40 m water line = 61% of the 2.70 m span
-GRANTS = {5: 150.0, 10: 300.0, 13: 300.0, 16: 360.0, 12: 420.0, 18: 600.0, 19: 600.0}  # ASSUMPTION: quest/egg tool times (s)
+GRANTS = {5: 150.0, 16: 360.0, 19: 600.0}  # ASSUMPTION: egg tool times (s); quests pay cash since the 2026-11-29 playtest
 RUN_CAP = 1800.0           # plan: hard cap
 DT = 0.25                  # world step (s)
 SAMPLE_T = (0, 120, 240, 360, 480, 600, 720, 900, 1200)
@@ -85,15 +85,15 @@ TOOLS = {
     7: ("Serok", 20, "Kopdes", 6.8, 0.32, 0.00, 30000),
     8: ("Ganco", 1, "Kopdes", 7.0, 0.34, 0.00, 6000),
     9: ("Serok", 30, "Kopdes", 7.4, 0.32, 0.00, 45000),
-    10: ("Capit", 4, "quest", 7.8, 0.28, 0.00, 55000),
+    10: ("Capit", 4, "Kopdes", 7.8, 0.28, 0.00, 55000),
     11: ("Garuk", 8, "Kopdes", 5.5, 0.40, 0.00, 6000),
-    12: ("Serok", 60, "quest", 8.8, 0.26, 0.00, 75000),
-    13: ("Ganco", 5, "quest", 9.0, 0.30, 0.00, 65000),
+    12: ("Serok", 60, "Kopdes", 8.8, 0.26, 0.00, 75000),
+    13: ("Ganco", 5, "Kopdes", 9.0, 0.30, 0.00, 65000),
     14: ("Serok", 150, "Kopdes", 9.6, 0.25, 0.00, 120000),
     15: ("Garuk", 25, "Kopdes", 9.8, 0.24, 0.00, 50000),
     16: ("Ganco", 12, "easter", 10.4, 0.24, 0.00, 150000),
     17: ("Ganco", 16, "Kopdes", 11.2, 0.22, 0.00, 210000),
-    18: ("Garuk", 60, "quest", 11.6, 0.20, 0.00, 110000),
+    18: ("Garuk", 60, "Kopdes", 11.6, 0.20, 0.00, 110000),
     19: ("Garuk", 80, "easter", 12.2, 0.18, 0.00, 180000),
     20: ("Garuk", 200, "Kopdes", 13.0, 0.16, 0.00, 280000),
 }
@@ -115,7 +115,7 @@ STATIONS = {
 # ---------------- player buy lists (Kopdes targets, storage by name) ----------------
 # Policy: Serok/Garuk first (cheap N lift), sack, sampan, then Capit 4 (Capit 3 prick 25% per click is lethal).
 CAREFUL_USES_EXC = 0       # OPTION E (test): 1 = careful also buys (in CAREFUL_BUY) and uses the excavator
-CAREFUL_BUY = [2, 11, "sack", "sampan", 4, 6, 8, 9, 14, 17, 7, 15, 20]
+CAREFUL_BUY = [2, 11, "sack", "sampan", 4, 10, 6, 8, 9, 12, 13, 14, 18, 17, 7, 15, 20]
 # Policy: cheap N lift, sack, sampan, Capit 4 + Serok 12, excavator once the N lift is in place.
 OPTIMIZER_BUY = [2, 11, "sack", "sampan", 4, 6, "excavator", 8, 9, 14, 15, 17, 7, 20]
 DROP_NEAR = {"STATION.bank.z": 6, "STATION.bank.l": 10, "STATION.medis.z": 0, "STATION.medis.l": 8, "STATION.karantina.z": -6, "STATION.karantina.l": 8}   # OPTION B: bank, medis and karantina clustered at the river edge (mobile drop point)

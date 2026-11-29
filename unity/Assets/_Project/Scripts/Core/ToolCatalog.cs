@@ -87,7 +87,6 @@ namespace KaliRiverSweeper.Core
     {
         public static ToolSource SourceOf(int index) => index switch
         {
-            10 or 12 or 13 or 18 => ToolSource.Quest,
             5 or 16 or 19 => ToolSource.EasterEgg,
             _ => ToolSource.Shop
         };

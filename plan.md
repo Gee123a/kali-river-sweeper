@@ -44,18 +44,18 @@ Markers: **[agreed]** said by Ivan. **[default]** proposed, change if wrong. **[
 | 6 | Gayung saringan bambu | Serok | 12 | Kopdes |
 | 7 | Serokan waring 3m | Serok | 20 | Kopdes |
 | 9 | Ember 20L | Serok | 30 | Kopdes |
-| 12 | Serokan jumbo 4.5m | Serok | 60 | quest |
+| 12 | Serokan jumbo 4.5m | Serok | 60 | Kopdes |
 | 14 | Jala lempar | Serok | 150 | Kopdes |
 | 3 | Centong nasi | Capit (medical) | 1 | Kopdes |
 | 4 | Garpu taman | Capit | 2 | Kopdes |
-| 10 | Capitan ular | Capit | 4 | quest |
+| 10 | Capitan ular | Capit | 4 | Kopdes |
 | 8 | Ganco 1 mata | Ganco (biohazard) | 1 | Kopdes |
-| 13 | Ganco ganda winch | Ganco | 5 | quest |
+| 13 | Ganco ganda winch | Ganco | 5 | Kopdes |
 | 16 | Blok magnet 50kg | Ganco | 12 | easter egg |
 | 17 | Senapan panah tali | Ganco | 16 | Kopdes |
 | 11 | Arit panjang | Garuk (jam) | 8 | Kopdes |
 | 15 | Pompa siphon | Garuk | 25 | Kopdes |
-| 18 | Pompa mesin 49cc | Garuk | 60 | quest |
+| 18 | Pompa mesin 49cc | Garuk | 60 | Kopdes |
 | 19 | Gergaji ganda | Garuk | 80 | easter egg |
 | 20 | Skimmer hidrolik | Garuk | 200 | Kopdes |
 
@@ -72,7 +72,7 @@ Markers: **[agreed]** said by Ivan. **[default]** proposed, change if wrong. **[
 |---|---|---|---|
 | 0 | hands | 40 | start |
 | 1 | sack or cart (new) | 150 | Kopdes |
-| 2 | sampan | 600 | Kopdes or quest |
+| 2 | sampan | 600 | Kopdes |
 | 3 | excavator | 2,000 (scoop 300) | Kopdes |
 
 - On foot you carry in hands or the sack (the sack replaces hands; they do not add up). Boat and excavator each have their own hold.
@@ -127,7 +127,7 @@ Art never blocks code: Ivan ships placeholder shapes first.
 - **[agreed]** Audio moves from Niki to Ivan (`unity/Assets/_Project/Audio/`). Tasks R5-I1 to R5-I5 in [plan_ivan.md](./plan_ivan.md).
 - **[agreed]** Only 3 Warung Madura on the map; stilt houses are painted (7 wall and 5 roof colours). The floating warung lanterns are gone.
 
-- **Quests (built):** Belajar Memilah (+10 trust), Jarum di Tangga Cuci (#10), Kail Nyangkut (#13 + free sampan), Bola Hanyut (#12), Gotong Royong (Trash Boom), Evakuasi in storms (#18). Es Teh stays a paid purchase; trust tiers and combo are cancelled.
+- **Quests (playtest 2026-11-29):** harder goals, cash + trust prizes only (table in `docs/PRD.md`). Tools #10, #12, #13, #18, the sampan and the Trash Boom are bought at Kopdes. 20 drop points pay on petugas pickup after 15 s. Es Teh stays a paid purchase; trust tiers and combo are cancelled.
 
 ## 10. Phase 0 findings (2026-11-29)
 

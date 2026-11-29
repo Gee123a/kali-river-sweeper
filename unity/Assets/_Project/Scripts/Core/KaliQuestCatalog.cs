@@ -19,52 +19,54 @@ namespace KaliRiverSweeper.Core
         public float TimeLimit;             // seconds, 0 = none
         public int TrustReward;
         public int TrustFail;               // trust change on failure (Evakuasi: -10)
-        public int ToolReward;              // tool index for RiverGameManager.GrantTool, 0 = none
-        public bool Sampan;                 // sampanUnlocked = true
-        public bool TrashBoom;              // trashBoomActive = true
+        public int RupiahReward;            // cash prize; quests no longer hand out tools, boats or machines
     }
 
     public static class KaliQuestCatalog
     {
         public const int Belajar = 0, Jarum = 1, Kail = 2, Bola = 3, Gotong = 4, Evakuasi = 5;
 
+        public const int BelajarPerStation = 5;   // Belajar: clean bundles needed at each of the three stations
+        public const int JarumAllowedPricks = 1;  // Jarum: one needle prick is forgiven, the second fails it
+
+        // Playtest 2026-11-29: goals raised and prizes cut to cash + trust (they were too easy and too generous).
         public static readonly KaliQuestDef[] All =
         {
             new KaliQuestDef
             {
                 Id = "belajar_memilah", Title = "Belajar Memilah", GiverGroup = "npc_chatter_east_warung",
-                Trigger = KaliQuestTrigger.Talk, Goal = 3, TrustReward = 10,
-                Ask = "Antar sampah bersih ke Bank Sampah, Pos Medis, dan Karantina, masing-masing sekali."
+                Trigger = KaliQuestTrigger.Talk, Goal = 3 * BelajarPerStation, TrustReward = 5, RupiahReward = 2000,
+                Ask = "Setor minimal 5 sampah bersih ke Bank Sampah, 5 ke Pos Medis, dan 5 ke Karantina."
             },
             new KaliQuestDef
             {
                 Id = "jarum_tangga_cuci", Title = "Jarum di Tangga Cuci", GiverGroup = "npc_washer_west_mid",
-                Trigger = KaliQuestTrigger.Talk, Goal = 3, TrustReward = 15, ToolReward = 10,
-                Ask = "Ambil 3 limbah medis di tangga cuci, lalu antar ke Pos Medis tanpa tertusuk."
+                Trigger = KaliQuestTrigger.Talk, Goal = 6, TimeLimit = 150f, TrustReward = 8, RupiahReward = 6000,
+                Ask = "Ambil 6 limbah medis di tangga cuci dan antar ke Pos Medis dalam 150 detik. Maksimal tertusuk sekali."
             },
             new KaliQuestDef
             {
                 Id = "kail_nyangkut", Title = "Kail Nyangkut", GiverGroup = "npc_fisher_jetty2",
-                Trigger = KaliQuestTrigger.Talk, Goal = 6, TimeLimit = 60f, TrustReward = 15, ToolReward = 13, Sampan = true,
-                Ask = "Angkat 6 sampah nyangkut di dermaga 2 dalam 60 detik."
+                Trigger = KaliQuestTrigger.Talk, Goal = 25, TimeLimit = 45f, TrustReward = 6, RupiahReward = 5000,
+                Ask = "Angkat 25 sampah nyangkut di dermaga 2 dalam 45 detik."
             },
             new KaliQuestDef
             {
                 Id = "bola_hanyut", Title = "Bola Hanyut", GiverGroup = "npc_kids_west_jetty3",
-                Trigger = KaliQuestTrigger.Talk, Goal = 1, TrustReward = 10, ToolReward = 12,
-                Ask = "Kejar bola yang hanyut sebelum sampai Pintu Air."
+                Trigger = KaliQuestTrigger.Talk, Goal = 3, TrustReward = 5, RupiahReward = 4000,
+                Ask = "Tangkap 3 bola yang hanyut, makin lama makin cepat. Satu lolos ke Pintu Air, gagal."
             },
             new KaliQuestDef
             {
                 Id = "gotong_royong", Title = "Gotong Royong", GiverGroup = "npc_chatter_east_warung",
-                Trigger = KaliQuestTrigger.Talk, Prerequisite = Belajar, Goal = 15, TrustReward = 20, TrashBoom = true,
-                Ask = "Sortir 15 sampah dengan benar sebelum badai berikutnya."
+                Trigger = KaliQuestTrigger.Talk, Prerequisite = Belajar, Goal = 60, TrustReward = 12, RupiahReward = 15000,
+                Ask = "Sortir 60 sampah dengan benar sebelum badai berikutnya."
             },
             new KaliQuestDef
             {
                 Id = "evakuasi", Title = "Evakuasi", GiverGroup = "npc_kids_east_shallow",
-                Trigger = KaliQuestTrigger.Storm, TimeLimit = 20f, Goal = 1, TrustReward = 10, TrustFail = -10, ToolReward = 18,
-                Ask = "Badai! Dekati anak-anak di air dalam 20 detik."
+                Trigger = KaliQuestTrigger.Storm, TimeLimit = 25f, Goal = 3, TrustReward = 8, TrustFail = -10, RupiahReward = 3000,
+                Ask = "Badai! Tolong ketiga anak di air satu per satu (3 detik tiap anak) dalam 25 detik."
             }
         };
     }
