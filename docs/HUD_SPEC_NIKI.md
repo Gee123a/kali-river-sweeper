@@ -1,5 +1,7 @@
 # KALI: Desktop HUD Implementation Spec (`Canvas_HUD`)
 
+> **Ownership change (2026-11-29):** the in-game HUD, menus, minimap, Kopdes shop and audio are now Ivan's; Niki agreed after they were replaced. See [plan.md](../plan.md) "Who owns what now". This spec describes the retired `Canvas_HUD`; it is kept as Niki's design record.
+
 > **Target Owner**: Nicholas Gerwin Mawardji (Niki) (`unity/Assets/_Project/UI/`)
 > **Approved Visual Direction**: **Lembar Kalkir Zona Cahaya** (Backlit Translucent Vellum Field Sheets)
 > **Target Resolutions**: `1920x1080` (Primary Desktop 16:9) & `1280x720` (Sidang Projector Minimum)

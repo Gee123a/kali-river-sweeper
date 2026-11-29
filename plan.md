@@ -1,10 +1,32 @@
 # KALI Master Plan: The Million-Piece River
 
-Status: **Phases 1 and 2 built (not Play Mode tested)**; Phase 2 design: [docs/PHASE2_SPEC.md](./docs/PHASE2_SPEC.md). Per-member tasks live in [plan_ivan.md](./plan_ivan.md), [plan_jc.md](./plan_jc.md), [plan_wesley.md](./plan_wesley.md), [plan_niki.md](./plan_niki.md) under "New River Loop". Task IDs are `R<phase>-<member><n>` (I Ivan, J JC, W Wesley, N Niki).
+Status: **Phases 1, 2 and 4 built, Phase 5 audio mostly built (not Play Mode tested); Phase 3 vehicles not started**; Phase 2 design: [docs/PHASE2_SPEC.md](./docs/PHASE2_SPEC.md). Per-member tasks live in [plan_ivan.md](./plan_ivan.md), [plan_jc.md](./plan_jc.md), [plan_wesley.md](./plan_wesley.md), [plan_niki.md](./plan_niki.md) under "New River Loop". Task IDs are `R<phase>-<member><n>` (I Ivan, J JC, W Wesley, N Niki).
 
 Where this plan conflicts with `docs/PRD.md`, `docs/MECHANICS_SPEC.md` or `docs/PROGRESSION_REDESIGN.md`, **this plan wins**. Those docs are updated in Phase 6.
 
-Markers: **[agreed]** said by Ivan. **[default]** proposed, change if wrong. **[open]** needs a decision. All numbers are untested starting values until the simulator confirms them.
+Markers: **[agreed]** said by Ivan (it does not mean the owner of a task agreed to it). **[default]** proposed, change if wrong. **[open]** needs a decision. All numbers are untested starting values until the simulator confirms them.
+
+## Who owns what now (2026-11-29)
+
+**Ivan took over parts of Niki's plan without asking Niki first. On 29 Nov, afterwards, Niki agreed to use Ivan's versions** (Niki's answer, passed on by Ivan). No file of Niki's was deleted: the old HUD and shop prefabs and scripts stay in the project, switched off or unused. Niki's audio package was changed in place, including five overwritten clips (`AMB_RiverCalm`, `BGM_KalimasTheme`, `SFX_EquipClick`, `SFX_StationFineBuzzer`, `SFX_StationPass`; the originals are in git history). The split below is the agreed one.
+
+| Area | Planned owner | What happened | In the game now | Owner now | Niki's agreement |
+|---|---|---|---|---|---|
+| In-game HUD, toasts, speech bubbles, quest line, station sheet (4B, 6A, 6B, 7A, R2-N1, R4-N1) | Niki | edited by Ivan (`75f4d42`, `4c02fbe`, `146e7e4`, `d5e4a09`, `2a74e45`, `52ca6df`), then replaced (`0a725d4`) | Ivan's `KaliHud`; `Canvas_HUD` switched off | Ivan | after the fact |
+| Title, pause and end menus (7B) | Niki | built by Ivan (`0a725d4`) | `KaliHud.Menus` | Ivan | after the fact |
+| HUD minimap | Niki | replaced (`923f32e`, `053a324`) | Ivan's `KaliMinimap` | Ivan | after the fact |
+| Kopdes shop (Task 2, R2-N2) | Niki | edited by Ivan (`d5e4a09` to `663c72d`), then replaced (`9f702aa`) | Ivan's `KaliShop`; `Canvas_ShopBankSampah` switched off | Ivan | after the fact |
+| Audio (Task 3, 6D, R5-N1) | Niki | moved to Ivan (`fb72f69`, `cfcccef`, `9f702aa`), built on Niki's package | Ivan, `Audio/` | Ivan | after the fact |
+| SDG report, VFX, Sidang script, villager dialogue lines | Niki | still Niki's | `Canvas_SDGImpactReport`, 4 VFX prefabs | Niki | not affected |
+
+- **Niki could not see the replacements.** Ivan's commits from `cfcccef` on, including the new HUD, are not on GitHub yet, and the new shop did not exist when Niki restyled the old HUD and shop on `niki-shop` (`574e9ea`, 29 Nov 16:19). The audio move note and the earlier shop edits were visible. That restyle is not merged and not shown in game; merging it conflicts in `UI/Scripts/KaliShopController.cs`.
+- **Niki's delivered work (counts as their contribution):** HUD prefab, controller and fonts (`32a02d4`), HUD sprites, station dock, minimap and SDG report (`29eda76`, `d1f1914`, `cef1669`, `d8df205`), the 4 VFX prefabs and their events (`9e8f56b`, `cbb65c5`), first shop (`e547daf`), audio package and director (`8233d7b`, `b6db7ef`), the restyle on `niki-shop` (`574e9ea`).
+- **Smaller edits in JC's and Wesley's folders** are listed in their plans.
+
+**[agreed] Split from now on:**
+- **Ivan:** in-game HUD, menus, minimap, Kopdes shop and audio.
+- **Niki:** SDG report, VFX, Sidang script and villager dialogue lines.
+- The `niki-shop` restyle (`574e9ea`) is not merged. Ask the owner before changing their screen.
 
 ## 1. Core loop
 
@@ -23,9 +45,9 @@ Markers: **[agreed]** said by Ivan. **[default]** proposed, change if wrong. **[
 |---|---|---|
 | River capacity (overflow) | 8,000 bundles | default |
 | River at the start | 3,000 bundles | default |
-| Base pour rate | 17 bundles/s, slowing as HP drops | default |
+| Base pour rate | 17 bundles/s below 3,000 in the river; at or above it 17 x 0.18 with the spoon rising to 17 x 0.5 with a 60-lift Serok or the excavator; slowing as HP drops | playtest |
 | Top-up floor (keeps the river looking full) | 3,000 bundles while stock lasts | default |
-| Idle player floods at | about 5:00 | default |
+| Spoon-only idle player floods at | about 22 minutes (was 5, then 9; too fast in playtest) | playtest |
 | Target winning run | about 15 minutes | default |
 
 - Water level follows fill **above the starting 3,000 bundles**: `waterY = fatal * clamp01((count - 3000) / 5000) + storm rise` (fatal 2.45 m), so a run starts at the normal water line. Built in Phase 1.
@@ -44,18 +66,18 @@ Markers: **[agreed]** said by Ivan. **[default]** proposed, change if wrong. **[
 | 6 | Gayung saringan bambu | Serok | 12 | Kopdes |
 | 7 | Serokan waring 3m | Serok | 20 | Kopdes |
 | 9 | Ember 20L | Serok | 30 | Kopdes |
-| 12 | Serokan jumbo 4.5m | Serok | 60 | quest |
+| 12 | Serokan jumbo 4.5m | Serok | 60 | Kopdes |
 | 14 | Jala lempar | Serok | 150 | Kopdes |
 | 3 | Centong nasi | Capit (medical) | 1 | Kopdes |
 | 4 | Garpu taman | Capit | 2 | Kopdes |
-| 10 | Capitan ular | Capit | 4 | quest |
+| 10 | Capitan ular | Capit | 4 | Kopdes |
 | 8 | Ganco 1 mata | Ganco (biohazard) | 1 | Kopdes |
-| 13 | Ganco ganda winch | Ganco | 5 | quest |
+| 13 | Ganco ganda winch | Ganco | 5 | Kopdes |
 | 16 | Blok magnet 50kg | Ganco | 12 | easter egg |
 | 17 | Senapan panah tali | Ganco | 16 | Kopdes |
 | 11 | Arit panjang | Garuk (jam) | 8 | Kopdes |
 | 15 | Pompa siphon | Garuk | 25 | Kopdes |
-| 18 | Pompa mesin 49cc | Garuk | 60 | quest |
+| 18 | Pompa mesin 49cc | Garuk | 60 | Kopdes |
 | 19 | Gergaji ganda | Garuk | 80 | easter egg |
 | 20 | Skimmer hidrolik | Garuk | 200 | Kopdes |
 
@@ -72,7 +94,7 @@ Markers: **[agreed]** said by Ivan. **[default]** proposed, change if wrong. **[
 |---|---|---|---|
 | 0 | hands | 40 | start |
 | 1 | sack or cart (new) | 150 | Kopdes |
-| 2 | sampan | 600 | Kopdes or quest |
+| 2 | sampan | 600 | Kopdes |
 | 3 | excavator | 2,000 (scoop 300) | Kopdes |
 
 - On foot you carry in hands or the sack (the sack replaces hands; they do not add up). Boat and excavator each have their own hold.
@@ -124,8 +146,11 @@ Art never blocks code: Ivan ships placeholder shapes first.
 - Decide the **[open]** items in section 6.
 
 **Changes on 2026-11-29**
-- **[agreed]** Audio moves from Niki to Ivan (`unity/Assets/_Project/Audio/`). Tasks R5-I1 to R5-I5 in [plan_ivan.md](./plan_ivan.md).
+- **[agreed, after the fact]** Audio was moved from Niki to Ivan (`unity/Assets/_Project/Audio/`). Tasks R5-I1 to R5-I5 in [plan_ivan.md](./plan_ivan.md). See "Who owns what now".
 - **[agreed]** Only 3 Warung Madura on the map; stilt houses are painted (7 wall and 5 roof colours). The floating warung lanterns are gone.
+- **Shop and sound (2026-11-29, Niki agreed afterwards):** new Kopdes shop (`KaliShop`) replaces `Canvas_ShopBankSampah`; paper-style UI sounds, swimming, trash put-away and surface footsteps added.
+
+- **Quests (playtest 2026-11-29):** harder goals, cash + trust prizes only (table in `docs/PRD.md`). Tools #10, #12, #13, #18, the sampan and the Trash Boom are bought at Kopdes. 20 drop points pay on petugas pickup after 15 s. Es Teh stays a paid purchase; trust tiers and combo are cancelled.
 
 ## 10. Phase 0 findings (2026-11-29)
 

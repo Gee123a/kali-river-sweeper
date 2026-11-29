@@ -477,6 +477,8 @@ namespace KaliRiverSweeper.Editor
                     npc.SettleFeetToGround(npc.poseClip);
                 }
                 npc.ApplyEditorPreviewPose();
+                // Head look on humanoid villagers; the jetty jumper is mid-air in its own pose, so it keeps its clip.
+                if (spec.subBehavior != AmbientNpcSubBehavior.KidJettyJumper) KaliHeadLook.Attach(npcGo);
 
                 KaliNpcInteractable talk = npcGo.AddComponent<KaliNpcInteractable>();
                 if (named)

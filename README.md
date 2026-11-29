@@ -20,10 +20,10 @@ The game transforms real Indonesian river revitalization (*Citarum, Ciliwung, Ka
 
 | Member | Role | Student ID | Primary Track & Unity Folders |
 | :--- | :--- | :--- | :--- |
-| **Stevanus Ivan Santoso** (`Ivan`) | **Coordinator & Core Lead** | `0706012410029` | Game loop, `+Z` `RiverMath` buoyancy/drift, linear water rise & Sell-Lock, 3-class waste/stations, 20-tool milestones, `MapJsonImporter`, `tools/play-3d.html` (`Assets/_Project/Scripts/`, `Data/`, `tools/`) |
+| **Stevanus Ivan Santoso** (`Ivan`) | **Coordinator & Core Lead** | `0706012410029` | Game loop, `+Z` `RiverMath` buoyancy/drift, linear water rise & Sell-Lock, 3-class waste/stations, 20-tool milestones, `MapJsonImporter`, in-game HUD, menus, minimap, Kopdes shop & audio (since 2026-11-29), `tools/play-3d.html` (`Assets/_Project/Scripts/`, `Data/`, `Audio/`, `HudArt/`, `tools/`) |
 | **Jason Christopher** (`JC`) | **Props, 3D, Rigging & Lighting Lead** | — | Indonesian trash props + Medical (`MedicalBag`, `SyringeBox`) & Biohazard props, 20 tool models (`PF_Tool_*` trigger/disabled collider rule), vessels, `SK_ExcavatorAmfibi` 3-bone IK + hydraulic rig, Golden Hour / Monsoon `PF_LightingRig` (`Assets/_Project/Props/`, `Rigging/`, `Lighting/`) |
 | **Wesley Goeinawan** (`Wesley`) | **Environment & Shader Lead** | `0706012410011` | `SM_Env_*` riverbank, `+Z` `Pintu Air`, `Pos Medis B3`, `Karantina Biohazard`, `Gudang Pengepul` FBX meshes synced to `130m × 180m` river curve, `SG_KaliWater` (`_WaterClarity`, `+V` flow) & `SG_TrashTriplanar` (`Assets/_Project/Environment/`, `Shaders/`) |
-| **Nicholas Gerwin Mawardji** (`Niki`) | **VFX, UI & Audio/Narrative Lead** | `0706012410015` | 4 particle VFX (`MonsoonRain`, `WaterSplashMuddy`, `MethaneSludgeBubbles`, `TrashAvalanche`), HUD Canvas (`playerHealth`, `swimStamina`, 3-class cargo, DoT/Sell-Lock/`Q` dump/Monsoon timer/Kopdes milestone toast), Shop/Station prompts, SDG Report (`5` endings), SFX & Sidang deck (`Assets/_Project/VFX/`, `UI/`, `Audio/`) |
+| **Nicholas Gerwin Mawardji** (`Niki`) | **VFX, UI & Narrative Lead** | `0706012410015` | 4 particle VFX (`MonsoonRain`, `WaterSplashMuddy`, `MethaneSludgeBubbles`, `TrashAvalanche`), SDG Report (`5` endings), villager dialogue lines & Sidang deck (`Assets/_Project/VFX/`, `UI/`) |
 
 ---
 
@@ -44,7 +44,7 @@ Each teammate has an isolated implementation checklist built for direct AI execu
 - **Ivan (Core Code)**: **[plan_ivan.md](./plan_ivan.md)** — C# state machine, medical waste handling, prefab wire-up in `MapJsonImporter`, WebGL prototype, Academic ALP Report & release.
 - **JC (Props, Rigging & Lighting)**: **[plan_jc.md](./plan_jc.md)** — Trash, Medical B3 & Biohazard library, 20 scavenging tools (`PF_Tool_*` trigger/disabled collider rule), vessels, `SK_ExcavatorAmfibi` IK + dual `Damped Track` pistons, `KaliLightingBuilder` rigs.
 - **Wesley (Environment & Shaders)**: **[plan_wesley.md](./plan_wesley.md)** — Beginner-proof Unity/Blender setup, 12 `SM_Env_*` terrain & architectural meshes (`130m × 180m`), `SG_KaliWater` (`_WaterClarity`, `+V` flow), `SG_TrashTriplanar`.
-- **Niki (VFX, UI & Audio)**: **[plan_niki.md](./plan_niki.md)** — Monsoon & splash VFX, `Canvas_HUD`, `Canvas_ShopBankSampah`, `Canvas_SDGImpactReport`, SFX triggers, Sidang rehearsal.
+- **Niki (VFX, UI & Narrative)**: **[plan_niki.md](./plan_niki.md)** — Monsoon & splash VFX, `Canvas_SDGImpactReport`, villager dialogue lines, Sidang rehearsal. The HUD, menus, minimap, shop and audio are Ivan's ([plan.md](./plan.md) "Who owns what now").
 
 *Asset Master Tracking Matrix*: [docs/KALI_Asset_Master_Tracker.xlsx](./docs/KALI_Asset_Master_Tracker.xlsx) / [docs/KALI_Asset_Master_Tracker.tsv](./docs/KALI_Asset_Master_Tracker.tsv)
 

@@ -1,4 +1,6 @@
 # KALI: Indonesian River Sweeper — Niki Quickstart Guide
+
+> **Ownership change (2026-11-29):** the in-game HUD, menus, minimap, Kopdes shop and audio are now Ivan's; Niki agreed after they were replaced. See [plan.md](../plan.md) "Who owns what now". Skip the HUD, shop and audio steps below.
 > **Role**: VFX, UI & Audio / Narrative Lead (Student ID: `0706012410015`)  
 > **Target Unity Version**: `2022.3.46f1 LTS URP`  
 > **Workspace Scopes**: `unity/Assets/_Project/VFX/`, `unity/Assets/_Project/UI/`, `unity/Assets/_Project/Audio/`

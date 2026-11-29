@@ -22,7 +22,7 @@
 | **Stevanus Ivan Santoso** (`Ivan`) | Coordinator & Core Lead | `0706012410029` | `unity/Assets/_Project/Scripts/`, `unity/Assets/_Project/Data/`, `tools/`, `docs/` |
 | **Jason Christopher** (`JC`) | Props, 3D, Rigging & Lighting Lead | — | `unity/Assets/_Project/Props/`, `unity/Assets/_Project/Rigging/`, `unity/Assets/_Project/Lighting/` |
 | **Wesley Goeinawan** (`Wesley`) | Environment Architecture & Shaders Lead | `0706012410011` | `unity/Assets/_Project/Environment/`, `unity/Assets/_Project/Shaders/` |
-| **Nicholas Gerwin Mawardji** (`Niki`) | VFX, UI & Audio/Narrative Lead | `0706012410015` | `unity/Assets/_Project/VFX/`, `unity/Assets/_Project/UI/`, `unity/Assets/_Project/Audio/` |
+| **Nicholas Gerwin Mawardji** (`Niki`) | VFX, UI & Narrative Lead | `0706012410015` | `unity/Assets/_Project/VFX/`, `unity/Assets/_Project/UI/` (audio moved to Ivan on 2026-11-29) |
 
 ---
 
