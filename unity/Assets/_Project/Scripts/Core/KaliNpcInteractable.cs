@@ -117,7 +117,7 @@ namespace KaliRiverSweeper.Core
 
         private void OnGUI()
         {
-            if (Event.current.type != EventType.Repaint) return;
+            if (Event.current.type != EventType.Repaint || KaliMinimap.IsExpanded) return;
 
             if (bubbleStyle == null)
             {

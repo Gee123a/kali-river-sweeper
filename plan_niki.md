@@ -133,3 +133,4 @@ Spec: [docs/PROGRESSION_REDESIGN.md](./docs/PROGRESSION_REDESIGN.md) (evidence: 
 
 ## Note from Ivan (2026-11-29 playtest)
 HUD was too crowded, so `MapJsonImporter.ApplyPlaytestLayout` overrides your `Canvas_HUD` in the scene (prefab untouched): TL/TC/TR sheets at 0.85, `BR_VellumHydroMap` moved to top-right under the cargo ledger at 0.6. Tell Ivan if you redo the layout so the override can go.
+`KaliMinimap` (player-centred, `[M]`/`[N]`) now replaces `BR_VellumHydroMap`, which the importer hides. The shop's quest-tool entries are ordinary purchases again.

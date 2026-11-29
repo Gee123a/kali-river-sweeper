@@ -109,3 +109,6 @@ Spec: [docs/PROGRESSION_REDESIGN.md](./docs/PROGRESSION_REDESIGN.md) (evidence: 
 ## 3. Blender Export Checklist & Sidang Q&A Proof
 - Keep raw `.blend` files and UV sheets ready to open live during Sidang Q&A (**30% Understanding of the Process**).
 - Be ready to toggle `CTRL_IK_Bucket` in Blender Pose Mode live to prove zero-clipping mutual `Damped Track` hydraulic telescoping and `Chain Length = 2` IK isolation.
+
+## Note from Ivan (2026-11-29 playtest)
+`SK_PlayerArms` was rebuilt: the fists wrapped from the wrong side because the elbow anchors sat above and inside the grip. New `ELBOW_IN_CAMERA` points in `blender/kali_blender/player_arms.py` (+ `.blend`, FBX).

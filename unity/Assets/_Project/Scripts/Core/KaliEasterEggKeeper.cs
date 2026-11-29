@@ -79,7 +79,7 @@ namespace KaliRiverSweeper.Core
         private void OnGUI()
         {
             RiverGameManager gm = RiverGameManager.Instance;
-            if (player == null || gm == null || gm.State != KaliGameState.Playing) return;
+            if (player == null || gm == null || gm.State != KaliGameState.Playing || KaliMinimap.IsExpanded) return;
             Vector3 at = player.transform.position;
             if (IsEggInReach(at)) KaliFieldGuideOverlay.DrawPrompt("[E] Ambil harta karun");
             else if (AnyEggWithin(at, HintRange)) KaliFieldGuideOverlay.DrawPrompt("Ada yang berkilau di dekat sini...", 40f); // below an NPC prompt
