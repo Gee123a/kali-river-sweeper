@@ -46,7 +46,7 @@ namespace KaliRiverSweeper.UI
         private TMP_Text[] toolLift;
         private TMP_Text footer;
 
-        // Tiers in the order the armada row is built: Galah 4m, Sampan, Trash Boom, Excavator, Karung (TODO(Niki): restyle).
+        // Tiers in the order the armada row is built: Galah 4m, Sampan, Trash Boom, Excavator, Karung.
         private static readonly UpgradeTier[] Tiers =
         {
             UpgradeTier.Galah4m,
@@ -257,7 +257,6 @@ namespace KaliRiverSweeper.UI
 
             // Tools (grouped by role rows in the prefab): owned tools are selectable; unlocked ones show the net price
             // after the automatic 50% trade-in of the tool already in that role slot.
-            // TODO(Niki): restyle the role rows / cards (DESIGN.md vellum panels, role icons).
             for (int i = 0; i < ToolCount; i++)
             {
                 int index = i + 1;
@@ -272,12 +271,11 @@ namespace KaliRiverSweeper.UI
                     ? (manager.GetTradeInCredit(index) > 0 ? "TUKAR " : "BELI ") + (price >= 0 ? "Rp " + FormatRupiah(price) : "+Rp " + FormatRupiah(-price))
                     : "TERKUNCI"));
                 SetText(toolStatus[i], status);
-                if (toolStatus[i] != null) toolStatus[i].color = equipped ? Vellum : (owned ? Ink : InkSecondary);
-                // TODO(Niki): restyle the lift line.
+                if (toolStatus[i] != null) toolStatus[i].color = equipped ? Teal : (owned ? Ink : (canBuy ? Ink : InkSecondary));
                 int lift = ToolCatalog.GetTool(index).BatchCount;
                 bool tooMuch = lift > manager.cargoCapacity;
-                SetText(toolLift[i], tooMuch ? lift.ToString(Invariant) + ": melebihi daya angkut" : "Angkat " + lift.ToString(Invariant));
-                if (toolLift[i] != null) toolLift[i].color = equipped ? Vellum : (tooMuch ? Ink : InkSecondary);
+                SetText(toolLift[i], tooMuch ? lift.ToString(Invariant) + " · melebihi muatan" : "Angkat " + lift.ToString(Invariant));
+                if (toolLift[i] != null) toolLift[i].color = equipped ? Vellum : (tooMuch ? Alert : InkSecondary);
             }
 
             SetText(footer, "Satu slot = satu peran. Beli → masuk slot perannya; alat lama ditukar otomatis (kredit 50%). [E] / Esc untuk menutup.");
