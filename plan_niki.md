@@ -137,7 +137,7 @@ Spec: [docs/PROGRESSION_REDESIGN.md](./docs/PROGRESSION_REDESIGN.md) (evidence: 
 - [ ] **Task 6B: Quest HUD**: quest tracker pill (title + progress `2/3` + timer), "!" marker sync, Quest Complete / Failed stamp, **one** "Tier Baru Terbuka!" banner per tier (replaces 20 tool toasts), Kepercayaan Warga bar with tier ticks 30/50/70/85, combo "Setoran Bersih ×N" chip. **[now Ivan's]** a quest line is in `KaliHud`; the tier banner and combo chip were dropped with those features.
 - [ ] **Task 6C: Bahasa script (`KaliNpcDialogue` line table, deliver as text/CSV for Ivan)**: 5 named villagers (Pak RT, Bu Siti, Pak Darto, Raka, Mbok Nah) × states (calm, dirty, storm, high trust, low trust) × quest offer/progress/done lines + chatter gossip pairs; short, natural kampung Bahasa.
 - **Task 6D: Village audio** *(moved to Ivan on 2026-11-29, R5-I3 and R5-I5)* **[now Ivan's]**
-- [ ] **Task 6E: SDG report**: add "Misi Warga" section (quests done, trust tier reached, best combo) to `Canvas_SDGImpactReport`.
+- [x] **Task 6E: SDG report**: add "Misi Warga" section (quests done, trust tier) to `Canvas_SDGImpactReport` (`Row_10` `"Misi Warga selesai"` from `KaliQuestManager.Instance.IsDone(i)` / `KaliQuestCatalog.All.Length`, `Row_11` `"Status kepercayaan warga"` from `communityTrust` tiers; note: best combo was dropped with the combo chip).
 
 ### Status After Playtest-2 Sync (history from 28 Nov, outdated: see "Read this first")
 - Done in code: Task 1B (report `PartialSurvival`), Task 4A copy/Main Lagi/auto-hide/raycaster/scorecard rank, HUD dock keys, alert strip and biohazard strip (4B), Task 2 shop subscription and calls, Task 3 ambience/siren/Geiger/prick/splash/buzzer/unlock SFX.

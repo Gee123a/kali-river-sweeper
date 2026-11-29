@@ -90,7 +90,7 @@ namespace KaliRiverSweeper.UI.Editor
             dimRect.offsetMin = Vector2.zero;
             dimRect.offsetMax = Vector2.zero;
 
-            GameObject card = Panel(root.transform, "Card", new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(880f, 700f), Vellum);
+            GameObject card = Panel(root.transform, "Card", new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(880f, 768f), Vellum);
             Text(card.transform, "TMP_Title", "LAPORAN DAMPAK SDG", 30f, Ink, new Vector2(40f, -28f), new Vector2(620f, 40f), new Vector2(0f, 1f));
             GameObject rankGo = Text(card.transform, "TMP_ScoreRank", "RANK B", 26f, Teal, new Vector2(680f, -28f), new Vector2(160f, 40f), new Vector2(0f, 1f));
             rankGo.GetComponent<TextMeshProUGUI>().alignment = TextAlignmentOptions.Right;
@@ -113,6 +113,8 @@ namespace KaliRiverSweeper.UI.Editor
                 "Kas akhir",
                 "Alat dimiliki",
                 "Insiden infeksi",
+                "Misi Warga selesai",
+                "Status kepercayaan warga",
             };
             for (int i = 0; i < labels.Length; i++)
             {
@@ -122,13 +124,13 @@ namespace KaliRiverSweeper.UI.Editor
                 valGo.GetComponent<TextMeshProUGUI>().alignment = TextAlignmentOptions.Right;
             }
 
-            Text(card.transform, "TMP_Sdg63", string.Empty, 16f, Ink, new Vector2(40f, -514f), new Vector2(800f, 24f), new Vector2(0f, 1f));
-            Text(card.transform, "TMP_Sdg115", string.Empty, 16f, Ink, new Vector2(40f, -542f), new Vector2(800f, 24f), new Vector2(0f, 1f));
-            Text(card.transform, "TMP_Sdg141", string.Empty, 16f, Ink, new Vector2(40f, -570f), new Vector2(800f, 24f), new Vector2(0f, 1f));
+            Text(card.transform, "TMP_Sdg63", string.Empty, 16f, Ink, new Vector2(40f, -578f), new Vector2(800f, 24f), new Vector2(0f, 1f));
+            Text(card.transform, "TMP_Sdg115", string.Empty, 16f, Ink, new Vector2(40f, -606f), new Vector2(800f, 24f), new Vector2(0f, 1f));
+            Text(card.transform, "TMP_Sdg141", string.Empty, 16f, Ink, new Vector2(40f, -634f), new Vector2(800f, 24f), new Vector2(0f, 1f));
 
-            ButtonPanel(card.transform, "Btn_PlayAgain", new Vector2(40f, -616f), new Vector2(240f, 52f), Zone0);
+            ButtonPanel(card.transform, "Btn_PlayAgain", new Vector2(40f, -680f), new Vector2(240f, 52f), Zone0);
             ShopLabel(card.transform, "Btn_PlayAgain/TMP_Label", "MAIN LAGI", 18f, VellumSolid, Vector2.zero, new Vector2(240f, 52f), TextAlignmentOptions.Center);
-            Text(card.transform, "TMP_Footer", "Permainan selesai. Terima kasih sudah menjaga sungai.", 15f, InkSecondary, new Vector2(300f, -630f), new Vector2(540f, 24f), new Vector2(0f, 1f));
+            Text(card.transform, "TMP_Footer", "Permainan selesai. Terima kasih sudah menjaga sungai.", 15f, InkSecondary, new Vector2(300f, -694f), new Vector2(540f, 24f), new Vector2(0f, 1f));
 
             PrefabUtility.SaveAsPrefabAsset(root, PrefabFolder + "/Canvas_SDGImpactReport.prefab");
             Object.DestroyImmediate(root);
