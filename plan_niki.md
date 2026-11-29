@@ -100,15 +100,14 @@ Your UI & VFX components subscribe cleanly to these public members in `RiverGame
 ### New River Loop (do next; master plan: [plan.md](./plan.md))
 Phases 1 and 2 are built in code. Numbers are in [plan.md](./plan.md).
 - [ ] **R2-N1 HUD**: mountain HP counter (1,000,000), river fill meter, storage meter showing which storage is active; remove Gunung dredge wording.
-- [ ] **R2-N2 Shop**: lift per click, source (Kopdes / quest / easter egg, locked reason), warning "lifts more than you can carry", sack upgrade.
-  - Ivan's Phase 2 added a tiny `TODO(Niki)` shop edit: lift per click, over-capacity warning and the sack button. Open: source / locked reason. Old Trash Boom text still says Rp 2.500 per 4 s (code: Rp 1.500 per 5 s).
+- [ ] **R2-N2 Shop** *(partial: `574e9ea` restyled Bins + Karung + 4 Role Rows with JC 3D model `ShopIcons/` & `T_Icon_Role_*`, updated Trash Boom copy to `Rp 1.500 tiap 5 detik`, and styled over-capacity warning in `#B50E6F`; open: source / locked reason)*: lift per click, source (Kopdes / quest / easter egg, locked reason), warning "lifts more than you can carry", sack upgrade.
   - HUD strip still says selling is locked in high water, but Gudang Pengepul now stays open.
 - [ ] **R3-N1 Truck UI**: call prompt, arrival countdown, payment toast.
 - [ ] **R4-N1 Quest and easter egg notices** (extends Task 6B Quest HUD).
 - **R5-N1 Audio** *(moved to Ivan on 2026-11-29 as R5-I4)*
 
 ### Priority 0-A: Core Mechanics v2 UI ([docs/MECHANICS_SPEC.md](./docs/MECHANICS_SPEC.md) §B, C, F)
-- [ ] **Task 7A: Restyle what Ivan ships functional-first**: Accepts card replacing the `[1][2][3]`/DENDA dock sheet (station name, accepted class icon + price, cargo preview from `GetDepositPreview`; pink only for real harm like Pengepul hazards); 4-slot hotbar HUD bound to `OnHotbarChanged` (icon, name, reach/batch, prick %); shop trade-in slot picker + upgrades tab polish; objective pill bound to `OnObjectiveChanged`. Ivan made minimal edits in `KaliHudController.cs` / `KaliShopController.cs` marked `TODO(Niki)` — pull first to avoid conflicts.
+- [ ] **Task 7A: Restyle what Ivan ships functional-first** *(partial: `574e9ea` restyled Accepts card `BC_StationDockSheet` with station badge + 2-line preview + `[E]` button, fixed duplicate Kopdes title, and restyled shop role rows + `Karung`/`Bins`)*: 4-slot hotbar HUD bound to `OnHotbarChanged` (icon, name, reach/batch, prick %); objective pill bound to `OnObjectiveChanged`.
 
 - [ ] **Task 7B: Start, Pause & End menus + one visual system ([MECHANICS_SPEC.md](./docs/MECHANICS_SPEC.md) §I)**: `Canvas_StartMenu` (Mulai/Kontrol/Kredit/Keluar over a river fly-over), `Canvas_PauseMenu` (Lanjut/Kontrol/Pengaturan volume+sensitivity/Ulang/Keluar ke Menu), extend `Canvas_SDGImpactReport` (all 5 endings, rank, quests, Main Lagi/Menu). All bound to Ivan's `RiverGameManager.State` / `OnGameStateChanged` (replace his IMGUI fallback). Restyle the shop + Accepts card + role hotbar (role icon per slot, greyed "Beli di Kopdes" when empty) so every screen uses the same `docs/DESIGN.md` fonts, panels, colors and buttons.
 
