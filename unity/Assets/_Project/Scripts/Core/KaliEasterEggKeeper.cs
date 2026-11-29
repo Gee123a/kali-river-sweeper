@@ -29,16 +29,34 @@ namespace KaliRiverSweeper.Core
 
             RiverGameManager gm = RiverGameManager.Instance;
             if (gm == subscribed) return;
-            if (subscribed != null) subscribed.OnRunReset -= HandleRunReset;
+            Detach();
             subscribed = gm;
-            if (gm != null) gm.OnRunReset += HandleRunReset;
+            if (gm == null) return;
+            gm.OnRunReset += HandleRunReset;
+            gm.OnHotbarChanged += RestoreTradedAway;
         }
 
         public void Unsubscribe()
         {
             KaliEasterEgg.OnCollected -= HandleCollected;
-            if (subscribed != null) subscribed.OnRunReset -= HandleRunReset;
+            Detach();
             subscribed = null;
+        }
+
+        private void Detach()
+        {
+            if (subscribed == null) return;
+            subscribed.OnRunReset -= HandleRunReset;
+            subscribed.OnHotbarChanged -= RestoreTradedAway;
+        }
+
+        /// <summary>A treasure tool swapped out at the shop goes back to its mound, so it can be dug up again.</summary>
+        public void RestoreTradedAway()
+        {
+            RiverGameManager gm = RiverGameManager.Instance;
+            if (gm == null) return;
+            foreach (KaliEasterEgg egg in eggs)
+                if (egg != null && !egg.gameObject.activeSelf && !gm.IsToolOwned(egg.toolIndex)) egg.Restore();
         }
 
         public void HandleCollected(int toolIndex)

@@ -137,3 +137,5 @@ HUD was too crowded, so `MapJsonImporter.ApplyPlaytestLayout` overrides your `Ca
 `KaliMinimap` now uses your Lembar Kalkir style and the two project TTF fonts.
 `KaliHud` (Codex's design, your Lembar Kalkir tokens and fonts) now draws the in-game HUD and menus; `Canvas_HUD` is switched off in the scene (prefab kept). Shop and SDG report are still yours and unchanged.
 Shop (`KaliShopController`): statuses are now `TIDAK DIJUAL` / `KURANG Rp` / `BELI`, no `TERKUNCI`; three prefab descriptions are overridden at runtime because they were wrong (bins 20%, boom Rp 1,500 per 5 s, Galah not sold). Please fix the builder strings when you next touch it.
+Shop replaced (2026-11-29, user-approved mockup): `KaliShop` on `HUD_Kali` (code-built, your Lembar Kalkir tokens) is the shop now; `Canvas_ShopBankSampah` is switched off in the scene (prefab and controller kept, not used). Ask Ivan before editing the shop. Paper UI sounds: call `KaliCues.Play(KaliCue.…)` from new panels.
+Your Kopdes report (service zone too far from the shop) is fixed: the zone now sits in front of the counter.

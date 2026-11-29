@@ -584,7 +584,7 @@ namespace KaliRiverSweeper.Player
         private static string JobOf(ToolRole role) => role == ToolRole.Capit ? "Limbah medis" : role == ToolRole.Ganco ? "Drum berbahaya"
             : role == ToolRole.Garuk ? "Normal · utamakan macet" : "Normal · angkat banyak";
 
-        private Texture2D IconFor(int index) => index >= 1 && index <= toolIcons.Length ? toolIcons[index - 1] : null;
+        public Texture2D IconFor(int index) => index >= 1 && index <= toolIcons.Length ? toolIcons[index - 1] : null;
 
         private void RefreshRack(RiverGameManager gm, KaliPlayerController who, AimAdvice advice)
         {

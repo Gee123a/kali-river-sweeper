@@ -13,7 +13,8 @@ namespace KaliRiverSweeper.Audio
     /// - Siaga 2/1 flood warning siren (OnStateChanged)
     /// - Accelerating Biohazard Geiger ticks while carrying biohazard cargo
     /// - Water splash, Gunung avalanche, tool unlock/equip, station pass/fine, hazard sting, ending & NPC/quest cues.
-    /// - Foley (on-foot footsteps), boat engine, dense trash bed, village voice barks and kids laughter.
+    /// - Paper foley for UI (KaliCues), putting trash away, swimming, footsteps by surface.
+    /// - Boat engine, dense trash bed, village voice barks and kids laughter.
     /// </summary>
     public sealed class KaliAudioDirector : MonoBehaviour
     {
@@ -43,10 +44,30 @@ namespace KaliRiverSweeper.Audio
         public AudioClip sfxVictorySdg;
         public AudioClip sfxEndingFail;
 
-        [Header("Foley & Vehicles")]
-        public AudioClip sfxFootstep1;
-        public AudioClip sfxFootstep2;
-        public AudioClip sfxFootstep3;
+        [Header("Paper Foley UI (KaliCue order)")]
+        public AudioClip[] cueClips;
+
+        [Header("Swimming")]
+        public AudioClip sfxSwimStroke;
+        public AudioClip sfxSwimTread;
+        public AudioClip sfxSwimEnter;
+        public AudioClip sfxSwimExit;
+
+        [Header("Putting Trash Away")]
+        public AudioClip sfxDepositNormal;
+        public AudioClip sfxDepositMedical;
+        public AudioClip sfxDepositBio;
+        public AudioClip sfxPayoutCoins;
+
+        [Header("Footsteps (3 per surface)")]
+        public AudioClip[] stepGrass;
+        public AudioClip[] stepDirt;
+        public AudioClip[] stepWood;
+        public AudioClip[] stepConcrete;
+        public AudioClip[] stepWading;
+        public AudioClip[] stepBoat;
+
+        [Header("Vehicles")]
         public AudioClip sfxExcavatorEngine; // generated, not wired yet
         public AudioClip sfxTruckEngine;     // generated, not wired yet
 
@@ -75,9 +96,22 @@ namespace KaliRiverSweeper.Audio
         private AudioSource voiceSource; // fixed pitch 1; keeps VO/jingles off the pitch-varied sfxSource
         private AudioSource boatSource;
         private AudioSource trashSource;
+        private AudioSource uiSource;      // paper foley; keeps playing if the listener is paused
+        private AudioSource foleySource;   // footsteps and swimming
+        private AudioSource depositSource; // its count-scaled pitch must survive the same-frame receipt sound
 
         private RiverGameManager manager;
         private KaliPlayerController player;
+        private KaliMinimap minimap;
+        private readonly RaycastHit[] groundHits = new RaycastHit[8];
+        private float swimTimer;
+        private bool wasSwimming;
+        private bool wasMovingInWater;
+        // Resolved in LateUpdate: a UI cue in the same frame (shop Stamp / Refuse / CardFlip) replaces these.
+        private int lastCueFrame = -1;
+        private bool pendingEquip;
+        private bool pendingPurchase;
+        private bool pendingDanger;
         private Camera cam;
         private readonly List<KaliAmbientNpc> kids = new List<KaliAmbientNpc>();
         private float subscribeRetryTimer;
@@ -116,6 +150,10 @@ namespace KaliRiverSweeper.Audio
             voiceSource.pitch = 1f;
             boatSource = CreateSource("AMB_BoatSource", loop: true, volume: 0f);
             trashSource = CreateSource("AMB_TrashSource", loop: true, volume: 0f);
+            uiSource = CreateSource("SFX_UiSource", loop: false, volume: 1f);
+            uiSource.ignoreListenerPause = true;
+            foleySource = CreateSource("SFX_FoleySource", loop: false, volume: 1f);
+            depositSource = CreateSource("SFX_DepositSource", loop: false, volume: 1f);
 
             StartLoop(bgmSource, bgmKalimasTheme);
             StartLoop(calmSource, ambRiverCalm);
@@ -156,6 +194,8 @@ namespace KaliRiverSweeper.Audio
                 manager.OnCargoDumped -= HandleCargoDumped;
                 manager.OnPurchase -= HandlePurchase;
                 manager.OnBundlesGrabbed -= HandleBundlesGrabbed;
+                manager.OnWasteDeposited -= HandleWasteDeposited;
+                manager.OnRunReset -= HandleRunReset;
                 manager = null;
             }
         }
@@ -210,9 +250,30 @@ namespace KaliRiverSweeper.Audio
 
             UpdatePlayerMotion();
             UpdateFootsteps();
+            UpdateSwimming();
             UpdateBoatAndTrash(dt);
             UpdateKidLaughter();
             UpdatePendingBark();
+        }
+
+        private void LateUpdate()
+        {
+            if (lastCueFrame != Time.frameCount)
+            {
+                // A purchase also equips the tool: one sound is enough.
+                if (pendingPurchase) PlayOn(uiSource, sfxPurchase, 0.9f, Random.Range(0.96f, 1.04f));
+                else if (pendingEquip) PlayOn(uiSource, sfxEquipClick, 0.7f, Random.Range(0.93f, 1.07f));
+                if (pendingDanger) PlayOneShot(sfxDangerBeep, 0.8f, 1f);
+            }
+            pendingPurchase = pendingEquip = pendingDanger = false;
+        }
+
+        internal void PlayCue(KaliCue cue)
+        {
+            int index = (int)cue;
+            if (cueClips == null || index < 0 || index >= cueClips.Length) return;
+            lastCueFrame = Time.frameCount;
+            PlayOn(uiSource, cueClips[index], cue == KaliCue.Tick ? 0.65f : 0.85f, Random.Range(0.95f, 1.05f));
         }
 
         public void PlayNpcTalkBlip()
@@ -242,6 +303,9 @@ namespace KaliRiverSweeper.Audio
             manager.OnCargoDumped += HandleCargoDumped;
             manager.OnPurchase += HandlePurchase;
             manager.OnBundlesGrabbed += HandleBundlesGrabbed;
+            manager.OnWasteDeposited += HandleWasteDeposited;
+            manager.OnRunReset += HandleRunReset;
+            wasSwimming = manager.isPlayerSwimming;
 
             HandleWeatherChanged(manager.isMonsoonStorm);
             HandleStateChanged();
@@ -255,6 +319,7 @@ namespace KaliRiverSweeper.Audio
                 if (player != null) lastPlayerPos = player.transform.position;
             }
             if (cam == null) cam = Camera.main;
+            if (minimap == null) minimap = FindObjectOfType<KaliMinimap>(true);
             if (kids.Count == 0)
             {
                 foreach (KaliAmbientNpc npc in FindObjectsOfType<KaliAmbientNpc>())
@@ -296,6 +361,9 @@ namespace KaliRiverSweeper.Audio
             }
         }
 
+        // A new run pulls the player out of the water: that is not a climb-out.
+        private void HandleRunReset() => wasSwimming = false;
+
         private void HandleWeatherChanged(bool isMonsoonStorm)
         {
             if (isMonsoonStorm && !stormActive) PlayVoice(voStorm, 0.95f);
@@ -305,7 +373,13 @@ namespace KaliRiverSweeper.Audio
 
         private void HandleWaterSplash(Vector3 worldPos)
         {
-            // Fires every ~0.5 s from boat and swim movement too, so it stays a light splash only.
+            // Swim entry and strokes fire this at the player's own position: UpdateSwimming voices those.
+            if (player != null && player.IsSwimming)
+            {
+                Vector3 offset = worldPos - player.transform.position;
+                if (offset.x * offset.x + offset.z * offset.z < 0.25f) return;
+            }
+            // Fires every ~0.5 s from boat movement too, so it stays a light splash only.
             PlayOneShot(sfxWaterSplash, 0.85f, Random.Range(0.90f, 1.10f));
         }
 
@@ -324,7 +398,7 @@ namespace KaliRiverSweeper.Audio
 
         private void HandleEquippedToolChanged(ToolDefinition tool)
         {
-            PlayOneShot(sfxEquipClick, 0.7f, Random.Range(0.95f, 1.05f));
+            pendingEquip = true;
         }
 
         private void HandleMedicalPrick()
@@ -339,7 +413,7 @@ namespace KaliRiverSweeper.Audio
             if (!isDanger || Time.frameCount == lastPrickFrame) return;
             if (Time.unscaledTime - lastDangerBeepTime < 1.5f) return;
             lastDangerBeepTime = Time.unscaledTime;
-            PlayOneShot(sfxDangerBeep, 0.8f, 1f);
+            pendingDanger = true;
         }
 
         private void HandleCargoDumped(int bundles)
@@ -349,19 +423,32 @@ namespace KaliRiverSweeper.Audio
 
         private void HandlePurchase(string purchase)
         {
-            PlayOneShot(sfxPurchase, 0.9f, 1f);
+            pendingPurchase = true;
         }
 
         private void HandleStationAuditReceipt(StationAuditReceipt receipt)
         {
-            if (receipt.IsPass)
+            if (manager != null && manager.IsPayingDrop)
             {
-                PlayOneShot(sfxStationPass, 0.9f, 1f);
+                PlayOn(uiSource, sfxPayoutCoins, 0.85f, Random.Range(0.95f, 1.06f));
+            }
+            else if (receipt.IsPass)
+            {
+                PlayOn(uiSource, sfxStationPass, 0.9f, Random.Range(0.97f, 1.03f));
             }
             else
             {
-                PlayOneShot(sfxStationFineBuzzer, 0.95f, 1f);
+                PlayOn(uiSource, sfxStationFineBuzzer, 0.95f, Random.Range(0.97f, 1.03f));
             }
+        }
+
+        private void HandleWasteDeposited(WasteClass wasteClass, int count)
+        {
+            AudioClip clip = wasteClass == WasteClass.Medical ? sfxDepositMedical
+                : wasteClass == WasteClass.Biohazard ? sfxDepositBio : sfxDepositNormal;
+            // A bigger load lands louder and lower.
+            float size = Mathf.Clamp01(count / 40f);
+            PlayOn(depositSource, clip, Mathf.Lerp(0.65f, 1f, size), Mathf.Lerp(1.08f, 0.9f, size) * Random.Range(0.97f, 1.03f));
         }
 
         private void HandleEndingTriggered(GameEnding ending)
@@ -391,14 +478,17 @@ namespace KaliRiverSweeper.Audio
             Vector3 pos = player.transform.position;
             float dt = Time.deltaTime;
             // Capped so a teleport (run restart) does not read as a sprint.
-            playerSpeed = dt > 0f ? Mathf.Min((pos - lastPlayerPos).magnitude / dt, 12f) : 0f;
+            Vector3 moved = pos - lastPlayerPos;
+            moved.y = 0f; // a jump on the spot is not a step
+            playerSpeed = dt > 0f ? Mathf.Min(moved.magnitude / dt, 12f) : 0f;
             lastPlayerPos = pos;
         }
 
         private void UpdateFootsteps()
         {
-            bool onFoot = player != null && !player.IsInBoat && !player.IsSwimming && !player.IsFreeCam;
-            if (!onFoot || playerSpeed < 0.6f)
+            bool inBoat = player != null && player.IsInBoat;
+            // The river current drifts an idle boat at up to 1 m/s, so the hull only knocks above that.
+            if (player == null || player.IsSwimming || player.IsFreeCam || playerSpeed < (inBoat ? 1.4f : 0.6f))
             {
                 footstepTimer = 0f;
                 return;
@@ -406,11 +496,77 @@ namespace KaliRiverSweeper.Audio
 
             footstepTimer -= Time.deltaTime;
             if (footstepTimer > 0f) return;
-            footstepTimer = 0.45f;
 
-            int pick = Random.Range(0, 3);
-            AudioClip clip = pick == 0 ? sfxFootstep1 : pick == 1 ? sfxFootstep2 : sfxFootstep3;
-            PlayOneShot(clip, 0.45f, Random.Range(0.92f, 1.08f));
+            FootSurface surface = FootSurface.Boat;
+            if (!inBoat && !TryGetGroundSurface(out surface)) return; // airborne: step as soon as the player lands
+            footstepTimer = inBoat ? 0.85f : surface == FootSurface.Wading ? 0.55f : 0.45f;
+
+            AudioClip[] clips = StepClips(surface);
+            if (clips == null || clips.Length == 0) return;
+            PlayOn(foleySource, clips[Random.Range(0, clips.Length)], Random.Range(0.4f, 0.52f), Random.Range(0.92f, 1.08f));
+        }
+
+        private bool TryGetGroundSurface(out FootSurface surface)
+        {
+            Transform body = player.transform;
+            int count = Physics.RaycastNonAlloc(body.position, Vector3.down, groundHits, 1.6f,
+                Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore);
+            int best = -1;
+            for (int i = 0; i < count; i++)
+            {
+                if (groundHits[i].collider.transform.IsChildOf(body)) continue;
+                if (best < 0 || groundHits[i].distance < groundHits[best].distance) best = i;
+            }
+
+            surface = FootSurface.Grass;
+            if (best < 0) return false;
+            surface = KaliFootSurfaces.Classify(groundHits[best].collider.transform, groundHits[best].point,
+                manager != null ? manager.currentWaterLevelY : float.NegativeInfinity,
+                minimap != null ? minimap.paths : null);
+            return true;
+        }
+
+        private AudioClip[] StepClips(FootSurface surface)
+        {
+            switch (surface)
+            {
+                case FootSurface.Dirt: return stepDirt;
+                case FootSurface.Wood: return stepWood;
+                case FootSurface.Concrete: return stepConcrete;
+                case FootSurface.Wading: return stepWading;
+                case FootSurface.Boat: return stepBoat;
+                default: return stepGrass;
+            }
+        }
+
+        private void UpdateSwimming()
+        {
+            if (manager == null) return;
+
+            bool swimming = manager.isPlayerSwimming;
+            if (swimming != wasSwimming)
+            {
+                wasSwimming = swimming;
+                wasMovingInWater = false;
+                swimTimer = 0.55f; // let the splash finish before the first stroke
+                PlayOn(foleySource, swimming ? sfxSwimEnter : sfxSwimExit, swimming ? 0.9f : 0.65f, Random.Range(0.94f, 1.06f));
+            }
+            if (!swimming) return;
+
+            bool moving = manager.isPlayerMovingInWater;
+            if (moving != wasMovingInWater)
+            {
+                wasMovingInWater = moving;
+                if (moving) swimTimer = Mathf.Min(swimTimer, 0.2f);
+            }
+
+            swimTimer -= Time.deltaTime;
+            if (swimTimer > 0f) return;
+
+            bool sprinting = manager.isPlayerSprintingInWater;
+            swimTimer = !moving ? 1.4f : sprinting ? 0.5f : 0.8f;
+            float volume = !moving ? 0.35f : sprinting ? 0.75f : 0.6f;
+            PlayOn(foleySource, moving ? sfxSwimStroke : sfxSwimTread, volume * Random.Range(0.85f, 1.05f), Random.Range(0.9f, 1.1f));
         }
 
         private void UpdateBoatAndTrash(float dt)
@@ -463,9 +619,14 @@ namespace KaliRiverSweeper.Audio
 
         private void PlayOneShot(AudioClip clip, float scale, float pitch)
         {
-            if (clip == null || sfxSource == null) return;
-            sfxSource.pitch = pitch;
-            sfxSource.PlayOneShot(clip, sfxVolume * scale);
+            PlayOn(sfxSource, clip, scale, pitch);
+        }
+
+        private void PlayOn(AudioSource source, AudioClip clip, float scale, float pitch)
+        {
+            if (clip == null || source == null) return;
+            source.pitch = pitch;
+            source.PlayOneShot(clip, sfxVolume * scale);
         }
 
         private void PlayVoice(AudioClip clip, float scale)

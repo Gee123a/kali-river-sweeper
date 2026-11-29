@@ -45,7 +45,7 @@
 
 ## 3. 20-Tool Roster (`ToolCatalog.cs`, as built)
 
-Shop tools cost Rupiah and can be bought whenever the player has the money (`BuyTool`); there is no earnings lock (`IsToolUnlocked` is only a milestone event). Easter-egg tools are granted (`GrantTool`) and cannot be bought. `#01` starts owned. The role (hotbar slot) is shown in brackets. Trust and quest tier gates from the earlier design are **not built**. Prick is the effective chance after the `×0.5` scale in code.
+Shop tools cost Rupiah and can be bought whenever the player has the money (`BuyTool`); there is no earnings lock (`IsToolUnlocked` is only a milestone event). Easter-egg tools are granted (`GrantTool`) and cannot be bought. `#01` starts owned. The role (hotbar slot) is shown in brackets. Trust and quest tier gates from the earlier design are **not built**. Prick is the effective chance after the `×0.5` scale in code. The Kopdes shop (`KaliShop`) shows one upgrade ladder per slot (in hand, buyable, too expensive with the missing amount, or treasure) and a second page for boats and machines.
 
 | # | Mesh (`SM_Tool_*`) | Name | Role | Price (Rp) | Source | Reach / Lift | Medical Prick |
 | :---: | :--- | :--- | :---: | :---: | :---: | :---: | :---: |

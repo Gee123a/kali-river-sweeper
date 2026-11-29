@@ -32,6 +32,13 @@ namespace KaliRiverSweeper.Editor
             for (int i = 0; i < hud.toolIcons.Length; i++)
                 hud.toolIcons[i] = AssetDatabase.LoadAssetAtPath<Texture2D>(KaliToolIconBaker.PathFor(i + 1));
             string[] waste = { "Normal", "Medical", "Bio", "Jammed" };
+            KaliShop shop = holder.GetComponent<KaliShop>();
+            if (shop == null) shop = holder.gameObject.AddComponent<KaliShop>();
+            if (!System.IO.File.Exists(KaliToolIconBaker.UpgradePath(0))) KaliToolIconBaker.BakeUpgrades();
+            shop.upgradeIcons = new Texture2D[KaliShop.Items.Length];
+            for (int i = 0; i < shop.upgradeIcons.Length; i++)
+                shop.upgradeIcons[i] = AssetDatabase.LoadAssetAtPath<Texture2D>(KaliToolIconBaker.UpgradePath(i));
+
             hud.wasteIcons = new Texture2D[waste.Length];
             for (int i = 0; i < waste.Length; i++)
                 hud.wasteIcons[i] = AssetDatabase.LoadAssetAtPath<Texture2D>($"Assets/_Project/HudArt/Icon_Pickup_{waste[i]}.png");

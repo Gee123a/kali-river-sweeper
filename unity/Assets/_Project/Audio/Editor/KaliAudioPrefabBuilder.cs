@@ -16,6 +16,7 @@ namespace KaliRiverSweeper.Audio.Editor
         [MenuItem("KALI/Audio/Build Audio_Director")]
         public static void Build()
         {
+            AssetDatabase.Refresh(); // import freshly generated WAVs before loading them
             if (!AssetDatabase.IsValidFolder(PrefabFolder))
             {
                 AssetDatabase.CreateFolder("Assets/_Project/Audio", "Prefabs");
@@ -44,9 +45,21 @@ namespace KaliRiverSweeper.Audio.Editor
             director.sfxEquipClick = LoadClip("SFX_EquipClick.wav");
             director.sfxVictorySdg = LoadClip("SFX_VictorySdg.wav");
             director.sfxEndingFail = LoadClip("SFX_EndingFail.wav");
-            director.sfxFootstep1 = LoadClip("SFX_Footstep1.wav");
-            director.sfxFootstep2 = LoadClip("SFX_Footstep2.wav");
-            director.sfxFootstep3 = LoadClip("SFX_Footstep3.wav");
+            director.cueClips = System.Array.ConvertAll(System.Enum.GetNames(typeof(KaliCue)), n => LoadClip($"SFX_UI_{n}.wav"));
+            director.sfxSwimStroke = LoadClip("SFX_SwimStroke.wav");
+            director.sfxSwimTread = LoadClip("SFX_SwimTread.wav");
+            director.sfxSwimEnter = LoadClip("SFX_SwimEnter.wav");
+            director.sfxSwimExit = LoadClip("SFX_SwimExit.wav");
+            director.sfxDepositNormal = LoadClip("SFX_DepositNormal.wav");
+            director.sfxDepositMedical = LoadClip("SFX_DepositMedical.wav");
+            director.sfxDepositBio = LoadClip("SFX_DepositBio.wav");
+            director.sfxPayoutCoins = LoadClip("SFX_PayoutCoins.wav");
+            director.stepGrass = LoadSteps("SFX_Step_Grass");
+            director.stepDirt = LoadSteps("SFX_Footstep");
+            director.stepWood = LoadSteps("SFX_Step_Wood");
+            director.stepConcrete = LoadSteps("SFX_Step_Concrete");
+            director.stepWading = LoadSteps("SFX_Step_Wading");
+            director.stepBoat = LoadSteps("SFX_Step_Boat");
             director.sfxExcavatorEngine = LoadClip("SFX_ExcavatorEngine.wav");
             director.sfxTruckEngine = LoadClip("SFX_TruckEngine.wav");
             director.sfxNpcTalkBlip = LoadClip("SFX_NpcTalkBlip.wav");
@@ -63,6 +76,11 @@ namespace KaliRiverSweeper.Audio.Editor
             Object.DestroyImmediate(root);
             AssetDatabase.Refresh();
             Debug.Log("Audio_Director prefab written to " + PrefabPath);
+        }
+
+        private static AudioClip[] LoadSteps(string prefix)
+        {
+            return new[] { LoadClip(prefix + "1.wav"), LoadClip(prefix + "2.wav"), LoadClip(prefix + "3.wav") };
         }
 
         private static AudioClip LoadClip(string fileName)
