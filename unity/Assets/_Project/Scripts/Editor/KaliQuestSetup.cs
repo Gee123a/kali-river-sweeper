@@ -42,6 +42,8 @@ namespace KaliRiverSweeper.Editor
                 }
             }
 
+            if (markerTf != null) markerTf.localScale = Vector3.one * 2f; // readable from across the river
+
             var groups = new List<string>();
             foreach (KaliQuestDef def in KaliQuestCatalog.All)
             {

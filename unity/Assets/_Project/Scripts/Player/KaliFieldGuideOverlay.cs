@@ -13,16 +13,13 @@ namespace KaliRiverSweeper.Player
     /// </summary>
     public class KaliFieldGuideOverlay : MonoBehaviour
     {
-        // Spec F: the controls panel is open for the first 15 s, then folds into the [H] pill (unless toggled).
-        private const float AutoGuideSeconds = 15f;
-        private bool showGuide = true;
-        private bool autoGuide = true;
+        // Playtest 2026-11-29: the panel covered the arms and half the screen, so it starts folded into the [H] pill.
+        private bool showGuide;
         private string toastMessage = string.Empty;
         private bool toastIsDanger;
         private float toastExpiresAt;
         private RiverGameManager subscribedManager;
         private KaliPlayerController player;
-        private float autoGuideTimer;
         private bool titleControls;
         private bool nikiStartMenu;
         private bool nikiPauseMenu;
@@ -89,21 +86,7 @@ namespace KaliRiverSweeper.Player
 
             if (gm != null && state == KaliGameState.Title && !nikiStartMenu && WasStartPressed()) gm.StartRun();
 
-            if (WasHelpPressed())
-            {
-                showGuide = !showGuide;
-                autoGuide = false;
-            }
-            else if (autoGuide && state == KaliGameState.Playing)
-            {
-                // Spec F: the controls panel stays open for the first 15 s of play, then folds into the [H] pill.
-                autoGuideTimer += Time.unscaledDeltaTime;
-                if (autoGuideTimer >= AutoGuideSeconds)
-                {
-                    showGuide = false;
-                    autoGuide = false;
-                }
-            }
+            if (WasHelpPressed()) showGuide = !showGuide;
         }
 
         private void TrySubscribe()
@@ -147,7 +130,7 @@ namespace KaliRiverSweeper.Player
             if (!string.IsNullOrEmpty(toastMessage) && Time.unscaledTime < toastExpiresAt)
             {
                 float w = Mathf.Min(720f, Screen.width - 40f);
-                Rect r = new Rect((Screen.width - w) * 0.5f, 18f, w, 40f);
+                Rect r = new Rect((Screen.width - w) * 0.5f, Screen.height * 0.19f, w, 40f); // below the top HUD rails
                 GUI.Box(r, toastMessage, toastIsDanger ? alertStyle : infoStyle);
             }
 
@@ -202,7 +185,6 @@ namespace KaliRiverSweeper.Player
             if (GUI.Button(pillRect, showGuide ? "[H] Tutup Panduan Kontrol" : "[H] Kontrol & Pemilahan", pillStyle))
             {
                 showGuide = !showGuide;
-                autoGuide = false;
             }
 
             if (!showGuide) return;
@@ -237,10 +219,12 @@ namespace KaliRiverSweeper.Player
 
         private void DrawHotbar(RiverGameManager gm)
         {
-            const float boxW = 150f, boxH = 46f, gap = 6f;
+            const float boxW = 124f, boxH = 38f, gap = 4f;
             float totalW = RiverGameManager.HotbarSize * boxW + (RiverGameManager.HotbarSize - 1) * gap;
             float x0 = (Screen.width - totalW) * 0.5f;
-            float y = Screen.height - Screen.height * (160f / 1080f) - boxH;
+            // Sits on the bottom edge; lifts above Niki's dock sheet only while that sheet is showing.
+            bool docked = player != null && (player.HasNearbyHub || player.HasNearbyDermaga);
+            float y = Screen.height - boxH - (docked ? Screen.height * (160f / 1080f) : 8f);
             for (int i = 0; i < RiverGameManager.HotbarSize; i++)
             {
                 int toolIndex = gm.hotbar[i];
@@ -256,8 +240,8 @@ namespace KaliRiverSweeper.Player
                     if (tool.Role == ToolRole.Capit) name += $" · tusuk {Mathf.RoundToInt(tool.MedicalPrickChance * 100f)}%";
                 }
                 GUIStyle txt = active ? activeSlotTextStyle : (toolIndex > 0 ? bodyStyle : emptySlotTextStyle);
-                GUI.Label(new Rect(r.x + 6f, r.y + 2f, r.width - 10f, 20f), $"{i + 1}  {role}", txt);
-                GUI.Label(new Rect(r.x + 6f, r.y + 22f, r.width - 10f, 20f), name, txt);
+                GUI.Label(new Rect(r.x + 6f, r.y + 1f, r.width - 10f, 18f), $"{i + 1}  {role}", txt);
+                GUI.Label(new Rect(r.x + 6f, r.y + 18f, r.width - 10f, 18f), new GUIContent(name), txt);
             }
         }
 
@@ -309,6 +293,32 @@ namespace KaliRiverSweeper.Player
             if (!reportHasRestart && GUI.Button(new Rect(Screen.width * 0.5f - w - 8f, y, w, 44f), "Main Lagi  [R]", menuButtonStyle)) gm.RestartRun();
             float menuX = reportHasRestart ? Screen.width * 0.5f - w * 0.5f : Screen.width * 0.5f + 8f;
             if (GUI.Button(new Rect(menuX, y, w, 44f), "Menu Utama", menuButtonStyle)) gm.ReturnToTitle();
+        }
+
+        private static GUIStyle darkStyle;
+
+        /// <summary>White text on a dark box, readable over the sky and over the HUD.</summary>
+        public static GUIStyle DarkStyle()
+        {
+            if (darkStyle != null && darkStyle.normal.background != null) return darkStyle;
+            darkStyle = new GUIStyle(GUI.skin.box)
+            {
+                fontSize = 17,
+                fontStyle = FontStyle.Bold,
+                alignment = TextAnchor.MiddleCenter,
+                wordWrap = false
+            };
+            darkStyle.normal.background = MakeTex(new Color(0.067f, 0.071f, 0.067f, 0.85f));
+            darkStyle.normal.textColor = Color.white;
+            return darkStyle;
+        }
+
+        /// <summary>Interaction prompt just under the crosshair (and under the aim hint), clear of the hotbar.</summary>
+        public static void DrawPrompt(string text, float offsetY = 0f)
+        {
+            GUIContent content = new GUIContent(text);
+            float w = Mathf.Min(DarkStyle().CalcSize(content).x + 28f, Screen.width - 40f);
+            GUI.Box(new Rect((Screen.width - w) * 0.5f, Screen.height * 0.5f + 64f + offsetY, w, 34f), content, DarkStyle());
         }
 
         private void EnsureStyles()

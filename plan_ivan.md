@@ -194,3 +194,12 @@ Open follow-ups:
 - Explain **Beer-Lambert turbidity interpolation** (`_WaterClarity` global float driving shader opacity/absorption).
 - Explain **`RiverMath` spline projection** (`CenterX` sinusoid, bridge chokepoint compression, `2.2x` monsoon current multiplier).
 - Demonstrate the live demo flow (**`T`** time-of-day cycle) cleanly in 3 minutes without fumbles.
+
+## Playtest fixes (2026-11-29, first Play Mode round)
+- [x] Pengepul service point and sign placement persisted in `MapJsonImporter` (survives re-bake).
+- [x] `PintuAirPile_Zone` is an invisible storm-chevron marker (no cube, no collider).
+- [x] Flooding slowed: pour halved at or above 3,000 bundles (idle flood about 9 min, was about 5).
+- [x] Arms raised (`ToolSocket` 0.30, -0.22, 0.68; near clip 0.1); spoon-sized tools stick out of the fist.
+- [x] HUD: guide starts closed, smaller hotbar on the bottom edge, smaller top sheets, map under the cargo ledger.
+- [x] Prompts under the crosshair (talk, accept quest, easter egg + 9 m hint); `!` over every quest giver and a nearest-quest line.
+- [ ] Re-test in Play Mode.
