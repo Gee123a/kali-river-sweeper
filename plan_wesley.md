@@ -4,6 +4,18 @@
 
 ---
 
+## Status 2026-11-29: what changed in your area
+
+Ownership of `Environment/` and `Shaders/` has not changed.
+
+- Ivan edited `SG_KaliWater` for the sky and sun glint (`4c02fbe`, `146e7e4`); the repo has no record of asking you first. Tell Ivan if it should be undone.
+- Ivan added a small `TODO(Wesley)` edit to `EnvServicePointMarks` (`52ca6df`); you resolved it.
+- Ivan changed some of your `Environment/` prefabs and added new ones and a material while placing the kampung dressing and quest landmarks (`a63234c`).
+- Scene overrides, your prefabs untouched: Pengepul sign position (`d6c3c1e`), your R1-R5 hand-over points connected (`ab2df99`), and station service zones now ignore your lamp glow quads (`9f702aa`). These three are not on GitHub yet.
+- The HUD, shop, menus and audio are now Ivan's: replaced without asking Niki first, agreed by Niki afterwards ([plan.md](./plan.md) "Who owns what now"). Step 7C: the title menu is Ivan's `KaliHud` and **no camera fly-over is built yet**.
+
+**Still open for you:** 4E (ongoing check), an in-Unity look at 7A (trash on turbid water), and the washer position on `tangga cuci`. Waiting on others: truck calling (Ivan R3-I2) and the noon-light decision in your lighting note.
+
 ## 1. Identity & Scope Boundaries
 
 - **Owner**: Wesley Goeinawan (Wesley)
@@ -25,7 +37,7 @@
 - `unity/Assets/_Project/Scripts/**`, `Data/**` *(Owned by Ivan - C# contracts are locked)*
 - `unity/Assets/_Project/Props/**`, `Rigging/**`, `Lighting/**` *(Owned by JC)*
 - `unity/Assets/_Project/VFX/**`, `UI/**` *(Owned by Niki)*
-- `unity/Assets/_Project/Audio/**` *(Owned by Ivan since 2026-11-29)*
+- `unity/Assets/_Project/Audio/**` *(Ivan's since 2026-11-29)*
 
 ### Context Files to Read
 1. `AGENTS.md` (Scale, `RiverMath` `130m x 180m` curve, `_WaterClarity`, Collider name hooks)
@@ -138,3 +150,9 @@ Be ready to open Blender + Shader Graph live and explain:
 1. Why **`Scene Depth - Screen Position (W)`** + **`_WaterClarity`** models the Beer-Lambert light absorption switch from turbid brown sewage to crystal river water.
 2. Why **Dual Normal Panning along `+V`** avoids visible seam loops and visually matches `RiverFlowBuoyancy`'s **`+Z` downstream** current.
 3. Why **World-Space Triplanar Mapping (`SG_TrashTriplanar`)** eliminates UV stretching across huge organic shapes like `Gunung Sampah`.
+
+## Note from Ivan (2026-11-29 playtest)
+Gudang Pengepul sign and board were repositioned (`Tanda_Pengepul` x -22.69, board +1.61 x / +0.65 z) as scene overrides in `MapJsonImporter.ApplyPlaytestLayout`; your prefab is untouched.
+
+### Ivan: hand-over connected (2026-11-29)
+All five are wired in `MapJsonImporter` / `KaliEasterEggSetup` and survive a re-bake: drop-off kiosk, jam art at the gate (the zone marker has no collider any more, nothing used it), excavator on `Excavator_Park`, truck parked as scenery on `Truck_Park` (calling it is not built), eggs on spots 1-3 (spot 4 unused, there are three eggs), Dermaga pontoons and boats float with the water.

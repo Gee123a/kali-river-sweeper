@@ -64,8 +64,16 @@ namespace KaliRiverSweeper.Player
         }
 
         public bool IsShopOpen { get; private set; }
-        // Spec C2: which slot/role the aimed target needs (empty when the equipped role fits). Shown by KaliFieldGuideOverlay.
+        // Spec C2: which slot/role the aimed target needs (empty when the equipped role fits).
         public string AimHint { get; private set; } = string.Empty;
+        public Vector3 AimPoint { get; private set; } // where a click would scoop
+
+        // HUD query for the three hold actions: Q dump, Shift+X flush, [E] sell-all at Pengepul.
+        public string HoldLabel => pengepulHoldTimer > 0f && !pengepulHoldDone ? "Tahan E · Jual semua"
+            : flushHoldTimer > 0f ? "Tahan Shift+X · Buka pintu air" : qHoldTimer > 0f ? "Tahan Q · Buang muatan" : null;
+        public bool IsSellHolding => pengepulHoldTimer > 0f && !pengepulHoldDone;
+        public float HoldProgress => Mathf.Clamp01(pengepulHoldTimer > 0f ? pengepulHoldTimer / 1.0f
+            : flushHoldTimer > 0f ? flushHoldTimer / 1.5f : qHoldTimer / 0.5f);
         public bool HasNearbyHub { get; private set; }
         public DiscardStationType NearbyStationType { get; private set; }
         public bool NearbyIsKopdes { get; private set; }
@@ -101,7 +109,12 @@ namespace KaliRiverSweeper.Player
         private GameObject activeToolVisual;
         private Quaternion toolSocketBaseRot = Quaternion.identity;
         private float toolSwingTimer;
+        private Animator toolAnimator; // JC arms rig (PF_PlayerArms / PF_ToolHolderRig); null = procedural fallback
+        private static readonly int ScoopTriggerId = Animator.StringToHash("Scoop");
+        private static readonly int HookTriggerId = Animator.StringToHash("Hook");
         private GameObject boatVisual;
+        private Transform leftArmBone, leftHandBone; // cached at equip; LateUpdate re-zeroes them (Animator scale curves)
+        private bool hideLeftArm;
 
         private void Awake()
         {
@@ -142,6 +155,7 @@ namespace KaliRiverSweeper.Player
         private void Start()
         {
             if (toolSocket != null) toolSocketBaseRot = toolSocket.localRotation;
+            toolAnimator = toolSocket != null ? toolSocket.GetComponentInParent<Animator>() : null;
             if (RiverGameManager.Instance != null)
             {
                 RiverGameManager.Instance.OnEquippedToolChanged += OnEquippedToolChanged;
@@ -418,7 +432,7 @@ namespace KaliRiverSweeper.Player
                 else if (WasKeyPressed(KeyAction.Digit3)) gm.SelectSlot(2);
                 else if (WasKeyPressed(KeyAction.Digit4)) gm.SelectSlot(3);
 
-                float scroll = GetScrollDelta();
+                float scroll = KaliMinimap.IsExpanded ? 0f : GetScrollDelta(); // the open big map owns the wheel
                 if (scroll > 0.01f || WasKeyPressed(KeyAction.BracketRight))
                 {
                     gm.CycleTool(1);
@@ -514,7 +528,7 @@ namespace KaliRiverSweeper.Player
 
             if (WasKeyPressed(KeyAction.E) && !isFreeCam)
             {
-                if (!TryInteractWithNearbyHub())
+                if (!TryInteractWithNearbyHub() && !(gm != null && gm.State == KaliGameState.Playing && KaliEasterEgg.TryCollectNearest(transform.position, 2.5f)))
                 {
                     if (isInBoat || !KaliRiverSweeper.Core.KaliNpcInteractable.TryTalkNearest(transform))
                     {
@@ -666,6 +680,9 @@ namespace KaliRiverSweeper.Player
                 OnShopRequested.Invoke();
                 return true;
             }
+
+            KaliDropBoxManager boxes = KaliDropBoxManager.Instance;
+            if (boxes != null && TryFindNearestHub(out _, out _, out string hubName) && boxes.TryDeposit(hubName, gm)) return true;
 
             if (station == DiscardStationType.GudangPengepul)
             {
@@ -907,7 +924,16 @@ namespace KaliRiverSweeper.Player
 
             ToolDefinition tool = gm.EquippedTool;
             nextScoopTime = Time.time + tool.Cooldown;
-            toolSwingTimer = 1f;
+            if (toolAnimator != null && toolAnimator.runtimeAnimatorController != null)
+            {
+                // README: hooks, sickles and rakes use GancoHookSwing; serok / capit use SerokanScoop.
+                bool hook = tool.Role == ToolRole.Ganco || tool.Role == ToolRole.Garuk;
+                toolAnimator.SetTrigger(hook ? HookTriggerId : ScoopTriggerId);
+            }
+            else
+            {
+                toolSwingTimer = 1f; // fallback: procedural rock when no arms rig is wired
+            }
 
             Vector3 aim = AimPointOnWater(gm, gm.ScoopReach(isInBoat));
             if (gm.GrabFromRiver(aim, gm.ScoopRadius, transform.position, isInBoat) > 0) gm.NotifyWaterSplash(aim);
@@ -968,6 +994,58 @@ namespace KaliRiverSweeper.Player
                     col.enabled = false;
                 }
             }
+
+            // README step 3: buckets (-Z) and tools too short to reach the left fist have no shaft to hold.
+            bool shortTool = activeToolVisual != null && !ReachesShaft(activeToolVisual.transform);
+            SetLeftArmHidden(tool.HeadDir == "-Z" || shortTool);
+
+            // Spoon-sized tools are modelled around the grip and vanish inside the fist: enlarge and slide them out.
+            if (shortTool && tool.HeadDir != "-Z")
+            {
+                Transform held = activeToolVisual.transform;
+                held.localScale *= ShortToolScale;
+                held.localPosition = held.localRotation * new Vector3(0f, ShortToolLift, 0f);
+            }
+        }
+
+        // Equip-time only (no per-frame Find). Sibling L_Arm of ToolHolder and its L_Hand; no-op without the arms rig.
+        private void SetLeftArmHidden(bool hidden)
+        {
+            hideLeftArm = hidden;
+            Vector3 scale = hidden ? Vector3.zero : Vector3.one;
+            leftArmBone = toolSocket.parent != null ? toolSocket.parent.Find("L_Arm") : null;
+            leftHandBone = toolSocket.Find("L_Hand");
+            if (leftArmBone != null) leftArmBone.localScale = scale;
+            if (leftHandBone != null) leftHandBone.localScale = scale;
+        }
+
+        // The arms Animator keys scale on these bones, so re-zero them after animation while hidden.
+        private void LateUpdate()
+        {
+            if (!hideLeftArm) return;
+            if (leftArmBone != null) leftArmBone.localScale = Vector3.zero;
+            if (leftHandBone != null) leftHandBone.localScale = Vector3.zero;
+        }
+
+        private const float ShortToolScale = 1.5f, ShortToolLift = 0.13f;
+        public const float ShaftReachM = 0.40f; // left fist sits 0.42 m up the shaft (Rigging/README.md)
+
+        // ponytail: mesh AABB corners in the tool root's local space; the shaft runs along local +Y (measured in Unity).
+        public static bool ReachesShaft(Transform tool)
+        {
+            float maxY = float.NegativeInfinity;
+            foreach (MeshFilter mf in tool.GetComponentsInChildren<MeshFilter>(true))
+            {
+                if (mf.sharedMesh == null) continue;
+                Bounds b = mf.sharedMesh.bounds;
+                for (int i = 0; i < 8; i++)
+                {
+                    Vector3 corner = b.center + Vector3.Scale(b.extents, new Vector3((i & 1) == 0 ? -1f : 1f, (i & 2) == 0 ? -1f : 1f, (i & 4) == 0 ? -1f : 1f));
+                    float y = tool.InverseTransformPoint(mf.transform.TransformPoint(corner)).y;
+                    if (y > maxY) maxY = y;
+                }
+            }
+            return maxY >= ShaftReachM;
         }
 
         private static bool HasHierarchyName(Transform t, string token) => FindHierarchyMatch(t, token) != null;
@@ -988,6 +1066,7 @@ namespace KaliRiverSweeper.Player
             if (gm == null) return;
 
             Vector3 aim = AimPointOnWater(gm, gm.ScoopReach(isInBoat));
+            AimPoint = aim;
             float prickPct = gm.GetEffectiveMedicalPrickChance();
 
             bool hasTarget = gm.TryGetScoopTarget(aim, gm.ScoopRadius, transform.position, isInBoat, out WasteClass targetClass, out bool jammedOnly);

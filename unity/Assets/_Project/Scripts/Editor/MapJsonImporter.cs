@@ -347,6 +347,9 @@ namespace KaliRiverSweeper.Editor
             for (int i = 0; i < avoidZones.Count; i++)
             {
                 KaliKampungBuilder.AvoidanceZone z = avoidZones[i];
+                // The excavator is parked on Wesley's landing after the bake; its zone stays where the map JSON puts it,
+                // so the houses do not depend on where the vehicle ends up.
+                if (z.name == "Landasan Ekskavator") continue;
                 Transform match = null;
                 foreach (Transform t in all)
                 {
@@ -501,6 +504,7 @@ namespace KaliRiverSweeper.Editor
                 AttachPrefabIfPresent(root.transform, "Assets/_Project/Environment/Prefabs/PF_Env_KampungDressing.prefab", Vector3.zero);
                 AttachPrefabIfPresent(root.transform, "Assets/_Project/Environment/Prefabs/PF_Env_QuestLandmarks.prefab", Vector3.zero);
                 SpawnDropBoxes(infraGroup.transform, root.transform);
+                ApplyWesleyHookups(root.transform, infraGroup.transform);
 
                 Physics.SyncTransforms();
                 var npcGroups = CollectNpcGroups(data);
@@ -520,6 +524,13 @@ namespace KaliRiverSweeper.Editor
                 }
 
                 EnsureEventSystem(root.transform);
+                ApplyPlaytestLayout(root.transform);
+                KaliQuestSetup.Setup(root.transform);
+                KaliEasterEggSetup.Setup(root.transform);
+                KaliToolSwingSetup.Setup(root.transform);
+                KaliDropBoxSetup.Setup(root.transform);
+                KaliMinimapSetup.Setup(root.transform);
+                KaliPlayerHudSetup.Setup(root.transform);
 
                 Debug.Log(
                     $"[KALI] Imported {data.items.Length} JSON items + kampung expansion from {path} into _KALI_World | " +
@@ -819,7 +830,9 @@ namespace KaliRiverSweeper.Editor
             const float GapFromWall = 2.5f;
 
             Bounds b = new Bounds(stationTransform.position, Vector3.one * 2f);
-            Renderer[] renderers = stationTransform.GetComponentsInChildren<Renderer>(true);
+            // The lamp glow quads on the ground reach metres past the walls, so they do not count as building.
+            Renderer[] renderers = System.Array.FindAll(stationTransform.GetComponentsInChildren<Renderer>(true),
+                r => !r.name.StartsWith("CahayaTanah", System.StringComparison.Ordinal));
             if (renderers.Length > 0)
             {
                 b = renderers[0].bounds;
@@ -830,7 +843,12 @@ namespace KaliRiverSweeper.Editor
             float dirX = cxWorld >= b.center.x ? 1f : -1f;
             float x = (dirX > 0f ? b.max.x : b.min.x) + dirX * GapFromWall;
 
-            AddServicePoint(stationTransform, item.name, new Vector3(x, BankTopY, b.center.z));
+            Vector3 point = new Vector3(x, BankTopY, b.center.z);
+            // Ivan placed the Pengepul zone by hand (playtest 2026-11-29): the computed spot hung over the bank slope.
+            if (item.type == "pengepul") point = stationTransform.TransformPoint(new Vector3(6.67f, 0f, -0.6f));
+            // Kopdes sells over the counter on its porch (Niki, playtest 2026-11-29): the whole building put the zone 4 m off.
+            if (item.type == "kopdes") point = stationTransform.TransformPoint(new Vector3(3.3f, 0f, 0.9f));
+            AddServicePoint(stationTransform, item.name, point);
         }
 
         private static void AddServicePoint(Transform station, string stationName, Vector3 position)
@@ -859,28 +877,13 @@ namespace KaliRiverSweeper.Editor
             GameObject east = FindDescendantByName(world, "DropOffB3_DermagaTengah");
             if (east != null) AddKioskDropPoints(east.transform, "Timur", 0.18f, 1.88f);
 
-            // Trash: placeholder box until R2-W1.
+            // Trash: Wesley's drop-off kiosk (R2-W1), turned like the B3 kiosk so its front faces the river (+X).
             const string trashName = "Kotak Bank Sampah Tengah";
             Transform holder = CreateGroup(trashName, infra).transform;
             holder.position = new Vector3(-16.8f, BankTopY, -8.4f);
-            GameObject box = GameObject.CreatePrimitive(PrimitiveType.Cube);
-            box.name = "KotakSampah_Placeholder";
-            box.transform.SetParent(holder, false);
-            box.transform.localPosition = new Vector3(0f, 0.6f, 0f);
-            box.transform.localScale = new Vector3(1.6f, 1.2f, 1.4f);
-            ApplyTint(box, new Color(0.08f, 0.42f, 0.22f));
-            var label = new GameObject("TMP_Label").AddComponent<TMPro.TextMeshPro>();
-            label.transform.SetParent(holder, false);
-            label.transform.localPosition = new Vector3(0.81f, 0.65f, 0f); // just off the river face
-            label.transform.localRotation = Quaternion.Euler(0f, -90f, 0f);
-            label.rectTransform.sizeDelta = new Vector2(1.3f, 0.9f);
-            label.alignment = TMPro.TextAlignmentOptions.Center;
-            label.enableAutoSizing = true; // fill the box face
-            label.fontSizeMin = 1f;
-            label.fontSizeMax = 6f;
-            label.color = Color.white;
-            label.text = "KOTAK DROP\nBANK SAMPAH";
-            AddServicePoint(holder, trashName, holder.position + new Vector3(3.3f, 0f, 0f)); // 2.5 m out from the box face
+            GameObject kiosk = AttachPrefabIfPresent(holder, "Assets/_Project/Environment/Prefabs/PF_Env_DropOffSampah.prefab", holder.position);
+            if (kiosk != null) kiosk.transform.rotation = Quaternion.Euler(0f, 180f, 0f);
+            AddServicePoint(holder, trashName, holder.position + new Vector3(3.3f, 0f, 0f)); // 2.4 m out from the bin face
         }
 
         // Kiosk local space: front is -X, medical bin at z -0.72, biohazard locker at z +0.72.
@@ -960,7 +963,6 @@ namespace KaliRiverSweeper.Editor
             cc.height = 1.8f;
             cc.radius = 0.4f;
             KaliPlayerController ctrl = player.AddComponent<KaliPlayerController>();
-            player.AddComponent<KaliFieldGuideOverlay>();
 
             Camera mainCam = Camera.main;
             if (mainCam == null)
@@ -977,6 +979,7 @@ namespace KaliRiverSweeper.Editor
             UniversalAdditionalCameraData camData = mainCam.GetComponent<UniversalAdditionalCameraData>();
             if (camData == null) camData = mainCam.gameObject.AddComponent<UniversalAdditionalCameraData>();
             camData.renderPostProcessing = true;
+            if (mainCam.GetComponent<AudioListener>() == null) mainCam.gameObject.AddComponent<AudioListener>();
 
             GameObject socket = new GameObject("ToolSocket");
             socket.transform.SetParent(mainCam.transform);
@@ -1051,24 +1054,80 @@ namespace KaliRiverSweeper.Editor
             return bridgeRoot;
         }
 
+        /// <summary>
+        /// Playtest 2026-11-29: Ivan's hand-placed Pengepul sign, and the old HUD switched off. Applied as scene overrides
+        /// so Wesley's and Niki's prefabs stay untouched.
+        /// </summary>
+        public static void ApplyPlaytestLayout(Transform root)
+        {
+            GameObject signRoot = FindDescendantByName(root, "Tanda_Pengepul");
+            Transform sign = signRoot != null ? signRoot.transform : null;
+            if (sign != null)
+            {
+                sign.localPosition = new Vector3(-22.69f, BankTopY, 69.4f);
+                Transform board = sign.Find("SM_Env_PapanLayanan_Pengepul");
+                if (board != null) board.localPosition = new Vector3(1.61f, 0f, 0.65f);
+            }
+
+            // Replaced by Ivan's KaliHud (playtest 2026-11-29). The prefab stays in the project, switched off.
+            GameObject oldHud = FindDescendantByName(root, "Canvas_HUD");
+            if (oldHud != null) oldHud.SetActive(false);
+            GameObject oldShop = FindDescendantByName(root, "Canvas_ShopBankSampah"); // replaced by KaliShop
+            if (oldShop != null) oldShop.SetActive(false);
+        }
+
+        /// <summary>
+        /// Wesley's R1/R3 hand-over: vehicles go to the parking marks inside his landing and truck stop, and the
+        /// floating pontoons and their boats ride the water so they can still be used above Sell-Lock.
+        /// </summary>
+        private static void ApplyWesleyHookups(Transform root, Transform infra)
+        {
+            GameObject excavator = FindDescendantByName(infra, "Landasan Ekskavator");
+            GameObject excavatorPark = FindDescendantByName(root, "Excavator_Park");
+            if (excavator != null && excavatorPark != null)
+                excavator.transform.SetPositionAndRotation(excavatorPark.transform.position, excavatorPark.transform.rotation);
+
+            // Parked scenery only: calling the truck (R3-I2) is not built.
+            GameObject truckPark = FindDescendantByName(root, "Truck_Park");
+            if (truckPark != null)
+            {
+                GameObject truck = AttachPrefabIfPresent(infra, "Assets/_Project/Props/Equipment/Prefabs/PF_Prop_TrukSampah.prefab",
+                    truckPark.transform.position, "Truk Sampah Parkir");
+                if (truck != null) truck.transform.rotation = truckPark.transform.rotation;
+            }
+
+            foreach (Transform dock in infra)
+            {
+                if (!dock.name.StartsWith("Dermaga ")) continue;
+                foreach (Transform part in dock)
+                {
+                    if (part.name != "Dermaga_Ponton" && part.name != "Dermaga_Perahu") continue;
+                    RiverWaterSurfaceFollower follower = part.GetComponent<RiverWaterSurfaceFollower>();
+                    if (follower == null) follower = part.gameObject.AddComponent<RiverWaterSurfaceFollower>();
+                    follower.verticalOffset = part.position.y - RiverGameManager.BaseWaterLevelY;
+                    // Docks are marked static decor, but static batching would leave the floating meshes behind.
+                    foreach (Transform piece in part.GetComponentsInChildren<Transform>(true))
+                    {
+                        GameObjectUtility.SetStaticEditorFlags(piece.gameObject, 0);
+                        PrefabUtility.RecordPrefabInstancePropertyModifications(piece.gameObject);
+                    }
+                }
+            }
+        }
+
         private static void CreatePintuAirPileZone(MapItem item, Transform parent)
         {
-            float sx = Mathf.Max(16f, item.w * RiverMath.MapScale);
             Vector3 center = RiverMath.ToWorld3D(item.x, item.y, 0f);
 
-            // Scoopable barrier pile zone just upstream (-Z) of downstream Pintu Air
-            GameObject pileZone = GameObject.CreatePrimitive(PrimitiveType.Cube);
-            pileZone.name = "PintuAirPile_Zone";
+            // Marker only (storm chevron target) just upstream (-Z) of the downstream Pintu Air; the jammed
+            // trash itself comes from KaliBundleField, so there is nothing to draw or collide with.
+            GameObject pileZone = new GameObject("PintuAirPile_Zone");
             pileZone.transform.SetParent(parent);
-            // Column spanning the full water range so the trigger stays reachable as water rises
-            const float floodWaterY = 2.45f; // ponytail: mirrors RiverGameManager.fatalFloodWaterY default (instance field, not const)
-            float bottomY = RiverGameManager.BaseWaterLevelY - 0.5f;
-            float topY = floodWaterY + 0.5f;
-            pileZone.transform.position = new Vector3(center.x, (bottomY + topY) * 0.5f, center.z - 7.5f);
-            pileZone.transform.localScale = new Vector3(sx * 0.55f, topY - bottomY, 4.5f);
-            BoxCollider bc = pileZone.GetComponent<BoxCollider>();
-            if (bc != null) bc.isTrigger = true;
-            ApplyTint(pileZone, new Color(0.47f, 0.35f, 0.24f));
+            pileZone.transform.position = new Vector3(center.x, 1.23f, center.z - 7.5f);
+
+            // Wesley's clog art (R1-W1): pivot is the zone centre at the waterline; EnvJamPile grows it with the jam.
+            AttachPrefabIfPresent(parent, "Assets/_Project/Environment/Prefabs/PF_Env_PintuAirSumbatan.prefab",
+                new Vector3(center.x, RiverGameManager.BaseWaterLevelY, center.z - 7.5f));
         }
 
         private static KaliBundleField.Variant[] BuildBundleVariants()

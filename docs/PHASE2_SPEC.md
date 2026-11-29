@@ -1,6 +1,6 @@
 # Phase 2 design: tools, storage, pay and drop boxes
 
-Builds on Phase 1 (`KaliBundleField`, mountain HP). Parent: [plan.md](../plan.md). Numbers match the simulator preset `adopted` unless marked **new**. Nothing here is built yet.
+Builds on Phase 1 (`KaliBundleField`, mountain HP). Parent: [plan.md](../plan.md). Numbers match the simulator preset `adopted` unless marked **new**. R2-I1 to R2-I3 are built (not Play Mode tested).
 
 ## R2-I1 Lift table (`ToolCatalog`)
 Lift (`BatchCount`) per click:

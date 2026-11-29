@@ -3,6 +3,8 @@ using System.Collections.Generic;
 
 namespace KaliRiverSweeper.Core
 {
+    public enum ToolSource { Shop, Quest, EasterEgg }
+
     public enum WasteClass
     {
         Normal = 0,
@@ -83,6 +85,12 @@ namespace KaliRiverSweeper.Core
     /// </summary>
     public static class ToolCatalog
     {
+        public static ToolSource SourceOf(int index) => index switch
+        {
+            5 or 16 or 19 => ToolSource.EasterEgg,
+            _ => ToolSource.Shop
+        };
+
         public const int SnakeGrabberIndex = 10;
         // Spec E: every tool's medical prick chance is halved from the table values below (#10 stays 0).
         public const float PrickChanceScale = 0.5f;

@@ -1,7 +1,7 @@
 # DESIGN.md — "Kalimas Nusantara" Visual Identity & Art Bible
 
 > **Purpose**: Ensures consistent Indonesian riverbank aesthetics, unified color psychology across lighting, water shaders, props, and UI, and strict adherence to Grade-A **Complexity & Quality of Result** criteria.
-> **Applies To**: **JC** (Props, Tools, Lighting), **Wesley** (Environment Architecture & Shaders), **Niki** (UI Canvas & VFX).
+> **Applies To**: **JC** (Props, Tools, Lighting), **Wesley** (Environment Architecture & Shaders), **Niki** (SDG report UI & VFX), **Ivan** (HUD, menus, minimap & shop).
 
 ---
 
@@ -30,7 +30,7 @@ The entire visual experience visualizes the game's core ecological promise throu
 | **Crystal Caustic Highlight** | `#06B6D4` | `(0.02, 0.71, 0.83)` | — | Final victory clarity tint & foam edge sheen |
 | **Anaerobic Bed Silt** | `#1C1917` | `(0.11, 0.10, 0.09)` | `0.80` (wet) | Bottom layer `< 0.8m` of `Gunung Sampah` |
 
-### 2.2 `Siaga 4 -> 1` Flood Gauge & UI Alert Tokens (`Canvas_HUD` — Niki)
+### 2.2 `Siaga 4 -> 1` Flood Gauge & UI Alert Tokens (`KaliHud` — Ivan)
 
 Every flood alert badge pairs color with an explicit uppercase label (`SIAGA 4 - AMAN`, etc.) — never rely on color alone:
 
@@ -70,6 +70,6 @@ Every flood alert badge pairs color with an explicit uppercase label (`SIAGA 4 -
    - **20 Scavenging Tools (`JC`)**: Pivot `(0, 0, 0)` placed directly at the player hand grip, shaft extending cleanly along `+Z` / `+Y`.
    - **Kampung Buildings (`Wesley`)**: Pivot `(0, 0, 0)` at bottom-center ground plane; stilts extend slightly below `Y = 0` (`-0.5m`) so slope margins never float.
    - **Boat Pier `SM_Env_Dermaga` (`Wesley`)**: Pivot `(0, 0, 0)` at exact waterline height (`Y = 0.0m`); acts as the exclusive boat embark/disembark port and dry-dock stamina recovery platform.
-3. **Typography & HUD Layout (`Niki` — SSOT: `docs/HUD_SPEC_NIKI.md`)**:
+3. **Typography & HUD Layout (HUD: `Ivan`; original spec: `docs/HUD_SPEC_NIKI.md`)**:
    - **Lembar Kalkir Zona Cahaya**: `Barlow Condensed` (Bold/SemiBold display headers & numerals) + `IBM Plex Mono` (`<mspace=0.62em>` tabular telemetry) on backlit warm vellum sheets (`#F4F2EC` at `90%` alpha, `1px` `#1E1F1D` charcoal borders, `#B50E6F`/`#E11D8F` dichroic alert accent) pinned to screen edges (`36px`/`32px` safe margins) leaving the central `>68%` viewport unobstructed.
    - **Swim Stamina & Drowning Tokens**: `River Teal` (`#1B8A7A`) stamina fill while swimming (`> 25%`), `Siaga Amber` (`#B45309`) warning (`<= 25%`), and `Dichroic Alert` (`#B50E6F` / `#E11D8F`) drowning hazard state (`swimStamina <= 0`).
