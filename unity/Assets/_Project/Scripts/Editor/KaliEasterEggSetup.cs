@@ -15,11 +15,12 @@ namespace KaliRiverSweeper.Editor
 
         // Spots checked against river (IsInRiver false), mountain footprints (>= 2.7 m), trees/buildings and kampung rows.
         // Two on the west bank, one on the east bank.
-        private static readonly (string tool, int toolIndex, float mapX, float mapY)[] Spots =
+        // mark = Wesley's EasterEggSpot_N (R4-W1); the map position is the fallback without his landmarks.
+        private static readonly (string tool, int toolIndex, int mark, float mapX, float mapY)[] Spots =
         {
-            ("EmberCat5L", 5, 300f, 262f),          // west bank, below Gunung Sampah Barat
-            ("BlokMagnet50kg", 16, 190f, 300f),     // west bank, north-west of Pohon Muara Barat
-            ("PenebasGergajiGanda", 19, 800f, 262f) // east bank, below Gunung Sampah Timur
+            ("EmberCat5L", 5, 3, 300f, 262f),          // nearest to the kampung
+            ("BlokMagnet50kg", 16, 1, 190f, 300f),     // the remote west corner for the strongest find
+            ("PenebasGergajiGanda", 19, 2, 800f, 262f) // east bank
         };
 
         public static void Setup(Transform root)
@@ -41,7 +42,10 @@ namespace KaliRiverSweeper.Editor
                 }
 
                 GameObject instance = (GameObject)PrefabUtility.InstantiatePrefab(prefab, group.transform);
-                instance.transform.position = RiverMath.ToWorld3D(spot.mapX, spot.mapY, BankTopY);
+                Transform mark = null;
+                foreach (Transform t in root.GetComponentsInChildren<Transform>(true))
+                    if (t.name == "EasterEggSpot_" + spot.mark) { mark = t; break; }
+                instance.transform.position = mark != null ? mark.position : RiverMath.ToWorld3D(spot.mapX, spot.mapY, BankTopY);
 
                 KaliEasterEgg egg = instance.GetComponent<KaliEasterEgg>();
                 if (egg == null) egg = instance.AddComponent<KaliEasterEgg>();
