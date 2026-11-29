@@ -218,6 +218,7 @@ namespace KaliRiverSweeper.Core
         public event Action OnHotbarChanged;
         public event Action<string, bool> OnHazardOrAlert;
         public event Action<StationAuditReceipt> OnStationAuditReceipt;
+        public event Action<WasteClass, int> OnWasteDeposited; // class and count leaving the cargo (station, Pengepul or drop box)
         public event Action<GameEnding, string> OnEndingWithDiagnosisTriggered;
         public event Action<string> OnObjectiveChanged;
         public event Action<KaliGameState> OnGameStateChanged;
@@ -860,6 +861,7 @@ namespace KaliRiverSweeper.Core
             if (qty <= 0) return 0;
             ClearCargoForClass(wc);
             SyncCargoTotal();
+            OnWasteDeposited?.Invoke(wc, qty);
             if (wc == WasteClass.Biohazard) biohazardExposureTimer = 0f;
             NotifyState();
             return qty;
@@ -1027,6 +1029,7 @@ namespace KaliRiverSweeper.Core
 
             ClearCargoForClass(wasteClass);
             SyncCargoTotal();
+            OnWasteDeposited?.Invoke(wasteClass, qty);
 
             bool isMatch =
                 (station == DiscardStationType.BankSampah && wasteClass == WasteClass.Normal) ||
@@ -1090,6 +1093,7 @@ namespace KaliRiverSweeper.Core
             int payout = qty * KaliStorage.PengepulPayPerBundle(wasteClass);
             ClearCargoForClass(wasteClass);
             SyncCargoTotal();
+            OnWasteDeposited?.Invoke(wasteClass, qty);
             AddEarnings(payout);
 
             if (wasteClass != WasteClass.Normal)
@@ -1122,11 +1126,15 @@ namespace KaliRiverSweeper.Core
             int hazardQty = medicalCargo + biohazardCargo;
             int trustPenalty = PengepulTrustLoss(hazardQty);
 
+            int soldNormal = normalCargo, soldMedical = medicalCargo, soldBio = biohazardCargo;
             normalCargo = 0;
             medicalCargo = 0;
             biohazardCargo = 0;
             biohazardExposureTimer = 0f;
             SyncCargoTotal();
+            if (soldNormal > 0) OnWasteDeposited?.Invoke(WasteClass.Normal, soldNormal);
+            if (soldMedical > 0) OnWasteDeposited?.Invoke(WasteClass.Medical, soldMedical);
+            if (soldBio > 0) OnWasteDeposited?.Invoke(WasteClass.Biohazard, soldBio);
 
             // Unpaid fines are collected here too, so debt cannot be dodged by selling to Pengepul.
             int debtPaid = Mathf.Min(unpaidFineDebt, payout);

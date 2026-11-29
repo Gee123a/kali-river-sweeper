@@ -113,7 +113,7 @@ Phases 1, 2, 4 and most of 5 are built, not Play Mode tested. Vehicles and truck
 - [x] **R5-I1 Make the game audible** *(do first)*: no camera has an `AudioListener`, so nothing plays. Add it in `MapJsonImporter`, re-bake, add a QA assert. *(done: listener on the player camera, QA assert)*
 - [x] **R5-I2 Alert sounds**: the needle-prick clip plays on every danger alert (full cargo, flood warnings). Play it only on a prick. *(done: prick clip only on a prick; other danger alerts beep)*
 - [x] **R5-I3 Wire unused clips**: NPC talk blip on `KaliNpcInteractable.OnSpoke`; quest complete with R4-I1. *(done)*
-- [ ] **R5-I4 Gameplay sounds** (was R5-N1): scoop size by lift, truck, dense-river ambience, dump, purchase and UI click, boat and excavator engines, footsteps; replace the short placeholder loops. *(partial: generated clips for footsteps, big scoop, dump, purchase, boat, dense river, longer music; truck and excavator engines generated but not wired until R3; no menu click sound)*
+- [ ] **R5-I4 Gameplay sounds** (was R5-N1): scoop size by lift, truck, dense-river ambience, dump, purchase and UI click, boat and excavator engines, footsteps; replace the short placeholder loops. *(partial: footsteps by surface, swimming, trash put-away, paper UI cues, big scoop, dump, purchase, boat, dense river and longer music are wired; truck and excavator engines are generated but not wired until R3)*
 - [x] **R5-I5 Village audio** (from Niki Task 3 and 6D): kids laughter bank and cheer, villager barks, combo tick, tier-open fanfare, storm evacuation shout. *(done: laughter, cheer, Indonesian barks and storm shout from the macOS voice; combo tick and tier fanfare dropped with those features)*
 
 **Other changes done on 2026-11-29**
@@ -213,4 +213,9 @@ Open follow-ups:
 - [x] New HUD (`KaliHud`, Codex design): tool rack with ink tool icons, crosshair advice, station / box sheet (pickup time only there), alerts, toasts, menus. Replaces `Canvas_HUD` and the IMGUI overlay.
 - [x] Merged Wesley's R1-R5 and connected his five hand-over points (kiosk, jam art, vehicle parking, egg spots, floating pontoons).
 - [x] Playtest 3: water pressure follows the best tool; no earnings lock; shop says why each item cannot be bought (descriptions corrected, Galah not sold).
+- [x] New shop (`KaliShop`, approved mockup): one ladder per tool slot with ink icons, second page for boats and machines. Replaces `Canvas_ShopBankSampah`.
+- [x] Paper sound set: UI paper cues, trash put-away per class, collector coins, swimming (enter, stroke, tread, exit), footsteps for grass, dirt path, wood, concrete, wading and boat.
+- [x] Kopdes service zone moved to the counter (was 4 m off; Niki's report). Station zones now ignore the lamp glow quads (Pos Medis moved closer).
+- [x] A treasure tool swapped out at the shop goes back to its mound.
+- [ ] Listen to the new sounds in Play Mode (made by script, never heard yet).
 - [ ] Re-test in Play Mode.

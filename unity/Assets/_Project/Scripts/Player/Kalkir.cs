@@ -76,6 +76,14 @@ namespace KaliRiverSweeper.Player
             return canvas;
         }
 
+        /// <summary>Mouse-only button: it never stays selected, so Enter or WASD cannot press it again.</summary>
+        public static Button Clickable(Component face)
+        {
+            var button = face.gameObject.AddComponent<Button>();
+            button.navigation = new Navigation { mode = Navigation.Mode.None };
+            return button;
+        }
+
         public static RectTransform Node(string name, Transform parent)
         {
             var rt = new GameObject(name, typeof(RectTransform)).GetComponent<RectTransform>();

@@ -17,9 +17,36 @@ namespace KaliRiverSweeper.Editor
         private static readonly Color Key = new Color(1f, 0f, 1f, 1f);
 
         public static string PathFor(int index) => $"{Folder}/Icon_Tool_{index:00}.png";
+        public static string UpgradePath(int item) => $"{Folder}/Icon_Item_{item}.png";
+
+        // Same order as KaliShop.Items.
+        private static readonly string[] UpgradePrefabs =
+        {
+            "Assets/_Project/Props/Equipment/Prefabs/PF_Prop_Karung.prefab",
+            "Assets/_Project/Props/Equipment/Prefabs/PF_Prop_PerahuSampan.prefab",
+            "Assets/_Project/Rigging/PF_ExcavatorAmfibi.prefab",
+            "Assets/_Project/Props/Equipment/Prefabs/PF_Prop_TrashBoomSegment.prefab",
+            "Assets/_Project/Props/Equipment/Prefabs/PF_Prop_TongSampahKampung.prefab"
+        };
+
+        [MenuItem("KALI/HUD/Bake Shop Item Icons")]
+        public static void BakeUpgrades()
+        {
+            var jobs = new List<(string prefab, string path)>();
+            for (int i = 0; i < UpgradePrefabs.Length; i++) jobs.Add((UpgradePrefabs[i], UpgradePath(i)));
+            Run(jobs, false);
+        }
 
         [MenuItem("KALI/HUD/Bake Tool Icons")]
         public static void Bake()
+        {
+            var jobs = new List<(string prefab, string path)>();
+            foreach (ToolDefinition tool in ToolCatalog.AllTools)
+                jobs.Add(($"Assets/_Project/Props/Tools/Prefabs/{tool.PrefabName}.prefab", PathFor(tool.Index)));
+            Run(jobs, true);
+        }
+
+        private static void Run(List<(string prefab, string path)> jobs, bool tools)
         {
             Directory.CreateDirectory(Folder);
             Shader shader = AssetDatabase.LoadAssetAtPath<Shader>("Assets/_Project/HudArt/KaliIconNormals.shader");
@@ -34,11 +61,11 @@ namespace KaliRiverSweeper.Editor
             cam.targetTexture = rt;
             try
             {
-                foreach (ToolDefinition tool in ToolCatalog.AllTools)
+                foreach (var job in jobs)
                 {
-                    GameObject prefab = AssetDatabase.LoadAssetAtPath<GameObject>($"Assets/_Project/Props/Tools/Prefabs/{tool.PrefabName}.prefab");
-                    if (prefab == null) { Debug.LogWarning("[KALI] No prefab for icon: " + tool.PrefabName); continue; }
-                    BakeOne(tool.Index, prefab, material, cam, rt);
+                    GameObject prefab = AssetDatabase.LoadAssetAtPath<GameObject>(job.prefab);
+                    if (prefab == null) { Debug.LogWarning("[KALI] No prefab for icon: " + job.prefab); continue; }
+                    BakeOne(job.path, prefab, material, cam, rt, tools);
                 }
             }
             finally
@@ -49,9 +76,9 @@ namespace KaliRiverSweeper.Editor
                 Object.DestroyImmediate(material);
             }
             AssetDatabase.Refresh();
-            foreach (ToolDefinition tool in ToolCatalog.AllTools)
+            foreach (var job in jobs)
             {
-                if (!(AssetImporter.GetAtPath(PathFor(tool.Index)) is TextureImporter importer)) continue;
+                if (!(AssetImporter.GetAtPath(job.path) is TextureImporter importer)) continue;
                 importer.alphaIsTransparency = true;
                 importer.wrapMode = TextureWrapMode.Clamp;
                 importer.textureCompression = TextureImporterCompression.Uncompressed;
@@ -60,7 +87,7 @@ namespace KaliRiverSweeper.Editor
             }
         }
 
-        private static void BakeOne(int index, GameObject prefab, Material material, Camera cam, RenderTexture rt)
+        private static void BakeOne(string path, GameObject prefab, Material material, Camera cam, RenderTexture rt, bool tool)
         {
             var at = new Vector3(0f, 800f, 0f);
             GameObject go = Object.Instantiate(prefab, at, Quaternion.identity);
@@ -73,6 +100,9 @@ namespace KaliRiverSweeper.Editor
             }
 
             var points = new List<Vector3>();
+            foreach (SkinnedMeshRenderer smr in go.GetComponentsInChildren<SkinnedMeshRenderer>())
+                if (smr.sharedMesh != null)
+                    foreach (Vector3 v in smr.sharedMesh.vertices) points.Add(go.transform.InverseTransformPoint(smr.transform.TransformPoint(v)));
             foreach (MeshFilter mf in filters)
                 if (mf.sharedMesh != null)
                     foreach (Vector3 v in mf.sharedMesh.vertices) points.Add(go.transform.InverseTransformPoint(mf.transform.TransformPoint(v)));
@@ -80,13 +110,14 @@ namespace KaliRiverSweeper.Editor
             foreach (Vector3 p in points) all.Encapsulate(p);
 
             // Look along the thinner horizontal axis (the flat face), then lay the shaft on a diagonal.
-            Vector3 view = all.size.x < all.size.z ? Vector3.right : Vector3.forward;
-            Quaternion tilt = Quaternion.AngleAxis(-40f, view);
+            // Tools are drawn flat on a diagonal; boats and machines from a three-quarter view above.
+            Vector3 view = !tool ? new Vector3(-0.62f, -0.45f, -0.64f).normalized : all.size.x < all.size.z ? Vector3.right : Vector3.forward;
+            Quaternion tilt = tool ? Quaternion.AngleAxis(-40f, view) : Quaternion.identity;
             go.transform.rotation = tilt;
 
-            bool longTool = all.size.y > 0.7f;
+            bool longTool = tool && all.size.y > 0.7f;
             float cut = all.max.y - 0.55f;
-            Vector3 right = Vector3.Cross(Vector3.up, view).normalized, up = Vector3.up;
+            Vector3 right = Vector3.Cross(Vector3.up, view).normalized, up = Vector3.Cross(view, right).normalized;
             float minX = float.MaxValue, maxX = float.MinValue, minY = float.MaxValue, maxY = float.MinValue;
             foreach (Vector3 p in points)
             {
@@ -95,11 +126,12 @@ namespace KaliRiverSweeper.Editor
                 float x = Vector3.Dot(w, right), y = Vector3.Dot(w, up);
                 minX = Mathf.Min(minX, x); maxX = Mathf.Max(maxX, x); minY = Mathf.Min(minY, y); maxY = Mathf.Max(maxY, y);
             }
-            Vector3 center = at + right * (minX + maxX) * 0.5f + up * (minY + maxY) * 0.5f;
+            Vector3 center = at + right * (minX + maxX) * 0.5f + up * (minY + maxY) * 0.5f + view * Vector3.Dot(tilt * all.center, view);
             cam.orthographicSize = Mathf.Max(maxX - minX, maxY - minY) * 0.57f;
-            cam.transform.SetPositionAndRotation(center - view * 5f, Quaternion.LookRotation(view, Vector3.up));
+            float back = all.size.magnitude + 5f;
+            cam.transform.SetPositionAndRotation(center - view * back, Quaternion.LookRotation(view, Vector3.up));
             cam.nearClipPlane = 0.1f;
-            cam.farClipPlane = 12f;
+            cam.farClipPlane = back * 2f + 5f;
             cam.Render();
 
             RenderTexture.active = rt;
@@ -109,7 +141,7 @@ namespace KaliRiverSweeper.Editor
             RenderTexture.active = null;
             Object.DestroyImmediate(go);
 
-            File.WriteAllBytes(PathFor(index), Ink(read.GetPixels32()).EncodeToPNG());
+            File.WriteAllBytes(path, Ink(read.GetPixels32()).EncodeToPNG());
             Object.DestroyImmediate(read);
         }
 

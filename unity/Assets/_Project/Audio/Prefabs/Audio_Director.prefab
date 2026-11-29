@@ -64,9 +64,47 @@ MonoBehaviour:
   sfxEquipClick: {fileID: 8300000, guid: 355ba3c01dbc44f0aac6bac423e13039, type: 3}
   sfxVictorySdg: {fileID: 8300000, guid: b42b686423c0f431fa3855c84207e1f7, type: 3}
   sfxEndingFail: {fileID: 8300000, guid: bb6947bc5b2fe434ab841bff0fe6a3bd, type: 3}
-  sfxFootstep1: {fileID: 8300000, guid: 3c54dbf96e0ce4e009560d428da4e70f, type: 3}
-  sfxFootstep2: {fileID: 8300000, guid: 010751d7ac7414a09a7561a1753dd643, type: 3}
-  sfxFootstep3: {fileID: 8300000, guid: b92c7ce8ca81a4f2580e0746d19f22dc, type: 3}
+  cueClips:
+  - {fileID: 8300000, guid: bd4677e51090f44d393a460bbdd496c9, type: 3}
+  - {fileID: 8300000, guid: 660e0fa1a70b24eb39e3fe797eee591f, type: 3}
+  - {fileID: 8300000, guid: 07abe9e5d40db4161b450fb6e7f121d4, type: 3}
+  - {fileID: 8300000, guid: ac3f286c938c149f2944dd6532155e5e, type: 3}
+  - {fileID: 8300000, guid: d6a90238e15a14c73a21a8e38019bdf6, type: 3}
+  - {fileID: 8300000, guid: ddb25daea5dae47a59f6964ac142c0f2, type: 3}
+  - {fileID: 8300000, guid: e3c54abe9e55243cd9248ecc72b72a2c, type: 3}
+  - {fileID: 8300000, guid: 73c87ac23e3554473aff766948ba4908, type: 3}
+  sfxSwimStroke: {fileID: 8300000, guid: 69a6dc2048607439eb7e709be0aa2a4c, type: 3}
+  sfxSwimTread: {fileID: 8300000, guid: 4728725398eb94cf18a6aab5e0692ebe, type: 3}
+  sfxSwimEnter: {fileID: 8300000, guid: 9d4dddf7145b64d91b153fcdbca3ef14, type: 3}
+  sfxSwimExit: {fileID: 8300000, guid: 1e0d42a3ce2ec460b9c96a7fb29f5887, type: 3}
+  sfxDepositNormal: {fileID: 8300000, guid: 3dd146787598e4e54983384330f214dc, type: 3}
+  sfxDepositMedical: {fileID: 8300000, guid: aa3bcf11084144a9fb1a7e458d3ff545, type: 3}
+  sfxDepositBio: {fileID: 8300000, guid: ff3c335aa741747d5bf9d0d329978ecd, type: 3}
+  sfxPayoutCoins: {fileID: 8300000, guid: e4e940a2a03974a7181d70fbc456c235, type: 3}
+  stepGrass:
+  - {fileID: 8300000, guid: 3051245800dad40a2a5242ff124376bd, type: 3}
+  - {fileID: 8300000, guid: 7ae5f400274794c43b2440d576df1208, type: 3}
+  - {fileID: 8300000, guid: 4e694cc54d6fa40728f19b44e37153f9, type: 3}
+  stepDirt:
+  - {fileID: 8300000, guid: 3c54dbf96e0ce4e009560d428da4e70f, type: 3}
+  - {fileID: 8300000, guid: 010751d7ac7414a09a7561a1753dd643, type: 3}
+  - {fileID: 8300000, guid: b92c7ce8ca81a4f2580e0746d19f22dc, type: 3}
+  stepWood:
+  - {fileID: 8300000, guid: b779cc6f85be449dd9567b8c4879f7c7, type: 3}
+  - {fileID: 8300000, guid: 6a538716ad440415c9a4b753f4bae4f1, type: 3}
+  - {fileID: 8300000, guid: 233a990e18cb94043b3455c1a04f6d0f, type: 3}
+  stepConcrete:
+  - {fileID: 8300000, guid: 38a8eab6077d0496b92a19df675123f8, type: 3}
+  - {fileID: 8300000, guid: 5b5b73cb67104420d93c71fe42fe9e5e, type: 3}
+  - {fileID: 8300000, guid: 79c3aca0ce02c449e857e47bbd1f130e, type: 3}
+  stepWading:
+  - {fileID: 8300000, guid: ac4116f230f3b4bf09c403ac29377b6c, type: 3}
+  - {fileID: 8300000, guid: a64f61d7570b249e5b977782745dd700, type: 3}
+  - {fileID: 8300000, guid: 25b56a2ff433543f495404def3b7a0b5, type: 3}
+  stepBoat:
+  - {fileID: 8300000, guid: c7e8911546b8349f883fe84175582f79, type: 3}
+  - {fileID: 8300000, guid: 3fea28c7a484849478a572df2a54f6a9, type: 3}
+  - {fileID: 8300000, guid: de3a8a615dbbb42578d0013fe6f26103, type: 3}
   sfxExcavatorEngine: {fileID: 8300000, guid: e0b0b053aa866493fab5f7154152f6e8, type: 3}
   sfxTruckEngine: {fileID: 8300000, guid: a5d1c0b0b1e8741af96673f0cf4c874b, type: 3}
   sfxNpcTalkBlip: {fileID: 8300000, guid: 51e2141146e054f64844784a32b8ae0b, type: 3}

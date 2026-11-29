@@ -830,7 +830,9 @@ namespace KaliRiverSweeper.Editor
             const float GapFromWall = 2.5f;
 
             Bounds b = new Bounds(stationTransform.position, Vector3.one * 2f);
-            Renderer[] renderers = stationTransform.GetComponentsInChildren<Renderer>(true);
+            // The lamp glow quads on the ground reach metres past the walls, so they do not count as building.
+            Renderer[] renderers = System.Array.FindAll(stationTransform.GetComponentsInChildren<Renderer>(true),
+                r => !r.name.StartsWith("CahayaTanah", System.StringComparison.Ordinal));
             if (renderers.Length > 0)
             {
                 b = renderers[0].bounds;
@@ -844,6 +846,8 @@ namespace KaliRiverSweeper.Editor
             Vector3 point = new Vector3(x, BankTopY, b.center.z);
             // Ivan placed the Pengepul zone by hand (playtest 2026-11-29): the computed spot hung over the bank slope.
             if (item.type == "pengepul") point = stationTransform.TransformPoint(new Vector3(6.67f, 0f, -0.6f));
+            // Kopdes sells over the counter on its porch (Niki, playtest 2026-11-29): the whole building put the zone 4 m off.
+            if (item.type == "kopdes") point = stationTransform.TransformPoint(new Vector3(3.3f, 0f, 0.9f));
             AddServicePoint(stationTransform, item.name, point);
         }
 
@@ -1068,6 +1072,8 @@ namespace KaliRiverSweeper.Editor
             // Replaced by Ivan's KaliHud (playtest 2026-11-29). The prefab stays in the project, switched off.
             GameObject oldHud = FindDescendantByName(root, "Canvas_HUD");
             if (oldHud != null) oldHud.SetActive(false);
+            GameObject oldShop = FindDescendantByName(root, "Canvas_ShopBankSampah"); // replaced by KaliShop
+            if (oldShop != null) oldShop.SetActive(false);
         }
 
         /// <summary>

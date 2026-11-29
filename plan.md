@@ -126,6 +126,7 @@ Art never blocks code: Ivan ships placeholder shapes first.
 **Changes on 2026-11-29**
 - **[agreed]** Audio moves from Niki to Ivan (`unity/Assets/_Project/Audio/`). Tasks R5-I1 to R5-I5 in [plan_ivan.md](./plan_ivan.md).
 - **[agreed]** Only 3 Warung Madura on the map; stilt houses are painted (7 wall and 5 roof colours). The floating warung lanterns are gone.
+- **Shop and sound (2026-11-29):** new Kopdes shop (`KaliShop`) replaces `Canvas_ShopBankSampah`; paper-style UI sounds, swimming, trash put-away and surface footsteps added.
 
 - **Quests (playtest 2026-11-29):** harder goals, cash + trust prizes only (table in `docs/PRD.md`). Tools #10, #12, #13, #18, the sampan and the Trash Boom are bought at Kopdes. 20 drop points pay on petugas pickup after 15 s. Es Teh stays a paid purchase; trust tiers and combo are cancelled.
 
