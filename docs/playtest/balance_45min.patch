@@ -1,0 +1,619 @@
+--- a/unity/Assets/_Project/Scripts/Core/RiverGameManager.cs
++++ b/unity/Assets/_Project/Scripts/Core/RiverGameManager.cs
+@@ -140,12 +140,13 @@
+         public float sellLockWaterY = 1.85f;
+         public float fatalFloodWaterY = 2.45f;
+         // Phase 1: bundles live in KaliBundleField. Invariant: mountainHp / HpPerBundle == MountainStock + BundleField.Count.
+-        public const int MountainHpStart = 1000000, HpPerBundle = 50, RiverCapacity = 8000, RiverStartBundles = 3000, PourFloor = 3000;
+-        public const float PourPerSecond = 17f;
++        public const int MountainHpStart = 1000000, HpPerBundle = 25, RiverCapacity = 8000, RiverStartBundles = 3000, PourFloor = 3000;
++        public const float PourPerSecond = 30f; // balance 2026-11-29: refill below the floor
+         // Playtest 2026-11-29: the water rose faster than the player could get better tools. Above the floor the pour
+-        // now follows the scoop owned: gentle with the spoon, full pressure from a 60-lift Serok or the excavator.
+-        public const float PourStartScale = 0.18f, PourFullScale = 0.5f;
+-        public const int PourFullLift = 60;
++        // now follows the scoop owned: gentle with the spoon, full pressure from a 120-lift Serok or the excavator.
++        // The scales keep that pressure at 3.06/s (spoon) to 8.5/s (full) although the refill is faster.
++        public const float PourStartScale = 0.102f, PourFullScale = 0.2833f;
++        public const int PourFullLift = 120;
+ 
+         public float PourAboveFloorScale
+         {
+@@ -492,9 +493,10 @@
+             if (field == null) return;
+             field.Clear();
+             mountainHp = MountainHpStart;
+-            stockNormal = 16000;
+-            stockMedical = 2800;
+-            stockBiohazard = 1200;
++            // MountainHpStart / HpPerBundle = 40,000 bundles, mixed 80 / 14 / 6.
++            stockNormal = 32000;
++            stockMedical = 5600;
++            stockBiohazard = 2400;
+             field.SeedRiver(2400, 420, 180);
+             stockNormal -= 2400;
+             stockMedical -= 420;
+@@ -1224,7 +1226,7 @@
+             return DiscardAllAtStation(DiscardStationType.BankSampah);
+         }
+ 
+-        public const int KampungBinsCost = 30000;
++        public const int KampungBinsCost = 100000;
+ 
+         public static int GetUpgradeCost(UpgradeTier tier)
+         {
+@@ -1233,7 +1235,7 @@
+                 UpgradeTier.Galah4m => 20000,
+                 UpgradeTier.Sack => KaliStorage.PurchasePrice(KaliStorage.Holder.Sack),
+                 UpgradeTier.WoodenSampan => KaliStorage.PurchasePrice(KaliStorage.Holder.Sampan),
+-                UpgradeTier.TrashBoom => 75000,
++                UpgradeTier.TrashBoom => 499000,
+                 UpgradeTier.AmphibiousExcavator => KaliStorage.PurchasePrice(KaliStorage.Holder.Excavator),
+                 _ => 999999
+             };
+@@ -1663,7 +1665,7 @@
+         private string BuildEndingDiagnosis(GameEnding ending) => ending switch
+         {
+             GameEnding.TrueSdgVictory => "Semua target SDG tercapai: Gunung Sampah berhasil dikeruk bersih tanpa membuang limbah ke laut. Pertahankan pemilahan di 3 stasiun!",
+-            GameEnding.PartialSurvival => "Badai Monsun berhasil dilewati, tetapi Gunung Sampah masih tersisa. Buka Pindad Excavator (Rp 120rb) atau alat #13+ untuk mengeruk Gunung Sampah hingga 0%!",
++            GameEnding.PartialSurvival => "Badai Monsun berhasil dilewati, tetapi Gunung Sampah masih tersisa. Buka Pindad Excavator (Rp 1.135.000) atau alat #13+ untuk mengeruk Gunung Sampah hingga 0%!",
+             GameEnding.CompromisedOceanFlush => "Pintu Air dibuka paksa saat krisis: desa selamat dari banjir, tetapi ribuan kg sampah mengalir ke laut. Turunkan level air lebih awal dengan Trash Boom & setoran rutin!",
+             GameEnding.FloodFail => "Tinggi air sungai melampaui +2.45m karena penumpukan sampah. Pasang Trash Boom / Kampung Bins dan tahan [Q] saat Sell-Lock!",
+             GameEnding.HealthFail => lastDamageWasDrowning
+--- a/unity/Assets/_Project/Scripts/Core/KaliStorage.cs
++++ b/unity/Assets/_Project/Scripts/Core/KaliStorage.cs
+@@ -38,8 +38,8 @@
+         {
+             Holder.Hands => 0,
+             Holder.Sack => 3000,
+-            Holder.Sampan => 40000,
+-            Holder.Excavator => 120000,
++            Holder.Sampan => 166000,
++            Holder.Excavator => 1135000,
+             _ => throw new ArgumentOutOfRangeException(nameof(holder))
+         };
+ 
+--- a/unity/Assets/_Project/Scripts/Core/ToolCatalog.cs
++++ b/unity/Assets/_Project/Scripts/Core/ToolCatalog.cs
+@@ -100,25 +100,25 @@
+         private static readonly ToolDefinition[] Tools = new[]
+         {
+             new ToolDefinition(1,  ToolRole.Serok, "SM_Tool_SendokMakanBengkok",    "Sendok Makan Bengkok",     0, 0,      4.2f, 1, 0.45f, 0.00f, 0.00f, "+Z", "Starter improvised spoon: one bundle at a time."),
+-            new ToolDefinition(2,  ToolRole.Serok, "SM_Tool_GayungMandi",           "Gayung Mandi",             0, 3000,   4.5f, 3, 0.42f, 0.00f, 0.00f, "+Z", "Bath dipper for small bottles and cups."),
+-            new ToolDefinition(3,  ToolRole.Capit, "SM_Tool_CentongNasi",           "Centong Nasi",             0, 5000,   4.8f, 1, 0.39f, 0.50f, 0.00f, "+Z", "Rice paddle pinch for medical waste (high prick risk)."),
+-            new ToolDefinition(4,  ToolRole.Capit, "SM_Tool_GarpuTaman",            "Garpu Taman",              1, 22000,  5.0f, 2, 0.38f, 0.24f, 0.00f, "+Z", "Three-prong hand fork, safer medical pickup."),
+-            new ToolDefinition(5,  ToolRole.Serok, "SM_Tool_EmberCat5L",            "Ember Cat 5L",             0, 9000,   5.2f, 8, 0.36f, 0.00f, 0.00f, "-Z", "Wire-bailed 5L paint pail for shallow clusters."),
+-            new ToolDefinition(6,  ToolRole.Serok, "SM_Tool_GayungSaringanBambu",  "Gayung Saringan Bambu",    1, 18000,  6.2f, 12, 0.34f, 0.00f, 0.00f, "+Z", "Perforated dipper on 3m bamboo pole."),
+-            new ToolDefinition(7,  ToolRole.Serok, "SM_Tool_SerokanWaring3m",       "Serokan Waring 3m",        1, 30000,  6.8f, 20, 0.32f, 0.00f, 0.00f, "+Z", "Woven nylon hand net for bottle clusters."),
+-            new ToolDefinition(8,  ToolRole.Ganco, "SM_Tool_GancoBesi1Mata",        "Ganco Besi 1-Mata",        0, 6000,   7.0f, 1, 0.34f, 0.00f, 0.00f, "+Z", "Forged single-spike hook for biohazard drums."),
+-            new ToolDefinition(9,  ToolRole.Serok, "SM_Tool_EmberCat20L",           "Ember Cat 20L",            1, 45000,  7.4f, 30, 0.32f, 0.00f, 0.00f, "-Z", "Weighted 20L bucket on rope for eddy pockets."),
+-            new ToolDefinition(10, ToolRole.Capit, "SM_Tool_CapitanUlar",           "Capitan Ular",             1, 55000,  7.8f, 4, 0.28f, 0.00f, 0.00f, "+Z", "Long B3 snake grabber (0% medical prick risk!)."),
+-            new ToolDefinition(11, ToolRole.Garuk, "SM_Tool_AritSabitPanjang",      "Arit Sabit Panjang",       0, 6000,   5.5f, 8, 0.40f, 0.00f, 0.00f, "+Z", "Long sickle hacking the jammed Pintu Air pile."),
+-            new ToolDefinition(12, ToolRole.Serok, "SM_Tool_SerokanJumbo4_5m",      "Serokan Jumbo 4.5m",       2, 75000,  8.8f, 60, 0.26f, 0.00f, 0.00f, "+Z", "4.5m Petung bamboo jumbo net for dense drift."),
+-            new ToolDefinition(13, ToolRole.Ganco, "SM_Tool_GancoGandaWinch",       "Ganco Ganda Winch",        2, 65000,  9.0f, 5, 0.30f, 0.00f, 0.06f, "+Z", "Twin grappling hook + winch for Biohazard drums."),
+-            new ToolDefinition(14, ToolRole.Serok, "SM_Tool_JalaCincinLempar",      "Jala Cincin Lempar",       2, 120000, 9.6f, 150, 0.25f, 0.00f, 0.00f, "-Z", "Weighted cast ring net sweeping wide trash zones."),
+-            new ToolDefinition(15, ToolRole.Garuk, "SM_Tool_PompaSiphonManual",     "Pompa Siphon Manual",      2, 50000,  9.8f, 25, 0.24f, 0.00f, 0.00f, "-Z", "Manual PVC siphon lifting the barrier sludge."),
+-            new ToolDefinition(16, ToolRole.Ganco, "SM_Tool_BlokMagnet50kg",        "Blok Magnet 50kg",         3, 150000, 10.4f, 12, 0.24f, 0.00f, 0.08f, "-Z", "50kg salvage magnet hauling drums."),
+-            new ToolDefinition(17, ToolRole.Ganco, "SM_Tool_SenapanPanahTali",      "Senapan Panah Tali",       3, 210000, 11.2f, 16, 0.22f, 0.00f, 0.10f, "+Z", "Pneumatic tethered harpoon snaring fast drums."),
+-            new ToolDefinition(18, ToolRole.Garuk, "SM_Tool_PompaMesinRumput49cc",  "Pompa Mesin Rumput 49cc",  2, 110000, 11.6f, 60, 0.20f, 0.00f, 0.00f, "-Z", "49cc motorized vacuum pump for the barrier pile."),
+-            new ToolDefinition(19, ToolRole.Garuk, "SM_Tool_PenebasGergajiGanda",   "Penebas Gergaji Ganda",    3, 180000, 12.2f, 80, 0.18f, 0.00f, 0.00f, "+Z", "Twin reciprocating saw slasher clearing choke."),
+-            new ToolDefinition(20, ToolRole.Garuk, "SM_Tool_GarukSkimmerHidrolik",  "Garuk Skimmer Hidrolik",   3, 280000, 13.0f, 200, 0.16f, 0.00f, 0.00f, "+Z", "Hydraulic bow skimmer rake for mass cleanup.")
++            new ToolDefinition(2,  ToolRole.Serok, "SM_Tool_GayungMandi",           "Gayung Mandi",             0, 3000,   4.5f, 6, 0.42f, 0.00f, 0.00f, "+Z", "Bath dipper for small bottles and cups."),
++            new ToolDefinition(3,  ToolRole.Capit, "SM_Tool_CentongNasi",           "Centong Nasi",             0, 5000,   4.8f, 2, 0.39f, 0.50f, 0.00f, "+Z", "Rice paddle pinch for medical waste (high prick risk)."),
++            new ToolDefinition(4,  ToolRole.Capit, "SM_Tool_GarpuTaman",            "Garpu Taman",              1, 58000,  5.0f, 4, 0.38f, 0.24f, 0.00f, "+Z", "Three-prong hand fork, safer medical pickup."),
++            new ToolDefinition(5,  ToolRole.Serok, "SM_Tool_EmberCat5L",            "Ember Cat 5L",             0, 12000,   5.2f, 16, 0.36f, 0.00f, 0.00f, "-Z", "Wire-bailed 5L paint pail for shallow clusters."),
++            new ToolDefinition(6,  ToolRole.Serok, "SM_Tool_GayungSaringanBambu",  "Gayung Saringan Bambu",    1, 41000,  6.2f, 24, 0.34f, 0.00f, 0.00f, "+Z", "Perforated dipper on 3m bamboo pole."),
++            new ToolDefinition(7,  ToolRole.Serok, "SM_Tool_SerokanWaring3m",       "Serokan Waring 3m",        1, 100000,  6.8f, 40, 0.32f, 0.00f, 0.00f, "+Z", "Woven nylon hand net for bottle clusters."),
++            new ToolDefinition(8,  ToolRole.Ganco, "SM_Tool_GancoBesi1Mata",        "Ganco Besi 1-Mata",        0, 6000,   7.0f, 2, 0.34f, 0.00f, 0.00f, "+Z", "Forged single-spike hook for biohazard drums."),
++            new ToolDefinition(9,  ToolRole.Serok, "SM_Tool_EmberCat20L",           "Ember Cat 20L",            1, 204000,  7.4f, 60, 0.32f, 0.00f, 0.00f, "-Z", "Weighted 20L bucket on rope for eddy pockets."),
++            new ToolDefinition(10, ToolRole.Capit, "SM_Tool_CapitanUlar",           "Capitan Ular",             1, 290000,  7.8f, 8, 0.28f, 0.00f, 0.00f, "+Z", "Long B3 snake grabber (0% medical prick risk!)."),
++            new ToolDefinition(11, ToolRole.Garuk, "SM_Tool_AritSabitPanjang",      "Arit Sabit Panjang",       0, 6000,   5.5f, 16, 0.40f, 0.00f, 0.00f, "+Z", "Long sickle hacking the jammed Pintu Air pile."),
++            new ToolDefinition(12, ToolRole.Serok, "SM_Tool_SerokanJumbo4_5m",      "Serokan Jumbo 4.5m",       2, 499000,  8.8f, 120, 0.26f, 0.00f, 0.00f, "+Z", "4.5m Petung bamboo jumbo net for dense drift."),
++            new ToolDefinition(13, ToolRole.Ganco, "SM_Tool_GancoGandaWinch",       "Ganco Ganda Winch",        2, 388000,  9.0f, 10, 0.30f, 0.00f, 0.06f, "+Z", "Twin grappling hook + winch for Biohazard drums."),
++            new ToolDefinition(14, ToolRole.Serok, "SM_Tool_JalaCincinLempar",      "Jala Cincin Lempar",       2, 1135000, 9.6f, 300, 0.25f, 0.00f, 0.00f, "-Z", "Weighted cast ring net sweeping wide trash zones."),
++            new ToolDefinition(15, ToolRole.Garuk, "SM_Tool_PompaSiphonManual",     "Pompa Siphon Manual",      2, 245000,  9.8f, 50, 0.24f, 0.00f, 0.00f, "-Z", "Manual PVC siphon lifting the barrier sludge."),
++            new ToolDefinition(16, ToolRole.Ganco, "SM_Tool_BlokMagnet50kg",        "Blok Magnet 50kg",         3, 1677000, 10.4f, 24, 0.24f, 0.00f, 0.08f, "-Z", "50kg salvage magnet hauling drums."),
++            new ToolDefinition(17, ToolRole.Ganco, "SM_Tool_SenapanPanahTali",      "Senapan Panah Tali",       3, 3022000, 11.2f, 32, 0.22f, 0.00f, 0.10f, "+Z", "Pneumatic tethered harpoon snaring fast drums."),
++            new ToolDefinition(18, ToolRole.Garuk, "SM_Tool_PompaMesinRumput49cc",  "Pompa Mesin Rumput 49cc",  2, 975000, 11.6f, 120, 0.20f, 0.00f, 0.00f, "-Z", "49cc motorized vacuum pump for the barrier pile."),
++            new ToolDefinition(19, ToolRole.Garuk, "SM_Tool_PenebasGergajiGanda",   "Penebas Gergaji Ganda",    3, 2307000, 12.2f, 160, 0.18f, 0.00f, 0.00f, "+Z", "Twin reciprocating saw slasher clearing choke."),
++            new ToolDefinition(20, ToolRole.Garuk, "SM_Tool_GarukSkimmerHidrolik",  "Garuk Skimmer Hidrolik",   3, 4999000, 13.0f, 400, 0.16f, 0.00f, 0.00f, "+Z", "Hydraulic bow skimmer rake for mass cleanup.")
+         };
+ 
+         public static IReadOnlyList<ToolDefinition> AllTools => Tools;
+--- a/unity/Assets/_Project/Scripts/Editor/KaliCoreQaTests.cs
++++ b/unity/Assets/_Project/Scripts/Editor/KaliCoreQaTests.cs
+@@ -175,7 +175,7 @@
+             }
+         }
+ 
+-        // Spec a: ResetRiver seeds 3000 bundles across the whole river from a full mountain (HP = 50 x (stock + river)).
++        // Spec a: ResetRiver seeds 3000 bundles across the whole river from a full mountain (HP = 25 x (stock + river)).
+         // Spec b: pouring moves stock into the river, leaves HP alone and stops at zero stock.
+         private static void VerifyRiverSeedSpanAndPourConservation()
+         {
+@@ -185,7 +185,7 @@
+                 KaliBundleField field = QaField;
+                 Assert(gm.mountainHp == RiverGameManager.MountainHpStart, "ResetRiver: mountain HP 1,000,000");
+                 Assert(field.Count == RiverGameManager.RiverStartBundles && gm.TotalTrashInRiver == 3000, "ResetRiver: 3000 bundles in the river");
+-                Assert(gm.MountainStock == 17000 && gm.mountainHp / RiverGameManager.HpPerBundle == gm.MountainStock + field.Count, "stock + river == HP / 50 at start");
++                Assert(gm.MountainStock == 37000 && gm.mountainHp / RiverGameManager.HpPerBundle == gm.MountainStock + field.Count, "stock + river == HP / 25 at start");
+                 foreach (float z in new[] { KaliBundleField.SourceZ, 12f, KaliBundleField.BarrierZ })
+                 {
+                     Vector3 near = QaNearest(QaCenter(z));
+@@ -196,17 +196,17 @@
+                 Assert(gm.GrabFromRiver(aim, 0.01f, aim) == 1, "One grab drops the river below the floor");
+                 int stockBefore = gm.MountainStock, hpBefore = gm.mountainHp, countBefore = field.Count;
+                 InvokeNonPublic(gm, "TickRiver", 1f);
+-                Assert(field.Count == countBefore + 17 && gm.MountainStock == stockBefore - 17, "Below the floor the mountain pours at the base 17 bundles/s");
++                Assert(field.Count == countBefore + 30 && gm.MountainStock == stockBefore - 30, "Below the floor the mountain pours at the base 30 bundles/s");
+                 Assert(gm.mountainHp == hpBefore && gm.MountainStock + field.Count == hpBefore / RiverGameManager.HpPerBundle,
+-                    "Pouring conserves stock + river == HP / 50");
++                    "Pouring conserves stock + river == HP / 25");
+                 gm.ResetRiver();
+                 gm.kampungBinsInstalled = false;
+ 
+                 int hp0 = gm.mountainHp, river0 = field.Count;
+                 InvokeNonPublic(gm, "Tick", 1f);
+-                // At or above the floor the pour follows the best tool: spoon 17 * 0.18 = 3.06/s (whole bundles only).
++                // At or above the floor the pour follows the best tool: spoon 30 * 0.102 = 3.06/s (whole bundles only).
+                 Assert(field.Count == river0 + 3 && gm.mountainHp == hp0, "At the floor with only the spoon the pour is gentle (3 bundles in 1 s) without changing HP");
+-                Assert(gm.MountainStock + field.Count == gm.mountainHp / RiverGameManager.HpPerBundle, "Pour conserves stock + river == HP / 50");
++                Assert(gm.MountainStock + field.Count == gm.mountainHp / RiverGameManager.HpPerBundle, "Pour conserves stock + river == HP / 25");
+ 
+                 gm.stockNormal = 5; gm.stockMedical = 0; gm.stockBiohazard = 0;
+                 InvokeNonPublic(gm, "Tick", 10f);
+@@ -214,7 +214,7 @@
+             }
+         }
+ 
+-        // Spec c: a grab costs 50 HP per bundle and respects role and cargo. Spec d: dump restores HP; station deposit touches neither.
++        // Spec c: a grab costs 25 HP per bundle and respects role and cargo. Spec d: dump restores HP; station deposit touches neither.
+         private static void VerifyGrabFromRiverRolesAndDump()
+         {
+             using (QaContext ctx = new QaContext())
+@@ -234,7 +234,7 @@
+                     && previewClass == WasteClass.Normal, "Preview selects the in-reach Normal bundle");
+                 int taken = gm.GrabFromRiver(aim, 1000f, aim);
+                 Assert(taken == Mathf.Min(serokBatch, 30) && gm.normalCargo == taken && gm.cargoCount == taken, $"Serok grabs its batch of Normal ({taken}/{serokBatch})");
+-                Assert(gm.mountainHp == hp0 - taken * RiverGameManager.HpPerBundle, "Each grabbed bundle costs 50 HP");
++                Assert(gm.mountainHp == hp0 - taken * RiverGameManager.HpPerBundle, "Each grabbed bundle costs 25 HP");
+ 
+                 gm.hotbar[1] = 3; gm.SelectSlot(1); // #03 Capit: Medical only
+                 int space = gm.cargoCapacity - gm.cargoCount;
+@@ -271,7 +271,7 @@
+                 gm.OnStateChanged += () => notifiedWithUpdatedWater = gm.waterClarity < clarityBefore;
+                 int dropped = gm.DumpCargoOnHighGround();
+                 Assert(dropped == cargo && gm.cargoCount == 0 && gm.TotalTrashInRiver == riverBefore + cargo && gm.mountainHp == hpBefore + cargo * RiverGameManager.HpPerBundle, "Dump returns cargo to the river and restores HP");
+-                Assert(gm.MountainStock + gm.TotalTrashInRiver == gm.mountainHp / RiverGameManager.HpPerBundle, "stock + river == HP / 50 after grabs and dump");
++                Assert(gm.MountainStock + gm.TotalTrashInRiver == gm.mountainHp / RiverGameManager.HpPerBundle, "stock + river == HP / 25 after grabs and dump");
+                 Assert(notifiedWithUpdatedWater && gm.communityTrust == expectedTrust,
+                     "Dump notifies with updated water and clarity and takes the capped trust penalty");
+ 
+@@ -357,9 +357,9 @@
+                 Assert(gm.activeEnding == GameEnding.FloodFail, "Flood ends the run before restart");
+                 gm.RestartRun();
+                 Assert(gm.activeEnding == GameEnding.None && gm.State == KaliGameState.Playing, "RestartRun clears the ending");
+-                Assert(gm.mountainHp == RiverGameManager.MountainHpStart && gm.MountainStock == 17000 && gm.TotalTrashInRiver == 3000, "RestartRun resets HP, stock and the 3000-bundle river");
++                Assert(gm.mountainHp == RiverGameManager.MountainHpStart && gm.MountainStock == 37000 && gm.TotalTrashInRiver == 3000, "RestartRun resets HP, stock and the 3000-bundle river");
+                 AssertApprox(0f, gm.currentWaterLevelY, 0.0001f, "RestartRun resets the water to 0");
+-                Assert(gm.cargoCount == 0 && gm.mountainHp / RiverGameManager.HpPerBundle == gm.MountainStock + gm.TotalTrashInRiver, "RestartRun clears cargo and keeps stock + river == HP / 50");
++                Assert(gm.cargoCount == 0 && gm.mountainHp / RiverGameManager.HpPerBundle == gm.MountainStock + gm.TotalTrashInRiver, "RestartRun clears cargo and keeps stock + river == HP / 25");
+             }
+         }
+ 
+@@ -505,16 +505,16 @@
+                 gm.OnToolUnlocked += _ => unlockedCount++;
+                 gm.OnEquippedToolChanged += _ => equipChangedCount++;
+ 
+-                InvokeNonPublic(gm, "AddEarnings", 30000);
+-                Assert(gm.IsToolUnlocked(7) && !gm.IsToolUnlocked(9) && gm.equippedToolIndex == 1 && gm.galahUnlocked, "30k unlocks up to #07 + galah without auto-equip");
++                InvokeNonPublic(gm, "AddEarnings", 100000);
++                Assert(gm.IsToolUnlocked(7) && !gm.IsToolUnlocked(9) && gm.equippedToolIndex == 1 && gm.galahUnlocked, "100k unlocks up to #07 + galah without auto-equip");
+                 Assert(unlockedCount == 8 && equipChangedCount == 0, $"OnToolUnlocked fires once per tool whose price was crossed (got {unlockedCount})");
+ 
+                 Assert(gm.BuyTool(6) && gm.equippedToolIndex == 6 && gm.hotbar[0] == 6 && gm.activeSlot == 0, "BuyTool #06 (Serok) replaces #01 in slot 1");
+-                Assert(gm.rupiah == 30000 - 18000, "Trading in #01 (Rp 0) credits nothing");
++                Assert(gm.rupiah == 100000 - 41000, "Trading in #01 (Rp 0) credits nothing");
+                 Assert(!gm.BuyTool(6), "BuyTool blocks duplicate purchase");
+                 Assert(!gm.BuyTool(20), "BuyTool blocks a tool the player cannot pay for");
+                 Assert(gm.BuyTool(3) && gm.hotbar[1] == 3 && gm.activeSlot == 1, "BuyTool #03 Capit goes into slot 2");
+-                Assert(gm.rupiah == 7000 && gm.cumulativeEarnings == 30000, "Buying tools spends rupiah only");
++                Assert(gm.rupiah == 54000 && gm.cumulativeEarnings == 100000, "Buying tools spends rupiah only");
+ 
+                 Assert(gm.SelectTool(6) && gm.equippedToolIndex == 6, "SelectTool #06");
+                 Assert(!gm.SelectTool(20) && gm.equippedToolIndex == 6, "SelectTool rejects unowned tool #20");
+@@ -528,14 +528,14 @@
+                 Assert(!gm.SelectSlot(2) && !gm.SelectSlot(4) && gm.equippedToolIndex == 3, "SelectSlot rejects empty / out-of-range slots");
+                 Assert(gm.lastStatusMessage.Contains("GANCO") && gm.lastStatusMessage.Contains("Kopdes"), "Empty role slot says buy at Kopdes");
+ 
+-                InvokeNonPublic(gm, "AddEarnings", 30000);
+-                Assert(gm.BuyKampungBins() && gm.kampungBinsInstalled, "Spend 30k on Kampung Bins");
+-            }
+-
+-            using (QaContext ctx = new QaContext())
+-            {
+-                RiverGameManager gm = ctx.Manager;
+-                // Task 4L: Trash Boom pays rupiah only (no milestone progress); its pull costs 50 HP per bundle
++                InvokeNonPublic(gm, "AddEarnings", 100000);
++                Assert(gm.BuyKampungBins() && gm.kampungBinsInstalled, "Spend 100k on Kampung Bins");
++            }
++
++            using (QaContext ctx = new QaContext())
++            {
++                RiverGameManager gm = ctx.Manager;
++                // Task 4L: Trash Boom pays rupiah only (no milestone progress); its pull costs 25 HP per bundle
+                 gm.stockNormal = gm.stockMedical = gm.stockBiohazard = 0; // no pour: only the boom moves the river
+                 int cumBefore = gm.cumulativeEarnings;
+                 int hpBefore = gm.mountainHp, riverBefore = gm.TotalTrashInRiver;
+@@ -548,11 +548,11 @@
+             }
+ 
+             // Shop / economy API
+-            Assert(RiverGameManager.KampungBinsCost == 30000, "Kampung Bins cost is 30,000");
++            Assert(RiverGameManager.KampungBinsCost == 100000, "Kampung Bins cost is 100,000");
+             Assert(RiverGameManager.GetUpgradeCost(UpgradeTier.Galah4m) == 20000, "Galah 4m upgrade cost 20,000");
+-            Assert(RiverGameManager.GetUpgradeCost(UpgradeTier.WoodenSampan) == 40000, "Wooden Sampan upgrade cost 40,000");
+-            Assert(RiverGameManager.GetUpgradeCost(UpgradeTier.TrashBoom) == 75000, "Trash Boom upgrade cost 75,000");
+-            Assert(RiverGameManager.GetUpgradeCost(UpgradeTier.AmphibiousExcavator) == 120000, "Amphibious Excavator upgrade cost 120,000");
++            Assert(RiverGameManager.GetUpgradeCost(UpgradeTier.WoodenSampan) == 166000, "Wooden Sampan upgrade cost 166,000");
++            Assert(RiverGameManager.GetUpgradeCost(UpgradeTier.TrashBoom) == 499000, "Trash Boom upgrade cost 499,000");
++            Assert(RiverGameManager.GetUpgradeCost(UpgradeTier.AmphibiousExcavator) == 1135000, "Amphibious Excavator upgrade cost 1,135,000");
+ 
+             using (QaContext shopCtx = new QaContext())
+             {
+@@ -971,12 +971,9 @@
+                     QaPickup(gm, WasteClass.Normal, 1);
+                     gm.DiscardLegalAtStation(DiscardStationType.BankSampah);
+                 }
+-                // Bring cumulative earnings past 140k (#13 Ganco Ganda Winch)
+-                while (!gm.IsToolUnlocked(13))
+-                {
+-                    QaPickup(gm, WasteClass.Normal, 4);
+-                    gm.DiscardLegalAtStation(DiscardStationType.BankSampah);
+-                }
++                // Bring cumulative earnings past #13 Ganco Ganda Winch (Rp 388,000)
++                InvokeNonPublic(gm, "AddEarnings", 400000);
++                Assert(gm.IsToolUnlocked(13), "Earnings reach the #13 milestone");
+                 AssertApprox(0f, gm.GetEffectiveMedicalPrickChance(), 0.0001f, "Non-Capit roles carry no medical prick risk");
+ 
+                 // 2. Duplicate BuyUpgrade guard
+@@ -1701,13 +1698,13 @@
+                 // Playtest 2026-11-29: money alone decides, and the water presses harder only as the scoop improves.
+                 for (int slot = 0; slot < RiverGameManager.HotbarSize; slot++) gm.hotbar[slot] = slot == 0 ? 1 : 0;
+                 Assert(Mathf.Approximately(gm.PourAboveFloorScale, RiverGameManager.PourStartScale), "Spoon only: the gentlest pour");
+-                gm.rupiah = 500000;
++                gm.rupiah = 7000000;
+                 int earned = gm.cumulativeEarnings;
+                 Assert(!gm.IsToolUnlocked(20) && gm.BuyTool(20) && gm.cumulativeEarnings == earned, "Cash buys the best tool without any earnings lock");
+                 Assert(Mathf.Approximately(gm.PourAboveFloorScale, RiverGameManager.PourStartScale), "A rake alone does not speed the river up");
+                 Assert(gm.BuyTool(2) && gm.PourAboveFloorScale > RiverGameManager.PourStartScale
+                     && gm.PourAboveFloorScale < RiverGameManager.PourFullScale, "A better scoop raises the pour a little");
+-                Assert(gm.BuyTool(14) && Mathf.Approximately(gm.PourAboveFloorScale, RiverGameManager.PourFullScale), "A 150-lift scoop brings full pour pressure");
++                Assert(gm.BuyTool(14) && Mathf.Approximately(gm.PourAboveFloorScale, RiverGameManager.PourFullScale), "A 300-lift scoop brings full pour pressure");
+             }
+         }
+ 
+@@ -2030,10 +2027,10 @@
+         {
+             int[,] table =
+             {
+-                { 1, 1 }, { 2, 3 }, { 5, 8 }, { 6, 12 }, { 7, 20 }, { 9, 30 }, { 12, 60 }, { 14, 150 },
+-                { 3, 1 }, { 4, 2 }, { 10, 4 },
+-                { 8, 1 }, { 13, 5 }, { 16, 12 }, { 17, 16 },
+-                { 11, 8 }, { 15, 25 }, { 18, 60 }, { 19, 80 }, { 20, 200 }
++                { 1, 1 }, { 2, 6 }, { 5, 16 }, { 6, 24 }, { 7, 40 }, { 9, 60 }, { 12, 120 }, { 14, 300 },
++                { 3, 2 }, { 4, 4 }, { 10, 8 },
++                { 8, 2 }, { 13, 10 }, { 16, 24 }, { 17, 32 },
++                { 11, 16 }, { 15, 50 }, { 18, 120 }, { 19, 160 }, { 20, 400 }
+             };
+             for (int i = 0; i < table.GetLength(0); i++)
+                 Assert(ToolCatalog.GetTool(table[i, 0]).BatchCount == table[i, 1], $"#{table[i, 0]} lifts {table[i, 1]}");
+@@ -2076,7 +2073,7 @@
+                 field.Clear();
+                 Vector3 at = QaCenter(20f);
+                 field.AddAt(WasteClass.Normal, at, 3000);
+-                gm.hotbar[0] = 14; gm.SelectSlot(0); // lift 150
++                gm.hotbar[0] = 14; gm.SelectSlot(0); // lift 300
+                 Assert(gm.CargoHolder == KaliStorage.Holder.Hands && gm.cargoCapacity == 40, "A run starts with hands (40)");
+                 int hp = gm.mountainHp;
+                 Assert(gm.GrabFromRiver(at, 20f, at) == 40 && gm.cargoCount == 40 && gm.mountainHp == hp - 40 * RiverGameManager.HpPerBundle, "Grab clamps to free hand space");
+@@ -2084,10 +2081,10 @@
+ 
+                 gm.rupiah = 2999;
+                 Assert(!gm.BuyUpgrade(UpgradeTier.Sack) && gm.cargoCapacity == 40, "Sack refused when short");
+-                gm.rupiah = 200000;
+-                Assert(gm.BuyUpgrade(UpgradeTier.Sack) && gm.rupiah == 197000 && gm.sackOwned, "Sack bought for Rp 3,000");
++                gm.rupiah = 2000000;
++                Assert(gm.BuyUpgrade(UpgradeTier.Sack) && gm.rupiah == 1997000 && gm.sackOwned, "Sack bought for Rp 3,000");
+                 Assert(gm.CargoHolder == KaliStorage.Holder.Sack && gm.cargoCapacity == 150 && gm.normalCargo == 40, "The sack replaces hands and takes the load");
+-                Assert(!gm.BuyUpgrade(UpgradeTier.Sack) && gm.rupiah == 197000, "No second sack");
++                Assert(!gm.BuyUpgrade(UpgradeTier.Sack) && gm.rupiah == 1997000, "No second sack");
+                 Assert(gm.GrabFromRiver(at, 20f, at) == 110 && gm.cargoCount == 150, "Grab fills the sack to 150");
+ 
+                 gm.isPlayerInBoat = true;
+@@ -2096,8 +2093,7 @@
+                 Assert(gm.BuyUpgrade(UpgradeTier.WoodenSampan) && gm.CargoHolder == KaliStorage.Holder.Sack && gm.cargoCount == 150, "Sampan hold is not used on foot");
+                 gm.isPlayerInBoat = true;
+                 Assert(gm.CargoHolder == KaliStorage.Holder.Sampan && gm.cargoCapacity == 600 && gm.cargoCount == 0, "In the boat the empty 600 sampan hold is active");
+-                Assert(gm.GrabFromRiver(at, 20f, at) == 150 && gm.cargoCount == 150, "Grab clamps to the lift");
+-                gm.GrabFromRiver(at, 20f, at);
++                Assert(gm.GrabFromRiver(at, 20f, at) == 300 && gm.cargoCount == 300, "Grab clamps to the lift");
+                 gm.isPlayerInBoat = false;
+                 Assert(gm.CargoHolder == KaliStorage.Holder.Sack && gm.cargoCount == 150, "Leaving the boat restores the sack load");
+                 gm.isPlayerInBoat = true;
+@@ -2115,7 +2111,7 @@
+ 
+                 gm.RestartRun();
+                 Assert(!gm.sackOwned && !gm.isPlayerInBoat && gm.CargoHolder == KaliStorage.Holder.Hands && gm.cargoCapacity == 40 && gm.cargoCount == 0, "RestartRun returns to empty hands");
+-                gm.rupiah = 200000;
++                gm.rupiah = 2000000;
+                 gm.BuyUpgrade(UpgradeTier.WoodenSampan);
+                 gm.isPlayerInBoat = true;
+                 Assert(gm.cargoCount == 0, "RestartRun empties the boat hold");
+@@ -2183,7 +2179,7 @@
+                     QaField.Clear();
+                     Vector3 at = QaCenter(20f);
+                     QaField.AddAt(WasteClass.Medical, at, 10);
+-                    Assert(gm.GrabFromRiver(at, 20f, at) == 2, "Capit #4 takes 2 in one click");
++                    Assert(gm.GrabFromRiver(at, 20f, at) == 4, "Capit #4 takes 4 in one click");
+                     Assert(gm.infectionIncidents == 1 && gm.playerHealth == gm.maxPlayerHealth - gm.medicalPrickDamage, "Prick is rolled once per click, not per bundle");
+                 }
+                 finally
+--- a/unity/Assets/_Project/Scripts/Editor/KaliCoreQaTests.Shop.cs
++++ b/unity/Assets/_Project/Scripts/Editor/KaliCoreQaTests.Shop.cs
+@@ -58,7 +58,7 @@
+                 Assert(Said(2, "Status") == "DIPAKAI", "The card turns to in hand");
+ 
+                 // Best tool from the start, if the money is there.
+-                gm.rupiah = 999999;
++                gm.rupiah = 2000000;
+                 shop.Choose(14);
+                 Assert(gm.IsToolOwned(14), "No earnings lock: the best net can be bought at once");
+ 
+@@ -69,7 +69,7 @@
+                 shop.Choose(3);
+                 Assert(gm.equippedToolIndex == 3, "Clicking it takes it in hand");
+ 
+-                gm.rupiah = 999999;
++                gm.rupiah = 2000000;
+                 shop.Refresh(gm);
+                 Assert(Said(2, "Status").StartsWith("tukar ") && Said(2, "Note") == "lebih kecil", "A smaller net is offered quietly, not as the next buy");
+ 
+--- a/unity/Assets/_Project/Scripts/Core/KaliQuestCatalog.cs
++++ b/unity/Assets/_Project/Scripts/Core/KaliQuestCatalog.cs
+@@ -35,37 +35,37 @@
+             new KaliQuestDef
+             {
+                 Id = "belajar_memilah", Title = "Belajar Memilah", GiverGroup = "npc_chatter_east_warung",
+-                Trigger = KaliQuestTrigger.Talk, Goal = 3 * BelajarPerStation, TrustReward = 5, RupiahReward = 2000,
++                Trigger = KaliQuestTrigger.Talk, Goal = 3 * BelajarPerStation, TrustReward = 5, RupiahReward = 10000,
+                 Ask = "Setor minimal 5 sampah bersih ke Bank Sampah, 5 ke Pos Medis, dan 5 ke Karantina."
+             },
+             new KaliQuestDef
+             {
+                 Id = "jarum_tangga_cuci", Title = "Jarum di Tangga Cuci", GiverGroup = "npc_washer_west_mid",
+-                Trigger = KaliQuestTrigger.Talk, Goal = 6, TimeLimit = 150f, TrustReward = 8, RupiahReward = 6000,
+-                Ask = "Ambil 6 limbah medis di tangga cuci dan antar ke Pos Medis dalam 150 detik. Maksimal tertusuk sekali."
++                Trigger = KaliQuestTrigger.Talk, Goal = 12, TimeLimit = 150f, TrustReward = 8, RupiahReward = 35000,
++                Ask = "Ambil 12 limbah medis di tangga cuci dan antar ke Pos Medis dalam 150 detik. Maksimal tertusuk sekali."
+             },
+             new KaliQuestDef
+             {
+                 Id = "kail_nyangkut", Title = "Kail Nyangkut", GiverGroup = "npc_fisher_jetty2",
+-                Trigger = KaliQuestTrigger.Talk, Goal = 25, TimeLimit = 45f, TrustReward = 6, RupiahReward = 5000,
+-                Ask = "Angkat 25 sampah nyangkut di dermaga 2 dalam 45 detik."
++                Trigger = KaliQuestTrigger.Talk, Goal = 40, TimeLimit = 45f, TrustReward = 6, RupiahReward = 30000,
++                Ask = "Angkat 40 sampah nyangkut di dermaga 2 dalam 45 detik."
+             },
+             new KaliQuestDef
+             {
+                 Id = "bola_hanyut", Title = "Bola Hanyut", GiverGroup = "npc_kids_west_jetty3",
+-                Trigger = KaliQuestTrigger.Talk, Goal = 3, TrustReward = 5, RupiahReward = 4000,
++                Trigger = KaliQuestTrigger.Talk, Goal = 3, TrustReward = 5, RupiahReward = 25000,
+                 Ask = "Tangkap 3 bola yang hanyut, makin lama makin cepat. Satu lolos ke Pintu Air, gagal."
+             },
+             new KaliQuestDef
+             {
+                 Id = "gotong_royong", Title = "Gotong Royong", GiverGroup = "npc_chatter_east_warung",
+-                Trigger = KaliQuestTrigger.Talk, Prerequisite = Belajar, Goal = 60, TrustReward = 12, RupiahReward = 15000,
+-                Ask = "Sortir 60 sampah dengan benar sebelum badai berikutnya."
++                Trigger = KaliQuestTrigger.Talk, Prerequisite = Belajar, Goal = 120, TrustReward = 12, RupiahReward = 80000,
++                Ask = "Sortir 120 sampah dengan benar sebelum badai berikutnya."
+             },
+             new KaliQuestDef
+             {
+                 Id = "evakuasi", Title = "Evakuasi", GiverGroup = "npc_kids_east_shallow",
+-                Trigger = KaliQuestTrigger.Storm, TimeLimit = 25f, Goal = 3, TrustReward = 8, TrustFail = -10, RupiahReward = 3000,
++                Trigger = KaliQuestTrigger.Storm, TimeLimit = 25f, Goal = 3, TrustReward = 8, TrustFail = -10, RupiahReward = 20000,
+                 Ask = "Badai! Tolong ketiga anak di air satu per satu (3 detik tiap anak) dalam 25 detik."
+             }
+         };
+--- a/unity/Assets/_Project/Scripts/Core/KaliQuestManager.cs
++++ b/unity/Assets/_Project/Scripts/Core/KaliQuestManager.cs
+@@ -338,11 +338,11 @@
+             {
+                 case Jarum:
+                     anchor = spot;
+-                    gm.SpawnQuestBundles(WasteClass.Medical, spot, 10);
++                    gm.SpawnQuestBundles(WasteClass.Medical, spot, 20);
+                     break;
+                 case Kail:
+                     anchor = spot;
+-                    gm.SpawnQuestBundles(WasteClass.Normal, spot, 36);
++                    gm.SpawnQuestBundles(WasteClass.Normal, spot, 60);
+                     break;
+                 case Bola:
+                     SpawnBall(spot);
+--- a/unity/Assets/_Project/Scripts/Editor/KaliCoreQaTests.Quests.cs
++++ b/unity/Assets/_Project/Scripts/Editor/KaliCoreQaTests.Quests.cs
+@@ -118,7 +118,7 @@
+         private static void QaAssertInvariant(RiverGameManager gm, string label)
+         {
+             Assert(gm.mountainHp / RiverGameManager.HpPerBundle == gm.MountainStock + gm.TotalTrashInRiver,
+-                $"mountainHp/50 == stock + river after {label}");
++                $"mountainHp/25 == stock + river after {label}");
+         }
+ 
+         private static void QaCompleteBelajar(RiverGameManager gm, KaliQuestManager qm)
+@@ -179,23 +179,23 @@
+                 Assert(qm.IsDone(KaliQuestCatalog.Belajar) && !qm.IsActive(KaliQuestCatalog.Belajar),
+                     "5 clean bundles at each of the 3 stations complete Belajar Memilah");
+                 Assert(gm.communityTrust == 100, "Belajar Memilah pays +5 trust, clamped at 100");
+-                QaAssertCashOnly(gm, wallet, 2000, "Belajar Memilah");
++                QaAssertCashOnly(gm, wallet, 10000, "Belajar Memilah");
+ 
+                 QaTalk(rig, "npc_chatter_east_warung");
+                 Assert(qm.IsActive(KaliQuestCatalog.Gotong), "after Belajar the same giver offers Gotong Royong");
+ 
+                 gm.communityTrust = 40;
+                 wallet = QaWallet(gm);
+-                QaDeliver(gm, qm, DiscardStationType.BankSampah, 30);
+-                QaDeliver(gm, qm, DiscardStationType.PosMedisB3, 29);
++                QaDeliver(gm, qm, DiscardStationType.BankSampah, 60);
++                QaDeliver(gm, qm, DiscardStationType.PosMedisB3, 59);
+                 QaDeliver(gm, qm, DiscardStationType.GudangPengepul, 10);
+-                Assert(qm.IsActive(KaliQuestCatalog.Gotong) && qm.ProgressText(KaliQuestCatalog.Gotong) == "59/60 tersortir",
+-                    "59 sorted bundles do not complete Gotong Royong");
++                Assert(qm.IsActive(KaliQuestCatalog.Gotong) && qm.ProgressText(KaliQuestCatalog.Gotong) == "119/120 tersortir",
++                    "119 sorted bundles do not complete Gotong Royong");
+                 QaDeliver(gm, qm, DiscardStationType.BankSampah, 1);
+                 Assert(qm.IsDone(KaliQuestCatalog.Gotong) && !qm.IsActive(KaliQuestCatalog.Gotong),
+-                    "60 correct bundles complete Gotong Royong");
++                    "120 correct bundles complete Gotong Royong");
+                 Assert(gm.communityTrust == 52, "Gotong Royong pays +12 trust");
+-                QaAssertCashOnly(gm, wallet, 15000, "Gotong Royong");
++                QaAssertCashOnly(gm, wallet, 80000, "Gotong Royong");
+             }
+         }
+ 
+@@ -233,11 +233,11 @@
+                     QaReachKid(rig, "_3");
+                     Assert(qm.IsDone(KaliQuestCatalog.Evakuasi), "reaching all three kids within 3 m completes Evakuasi");
+                     Assert(gm.communityTrust == 48, "Evakuasi pays +8 trust");
+-                    QaAssertCashOnly(gm, wallet, 3000, "Evakuasi");
++                    QaAssertCashOnly(gm, wallet, 20000, "Evakuasi");
+ 
+                     gm.SetWeather(false);
+                     QaTalk(rig, "npc_chatter_east_warung");
+-                    Assert(qm.IsActive(KaliQuestCatalog.Gotong) && qm.ProgressText(KaliQuestCatalog.Gotong) == "0/60 tersortir",
++                    Assert(qm.IsActive(KaliQuestCatalog.Gotong) && qm.ProgressText(KaliQuestCatalog.Gotong) == "0/120 tersortir",
+                         "a storm-failed Gotong Royong is retried from zero");
+                     gm.SetWeather(true);
+                     qm.OnWeather(true);
+@@ -295,28 +295,28 @@
+                 var wallet = QaWallet(gm);
+                 QaTalk(rig, "npc_washer_west_mid");
+                 Assert(qm.IsActive(KaliQuestCatalog.Jarum), "talking to the washer starts Jarum di Tangga Cuci");
+-                Assert(gm.stockMedical == stock - 10 && gm.TotalTrashInRiver == river + 10, "Jarum spawns 10 medical bundles");
++                Assert(gm.stockMedical == stock - 20 && gm.TotalTrashInRiver == river + 20, "Jarum spawns 20 medical bundles");
+                 QaAssertInvariant(gm, "Jarum spawns");
+ 
+                 QaTalk(rig, "npc_fisher_jetty2");
+                 Assert(!qm.IsActive(KaliQuestCatalog.Kail), "a second normal quest waits while Jarum is active");
+ 
+                 Vector3 washer = QaNpc(rig, "npc_washer_west_mid").position;
+-                qm.OnGrabbed(WasteClass.Medical, 5, washer);
++                qm.OnGrabbed(WasteClass.Medical, 11, washer);
+                 qm.OnGrabbed(WasteClass.Medical, 1, washer + new Vector3(20f, 0f, 0f)); // outside 8 m, not counted
+                 QaDeliver(gm, qm, DiscardStationType.PosMedisB3, 1);
+-                Assert(qm.IsActive(KaliQuestCatalog.Jarum) && qm.ProgressText(KaliQuestCatalog.Jarum) == "5/6 medis diambil  tertusuk 0/1",
+-                    "delivery before the 6th medis grab does not finish Jarum");
++                Assert(qm.IsActive(KaliQuestCatalog.Jarum) && qm.ProgressText(KaliQuestCatalog.Jarum) == "11/12 medis diambil  tertusuk 0/1",
++                    "delivery before the 12th medis grab does not finish Jarum");
+ 
+                 qm.OnMedicalPrick();
+-                Assert(qm.IsActive(KaliQuestCatalog.Jarum) && qm.ProgressText(KaliQuestCatalog.Jarum) == "5/6 medis diambil  tertusuk 1/1",
++                Assert(qm.IsActive(KaliQuestCatalog.Jarum) && qm.ProgressText(KaliQuestCatalog.Jarum) == "11/12 medis diambil  tertusuk 1/1",
+                     "the first prick is forgiven");
+ 
+                 qm.OnGrabbed(WasteClass.Medical, 1, washer);
+                 QaDeliver(gm, qm, DiscardStationType.PosMedisB3, 1);
+-                Assert(qm.IsDone(KaliQuestCatalog.Jarum), "6 medis delivered to Pos Medis finish Jarum, even with one prick");
++                Assert(qm.IsDone(KaliQuestCatalog.Jarum), "12 medis delivered to Pos Medis finish Jarum, even with one prick");
+                 Assert(gm.communityTrust == 48, "Jarum pays +8 trust");
+-                QaAssertCashOnly(gm, wallet, 6000, "Jarum di Tangga Cuci");
++                QaAssertCashOnly(gm, wallet, 35000, "Jarum di Tangga Cuci");
+             }
+ 
+             using (QaContext ctx = new QaContext())
+@@ -333,7 +333,7 @@
+                 Assert(!qm.IsActive(KaliQuestCatalog.Jarum) && !qm.IsDone(KaliQuestCatalog.Jarum),
+                     "the second medical prick fails Jarum");
+                 QaTalk(rig, "npc_washer_west_mid");
+-                Assert(qm.IsActive(KaliQuestCatalog.Jarum) && qm.ProgressText(KaliQuestCatalog.Jarum) == "0/6 medis diambil  tertusuk 0/1",
++                Assert(qm.IsActive(KaliQuestCatalog.Jarum) && qm.ProgressText(KaliQuestCatalog.Jarum) == "0/12 medis diambil  tertusuk 0/1",
+                     "a failed Jarum is retried from the washer with the prick count cleared");
+ 
+                 qm.Tick(149f);
+@@ -359,18 +359,18 @@
+                 var wallet = QaWallet(gm);
+                 QaTalk(rig, "npc_fisher_jetty2");
+                 Assert(qm.IsActive(KaliQuestCatalog.Kail), "talking to the fisher starts Kail Nyangkut");
+-                Assert(gm.stockNormal == stock - 36 && gm.TotalTrashInRiver == river + 36, "Kail spawns 36 normal bundles");
++                Assert(gm.stockNormal == stock - 60 && gm.TotalTrashInRiver == river + 60, "Kail spawns 60 normal bundles");
+                 QaAssertInvariant(gm, "Kail spawns");
+                 Vector3 jetty = QaNpc(rig, "npc_fisher_jetty2").position;
+-                qm.OnGrabbed(WasteClass.Normal, 25, jetty + new Vector3(0f, 0f, 30f)); // too far, not counted
+-                Assert(qm.IsActive(KaliQuestCatalog.Kail) && qm.ProgressText(KaliQuestCatalog.Kail) == "0/25 diangkat",
++                qm.OnGrabbed(WasteClass.Normal, 40, jetty + new Vector3(0f, 0f, 30f)); // too far, not counted
++                Assert(qm.IsActive(KaliQuestCatalog.Kail) && qm.ProgressText(KaliQuestCatalog.Kail) == "0/40 diangkat",
+                     "grabs far from jetty 2 do not count");
+-                qm.OnGrabbed(WasteClass.Normal, 24, jetty);
+-                Assert(qm.IsActive(KaliQuestCatalog.Kail) && !qm.IsDone(KaliQuestCatalog.Kail), "24 snags do not complete Kail Nyangkut");
++                qm.OnGrabbed(WasteClass.Normal, 39, jetty);
++                Assert(qm.IsActive(KaliQuestCatalog.Kail) && !qm.IsDone(KaliQuestCatalog.Kail), "39 snags do not complete Kail Nyangkut");
+                 qm.OnGrabbed(WasteClass.Normal, 1, jetty);
+-                Assert(qm.IsDone(KaliQuestCatalog.Kail), "25 snags within 8 m complete Kail Nyangkut");
++                Assert(qm.IsDone(KaliQuestCatalog.Kail), "40 snags within 8 m complete Kail Nyangkut");
+                 Assert(gm.communityTrust == 46, "Kail Nyangkut pays +6 trust");
+-                QaAssertCashOnly(gm, wallet, 5000, "Kail Nyangkut");
++                QaAssertCashOnly(gm, wallet, 30000, "Kail Nyangkut");
+             }
+ 
+             using (QaContext ctx = new QaContext())
+@@ -387,7 +387,7 @@
+                 qm.Tick(2f);
+                 Assert(!qm.IsActive(KaliQuestCatalog.Kail) && !qm.IsDone(KaliQuestCatalog.Kail), "Kail fails after 45 s");
+                 QaTalk(rig, "npc_fisher_jetty2");
+-                Assert(qm.IsActive(KaliQuestCatalog.Kail) && qm.ProgressText(KaliQuestCatalog.Kail) == "0/25 diangkat",
++                Assert(qm.IsActive(KaliQuestCatalog.Kail) && qm.ProgressText(KaliQuestCatalog.Kail) == "0/40 diangkat",
+                     "a timed-out Kail is retried from the fisher from zero");
+             }
+         }
+@@ -444,7 +444,7 @@
+                 }
+                 Assert(qm.IsDone(KaliQuestCatalog.Bola) && qm.Ball == null, "catching 3 balls within 3 m completes Bola Hanyut");
+                 Assert(gm.communityTrust == 45, "Bola Hanyut pays +5 trust");
+-                QaAssertCashOnly(gm, wallet, 4000, "Bola Hanyut");
++                QaAssertCashOnly(gm, wallet, 25000, "Bola Hanyut");
+             }
+ 
+             using (QaContext ctx = new QaContext())
+@@ -555,11 +555,11 @@
+                 try
+                 {
+                     QaTalk(rig, "npc_washer_west_mid");
+-                    qm.OnGrabbed(WasteClass.Medical, 6, QaNpc(rig, "npc_washer_west_mid").position);
+-                    gm.medicalCargo = 6;
+-                    gm.cargoCount = 6;
++                    qm.OnGrabbed(WasteClass.Medical, 12, QaNpc(rig, "npc_washer_west_mid").position);
++                    gm.medicalCargo = 12;
++                    gm.cargoCount = 12;
+                     gm.DumpCargoOnHighGround();
+-                    Assert(qm.IsActive(KaliQuestCatalog.Jarum) && qm.ProgressText(KaliQuestCatalog.Jarum) == "0/6 medis diambil  tertusuk 0/1",
++                    Assert(qm.IsActive(KaliQuestCatalog.Jarum) && qm.ProgressText(KaliQuestCatalog.Jarum) == "0/12 medis diambil  tertusuk 0/1",
+                         "a Q dump resets Jarum progress and stage");
+                     QaDeliver(gm, qm, DiscardStationType.PosMedisB3, 1);
+                     Assert(qm.IsActive(KaliQuestCatalog.Jarum) && !qm.IsDone(KaliQuestCatalog.Jarum),
+@@ -581,9 +581,9 @@
+                 gm.communityTrust = 40;
+ 
+                 QaTalk(rig, "npc_washer_west_mid");
+-                qm.OnGrabbed(WasteClass.Medical, 6, QaNpc(rig, "npc_washer_west_mid").position);
++                qm.OnGrabbed(WasteClass.Medical, 12, QaNpc(rig, "npc_washer_west_mid").position);
+                 QaDeliver(gm, qm, DiscardStationType.BankSampah, 1);
+-                Assert(qm.IsActive(KaliQuestCatalog.Jarum) && qm.ProgressText(KaliQuestCatalog.Jarum) == "0/6 medis diambil  tertusuk 0/1",
++                Assert(qm.IsActive(KaliQuestCatalog.Jarum) && qm.ProgressText(KaliQuestCatalog.Jarum) == "0/12 medis diambil  tertusuk 0/1",
+                     "a non-Pos-Medis receipt with no medis left resets Jarum");
+             }
+         }

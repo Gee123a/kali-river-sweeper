@@ -47,9 +47,11 @@ The folder rules above were broken between 26 and 29 Nov. Details and options: [
 - [x] **Niki:** agreed on 29 Nov to use Ivan's HUD, menus, minimap, shop and audio (after the fact); `574e9ea` stays unmerged. Niki keeps the SDG report, VFX, Sidang script and dialogue lines.
 - [ ] **Niki:** keep credit for their delivered work in the report and contribution record.
 - [ ] **JC:** `SK_PlayerArms` was rebuilt (`923f32e`), the prop prefab builder was rewritten (`dd8dd93`), prefabs were generated (`b20d29b`, `75473b5`, `0062fb4`, `6200651`), and the first lighting builder, rig and sky were built in `Lighting/` (`4c02fbe`, `146e7e4`). Ask whether to keep them.
-- [ ] **Wesley:** `SG_KaliWater` was edited (`4c02fbe`, `146e7e4`) and `Environment/` prefabs were changed and added (`a63234c`). Ask whether to keep them.
-- [ ] Push (after Ivan's OK) so teammates can see the current game.
-- [ ] `CLAUDE.md` and `AGENTS.md` still give Niki the HUD and shop: update them to the agreed split.
+- [x] **Wesley:** answered 29 Nov (`plan_wesley.md`): keep the `SG_KaliWater` sky and sun-glint edits (`4c02fbe`, `146e7e4`).
+- [ ] **Wesley:** confirm whether to keep the `Environment/` prefabs you changed and added (`a63234c`); his note does not say.
+- [ ] When Unity is back: snap Bu Siti's two washers to `Washer_Spot_1` / `Washer_Spot_2` on `PF_Env_TanggaCuci` (`KaliNpcBuilder`, asked by Wesley).
+- [x] Push (after Ivan's OK) so teammates can see the current game. *(on GitHub up to `ad1ebc0`)*
+- [x] `CLAUDE.md` and `AGENTS.md` updated to the agreed split (`ad1ebc0`).
 
 ## 2. Roadmap & Milestone Tasks (Prioritized)
 
@@ -144,6 +146,13 @@ Phases 1, 2, 4 and most of 5 are built, not Play Mode tested. Vehicles and truck
 - [x] Re-run `docs/playtest/river_loop_sim.py --table adopted` against the built numbers. *(done: `adopted` passes, idle flood 294 s, careful 64%, optimizer 97%)*
 
 - [ ] **R6-I1 Balance** with the simulator and QA (folds in 6E).
+  - [x] Pick the game length: 30-45 minutes (29 Nov).
+  - [x] Approve the 30-45 minute numbers (29 Nov).
+  - [ ] When Unity is back: apply `docs/playtest/balance_45min.patch`, compile, run QA, time one real run (see the balance note).
+  - [x] Quest prizes and goals for the new numbers (approved 29 Nov, in the same patch).
+  - [ ] Decide whether the game needs saving.
+  - [x] Boat load could not be sold: unload by hand at a jetty chosen (29 Nov).
+  - [ ] When Unity is back: apply `docs/playtest/boat_unload.patch` after the balance patch, compile, run QA, play the unload loop.
 - [x] **R6-I2 Docs**: update PRD, MECHANICS_SPEC, PROGRESSION_REDESIGN to match. *(done for PRD, MECHANICS_SPEC, PROGRESSION_REDESIGN)*
 
 ### Priority 1: Progression, QA & Unity Version Decision (Active Track)
