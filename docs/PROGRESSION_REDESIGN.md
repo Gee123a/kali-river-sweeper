@@ -88,7 +88,7 @@ Rules (as built):
 
 ## 7. Who does what
 See the "Progression & Village Life" section in each `plan_*.md`.
-- **Ivan:** core systems, and audio (moved from Niki).
-- **Niki:** dialogue UI, quest HUD and Bahasa script.
+- **Ivan:** core systems, plus dialogue bubbles, quest HUD and audio (moved from Niki on 2026-11-29).
+- **Niki:** Bahasa dialogue script.
 - **JC:** talk and cheer animations, quest props.
 - **Wesley:** quest landmarks.
