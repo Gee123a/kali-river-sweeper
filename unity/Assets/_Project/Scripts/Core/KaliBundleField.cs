@@ -1,0 +1,393 @@
+using System.Collections.Generic;
+using UnityEngine;
+using UnityEngine.Rendering;
+
+namespace KaliRiverSweeper.Core
+{
+    /// <summary>
+    /// Every floating trash bundle in the river. Plain structs, no GameObjects or colliders. Bundles drift
+    /// downstream, jam per 2 m slice and at Pintu Air, and are drawn with instanced meshes.
+    /// </summary>
+    public sealed class KaliBundleField : MonoBehaviour
+    {
+        [System.Serializable]
+        public struct Variant
+        {
+            public Mesh mesh;
+            public Material material;
+            public WasteClass wasteClass;
+            public float scale;
+        }
+
+        public static KaliBundleField Instance { get; private set; }
+
+        public Variant[] variants;
+        public int maxDrawn = 2500;
+        public int Capacity = 8000; // used for jam density per 2 m slice
+
+        public const float SourceZ = -52f; // pour point just downstream of the mountain
+        public const float BarrierZ = 76f; // Pintu Air
+
+        private const float SliceLen = 2f;
+        private const float DriftSpeed = 0.75f;
+        private const float FloatOffset = 0.06f;
+        private const float BobAmplitude = 0.08f;
+        private const float BobSpeed = 2f;
+        private const float ChannelFill = 0.85f;
+        private const float NearDrawDist = 45f;
+        private const int BatchSize = 1023;
+        private static readonly int SliceCount = Mathf.CeilToInt((BarrierZ - SourceZ) / SliceLen);
+
+        private struct Bundle
+        {
+            public Vector3 pos; // y unused: height comes from the last Step's water level
+            public float lateral;
+            public float yaw;
+            public float phase;
+            public float scale;
+            public int variant; // -1 when no drawable variant exists for its class
+            public WasteClass wasteClass;
+            public bool jammed;
+        }
+
+        private List<Bundle> items;
+        private int[] sliceCount;
+        private int[] classCount;
+        private int jamCount;
+        private float lastWaterY;
+        private Plane[] planes;
+        private Matrix4x4[][] buffers;
+        private int[] fills;
+        private float[] grabDist; // Grab scratch, reused
+        private int[] grabIndex;
+
+        public int Count
+        {
+            get { EnsureInit(); return items.Count; }
+        }
+
+        public int JamCount => jamCount;
+
+        public int CountOf(WasteClass c)
+        {
+            EnsureInit();
+            return classCount[(int)c];
+        }
+
+        private void Awake()
+        {
+            Instance = this;
+            EnsureInit();
+        }
+
+        private void OnEnable()
+        {
+            Instance = this;
+        }
+
+        private void LateUpdate()
+        {
+            Draw(Camera.main);
+        }
+
+        private void EnsureInit()
+        {
+            if (items != null) return;
+            items = new List<Bundle>(4096);
+            sliceCount = new int[SliceCount];
+            classCount = new int[3];
+            planes = new Plane[6];
+        }
+
+        public void Clear()
+        {
+            EnsureInit();
+            items.Clear();
+            System.Array.Clear(sliceCount, 0, sliceCount.Length);
+            System.Array.Clear(classCount, 0, classCount.Length);
+            jamCount = 0;
+        }
+
+        // Spread evenly along the whole river, SourceZ..BarrierZ, with a random class mix by remaining counts.
+        public void SeedRiver(int normal, int medical, int biohazard)
+        {
+            EnsureInit();
+            int[] rem = { normal, medical, biohazard };
+            int total = normal + medical + biohazard;
+            for (int i = 0; i < total; i++)
+            {
+                int r = Random.Range(0, total - i);
+                int c = 0;
+                while (r >= rem[c]) { r -= rem[c]; c++; }
+                rem[c]--;
+                float z = Mathf.Lerp(SourceZ, BarrierZ, (i + Random.value) / total);
+                Add((WasteClass)c, ChannelPoint(z, Random.value));
+            }
+        }
+
+        // Appears at the source, spread across the channel.
+        public void Pour(WasteClass c, int n)
+        {
+            EnsureInit();
+            for (int i = 0; i < n; i++)
+            {
+                Add(c, ChannelPoint(SourceZ + Random.value * SliceLen, Random.value));
+            }
+        }
+
+        // Dump: clamp into the channel near worldPos.
+        public void AddAt(WasteClass c, Vector3 worldPos, int n)
+        {
+            EnsureInit();
+            for (int i = 0; i < n; i++)
+            {
+                float z = Mathf.Clamp(worldPos.z + (Random.value - 0.5f) * 3f, SourceZ, BarrierZ - 0.01f);
+                float cx = ChannelCenterX(z), hw = ChannelHalfWidth(z);
+                float x = Mathf.Clamp(worldPos.x + (Random.value - 0.5f) * 3f, cx - hw, cx + hw);
+                Add(c, new Vector3(x, 0f, z));
+            }
+        }
+
+        // Removes up to maxCount bundles of class c within radius (XZ), nearest first. Returns how many were removed.
+        public int Grab(Vector3 center, float radius, WasteClass c, int maxCount, bool jammedOnly = false,
+            Vector3 player = default, float reach = float.PositiveInfinity)
+        {
+            EnsureInit();
+            if (maxCount <= 0) return 0;
+            // One pass collects every match, so a lift of 200 does not scan the whole river 200 times.
+            if (grabDist == null || grabDist.Length < items.Count)
+            {
+                grabDist = new float[items.Capacity];
+                grabIndex = new int[items.Capacity];
+            }
+            int found = 0;
+            for (int i = 0; i < items.Count; i++)
+            {
+                if (!Matches(items[i], center, c, radius * radius, jammedOnly, player, reach * reach, out float d2)) continue;
+                grabDist[found] = d2;
+                grabIndex[found++] = i;
+            }
+            System.Array.Sort(grabDist, grabIndex, 0, found);
+            int got = Mathf.Min(found, maxCount);
+            System.Array.Sort(grabIndex, 0, got);
+            // Highest index first: swap-remove then only moves bundles that are not waiting to be removed.
+            for (int i = got - 1; i >= 0; i--) Remove(grabIndex[i]);
+            return got;
+        }
+
+        private static bool Matches(in Bundle b, Vector3 from, WasteClass? only, float radiusSqr, bool jammedOnly,
+            Vector3 player, float reachSqr, out float d2)
+        {
+            float dx = b.pos.x - from.x, dz = b.pos.z - from.z;
+            d2 = dx * dx + dz * dz;
+            if ((only.HasValue && b.wasteClass != only.Value) || (jammedOnly && !b.jammed) || d2 > radiusSqr) return false;
+            float px = b.pos.x - player.x, pz = b.pos.z - player.z;
+            return px * px + pz * pz <= reachSqr;
+        }
+
+        public bool TryFindNearest(Vector3 from, out Vector3 pos, out WasteClass c, WasteClass? only = null,
+            float radius = float.PositiveInfinity, bool jammedOnly = false, Vector3 player = default,
+            float reach = float.PositiveInfinity)
+        {
+            EnsureInit();
+            int best = FindNearest(from, only, radius, jammedOnly, player, reach);
+            pos = Vector3.zero;
+            c = WasteClass.Normal;
+            if (best < 0) return false;
+
+            Bundle found = items[best];
+            pos = new Vector3(found.pos.x, lastWaterY + FloatOffset, found.pos.z);
+            c = found.wasteClass;
+            return true;
+        }
+
+        private int FindNearest(Vector3 from, WasteClass? only, float radius, bool jammedOnly, Vector3 player, float reach)
+        {
+            int best = -1;
+            float bestD = float.MaxValue;
+            float radiusSqr = radius * radius, reachSqr = reach * reach;
+            for (int i = 0; i < items.Count; i++)
+            {
+                if (!Matches(items[i], from, only, radiusSqr, jammedOnly, player, reachSqr, out float d2) || d2 >= bestD) continue;
+                bestD = d2;
+                best = i;
+            }
+            return best;
+        }
+
+        // Drift +Z; a bundle stops before a full slice and at Pintu Air (jammed), and resumes when there is room.
+        public void Step(float dt, float waterY, float flowMultiplier)
+        {
+            EnsureInit();
+            lastWaterY = waterY;
+            float drift = DriftSpeed * flowMultiplier * dt;
+            int cap = SliceCap;
+            jamCount = 0;
+            for (int i = 0; i < items.Count; i++)
+            {
+                Bundle b = items[i];
+                int from = SliceOf(b.pos.z);
+                float target = Mathf.Min(BarrierZ, b.pos.z + drift);
+                int to = SliceOf(target);
+                int blockedIn = -1;
+                for (int next = from + 1; next <= to; next++)
+                {
+                    if (sliceCount[next] < cap) continue;
+                    blockedIn = next - 1;
+                    break;
+                }
+
+                if (blockedIn < 0 && b.jammed && from == to && from + 1 < SliceCount && sliceCount[from + 1] >= cap)
+                    blockedIn = from;
+                if (blockedIn < 0 && (target >= BarrierZ || (b.jammed && from == SliceCount - 1)))
+                    blockedIn = SliceCount - 1;
+                if (blockedIn >= 0)
+                {
+                    to = blockedIn;
+                    // Reuse the stable bob phase to spread the queue, without jitter or a shared edge line.
+                    target = SourceZ + to * SliceLen + Mathf.Lerp(0.001f, SliceLen - 0.001f, b.phase / (Mathf.PI * 2f));
+                }
+                if (to != from)
+                {
+                    sliceCount[from]--;
+                    sliceCount[to]++;
+                }
+                if (target != b.pos.z) b.pos = ChannelPoint(target, b.lateral * 0.5f + 0.5f);
+                b.jammed = blockedIn >= 0;
+                if (b.jammed) jamCount++;
+                items[i] = b;
+            }
+        }
+
+        // Instanced draw for one camera (null = Camera.main). Near bundles first, then an even sample of visible far bundles.
+        public void Draw(Camera cam)
+        {
+            EnsureInit();
+            if (cam == null) cam = Camera.main;
+            if (cam == null || variants == null || items.Count == 0) return;
+
+            if (buffers == null || buffers.Length != variants.Length)
+            {
+                buffers = new Matrix4x4[variants.Length][];
+                for (int v = 0; v < variants.Length; v++) buffers[v] = new Matrix4x4[BatchSize];
+                fills = new int[variants.Length];
+            }
+            System.Array.Clear(fills, 0, fills.Length);
+
+            GeometryUtility.CalculateFrustumPlanes(cam, planes);
+            Vector3 camPos = cam.transform.position;
+            float nearSqr = NearDrawDist * NearDrawDist;
+            float farSqr = cam.farClipPlane * cam.farClipPlane;
+            float time = Time.time;
+            int drawn = 0, visibleFar = 0, farSample = 0;
+
+            for (int pass = 0; pass < 2 && drawn < maxDrawn; pass++)
+            {
+                int farBudget = Mathf.Min(visibleFar, maxDrawn - drawn);
+                if (pass == 1 && farBudget == 0) break;
+                for (int i = 0; i < items.Count; i++)
+                {
+                    if (drawn >= maxDrawn) break;
+                    Bundle b = items[i];
+                    if (b.variant < 0 || b.variant >= variants.Length) continue;
+
+                    float dx = b.pos.x - camPos.x, dz = b.pos.z - camPos.z;
+                    float d2 = dx * dx + dz * dz;
+                    if (d2 > farSqr) continue;
+                    bool near = d2 <= nearSqr;
+                    if (near && pass == 1) continue;
+
+                    Vector3 p = new Vector3(b.pos.x, lastWaterY + FloatOffset + Mathf.Sin(time * BobSpeed + b.phase) * BobAmplitude, b.pos.z);
+                    if (!GeometryUtility.TestPlanesAABB(planes, new Bounds(p, Vector3.one * b.scale * 2f))) continue;
+                    if (!near)
+                    {
+                        if (pass == 0) { visibleFar++; continue; }
+                        farSample += farBudget;
+                        if (farSample < visibleFar) continue;
+                        farSample -= visibleFar;
+                    }
+
+                    int v = b.variant;
+                    buffers[v][fills[v]++] = Matrix4x4.TRS(p, Quaternion.Euler(0f, b.yaw, 0f), Vector3.one * b.scale);
+                    drawn++;
+                    if (fills[v] == BatchSize)
+                    {
+                        Flush(v, BatchSize);
+                        fills[v] = 0;
+                    }
+                }
+            }
+
+            for (int v = 0; v < variants.Length; v++)
+            {
+                if (fills[v] > 0) Flush(v, fills[v]);
+            }
+        }
+
+        private void Flush(int v, int count)
+        {
+            Variant vr = variants[v];
+            Graphics.DrawMeshInstanced(vr.mesh, 0, vr.material, buffers[v], count, null, ShadowCastingMode.Off, false, 0, null);
+        }
+
+        private void Add(WasteClass c, Vector3 p)
+        {
+            int v = PickVariant(c);
+            items.Add(new Bundle
+            {
+                pos = p,
+                lateral = Mathf.Clamp((p.x - ChannelCenterX(p.z)) / ChannelHalfWidth(p.z), -1f, 1f),
+                yaw = Random.value * 360f,
+                phase = Random.value * Mathf.PI * 2f,
+                scale = v >= 0 ? variants[v].scale * Random.Range(0.9f, 1.1f) : 1f,
+                variant = v,
+                wasteClass = c,
+            });
+            sliceCount[SliceOf(p.z)]++;
+            classCount[(int)c]++;
+        }
+
+        private void Remove(int index)
+        {
+            Bundle taken = items[index];
+            sliceCount[SliceOf(taken.pos.z)]--;
+            classCount[(int)taken.wasteClass]--;
+            if (taken.jammed) jamCount--;
+            int last = items.Count - 1;
+            items[index] = items[last];
+            items.RemoveAt(last);
+        }
+
+        // Reservoir sampling over matching variants: no allocation.
+        private int PickVariant(WasteClass c)
+        {
+            if (variants == null) return -1;
+            int n = 0, pick = -1;
+            for (int v = 0; v < variants.Length; v++)
+            {
+                if (variants[v].wasteClass != c || variants[v].mesh == null || variants[v].material == null) continue;
+                n++;
+                if (Random.Range(0, n) == 0) pick = v;
+            }
+            return pick;
+        }
+
+        private int SliceCap => Mathf.CeilToInt(Capacity / (float)SliceCount);
+
+        private static int SliceOf(float z) => Mathf.Clamp(Mathf.FloorToInt((z - SourceZ) / SliceLen), 0, SliceCount - 1);
+
+        private static float MapYOf(float z) => z / RiverMath.MapScale + RiverMath.WorldH * 0.5f;
+
+        private static float ChannelCenterX(float z) =>
+            (RiverMath.RiverCenterMapX(MapYOf(z)) - RiverMath.WorldW * 0.5f) * RiverMath.MapScale;
+
+        private static float ChannelHalfWidth(float z) =>
+            RiverMath.RiverHalfWidthMap(MapYOf(z)) * RiverMath.MapScale * ChannelFill;
+
+        private static Vector3 ChannelPoint(float z, float lateral01)
+        {
+            float cx = ChannelCenterX(z);
+            return new Vector3(cx + (lateral01 * 2f - 1f) * ChannelHalfWidth(z), 0f, z);
+        }
+    }
+}
