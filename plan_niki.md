@@ -96,10 +96,10 @@ Your UI & VFX components subscribe cleanly to these public members in `RiverGame
   - [x] Medical needle-prick warning SFX (`OnHazardOrAlert` / prick), Biohazard Geiger warning ticks (`IsBiohazardDotActive` / `BiohazardGraceRemaining`), and `Siaga 2 / 1` flood siren.
   - [x] Wet scoop splashes (`OnWaterSplash`), wrong-station fine buzzer (`OnStationAuditReceipt`), and tool unlock chime (`OnToolUnlocked`).
   - *Dependency*: Subscribes to Ivan's `RiverGameManager` events + optional kid-zone anchors from Ivan's Ambient NPC system (`plan_ivan.md`).
-- [ ] **Task 4A: `Canvas_SDGImpactReport` — `PartialSurvival` + `"Main Lagi"` Button (`UI/Scripts/SdgImpactReportController.cs`, `UI/Prefabs/Canvas_SDGImpactReport.prefab`)** *(partial: `PartialSurvival` copy, `Btn_PlayAgain`, auto-hide, `GraphicRaycaster`, scorecard rank, Tools X/20 and infection parity done; left word wrap and `Row_6` overlap visual check)*:
-  - [x] Add `GameEnding.PartialSurvival` headline/body/SDG verdict in `FillCopy()` (currently handles only 4 endings).
-  - [x] Add `GraphicRaycaster` + `"Main Lagi"` button wired to `RiverGameManager.Instance.RestartRun()`, and auto-hide modal when `activeEnding == GameEnding.None` (fixes stuck overlay on `[R]` / retry).
-  - [ ] Fix `TMP_EndingBody` word wrap and `Row_6` / `TMP_Sdg63` `2px` overlap; surface `ComputeSdgScorecard()` rank (`S/A/B/C/F`), `Rupiah`, `Tools Unlocked / 20`, and `infectionIncidents` parity. (partial: done rank, Tools X/20, infectionIncidents in SdgImpactReportController; left word wrap and Row_6 overlap, needs visual check)
+- [x] **Task 4A: `Canvas_SDGImpactReport` — `PartialSurvival` + `"Main Lagi"` Button (`UI/Scripts/SdgImpactReportController.cs`, `UI/Prefabs/Canvas_SDGImpactReport.prefab`)**:
+  - [x] Add `GameEnding.PartialSurvival` headline/body/SDG verdict in `FillCopy()` and update stale `"sampai monsun selesai"` copy for the repeating-monsoon loop.
+  - [x] Add `GraphicRaycaster` + `"Main Lagi"` button wired to `RiverGameManager.Instance.RestartRun()`, auto-hide on `activeEnding == GameEnding.None` and `OnGameStateChanged != Ended`.
+  - [x] Fix `TMP_EndingBody` word wrap/auto-sizing and `Row_6` / `TMP_Sdg63` spacing; surface `ComputeSdgScorecard()` rank (`S/A/B/C/F`), `Rupiah`, `Tools Unlocked / 20`, and `infectionIncidents` parity.
   - *Dependency*: Consumes Ivan's `RestartRun()` & `ComputeSdgScorecard()` (already on `main`).
 
 ### Priority 3: HUD P0 Fixes & Sidang Demo Flow

@@ -67,6 +67,7 @@ namespace KaliRiverSweeper.UI
 
             manager.OnEndingTriggered -= HandleEnding;
             manager.OnStateChanged -= HandleStateChanged;
+            manager.OnGameStateChanged -= HandleGameStateChanged;
             manager = null;
         }
 
@@ -82,7 +83,16 @@ namespace KaliRiverSweeper.UI
             manager = RiverGameManager.Instance;
             manager.OnEndingTriggered += HandleEnding;
             manager.OnStateChanged += HandleStateChanged;
+            manager.OnGameStateChanged += HandleGameStateChanged;
             HandleStateChanged();
+        }
+
+        private void HandleGameStateChanged(KaliGameState state)
+        {
+            if (state != KaliGameState.Ended && group != null && group.alpha > 0f)
+            {
+                SetVisible(false);
+            }
         }
 
         private void HandleStateChanged()
@@ -126,11 +136,11 @@ namespace KaliRiverSweeper.UI
             {
                 case GameEnding.TrueSdgVictory:
                     SetText(headline, "SUNGAI KEMBALI BERSIH");
-                    SetText(body, "Gunung Sampah habis, atau kamu bertahan sampai monsun selesai tanpa banjir fatal.");
+                    SetText(body, "Gunung Sampah berhasil dibersihkan habis tanpa membuang limbah ke laut dan tanpa banjir fatal.");
                     break;
                 case GameEnding.PartialSurvival:
-                    SetText(headline, "BADAI TERLEWATI · GUNUNG TERSISA");
-                    SetText(body, "Kampung bertahan melewati badai monsun, tetapi Gunung Sampah di hulu masih tersisa.");
+                    SetText(headline, "KAMPUNG BERTAHAN · GUNUNG TERSISA");
+                    SetText(body, "Air sungai berhasil dijaga di bawah batas banjir fatal, tetapi tumpukan Gunung Sampah di hulu masih tersisa.");
                     break;
                 case GameEnding.CompromisedOceanFlush:
                     SetText(headline, "PINTU AIR DIBUKA");
