@@ -67,39 +67,10 @@ namespace KaliRiverSweeper.Editor
 
         private static KaliMapBackdropBuilder.SceneAssetCache activeAssetCache;
 
-        private static readonly string[] NormalTrashNames = new[]
-        {
-            "PF_Trash_BungkusIndomy",
-            "PF_Trash_SachetKecapBingo",
-            "PF_Trash_SachetMoli",
-            "PF_Trash_BotolLifeman",
-            "PF_Trash_BungkusSariBoti",
-            "PF_Trash_BungkusRisol",
-            "PF_Trash_StyrofoamMakanan",
-            "PF_Trash_BotolSprit",
-            "PF_Trash_KotakRokok",
-            "PF_Trash_SandalSwallow",
-            "PF_Trash_AquaBottle_600ml",
-            "PF_Trash_AquaGalon_19L",
-            "PF_Trash_PopMieCup",
-            "PF_Trash_KresekBag",
-            "PF_Trash_KasurKapuk",
-            "PF_Trash_BanBekas",
-            "PF_Trash_EcengGondok",
-            "PF_Trash_BatangPisang"
-        };
-
-        private static readonly string[] MedicalTrashNames = new[]
-        {
-            "PF_Trash_MedicalBag",
-            "PF_Trash_SyringeBox"
-        };
-
-        private static readonly string[] BiohazardTrashNames = new[]
-        {
-            "PF_Trash_BiohazardDrum",
-            "PF_Trash_RadioactiveBarrel"
-        };
+        // River bundles: JC's instancing set (under 100 triangles, one shared material), authored at river size.
+        private static readonly string[] NormalTrashNames = { "NormalKresek", "NormalBotol", "NormalStyrofoam", "NormalCampur" };
+        private static readonly string[] MedicalTrashNames = { "Medis" };
+        private static readonly string[] BiohazardTrashNames = { "Biohazard" };
 
         private static readonly string[] NikiRootPrefabs = new[]
         {
@@ -108,7 +79,8 @@ namespace KaliRiverSweeper.Editor
             "Assets/_Project/UI/Prefabs/Canvas_SDGImpactReport.prefab",
             "Assets/_Project/VFX/VFX_MonsoonRain.prefab",
             "Assets/_Project/VFX/VFX_WaterSplashMuddy.prefab",
-            "Assets/_Project/VFX/VFX_TrashAvalanche.prefab"
+            "Assets/_Project/VFX/VFX_TrashAvalanche.prefab",
+            "Assets/_Project/Audio/Prefabs/Audio_Director.prefab"
         };
 
         private static string[] EnvPaths(string baseName) => new[]
@@ -368,7 +340,7 @@ namespace KaliRiverSweeper.Editor
         }
 
         // Replaces the hardcoded hub/Dermaga footprints with the real XZ bounds of the spawned objects.
-        // Zones with no matching renderer keep their spec fallback. Particle renderers are skipped.
+        // Zones with no matching renderer keep their spec fallback. Particle renderers and ground light pools are skipped.
         private static void RefineAvoidZonesToRealFootprints(Transform root, List<KaliKampungBuilder.AvoidanceZone> avoidZones)
         {
             Transform[] all = root.GetComponentsInChildren<Transform>(true);
@@ -390,7 +362,7 @@ namespace KaliRiverSweeper.Editor
                 Bounds b = default;
                 foreach (Renderer r in match.GetComponentsInChildren<Renderer>(true))
                 {
-                    if (r is ParticleSystemRenderer) continue;
+                    if (r is ParticleSystemRenderer || KaliKampungBuilder.IsGroundLightPool(r)) continue;
                     if (!any) { b = r.bounds; any = true; }
                     else b.Encapsulate(r.bounds);
                 }
@@ -493,11 +465,10 @@ namespace KaliRiverSweeper.Editor
                 GameObject lightingGroup = CreateGroup("Lighting", root.transform);
 
                 managersGroup.AddComponent<RiverGameManager>();
-                RiverTrashSpawner spawner = managersGroup.AddComponent<RiverTrashSpawner>();
-                spawner.SetTrashRoot(trashGroup.transform);
-                spawner.normalPrefabs = LoadTrashPrefabPool(NormalTrashNames);
-                spawner.medicalPrefabs = LoadTrashPrefabPool(MedicalTrashNames);
-                spawner.biohazardPrefabs = LoadTrashPrefabPool(BiohazardTrashNames);
+                managersGroup.AddComponent<KaliBundleField>().variants = BuildBundleVariants();
+                KaliWaypointChevrons chevrons = managersGroup.AddComponent<KaliWaypointChevrons>();
+                chevrons.idleMaterial = MakeUnlitMaterial("KaliWaypoint_Idle", "#1B8A7A");
+                chevrons.activeMaterial = MakeUnlitMaterial("KaliWaypoint_Active", "#F59E0B");
 
                 BuildTerrainAndWater(terrainGroup.transform, out Material resolvedWaterMat);
                 SetupLightingRig(lightingGroup.transform);
@@ -526,6 +497,10 @@ namespace KaliRiverSweeper.Editor
                     assetCache,
                     avoidZones,
                     footpaths);
+
+                AttachPrefabIfPresent(root.transform, "Assets/_Project/Environment/Prefabs/PF_Env_KampungDressing.prefab", Vector3.zero);
+                AttachPrefabIfPresent(root.transform, "Assets/_Project/Environment/Prefabs/PF_Env_QuestLandmarks.prefab", Vector3.zero);
+                SpawnDropBoxes(infraGroup.transform, root.transform);
 
                 Physics.SyncTransforms();
                 var npcGroups = CollectNpcGroups(data);
@@ -590,7 +565,7 @@ namespace KaliRiverSweeper.Editor
             List<GameObject> list = new List<GameObject>();
             foreach (string n in names)
             {
-                GameObject p = LoadFirstPrefab($"Assets/_Project/Props/Trash/Prefabs/{n}.prefab");
+                GameObject p = LoadFirstPrefab($"Assets/_Project/Props/Bundles/Prefabs/PF_Trash_InstBundle_{n}.prefab");
                 if (p != null) list.Add(p);
             }
             return list.ToArray();
@@ -788,12 +763,7 @@ namespace KaliRiverSweeper.Editor
                 return;
             }
 
-            if (item.type == "trash_pile")
-            {
-                SpawnTrashCluster(item, trash);
-                AttachPrefabIfPresent(trash, MethaneBubblesPrefabPath, RiverMath.ToWorld3D(item.x, item.y, 0f), $"VFX_MethaneSludgeBubbles_{item.name}");
-                return;
-            }
+            if (item.type == "trash_pile") return; // ponytail: river trash now comes from KaliBundleField, not baked piles
 
             Transform targetParent = item.type switch
             {
@@ -833,6 +803,100 @@ namespace KaliRiverSweeper.Editor
             {
                 CreateStationRiverDockTrigger(item, go.transform);
             }
+
+            if (item.type is "bank_sampah" or "pos_medis" or "karantina_biohazard" or "pengepul" or "kopdes")
+            {
+                CreateStationServicePoint(item, go.transform);
+            }
+        }
+
+        /// <summary>
+        /// Spec A: the only place a station can be used. A 2 m trigger sphere on the ground, 2.5 m out from the
+        /// building's river-facing side (the side the footpath runs along), outside the building collider.
+        /// </summary>
+        private static void CreateStationServicePoint(MapItem item, Transform stationTransform)
+        {
+            const float GapFromWall = 2.5f;
+
+            Bounds b = new Bounds(stationTransform.position, Vector3.one * 2f);
+            Renderer[] renderers = stationTransform.GetComponentsInChildren<Renderer>(true);
+            if (renderers.Length > 0)
+            {
+                b = renderers[0].bounds;
+                for (int i = 1; i < renderers.Length; i++) b.Encapsulate(renderers[i].bounds);
+            }
+
+            float cxWorld = (RiverMath.RiverCenterMapX(item.y) - RiverMath.WorldW * 0.5f) * RiverMath.MapScale;
+            float dirX = cxWorld >= b.center.x ? 1f : -1f;
+            float x = (dirX > 0f ? b.max.x : b.min.x) + dirX * GapFromWall;
+
+            AddServicePoint(stationTransform, item.name, new Vector3(x, BankTopY, b.center.z));
+        }
+
+        private static void AddServicePoint(Transform station, string stationName, Vector3 position)
+        {
+            const float Radius = 2.0f;
+            GameObject sp = new GameObject($"{stationName}_ServicePoint");
+            sp.transform.SetParent(station, worldPositionStays: true);
+            sp.transform.position = position;
+            SphereCollider sc = sp.AddComponent<SphereCollider>();
+            sc.isTrigger = true;
+            Vector3 ls = sp.transform.lossyScale;
+            sc.radius = Radius / Mathf.Max(0.0001f, Mathf.Max(Mathf.Abs(ls.x), Mathf.Abs(ls.z)));
+        }
+
+        // R2-I3 drop boxes. Names start with "Kotak " and contain the station token, so prompts, deposit and
+        // chevrons treat them as that station. West bank near the map middle, service points ~9 m from the water.
+        private static void SpawnDropBoxes(Transform infra, Transform world)
+        {
+            // Medical + biohazard: a second copy of the B3 kiosk, turned so its front (local -X) faces the river (+X).
+            GameObject west = AttachPrefabIfPresent(infra, "Assets/_Project/Environment/Prefabs/PF_Env_DropOffB3.prefab", null, "Kios B3 Tengah");
+            if (west == null) west = CreateGroup("Kios B3 Tengah", infra);
+            west.transform.SetPositionAndRotation(new Vector3(-16.8f, BankTopY, -4.4f), Quaternion.Euler(0f, 180f, 0f));
+            AddKioskDropPoints(west.transform, "Tengah", -0.85f, 0.85f);
+
+            // Wesley's east kiosk by Dermaga Tengah; offsets keep both points 1.5 m clear of the dressing lamp beside it.
+            GameObject east = FindDescendantByName(world, "DropOffB3_DermagaTengah");
+            if (east != null) AddKioskDropPoints(east.transform, "Timur", 0.18f, 1.88f);
+
+            // Trash: placeholder box until R2-W1.
+            const string trashName = "Kotak Bank Sampah Tengah";
+            Transform holder = CreateGroup(trashName, infra).transform;
+            holder.position = new Vector3(-16.8f, BankTopY, -8.4f);
+            GameObject box = GameObject.CreatePrimitive(PrimitiveType.Cube);
+            box.name = "KotakSampah_Placeholder";
+            box.transform.SetParent(holder, false);
+            box.transform.localPosition = new Vector3(0f, 0.6f, 0f);
+            box.transform.localScale = new Vector3(1.6f, 1.2f, 1.4f);
+            ApplyTint(box, new Color(0.08f, 0.42f, 0.22f));
+            var label = new GameObject("TMP_Label").AddComponent<TMPro.TextMeshPro>();
+            label.transform.SetParent(holder, false);
+            label.transform.localPosition = new Vector3(0.81f, 0.65f, 0f); // just off the river face
+            label.transform.localRotation = Quaternion.Euler(0f, -90f, 0f);
+            label.rectTransform.sizeDelta = new Vector2(1.3f, 0.9f);
+            label.alignment = TMPro.TextAlignmentOptions.Center;
+            label.enableAutoSizing = true; // fill the box face
+            label.fontSizeMin = 1f;
+            label.fontSizeMax = 6f;
+            label.color = Color.white;
+            label.text = "KOTAK DROP\nBANK SAMPAH";
+            AddServicePoint(holder, trashName, holder.position + new Vector3(3.3f, 0f, 0f)); // 2.5 m out from the box face
+        }
+
+        // Kiosk local space: front is -X, medical bin at z -0.72, biohazard locker at z +0.72.
+        private static void AddKioskDropPoints(Transform kiosk, string side, float medicalPointZ, float biohazardPointZ)
+        {
+            AddDropPoint(kiosk, $"Kotak Pos Medis {side}", new Vector3(0f, 0f, -0.72f), new Vector3(-2.9f, 0f, medicalPointZ));
+            AddDropPoint(kiosk, $"Kotak Karantina Biohazard {side}", new Vector3(0f, 0f, 0.72f), new Vector3(-2.9f, 0f, biohazardPointZ));
+        }
+
+        private static void AddDropPoint(Transform kiosk, string name, Vector3 binLocal, Vector3 pointLocal)
+        {
+            Transform bin = CreateGroup(name, kiosk).transform; // the "counter" the player has to face
+            bin.position = kiosk.TransformPoint(binLocal);
+            Vector3 point = kiosk.TransformPoint(pointLocal);
+            point.y = BankTopY;
+            AddServicePoint(bin, name, point);
         }
 
         private static void CreateStationRiverDockTrigger(MapItem item, Transform stationTransform)
@@ -919,6 +983,9 @@ namespace KaliRiverSweeper.Editor
             socket.transform.localPosition = new Vector3(0.38f, -0.32f, 0.65f);
             socket.transform.localRotation = Quaternion.identity;
             ctrl.toolSocket = socket.transform;
+            ctrl.boatVisualPrefab = AssetDatabase.LoadAssetAtPath<GameObject>("Assets/_Project/Props/Equipment/Prefabs/PF_Prop_PerahuSampan.prefab");
+            ctrl.boatVisualEuler = new Vector3(0f, -90f, 0f); // prefab long axis -> rig forward (-Z), pointed bow forward
+            ctrl.boatVisualYOffset = 0.13f; // keel (bounds min -0.13) lands on the water surface at rideHeight 0.8
 
             IReadOnlyList<ToolDefinition> allTools = ToolCatalog.AllTools;
             ctrl.toolPrefabs = new GameObject[allTools.Count];
@@ -1004,63 +1071,30 @@ namespace KaliRiverSweeper.Editor
             ApplyTint(pileZone, new Color(0.47f, 0.35f, 0.24f));
         }
 
-        private static void SpawnTrashCluster(MapItem item, Transform parent)
+        private static KaliBundleField.Variant[] BuildBundleVariants()
         {
-            Vector3 center = RiverMath.ToWorld3D(item.x, item.y, 0f);
-            const int count = 5;
+            var list = new List<KaliBundleField.Variant>();
+            AddBundleVariants(list, NormalTrashNames, WasteClass.Normal);
+            AddBundleVariants(list, MedicalTrashNames, WasteClass.Medical);
+            AddBundleVariants(list, BiohazardTrashNames, WasteClass.Biohazard);
+            return list.ToArray();
+        }
 
-            // Stable FNV-1a hash of item.id so cluster layout is identical across imports
-            uint hash = 2166136261u;
-            foreach (char ch in item.id ?? string.Empty)
+        private static void AddBundleVariants(List<KaliBundleField.Variant> list, string[] names, WasteClass wc)
+        {
+            foreach (GameObject prefab in LoadTrashPrefabPool(names))
             {
-                hash ^= ch;
-                hash *= 16777619u;
-            }
-            var rng = new System.Random((int)(hash & 0x7FFFFFFF));
-            float spread = Mathf.Clamp(Mathf.Max(item.w, item.h) * RiverMath.MapScale * 0.5f, 1.5f, 6f);
-            float Jitter() => (float)(rng.NextDouble() * 2.0 * spread - spread);
+                MeshFilter mf = prefab.GetComponentInChildren<MeshFilter>();
+                MeshRenderer mr = mf != null ? mf.GetComponent<MeshRenderer>() : null;
+                if (mr == null || mf.sharedMesh == null || mr.sharedMaterial == null) continue;
 
-            for (int i = 0; i < count; i++)
-            {
-                // Ensure each cluster guarantees Normal + Medical + Biohazard variety
-                WasteClass wc = i == 3 ? WasteClass.Medical : (i == 4 ? WasteClass.Biohazard : WasteClass.Normal);
-                GameObject[] pool = LoadTrashPrefabPool(wc switch
+                list.Add(new KaliBundleField.Variant
                 {
-                    WasteClass.Medical => MedicalTrashNames,
-                    WasteClass.Biohazard => BiohazardTrashNames,
-                    _ => NormalTrashNames
+                    mesh = mf.sharedMesh,
+                    material = new Material(mr.sharedMaterial) { enableInstancing = true },
+                    wasteClass = wc,
+                    scale = mf.transform.localScale.x,
                 });
-                GameObject prefab = pool.Length > 0 ? pool[rng.Next(pool.Length)] : null;
-
-                Vector3 offset = new Vector3(Jitter(), 0f, Jitter());
-                GameObject trashObj;
-                if (prefab != null)
-                {
-                    trashObj = (GameObject)PrefabUtility.InstantiatePrefab(prefab, parent);
-                    trashObj.transform.SetPositionAndRotation(center + offset, Quaternion.Euler(0f, (float)(rng.NextDouble() * 360.0), 0f));
-                }
-                else
-                {
-                    PrimitiveType prim = wc == WasteClass.Biohazard ? PrimitiveType.Cylinder : PrimitiveType.Cube;
-                    trashObj = GameObject.CreatePrimitive(prim);
-                    trashObj.name = $"{item.name}_{wc}_{i}";
-                    trashObj.transform.SetParent(parent);
-                    trashObj.transform.position = center + offset;
-                    trashObj.transform.localScale = wc == WasteClass.Biohazard
-                        ? new Vector3(0.75f, 0.85f, 0.75f)
-                        : (wc == WasteClass.Medical ? new Vector3(0.65f, 0.45f, 0.55f) : new Vector3(0.70f, 0.35f, 0.50f));
-                    Color fallbackCol = wc == WasteClass.Biohazard
-                        ? new Color(0.66f, 0.33f, 0.97f)
-                        : (wc == WasteClass.Medical ? new Color(0.92f, 0.70f, 0.03f) : new Color(0.56f, 0.45f, 0.33f));
-                    ApplyTint(trashObj, fallbackCol);
-                }
-
-                RiverTrashItem trashItem = trashObj.GetComponent<RiverTrashItem>();
-                if (trashItem == null) trashItem = trashObj.AddComponent<RiverTrashItem>();
-                trashItem.wasteClass = wc;
-
-                if (trashObj.GetComponent<RiverFlowBuoyancy>() == null) trashObj.AddComponent<RiverFlowBuoyancy>();
-                if (trashObj.GetComponent<Collider>() == null) trashObj.AddComponent<BoxCollider>();
             }
         }
 
@@ -1164,6 +1198,15 @@ namespace KaliRiverSweeper.Editor
                 if (t.name == targetName) return t.gameObject;
             }
             return null;
+        }
+
+        private static Material MakeUnlitMaterial(string name, string hex)
+        {
+            Shader sh = Shader.Find("Universal Render Pipeline/Unlit");
+            Material mat = new Material(sh) { name = name };
+            ColorUtility.TryParseHtmlString(hex, out Color col);
+            mat.SetColor("_BaseColor", col);
+            return mat;
         }
 
         private static GameObject CreateGroup(string name, Transform parent)

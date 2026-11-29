@@ -24,12 +24,13 @@
 - `unity/Assets/_Project/Scripts/**` (`Core/`, `Player/`, `Editor/`)
 - `unity/Assets/_Project/Data/kali-river-map.json`
 - `unity/Assets/_Project/Scenes/**` *(Integration assembly)*
+- `unity/Assets/_Project/Audio/**` *(taken over from Niki on 2026-11-29)*
 - `tools/**` (`play-3d.html`, `map-editor.html`) *(whole `tools/` folder is gitignored: `play-3d.html` and `map-editor.html` are local-only, not tracked in git)*
 
 ### Strictly Forbidden (DO NOT MODIFY ARTISTS' FOLDERS)
 - `unity/Assets/_Project/Props/**`, `Rigging/**`, `Lighting/**` *(Owned by JC)*
 - `unity/Assets/_Project/Environment/**`, `Shaders/**` *(Owned by Wesley)*
-- `unity/Assets/_Project/VFX/**`, `UI/**`, `Audio/**` *(Owned by Niki)*
+- `unity/Assets/_Project/VFX/**`, `UI/**` *(Owned by Niki)*
 
 ### Context Files to Read
 1. `AGENTS.md`
@@ -94,10 +95,44 @@
   > **📢 Niki — NPC Splash Audio Hook:** `OnWaterSplash(Vector3 worldPos)` exists in `RiverGameManager.cs` and fires on player splash. Wire your `Audio/` splash clip to this event — no `Scripts/` edits needed from Niki's side.
 - [x] **Task 5A: Core Wiring Hardening** *(Play Mode verified at `1280x720`, 0 console errors)*.
 
+### New River Loop (do next; master plan: [plan.md](./plan.md))
+Phases 1 and 2 are built, not Play Mode tested.
+- [x] **R0-I1 Simulator for the new loop**: 1,000,000 HP, 50 HP bundles, pour + top-up, fill-based water, lift table, storage levels, truck; report idle flood time, winning time, win rate. *(done; storm rise 1,100 in preset `adopted`)*
+- [ ] **R0-I2 Frame-rate spike**: 8,000 floating bundles drawn as instanced data (not one GameObject each) with pickup queries; 60 FPS on the demo laptop or lower the drawn count. *(partial: Edit Mode estimate only, see plan.md section 10; Play Mode on demo laptop left)*
+- [x] **R1-I1 Mountain HP and pouring** (`RiverGameManager`, spawner): HP drops only on pickup, dump restores it, pouring stops at zero stock; win at 0 HP. *(done: HP drops only on pickup, dump restores it, win at 0; QA 27/27; not Play Mode tested)*
+- [x] **R1-I2 Bundle field and jam**: trash never despawns, jams at Pintu Air and fills upstream; water level from fill; river starts well filled. *(done: `KaliBundleField`, jam, water from fill above 3,000; not Play Mode tested)*
+- [x] **R1-I3 Remove Gunung dredging** (hints, damage numbers, excavator dredge, QA). *(done: dredging removed)*
+- [x] **R2-I1 Lift table** from `plan.md` section 3 in `ToolCatalog`; medical prick once per click. *(done: lift table, scoop radius grows with lift; QA 31/31; not Play Mode tested)*
+- [x] **R2-I2 Storage and pay**: 40 / 150 / 600 / 2,000, grab = min(lift, free, reach), new pay per bundle, Pengepul open in high water. *(done: hands, sack, sampan, excavator; excavator hold counts once owned until R3-I1; `Q` dump capped below Sell-Lock, trust penalty max 10; not Play Mode tested)*
+- [x] **R2-I3 River drop boxes**: trash, medical and biohazard drop points near the river with [E] deposit and waypoint chevrons (includes wiring the B3 kiosk triggers). *(done: three west-bank boxes plus two service points at the east kiosk; placeholder art; chevrons and [E] not Play Mode tested)*
+- [ ] **R3-I1 Vehicle storage** only while aboard; `[E]` moves a load to hands; excavator parked within reach of the river (not drivable). Excavator sweeps all classes.
+- [ ] **R3-I2 Truck service**: call, drive up, load, leave, pay after about 40 s at about 70%; placeholder model until JC Task 7C.
+- [ ] **R4-I1 Quest rewards** give tools (#10, #12, #13, #18); extends 6C.
+- [ ] **R4-I2 Easter eggs** at the mountain foot (#5, #16, #19); they never change HP.
+**Audio (taken over from Niki, 2026-11-29)**
+- [ ] **R5-I1 Make the game audible** *(do first)*: no camera has an `AudioListener`, so nothing plays. Add it in `MapJsonImporter`, re-bake, add a QA assert.
+- [ ] **R5-I2 Alert sounds**: the needle-prick clip plays on every danger alert (full cargo, flood warnings). Play it only on a prick.
+- [ ] **R5-I3 Wire unused clips**: NPC talk blip on `KaliNpcInteractable.OnSpoke`; quest complete with R4-I1.
+- [ ] **R5-I4 Gameplay sounds** (was R5-N1): scoop size by lift, truck, dense-river ambience, dump, purchase and UI click, boat and excavator engines, footsteps; replace the short placeholder loops.
+- [ ] **R5-I5 Village audio** (from Niki Task 3 and 6D): kids laughter bank and cheer, villager barks, combo tick, tier-open fanfare, storm evacuation shout.
+
+**Other changes done on 2026-11-29**
+- [x] Codex review fixes: river drift follows the channel, per-slice jam, scoop preview matches the grab (`621d02c`).
+- [x] 3 Warung Madura, painted stilt houses, floating warung lanterns removed *(QA 31/31; seen in editor screenshots only)*.
+
+**Open from Phase 2 review**
+- [ ] Pengepul payouts do not deduct unpaid fine debt.
+- [ ] East drop points are 6.6-6.9 m from the water (spec 8-10 m).
+- [ ] Play Mode check: Gudang Pengepul service point in high water.
+- [ ] Re-run `docs/playtest/river_loop_sim.py --table adopted` against the built numbers.
+
+- [ ] **R6-I1 Balance** with the simulator and QA (folds in 6E).
+- [ ] **R6-I2 Docs**: update PRD, MECHANICS_SPEC, PROGRESSION_REDESIGN to match.
+
 ### Priority 1: Progression, QA & Unity Version Decision (Active Track)
-- [ ] **Task 4K: QA-Suite Fixes (`Scripts/Editor/KaliCoreQaTests.cs`)** *(Depends on Task 4L)*:
+- [x] **Task 4K: QA-Suite Fixes (`Scripts/Editor/KaliCoreQaTests.cs`)** *(Depends on Task 4L)*:
   - [x] Added `VerifyAmbientRiverNpcs` suite (`npc_group` determinism, per-role counts, hub/Dermaga/spawn/boat-lane clearance, zero blocking colliders, day/night & monsoon checks; `14/14` suites, `1,888` asserts PASS).
-  - [ ] Verify/update `VerifyKampungRowsAndMapEdge` & progression assertions alongside Task 4L progression balance fixes (`0` errors).
+  - [x] Verify/update `VerifyKampungRowsAndMapEdge` & progression assertions alongside Task 4L progression balance fixes (`0` errors). *(Done: editor QA run `22/22` core suites, `2304` Assert calls, 0 compile errors.)*
 - [x] **Task 4L: Progression Audit Fixes (`Scripts/Core/RiverGameManager.cs`, `ToolCatalog.cs`, `KaliPlayerController.cs`)**:
   - [x] *(Done: `BuyTool` now rejects locked tools with a "kumpulkan Rp X lagi" alert, shows a "Rupiah kurang" alert, and `GetToolPrice(int)` credits 50% of the best owned lower tool so stepping tier-by-tier is never worse than saving to skip — Niki's shop should display `GetToolPrice`.)* Audit & rebalance the **20-tool Kopdes `BuyTool(int)` ladder** (milestone vs purchase flow, cost/unlock pacing, and clear feedback so players climb tiers intentionally instead of skipping tools).
   - [x] *(Done: Rp 1,500 per 5 s, rupiah-only — no longer counts toward tool milestones; still drains 1 piled unit per cycle.)* Rebalance **Trash Boom passive income & water relief** (`boomTimer` `4s` loop in `RiverGameManager.cs`) so it complements active river sweeping without breaking Kopdes tool progression.
@@ -106,9 +141,9 @@
 
 ### Priority 2: Teammate Deliverable Wiring (`MapJsonImporter.cs`, `Main.unity`)
 - [ ] **Task 5: Integrate Teammate Assets & Resolve Shared Decisions** *(Depends on `plan_jc.md`, `plan_wesley.md`, `plan_niki.md`)*:
-  - [ ] **From JC (`plan_jc.md`)**: wire `PF_Prop_SolarInterceptor` into `MapJsonImporter.cs`; disable `KaliPlayerController.cs`'s own `32°` procedural `ToolSocket` swing once JC wires `Anim_PlayerToolSwing`; integrate new villager NPC clips/props into `KaliAmbientNpc.cs`; confirm clean `jc-products` closure.
-  - [ ] **From Wesley (`plan_wesley.md`)**: swap procedural tree stand-ins (`CreateLowPolyTree`), `Backdrop_RollingHills` ring, and plank jetties for Wesley's `kelapa`/`pisang` trees, backdrop hills mesh, `tangga cuci` steps (re-snapping washer NPCs), extra jetties, and optional fences/footpaths.
-  - [ ] **From Niki (`plan_niki.md`)**: integrate `Canvas_ShopBankSampah` (`OnShopRequested`, optionally retire Kopdes `[1-4]` keyboard fallback), `Audio/`, `Canvas_SDGImpactReport` (`PartialSurvival` + `"Main Lagi"`), and HUD P0 fixes; resolve shared open decisions (Equipped Tool `#XX` pill vs transient toast; 4-pin vs 6-pin minimap legend) and re-bake `Main.unity`.
+  - [ ] **From JC (`plan_jc.md`)** *(partial: done `PF_Prop_SolarInterceptor` mapped in `MapJsonImporter.cs:165` and "Solar Interceptor" instance in `Main.unity`, villager clips/props integrated, `jc-products` closed and branch deleted on origin; left: disable the procedural `ToolSocket` swing once JC wires `Anim_PlayerToolSwing`)*: wire `PF_Prop_SolarInterceptor` into `MapJsonImporter.cs`; disable `KaliPlayerController.cs`'s own `32°` procedural `ToolSocket` swing once JC wires `Anim_PlayerToolSwing`; integrate new villager NPC clips/props into `KaliAmbientNpc.cs`; confirm clean `jc-products` closure.
+  - [ ] **From Wesley (`plan_wesley.md`)**: swap procedural tree stand-ins (`CreateLowPolyTree`), `Backdrop_RollingHills` ring, and plank jetties for Wesley's `kelapa`/`pisang` trees, backdrop hills mesh, `tangga cuci` steps (re-snapping washer NPCs), extra jetties, and optional fences/footpaths. *(partial: `PF_Env_KampungDressing` and `PF_Env_QuestLandmarks` placed by `MapJsonImporter` and re-baked; left backdrop tree/hills swap and extra jetties; washer snap onto `tangga cuci` needs a visual check)*
+  - [ ] **From Niki (`plan_niki.md`)**: integrate `Canvas_ShopBankSampah` (`OnShopRequested`, optionally retire Kopdes `[1-4]` keyboard fallback), `Audio/`, `Canvas_SDGImpactReport` (`PartialSurvival` + `"Main Lagi"`), and HUD P0 fixes; resolve shared open decisions (Equipped Tool `#XX` pill vs transient toast; 4-pin vs 6-pin minimap legend) and re-bake `Main.unity`. *(partial: done shop, audio, SDG report, Kopdes keyboard fallback retired, HUD alert/biohazard fixes and re-bake; left the two open UI decisions and HUD minimap alignment check)*
 
 ### Priority 3: Academic ALP Report & Secondary Repo Maintenance
 - [ ] **Task 6: Academic ALP Report & Final Sidang Build**: *Depends on Task 5 integrations + Niki's Sidang script (`plan_niki.md` Task 5)*. Capture demo screenshots (`T` time-of-day states + NPCs), run final Play Mode / build verification, and complete the ALP report.
@@ -116,13 +151,38 @@
 
 ---
 
+### Priority 0-A: Core Mechanics v2 from playthrough ([docs/MECHANICS_SPEC.md](./docs/MECHANICS_SPEC.md))
+- [x] **Task 7A (Wave 1, done d5e4a09)**: counter service points (r 2 m, must face the counter), [E] auto-sort deposit with a truthful preview (remove [1][2][3] fine keys), 4-slot hotbar (keys 1–4 + scroll), literal trade-in when full, Kopdes shop wired (`Canvas_ShopBankSampah`) incl. upgrades tab.
+- [x] **Task 7B (Wave 2, done 0cb3222)**: readable trash bundles (2.2× scale, 2–4 units, float +0.06 m), spawn ~2 s / cap 120, seeded start piles; water rises from **barrier blockage + storm rain**, not floating items; hazard mix 80/14/6, prick 10 dmg, biohazard 30 s grace + gentle DoT; always-visible objective chain (`CurrentObjective`, `OnObjectiveChanged`). Update `docs/playtest/progression_sim.py` to the new water model.
+
+- [x] **Task 7C (done): Tool roles + game states ([MECHANICS_SPEC.md](./docs/MECHANICS_SPEC.md) §C2, §I)**: `ToolRole` per tool (Serok/Capit/Ganco/Garuk), slot = role, buy → role slot with auto trade-in, pickup rules per role (Medical needs Capit, Biohazard needs Ganco, barrier pile needs Garuk), re-tuned role ladders + Tier-0 starters; `State` Title/Playing/Paused/Ended + `OnGameStateChanged`, Esc pause, shop freezes time, restart re-seeds map piles; minimal fallback menus until Niki's UI lands.
+
 ### Priority 0: Progression & Village Life Redesign (Core Systems — do first)
 Spec: [docs/PROGRESSION_REDESIGN.md](./docs/PROGRESSION_REDESIGN.md) (evidence: [docs/PLAYTEST_PROGRESSION.md](./docs/PLAYTEST_PROGRESSION.md)). Goal: rewards are EARNED (trust tiers + quests), the village reacts and talks, and the SDG win is reachable for good play.
-- [ ] **Task 6A: Playtest P0 fixes**: bake `trash_pile` clusters as live `RiverTrashItem`s in `MapJsonImporter.SpawnTrashCluster` (tutorial piles near spawn first); biohazard grace `10s → 25s` (or timer only on land); stronger storm surge (`5s → 1.5s`).
-- [ ] **Task 6B: Earned tier progression (`RiverGameManager`, `ToolCatalog`)**: remove cumulative-Rp auto unlocks; add `GetToolTier(int)`, `IsTierOpen(int)` (trust threshold 30/50/70/85 + quest flags), tier gating in `BuyTool`, one `OnTierOpened` event (replaces 20 tool toasts); trust deltas per action (correct sort +2, quest +10–20, prick -5); "Setoran Bersih" combo streak (+5%/step, cap +25%, reset on mistake). Sampan and Trash Boom become quest rewards; Excavator stays Rp + Tier 3.
-- [ ] **Task 6C: Quest system**: `Scripts/Core/KaliQuestCatalog.cs` (static table: Q1 Belajar Memilah, Q2 Jarum di Tangga Cuci, Q3 Kail Nyangkut, Q4 Bola Hanyut, Q5 Gotong Royong, Q6 Evakuasi, side Es Teh) + `KaliQuestManager.cs` (listens to existing GM events, `ActiveQuest`, `OnQuestStarted/Progress/Completed/Failed`, max 1 active + 1 storm quest). Quest spawn points in `kali-river-map.json` (`quest_marker` items) and the ball/snag spawns.
-- [ ] **Task 6D: NPC interaction (`KaliAmbientNpc`, new `KaliNpcInteractable.cs`, `KaliNpcDialogue.cs`)**: `[E] Bicara` within 2.5 m, state-based line pick (calm/dirty/storm/high-low trust) from Niki's Bahasa table; reactive behaviour (washers leave below clarity 0.25, kids swim only at clarity ≥ 0.4, fishers drop a "sampah nyangkut" pickable every ~20 s while dirty, head-look within 4 m, cheer on a nearby clean combo); NPC↔NPC chains (chatter gossip pairs, kid→fisher point-and-follow every ~45 s, washer calls kids out in storm → Q6).
-- [ ] **Task 6E: QA + balance**: `KaliCoreQaTests` suites for tier gating, each quest's complete/fail path, combo reset, NPC talk prompt; re-run `docs/playtest/progression_sim.py` (add tiers + quests) to hit good-Sorter TrueSdgVictory 30–50%, no reward gap > 40 s, Tier 3 by ~150–170 s. *(Depends on 6B–6D; supersedes Task 4K.)*
+- [x] **Task 6F: Monsoon rework** *(Play Mode not tested; compiles 0 errors, `KALI QA` 24/24, `Main.unity` re-baked)*: storms repeat (first at 180 s, 45 s each, every 180 s start to start); only flood, `0 HP`, dredge to 0% or flush end a run; `PartialSurvival` unreachable; `RainDecayPerSecond` 0.05 → 0.0275 (drain ~20 s); `stormsSurvived` added; `docs/playtest/progression_sim.py` runs 900 s with repeating storms.
+- [ ] **Task 6A: Playtest P0 fixes** *(partial: `trash_pile` clusters baked and biohazard grace is 30 s via Task 7B)*: bake `trash_pile` clusters as live `RiverTrashItem`s in `MapJsonImporter.SpawnTrashCluster` (tutorial piles near spawn first); biohazard grace `10s → 25s` (or timer only on land); ~~stronger storm surge (`5s → 1.5s`)~~ superseded by Task 6F.
+- [ ] **Task 6B: Earned tier progression (`RiverGameManager`, `ToolCatalog`)** *(paused: replaced by shop / quest / easter egg sources in plan.md)*: remove cumulative-Rp auto unlocks; add `GetToolTier(int)`, `IsTierOpen(int)` (trust threshold 30/50/70/85 + quest flags), tier gating in `BuyTool`, one `OnTierOpened` event (replaces 20 tool toasts); trust deltas per action (correct sort +2, quest +10–20, prick -5); "Setoran Bersih" combo streak (+5%/step, cap +25%, reset on mistake). Sampan and Trash Boom become quest rewards; Excavator stays Rp + Tier 3.
+- [ ] **Task 6C: Quest system** *(feeds R4-I1)*: `Scripts/Core/KaliQuestCatalog.cs` (static table: Q1 Belajar Memilah, Q2 Jarum di Tangga Cuci, Q3 Kail Nyangkut, Q4 Bola Hanyut, Q5 Gotong Royong, Q6 Evakuasi, side Es Teh) + `KaliQuestManager.cs` (listens to existing GM events, `ActiveQuest`, `OnQuestStarted/Progress/Completed/Failed`, max 1 active + 1 storm quest). Quest spawn points in `kali-river-map.json` (`quest_marker` items) and the ball/snag spawns.
+- [ ] **Task 6D: NPC interaction (`KaliAmbientNpc`, new `KaliNpcInteractable.cs`, `KaliNpcDialogue.cs`)** *(partial: `[E]` talk with facing and state-based lines in `KaliNpcInteractable.cs` (no `KaliNpcDialogue.cs`), `OnSpoke` event; not built: head-look, reactive behaviours, NPC↔NPC chains)*: `[E] Bicara` within 2.5 m, state-based line pick (calm/dirty/storm/high-low trust) from Niki's Bahasa table; reactive behaviour (washers leave below clarity 0.25, kids swim only at clarity ≥ 0.4, fishers drop a "sampah nyangkut" pickable every ~20 s while dirty, head-look within 4 m, cheer on a nearby clean combo); NPC↔NPC chains (chatter gossip pairs, kid→fisher point-and-follow every ~45 s, washer calls kids out in storm → Q6).
+- [ ] **Task 6E: QA + balance** *(folds into R6-I1)*: `KaliCoreQaTests` suites for tier gating, each quest's complete/fail path, combo reset, NPC talk prompt; re-run `docs/playtest/progression_sim.py` (add tiers + quests) to hit good-Sorter TrueSdgVictory 30–50%, no reward gap > 40 s, Tier 3 by ~150–170 s. *(Depends on 6B–6D; supersedes Task 4K.)*
+
+### Playtest-2 Fixes (merged to `main`, `3b77747`..`6e88c16`; not Play Mode tested)
+- [x] **Waypoint chevrons**: `KaliWaypointChevrons.cs` points at the current objective target; QA token tests in code, one instance in `Main.unity`.
+- [x] **Objective pill under the HUD**: IMGUI in `KaliFieldGuideOverlay.cs`, bound to `CurrentObjective`. Niki's HUD binding is still open (`plan_niki.md` Task 7A).
+- [x] **One end-screen restart**: IMGUI `Main Lagi` shows only when `Canvas_SDGImpactReport` has no `Card/Btn_PlayAgain`.
+- [x] **`[E]` talk needs facing**: `KaliNpcInteractable.FacingDot = 0.5`, QA `VerifyNpcFacingTalkRule`.
+- [x] **Five named villagers** (Pak RT, Bu Siti, Pak Darto, Raka, Mbok Nah) from `KaliNpcBuilder.cs`, with role clips and `Talk_Gesture` (clip names confirmed in `SK_VillagerNPC.fbx`).
+- [x] **Mbok Nah sells Es Teh**: Rp 5.000 for +30 HP (`EsTehPrice`, `EsTehHeal`). Differs from `docs/PROGRESSION_REDESIGN.md` (free, once-per-run side quest): pick one.
+- [x] **Trash bundles in importer lists** at authored scale (`PF_Trash_BundleKresek`, `PF_Trash_RaftBotol`, `PF_Trash_SlabStyrofoam`, `PF_Trash_BundleMedis`).
+- [x] **Visible sampan** (boat stays free), **decorative clusters**, **3 seeded start bundles** (kept; more would change flood difficulty), **tutorial piles near the bank**: per commit `3b77747`, not re-checked in code.
+- [x] **`KaliBillboard`** script exists; not attached until quests.
+- [x] **`Audio_Director`**: referenced by the importer (`Audio_Director.prefab`); drives Geiger.
+
+Open follow-ups:
+- Old 2.2× trash props look ~3× smaller than new bundles (JC/Ivan decision).
+- Es Teh charges full price even for 1 HP.
+- Wash tub may sit slightly under ground.
+- Wesley decals and trash visibility on turbid water still open (`plan_wesley.md`).
 
 ## 3. Verification & Live Sidang Talking Points
 - Explain **Beer-Lambert turbidity interpolation** (`_WaterClarity` global float driving shader opacity/absorption).
