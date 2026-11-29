@@ -1,6 +1,6 @@
 # KALI — Progression, NPC Interaction & Mini-Quest Redesign (2026-11-28)
 
-Source: [PLAYTEST_PROGRESSION.md](./PLAYTEST_PROGRESSION.md).
+Source: the playtest report of the old timed-spawn model (removed 30 November; it is in the git history).
 Problem: rewards are **handed out**. Tools unlock automatically from cumulative Rp, there are 6 toasts in the first minute, and nothing asks for skill or choices. Meanwhile the start is empty, the storm doesn't threaten, and the SDG win sits at ~7%. The villagers are scenery only.
 Goal: every unlock is **earned** through how well you clean, sort and help the kampung. The villagers are the people you are cleaning *for*, and they react, ask and reward.
 
