@@ -2,7 +2,7 @@
 
 ## Read this first (2026-11-29)
 
-**Ivan took over parts of your plan without asking you first**: the in-game HUD, menus, minimap, Kopdes shop and audio. Nothing of yours was deleted. What follows describes the game's current state; the new split is **not agreed** until you say yes.
+**Ivan took over parts of your plan without asking you first**: the in-game HUD, menus, minimap, Kopdes shop and audio. **You then agreed (29 Nov) to use Ivan's versions.** No file of yours was deleted, but your audio package was changed in place, including five overwritten clips (`AMB_RiverCalm`, `BGM_KalimasTheme`, `SFX_EquipClick`, `SFX_StationFineBuzzer`, `SFX_StationPass`; your originals are in git history). What follows is the agreed state.
 
 | Your item | In the game now | Your files |
 |---|---|---|
@@ -12,13 +12,13 @@
 | Audio package and `KaliAudioDirector` | Ivan's version, built on yours | moved to Ivan |
 | Your restyle on `niki-shop` (`574e9ea`) | not merged, not shown | on your branch |
 
-- You could not see these changes when you made `574e9ea`: they were not on GitHub. Merging that branch now conflicts in `UI/Scripts/KaliShopController.cs`.
+- When you made `574e9ea`, Ivan's commits from `cfcccef` on (including the new HUD) were not on GitHub, and the new shop did not exist yet. The audio move note and earlier shop edits were visible. Merging that branch now conflicts in `UI/Scripts/KaliShopController.cs`.
 - `KaliHud` and `KaliShop` use your Lembar Kalkir colours and the fonts in `UI/Fonts`. Keep those fonts.
-- **Your delivered work counts as your contribution:** `29eda76`, `d1f1914`, `cbb65c5`, `cef1669`, `e547daf`, `8233d7b`, `b6db7ef`, `d8df205`, `574e9ea`.
+- **Your delivered work counts as your contribution:** `32a02d4`, `9e8f56b`, `29eda76`, `d1f1914`, `cbb65c5`, `cef1669`, `e547daf`, `8233d7b`, `b6db7ef`, `d8df205`, `574e9ea`.
 
 **Still yours, no change:** the SDG report (Task 4A leftovers: word wrap, `Row_6` overlap, old "sampai monsun selesai" copy; Task 6E "Misi Warga"), the 4 VFX, the Sidang script (Task 5) and the villager dialogue lines (Task 6C).
 
-**For you to decide with Ivan:** (1) keep Ivan's HUD, shop and audio and take the items above plus agreed polish; (2) take the screens back: maintain `KaliHud` / `KaliShop` / `KaliMinimap` and bring over what you like from `574e9ea`; (3) split screen by screen. Until then, talk before either of you changes a screen or sound in the table. Items below tagged **[taken over]** are on hold for you, not cancelled by you.
+**Agreed split:** the HUD, menus, minimap, shop and audio are Ivan's. Do not build the items below tagged **[now Ivan's]**, and ask Ivan before changing those screens. Do not merge the `niki-shop` restyle; if you merge `main` into that branch, take `main`'s `KaliShopController.cs`.
 
 > **Instructions for AI**: You are the dedicated AI Unity VFX & UI assistant for **Nicholas Gerwin Mawardji (Niki)** on **KALI: Indonesian River Sweeper** (`Unity 2022.3.46f1 LTS URP`). Work strictly inside `VFX/` and `UI/`. Read Ivan's C# event signatures in `RiverGameManager.cs` before wiring any Canvas or Particle script so UI and VFX subscribe cleanly with zero merge conflicts.
 
@@ -33,8 +33,8 @@
 - **Git Contributor Hygiene**: Local personal git author commits only. Zero AI bot author attribution, zero `Co-Authored-By` trailers.
 - **Primary Deliverables**:
   1. 4 VFX prefabs inside `Assets/_Project/VFX/`: `VFX_MonsoonRain`, `VFX_WaterSplashMuddy`, `VFX_MethaneSludgeBubbles`, `VFX_TrashAvalanche`.
-  2. 3 Responsive UI Canvases inside `Assets/_Project/UI/`: `Canvas_HUD` **[taken over]**, `Canvas_ShopBankSampah` **[taken over]**, `Canvas_SDGImpactReport` (yours).
-  3. Audio clips and mixer triggers **[taken over]** *(moved to Ivan on 2026-11-29 without your agreement)*
+  2. 3 Responsive UI Canvases inside `Assets/_Project/UI/`: `Canvas_HUD` **[now Ivan's]**, `Canvas_ShopBankSampah` **[now Ivan's]**, `Canvas_SDGImpactReport` (yours).
+  3. Audio clips and mixer triggers **[now Ivan's]** *(moved to Ivan on 2026-11-29; you agreed afterwards)*
   4. Polished 3-minute Sidang live presentation script aligned to the normal-play demo flow (`T` time-of-day cycle).
 
 ### Allowed Files & Directories (READ & WRITE)
@@ -45,7 +45,7 @@
 - `unity/Assets/_Project/Scripts/**`, `Data/**` *(Owned by Ivan - subscribe via public events only)*
 - `unity/Assets/_Project/Props/**`, `Rigging/**`, `Lighting/**` *(Owned by JC)*
 - `unity/Assets/_Project/Environment/**`, `Shaders/**` *(Owned by Wesley)*
-- `unity/Assets/_Project/Audio/**` *(Owned by Ivan since 2026-11-29)*
+- `unity/Assets/_Project/Audio/**` *(Ivan's since 2026-11-29)*
 
 ### Context Files to Read
 1. `AGENTS.md` (Public C# event signatures in `RiverGameManager.cs`)
@@ -86,11 +86,11 @@ Your UI & VFX components subscribe cleanly to these public members in `RiverGame
 - [x] **Task 1B: Build `Canvas_SDGImpactReport` (`SdgImpactReportController.cs`, `Canvas_SDGImpactReport.prefab`)**: initial ending/victory modal covering core 4 endings (`TrueSdgVictory`, `CompromisedOceanFlush`, `FloodFail`, `HealthFail`; `PartialSurvival` added in Task 4A), summarizing recycled vs flushed kg, Medical/Biohazard secured, wrong-station fines, Pengepul hazard dumps, and **SDG 6.3 / 11.5 / 14.1** educational verdict.
 
 ### Priority 2: Economy Shop, Audio & End-Run SDG Parity
-- [ ] **Task 2: `Canvas_ShopBankSampah` + `KaliShopController` (`Assets/_Project/UI/`)** *(partial: prefab, controller, `GraphicRaycaster`, `OnShopRequested` subscription and shop calls done; left `TriggerEmergencyFlush` hook)*: build `KaliShopController.cs` + `Canvas_ShopBankSampah.prefab` (`Sort Order = 20`, with `GraphicRaycaster`) for `Koperasi Desa (Kopdes)` & stations: **[taken over]** `KaliShop` replaced it (`9f702aa`).
+- [ ] **Task 2: `Canvas_ShopBankSampah` + `KaliShopController` (`Assets/_Project/UI/`)** *(partial: prefab, controller, `GraphicRaycaster`, `OnShopRequested` subscription and shop calls done; left `TriggerEmergencyFlush` hook)*: build `KaliShopController.cs` + `Canvas_ShopBankSampah.prefab` (`Sort Order = 20`, with `GraphicRaycaster`) for `Koperasi Desa (Kopdes)` & stations: **[now Ivan's]** `KaliShop` replaced it (`9f702aa`).
   - [x] Subscribe to `KaliPlayerController.OnShopRequested` (`[E]` at `Koperasi Desa / Kopdes`), replacing the temporary `[1-4]` Kopdes keyboard fallback in `KaliPlayerController.cs`.
   - [ ] Wire 20-tool shop (`BuyTool(int)`, `SelectTool(int)`, `IsToolUnlocked(int)`, `IsToolOwned(int)`, reading `ToolDefinition.UnlockRupiah`), `BuyKampungBins()` (`RiverGameManager.KampungBinsCost`), `BuyUpgrade(UpgradeTier)` (`RiverGameManager.GetUpgradeCost(UpgradeTier)`), and Choice A/C `TriggerEmergencyFlush()`. (partial: done BuyTool, SelectTool, IsToolUnlocked, IsToolOwned, GetToolPrice, BuyKampungBins, BuyUpgrade in KaliShopController; left TriggerEmergencyFlush UI hook)
   - *Dependency*: Uses Ivan's `RiverGameManager` & `KaliPlayerController.OnShopRequested` already in `main`; notify Ivan once merged so `Main.unity` is re-baked and the fallback notice can retire.
-- **Task 3: Audio** *(moved to Ivan on 2026-11-29; open items are now R5-I1 to R5-I5)* **(`Assets/_Project/Audio/`)** *(partial: ambience, siren, Geiger, prick, splash, buzzer and unlock chime wired in `KaliAudioDirector`; left kids laughter bank)*: create/wire ambient & SFX clips with clean event subscriptions (zero per-frame polling): **[taken over]**
+- **Task 3: Audio** *(moved to Ivan on 2026-11-29; open items are now R5-I1 to R5-I5)* **(`Assets/_Project/Audio/`)** *(partial: ambience, siren, Geiger, prick, splash, buzzer and unlock chime wired in `KaliAudioDirector`; left kids laughter bank)*: create/wire ambient & SFX clips with clean event subscriptions (zero per-frame polling): **[now Ivan's]**
   - [x] Calm river ambience loop vs heavy monsoon rain loop (`OnWeatherChanged`).
   - Kids laughter ambient bank SFX *(moved to Ivan on 2026-11-29, R5-I5)*
   - [x] Medical needle-prick warning SFX (`OnHazardOrAlert` / prick), Biohazard Geiger warning ticks (`IsBiohazardDotActive` / `BiohazardGraceRemaining`), and `Siaga 2 / 1` flood siren.
@@ -103,7 +103,7 @@ Your UI & VFX components subscribe cleanly to these public members in `RiverGame
   - *Dependency*: Consumes Ivan's `RestartRun()` & `ComputeSdgScorecard()` (already on `main`).
 
 ### Priority 3: HUD P0 Fixes & Sidang Demo Flow
-- [ ] **Task 4B: HUD P0 Fixes (`UI/Scripts/KaliHudController.cs`, `HudMapLayout.cs`, `KaliHudPrefabBuilder.cs`)** *(partial: hatch mask, biohazard strip, alert strip, dock keys and toast queue done in code; left minimap alignment, `Box_Cleared` width and toast ellipsis; Play Mode not tested)*: **[taken over]** `KaliHud` replaced `Canvas_HUD` (`0a725d4`).
+- [ ] **Task 4B: HUD P0 Fixes (`UI/Scripts/KaliHudController.cs`, `HudMapLayout.cs`, `KaliHudPrefabBuilder.cs`)** *(partial: hatch mask, biohazard strip, alert strip, dock keys and toast queue done in code; left minimap alignment, `Box_Cleared` width and toast ellipsis; Play Mode not tested)*: **[now Ivan's]** `KaliHud` replaced `Canvas_HUD` (`0a725d4`).
   - [ ] Wire `Img_Hatch45Fill` (`Gunung Sampah`) via `RectMask2D` over tiled `RawImage` driven by `gunungSampahHealth`, and widen `Box_Cleared` so `"GUNUNG SAMPAH"` never spills onto hatch. (partial: `RectMask2D` fill driven by `gunungSampahHealth` done; `Box_Cleared` width needs a visual check)
   - [x] Fix `Strip_BiohazardTimer`: replace stretched `Image.Type.Filled` with tiled `RawImage` + `RectMask2D`, add `"BIOHAZARD · KE KARANTINA (K)"` label, and keep bar visible in `"PAPARAN AKTIF!"` state when `IsBiohazardDotActive == true` (instead of hiding at `0s`). (Done: `Mask_CrossHatch90` `RectMask2D` over a tiled `RawImage` from `Texture()`, both labels incl. `PAPARAN AKTIF!` in `KaliHudController`.)
   - [x] Wire `OnHazardOrAlert(string msg, bool isDanger)` into a visible contextual alert strip (stop dropping medical pricks, wrong-station fines, Sell-Lock, and `#13` dredge blocks).
@@ -117,26 +117,26 @@ Your UI & VFX components subscribe cleanly to these public members in `RiverGame
 
 ### New River Loop (do next; master plan: [plan.md](./plan.md))
 Phases 1 and 2 are built in code. Numbers are in [plan.md](./plan.md).
-- [ ] **R2-N1 HUD**: mountain HP counter (1,000,000), river fill meter, storage meter showing which storage is active; remove Gunung dredge wording. **[taken over]** built in `KaliHud`.
-- [ ] **R2-N2 Shop**: lift per click, source (Kopdes / quest / easter egg, locked reason), warning "lifts more than you can carry", sack upgrade. **[taken over]** built in `KaliShop`.
+- [ ] **R2-N1 HUD**: mountain HP counter (1,000,000), river fill meter, storage meter showing which storage is active; remove Gunung dredge wording. **[now Ivan's]** built in `KaliHud`.
+- [ ] **R2-N2 Shop**: lift per click, source (Kopdes / quest / easter egg, locked reason), warning "lifts more than you can carry", sack upgrade. **[now Ivan's]** built in `KaliShop`.
   - Ivan's Phase 2 added a tiny `TODO(Niki)` shop edit: lift per click, over-capacity warning and the sack button. Open: source / locked reason. Old Trash Boom text still says Rp 2.500 per 4 s (code: Rp 1.500 per 5 s).
   - HUD strip still says selling is locked in high water, but Gudang Pengepul now stays open.
 - [ ] **R3-N1 Truck UI**: call prompt, arrival countdown, payment toast. *(waiting: the truck itself is not built)*
-- [ ] **R4-N1 Quest and easter egg notices** (extends Task 6B Quest HUD). Quests and eggs are built: subscribe to `KaliQuestManager.OnQuestStarted/Progress/Completed/Failed` and `KaliEasterEgg.OnCollected`; today an IMGUI tracker stands in. **[taken over]** quest line and toasts are in `KaliHud`.
+- [ ] **R4-N1 Quest and easter egg notices** (extends Task 6B Quest HUD). Quests and eggs are built: subscribe to `KaliQuestManager.OnQuestStarted/Progress/Completed/Failed` and `KaliEasterEgg.OnCollected`; today an IMGUI tracker stands in. **[now Ivan's]** quest line and toasts are in `KaliHud`.
   - Shop still shows Beli buttons for quest tools (#10, #12, #13, #18) and egg tools (#5, #16, #19); buying is refused. Show their source instead (`ToolCatalog.SourceOf`).
-- **R5-N1 Audio** *(moved to Ivan on 2026-11-29 as R5-I4)* **[taken over]**
+- **R5-N1 Audio** *(moved to Ivan on 2026-11-29 as R5-I4)* **[now Ivan's]**
 
 ### Priority 0-A: Core Mechanics v2 UI ([docs/MECHANICS_SPEC.md](./docs/MECHANICS_SPEC.md) §B, C, F)
-- [ ] **Task 7A: Restyle what Ivan ships functional-first**: Accepts card replacing the `[1][2][3]`/DENDA dock sheet (station name, accepted class icon + price, cargo preview from `GetDepositPreview`; pink only for real harm like Pengepul hazards); 4-slot hotbar HUD bound to `OnHotbarChanged` (icon, name, reach/batch, prick %); shop trade-in slot picker + upgrades tab polish; objective pill bound to `OnObjectiveChanged`. Ivan made minimal edits in `KaliHudController.cs` / `KaliShopController.cs` marked `TODO(Niki)` — pull first to avoid conflicts. **[taken over]** station sheet and tool rack are in `KaliHud`, trade-in in `KaliShop`.
+- [ ] **Task 7A: Restyle what Ivan ships functional-first**: Accepts card replacing the `[1][2][3]`/DENDA dock sheet (station name, accepted class icon + price, cargo preview from `GetDepositPreview`; pink only for real harm like Pengepul hazards); 4-slot hotbar HUD bound to `OnHotbarChanged` (icon, name, reach/batch, prick %); shop trade-in slot picker + upgrades tab polish; objective pill bound to `OnObjectiveChanged`. Ivan made minimal edits in `KaliHudController.cs` / `KaliShopController.cs` marked `TODO(Niki)` — pull first to avoid conflicts. **[now Ivan's]** station sheet and tool rack are in `KaliHud`, trade-in in `KaliShop`.
 
-- [ ] **Task 7B: Start, Pause & End menus + one visual system ([MECHANICS_SPEC.md](./docs/MECHANICS_SPEC.md) §I)**: `Canvas_StartMenu` (Mulai/Kontrol/Kredit/Keluar over a river fly-over), `Canvas_PauseMenu` (Lanjut/Kontrol/Pengaturan volume+sensitivity/Ulang/Keluar ke Menu), extend `Canvas_SDGImpactReport` (all 5 endings, rank, quests, Main Lagi/Menu). All bound to Ivan's `RiverGameManager.State` / `OnGameStateChanged` (replace his IMGUI fallback). Restyle the shop + Accepts card + role hotbar (role icon per slot, greyed "Beli di Kopdes" when empty) so every screen uses the same `docs/DESIGN.md` fonts, panels, colors and buttons. **[taken over]** basic menus are in `KaliHud.Menus`; volume and sensitivity settings and the title fly-over are not built. Extending the SDG report stays yours.
+- [ ] **Task 7B: Start, Pause & End menus + one visual system ([MECHANICS_SPEC.md](./docs/MECHANICS_SPEC.md) §I)**: `Canvas_StartMenu` (Mulai/Kontrol/Kredit/Keluar over a river fly-over), `Canvas_PauseMenu` (Lanjut/Kontrol/Pengaturan volume+sensitivity/Ulang/Keluar ke Menu), extend `Canvas_SDGImpactReport` (all 5 endings, rank, quests, Main Lagi/Menu). All bound to Ivan's `RiverGameManager.State` / `OnGameStateChanged` (replace his IMGUI fallback). Restyle the shop + Accepts card + role hotbar (role icon per slot, greyed "Beli di Kopdes" when empty) so every screen uses the same `docs/DESIGN.md` fonts, panels, colors and buttons. **[now Ivan's]** basic menus are in `KaliHud.Menus`; volume and sensitivity settings and the title fly-over are not built. Extending the SDG report stays yours.
 
 ### Priority 0: Progression & Village Life — Dialogue, Quest HUD & Audio
 Spec: [docs/PROGRESSION_REDESIGN.md](./docs/PROGRESSION_REDESIGN.md) (evidence: [docs/PLAYTEST_PROGRESSION.md](./docs/PLAYTEST_PROGRESSION.md)). Goal: rewards are EARNED (trust tiers + quests), the village reacts and talks, and the SDG win is reachable for good play.
-- [ ] **Task 6A: Dialogue UI (`UI/`)**: world-space speech bubble + `[E] Bicara` prompt, 1–2 lines, auto-hide after 4 s; subscribes to Ivan's `KaliNpcInteractable` events (no per-frame polling). **[taken over]** speech bubbles are in `KaliHud`.
-- [ ] **Task 6B: Quest HUD**: quest tracker pill (title + progress `2/3` + timer), "!" marker sync, Quest Complete / Failed stamp, **one** "Tier Baru Terbuka!" banner per tier (replaces 20 tool toasts), Kepercayaan Warga bar with tier ticks 30/50/70/85, combo "Setoran Bersih ×N" chip. **[taken over]** a quest line is in `KaliHud`; the tier banner and combo chip were dropped with those features.
+- [ ] **Task 6A: Dialogue UI (`UI/`)**: world-space speech bubble + `[E] Bicara` prompt, 1–2 lines, auto-hide after 4 s; subscribes to Ivan's `KaliNpcInteractable` events (no per-frame polling). **[now Ivan's]** speech bubbles are in `KaliHud`.
+- [ ] **Task 6B: Quest HUD**: quest tracker pill (title + progress `2/3` + timer), "!" marker sync, Quest Complete / Failed stamp, **one** "Tier Baru Terbuka!" banner per tier (replaces 20 tool toasts), Kepercayaan Warga bar with tier ticks 30/50/70/85, combo "Setoran Bersih ×N" chip. **[now Ivan's]** a quest line is in `KaliHud`; the tier banner and combo chip were dropped with those features.
 - [ ] **Task 6C: Bahasa script (`KaliNpcDialogue` line table, deliver as text/CSV for Ivan)**: 5 named villagers (Pak RT, Bu Siti, Pak Darto, Raka, Mbok Nah) × states (calm, dirty, storm, high trust, low trust) × quest offer/progress/done lines + chatter gossip pairs; short, natural kampung Bahasa.
-- **Task 6D: Village audio** *(moved to Ivan on 2026-11-29, R5-I3 and R5-I5)* **[taken over]**
+- **Task 6D: Village audio** *(moved to Ivan on 2026-11-29, R5-I3 and R5-I5)* **[now Ivan's]**
 - [ ] **Task 6E: SDG report**: add "Misi Warga" section (quests done, trust tier reached, best combo) to `Canvas_SDGImpactReport`.
 
 ### Status After Playtest-2 Sync (history from 28 Nov, outdated: see "Read this first")
@@ -157,4 +157,4 @@ HUD was too crowded, so `MapJsonImporter.ApplyPlaytestLayout` overrides your `Ca
 Shop (`KaliShopController`): statuses are now `TIDAK DIJUAL` / `KURANG Rp` / `BELI`, no `TERKUNCI`; three prefab descriptions are overridden at runtime because they were wrong (bins 20%, boom Rp 1,500 per 5 s, Galah not sold). Please fix the builder strings when you next touch it.
 Shop replaced (2026-11-29, user-approved mockup): `KaliShop` on `HUD_Kali` (code-built, your Lembar Kalkir tokens) is the shop now; `Canvas_ShopBankSampah` is switched off in the scene (prefab and controller kept, not used). Ask Ivan before editing the shop. Paper UI sounds: call `KaliCues.Play(KaliCue.…)` from new panels.
 Your Kopdes report (service zone too far from the shop) is fixed: the zone now sits in front of the counter.
-Ivan's choice (2026-11-29, after comparing renders): keep `KaliHud` rather than the `niki-shop` restyle (`574e9ea`). You have not agreed to this yet. `KaliHud` now shows the in-game clock.
+Ivan's choice (2026-11-29, after comparing renders): keep `KaliHud` rather than the `niki-shop` restyle (`574e9ea`). You agreed on 29 Nov. `KaliHud` now shows the in-game clock.

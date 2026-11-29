@@ -4,6 +4,17 @@
 
 ---
 
+## Status 2026-11-29: what changed in your area
+
+Ownership of `Props/`, `Rigging/`, `Lighting/` and `blender/` has not changed. Ivan did edit or build things there, and the repo has no record of asking you first. Tell Ivan if any of these should be undone.
+
+- `SK_PlayerArms` rebuilt (`.blend`, FBX, `player_arms.py`): the fists wrapped from the wrong side (`923f32e`, not on GitHub yet).
+- First lighting builder, `PF_LightingRig`, sky shader and volume profile built by Ivan in `Lighting/` (`4c02fbe`, `146e7e4`).
+- `Props/Editor/KaliPropPrefabBuilder.cs` rewritten (`dd8dd93`).
+- Unity prefabs built from your meshes on Ivan's machine (`b20d29b`, `75473b5`, `0062fb4`, `6200651`).
+- Used as they are: your tool and equipment prefabs are drawn as ink icons in the new HUD and shop; tool swing, villager head look, easter eggs and quest marker are wired.
+- The HUD, menus, shop and audio are now Ivan's: replaced without asking Niki first, agreed by Niki afterwards ([plan.md](./plan.md) "Who owns what now"). Send UI art for those screens to Ivan.
+
 ## 1. Identity & Scope Boundaries
 
 - **Owner**: Jason Christopher (JC)
@@ -26,7 +37,7 @@
 - `unity/Assets/_Project/Scripts/**`, `Data/**` *(Owned by Ivan)*
 - `unity/Assets/_Project/Environment/**`, `Shaders/**` *(Owned by Wesley)*
 - `unity/Assets/_Project/VFX/**`, `UI/**` *(Owned by Niki)*
-- `unity/Assets/_Project/Audio/**` *(Owned by Ivan since 2026-11-29)*
+- `unity/Assets/_Project/Audio/**` *(Ivan's since 2026-11-29)*
 
 ### Context Files to Read
 1. `AGENTS.md` (Scale, Blender export rules, exact `MapJsonImporter.cs` prefab paths)
@@ -90,7 +101,7 @@ Planned, not built. Numbers are starting values until the simulator confirms the
 ### Priority 0-A: Core Mechanics v2 — readable trash bundles ([docs/MECHANICS_SPEC.md](./docs/MECHANICS_SPEC.md) §D)
 - [ ] **Task 7A: Floating trash bundles** *(partial: all 5 prefabs on main and wired into the `MapJsonImporter` trash lists at authored scale; left readability check on turbid water)*: `PF_Trash_BundleKresek` (tied plastic bag cluster ~0.6 m), `PF_Trash_RaftBotol` (bottle raft ~0.9 m), `PF_Trash_SlabStyrofoam` (~0.8 m), plus medical (`PF_Trash_BundleMedis` syringes in a bag) and biohazard (`PF_Trash_DrumBiohazard` floating drum) variants; buoyant pivot at waterline, high-contrast colors readable on brown water, `RiverTrashItem`-compatible names.
 
-- [x] **Task 7B: Tool role silhouettes ([MECHANICS_SPEC.md](./docs/MECHANICS_SPEC.md) §C2)** *(merged; prefabs built in Unity 2022.3; not Play Mode tested)* *(not started: no `PF_Tool_SarungTanganKaret` or `PF_Tool_GarukBambu`, no `T_Icon_Role_*` on main)*: make each role read at a glance in first person — Serok (nets/scoops), Capit (grabbers/gloves), Ganco (hooks), Garuk/Pompa (rakes/pumps). Add a cheap Capit starter (`PF_Tool_SarungTanganKaret` rubber gloves) and a Garuk starter (`PF_Tool_GarukBambu` bamboo rake) if Ivan's role ladders need them; 4 small role icons (`T_Icon_Role_*`) for Niki's hotbar.
+- [x] **Task 7B: Tool role silhouettes ([MECHANICS_SPEC.md](./docs/MECHANICS_SPEC.md) §C2)** *(merged; prefabs built in Unity 2022.3; not Play Mode tested)* *(starters and `T_Icon_Role_*` are on main; the new HUD does not use the role icons, it draws icons from your tool prefabs)*: make each role read at a glance in first person — Serok (nets/scoops), Capit (grabbers/gloves), Ganco (hooks), Garuk/Pompa (rakes/pumps). Add a cheap Capit starter (`PF_Tool_SarungTanganKaret` rubber gloves) and a Garuk starter (`PF_Tool_GarukBambu` bamboo rake) if Ivan's role ladders need them; 4 small role icons (`T_Icon_Role_*`) for Niki's hotbar.
 - [x] **Task 7C: Pickup truck `PF_Prop_TrukSampah` (`Props/Equipment/`)** *(merged; prefabs built in Unity 2022.3; not Play Mode tested)*: low-poly Indonesian three-wheel cargo motorbike or small trash truck (~800–1,500 tris, shared paletted atlas, ~3 m long, pivot at ground centre, forward `+Z`, open bed with an empty child `Socket_Load` for a trash heap). It only drives up to the excavator, loads and leaves: no rig, no physics, no wheel animation required. Export with `Ctrl + A -> All Transforms`, `-Z Forward`, `Y Up`, scale `1.0`. Ivan ships a placeholder shape until this lands.
 
 ### Priority 0: Progression & Village Life — NPC Animations & Quest Props
@@ -100,11 +111,11 @@ Spec: [docs/PROGRESSION_REDESIGN.md](./docs/PROGRESSION_REDESIGN.md) (evidence: 
 - [ ] **Task 6C: Villager variety** *(partial: Bare, Sarung and base bodies with hat meshes exist; 20 m readability not checked)*: 3–4 MaterialPropertyBlock-friendly color sets / hat + sarong variants so quest givers (Pak RT, Bu Siti, Pak Darto, Raka, Mbok Nah) are recognisable at 20 m.
 
 ### Open Follow-ups (playtest-2, not Play Mode tested)
-- Do not regenerate the `jc-props-v2` / `jc-npc-v2` prefabs: they are on local `main`; pull after Ivan pushes.
+- Do not regenerate the `jc-props-v2` / `jc-npc-v2` prefabs: they are on `origin/main`; pull.
 - Old 2.2× trash props look ~3× smaller than new bundles (JC/Ivan decision).
 - `Anim_Washer_CrouchedScrub` does not read as a squat on the Bare body.
-- `Head_Look` clip missing (Task 6A).
-- Task 5C `ToolHolder` Animator not built (no Animator Controller in `Rigging/`).
+- `Head_Look` clip delivered (`8d4693f`) and wired.
+- Task 5C: `AC_PlayerToolSwing.controller` and `PF_ToolHolderRig` are in `Rigging/`; arm poses still need a Play Mode check.
 
 ## 3. Blender Export Checklist & Sidang Q&A Proof
 - Keep raw `.blend` files and UV sheets ready to open live during Sidang Q&A (**30% Understanding of the Process**).

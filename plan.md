@@ -4,7 +4,29 @@ Status: **Phases 1, 2 and 4 built, Phase 5 audio mostly built (not Play Mode tes
 
 Where this plan conflicts with `docs/PRD.md`, `docs/MECHANICS_SPEC.md` or `docs/PROGRESSION_REDESIGN.md`, **this plan wins**. Those docs are updated in Phase 6.
 
-Markers: **[agreed]** said by Ivan. **[default]** proposed, change if wrong. **[open]** needs a decision. All numbers are untested starting values until the simulator confirms them.
+Markers: **[agreed]** said by Ivan (it does not mean the owner of a task agreed to it). **[default]** proposed, change if wrong. **[open]** needs a decision. All numbers are untested starting values until the simulator confirms them.
+
+## Who owns what now (2026-11-29)
+
+**Ivan took over parts of Niki's plan without asking Niki first. On 29 Nov, afterwards, Niki agreed to use Ivan's versions** (Niki's answer, passed on by Ivan). No file of Niki's was deleted: the old HUD and shop prefabs and scripts stay in the project, switched off or unused. Niki's audio package was changed in place, including five overwritten clips (`AMB_RiverCalm`, `BGM_KalimasTheme`, `SFX_EquipClick`, `SFX_StationFineBuzzer`, `SFX_StationPass`; the originals are in git history). The split below is the agreed one.
+
+| Area | Planned owner | What happened | In the game now | Owner now | Niki's agreement |
+|---|---|---|---|---|---|
+| In-game HUD, toasts, speech bubbles, quest line, station sheet (4B, 6A, 6B, 7A, R2-N1, R4-N1) | Niki | edited by Ivan (`75f4d42`, `4c02fbe`, `146e7e4`, `d5e4a09`, `2a74e45`, `52ca6df`), then replaced (`0a725d4`) | Ivan's `KaliHud`; `Canvas_HUD` switched off | Ivan | after the fact |
+| Title, pause and end menus (7B) | Niki | built by Ivan (`0a725d4`) | `KaliHud.Menus` | Ivan | after the fact |
+| HUD minimap | Niki | replaced (`923f32e`, `053a324`) | Ivan's `KaliMinimap` | Ivan | after the fact |
+| Kopdes shop (Task 2, R2-N2) | Niki | edited by Ivan (`d5e4a09` to `663c72d`), then replaced (`9f702aa`) | Ivan's `KaliShop`; `Canvas_ShopBankSampah` switched off | Ivan | after the fact |
+| Audio (Task 3, 6D, R5-N1) | Niki | moved to Ivan (`fb72f69`, `cfcccef`, `9f702aa`), built on Niki's package | Ivan, `Audio/` | Ivan | after the fact |
+| SDG report, VFX, Sidang script, villager dialogue lines | Niki | still Niki's | `Canvas_SDGImpactReport`, 4 VFX prefabs | Niki | not affected |
+
+- **Niki could not see the replacements.** Ivan's commits from `cfcccef` on, including the new HUD, are not on GitHub yet, and the new shop did not exist when Niki restyled the old HUD and shop on `niki-shop` (`574e9ea`, 29 Nov 16:19). The audio move note and the earlier shop edits were visible. That restyle is not merged and not shown in game; merging it conflicts in `UI/Scripts/KaliShopController.cs`.
+- **Niki's delivered work (counts as their contribution):** HUD prefab, controller and fonts (`32a02d4`), HUD sprites, station dock, minimap and SDG report (`29eda76`, `d1f1914`, `cef1669`, `d8df205`), the 4 VFX prefabs and their events (`9e8f56b`, `cbb65c5`), first shop (`e547daf`), audio package and director (`8233d7b`, `b6db7ef`), the restyle on `niki-shop` (`574e9ea`).
+- **Smaller edits in JC's and Wesley's folders** are listed in their plans.
+
+**[agreed] Split from now on:**
+- **Ivan:** in-game HUD, menus, minimap, Kopdes shop and audio.
+- **Niki:** SDG report, VFX, Sidang script and villager dialogue lines.
+- The `niki-shop` restyle (`574e9ea`) is not merged. Ask the owner before changing their screen.
 
 ## 1. Core loop
 
@@ -124,9 +146,9 @@ Art never blocks code: Ivan ships placeholder shapes first.
 - Decide the **[open]** items in section 6.
 
 **Changes on 2026-11-29**
-- **[agreed]** Audio moves from Niki to Ivan (`unity/Assets/_Project/Audio/`). Tasks R5-I1 to R5-I5 in [plan_ivan.md](./plan_ivan.md).
+- **[agreed, after the fact]** Audio was moved from Niki to Ivan (`unity/Assets/_Project/Audio/`). Tasks R5-I1 to R5-I5 in [plan_ivan.md](./plan_ivan.md). See "Who owns what now".
 - **[agreed]** Only 3 Warung Madura on the map; stilt houses are painted (7 wall and 5 roof colours). The floating warung lanterns are gone.
-- **Shop and sound (2026-11-29):** new Kopdes shop (`KaliShop`) replaces `Canvas_ShopBankSampah`; paper-style UI sounds, swimming, trash put-away and surface footsteps added.
+- **Shop and sound (2026-11-29, Niki agreed afterwards):** new Kopdes shop (`KaliShop`) replaces `Canvas_ShopBankSampah`; paper-style UI sounds, swimming, trash put-away and surface footsteps added.
 
 - **Quests (playtest 2026-11-29):** harder goals, cash + trust prizes only (table in `docs/PRD.md`). Tools #10, #12, #13, #18, the sampan and the Trash Boom are bought at Kopdes. 20 drop points pay on petugas pickup after 15 s. Es Teh stays a paid purchase; trust tiers and combo are cancelled.
 
