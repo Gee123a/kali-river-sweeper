@@ -42,7 +42,7 @@ WALL_LAMPS = {
     "PF_Env_PosMedisB3": [(1.42, 2.75, 3.45, 0), (1.82, 3.72, -1.7, 0)],
     "PF_Env_KarantinaBiohazard": [(-3.42, 2.75, 0.0, 180)],
     "PF_Env_WarungMadura": [(2.02, 2.78, -2.3, 0), (2.02, 2.78, 2.3, 0)],
-    "PF_Env_GudangPengepul": [(3.02, 3.4, -3.2, 0), (3.02, 3.4, 2.8, 0)],
+    "PF_Env_GudangPengepul": [(2.67, 3.4, -3.2, 0), (3.02, 3.4, 2.8, 0)],   # lamp 1: that wall bay is 0.35 m recessed
     "PF_Env_RumahPanggung": [(1.25, 3.55, 0.85, 0)],
 }
 

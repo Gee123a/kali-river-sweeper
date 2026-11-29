@@ -32,6 +32,8 @@ namespace KaliRiverSweeper.EnvEditor
         private const string VegFbx = Env + "Meshes/SM_Env_Vegetasi.fbx";
         private const string LandmarkFbx = Env + "Meshes/SM_Env_Landmark.fbx";
         private const string DropOffFbx = Env + "Meshes/SM_Env_DropOffB3.fbx";
+        private const string DropSampahFbx = Env + "Meshes/SM_Env_DropOffSampah.fbx";
+        private const string EkskFbx = Env + "Meshes/SM_Env_LandasanEkskavator.fbx";
         private const string LayananFbx = Env + "Meshes/SM_Env_TandaLayanan.fbx";
         private const string LayoutJson = Env + "Data/env_dressing.json";
         private const string WeatheredShader = "Shader Graphs/SG_EnvWeathered";
@@ -64,6 +66,8 @@ namespace KaliRiverSweeper.EnvEditor
             RemapFbx(LandmarkFbx);
             RemapFbx(LayananFbx);
             RemapFbx(DropOffFbx);
+            RemapFbx(DropSampahFbx);
+            RemapFbx(EkskFbx);
             var lampuJalan = BuildLampuJalan();
             var bohlam = BuildBohlam();
             var plants = new Dictionary<string, GameObject>();
@@ -72,6 +76,7 @@ namespace KaliRiverSweeper.EnvEditor
             int walls = BuildWallLamps(layout, bohlam);
             var landmarks = BuildLandmarkPrefabs(bohlam);
             var quest = BuildQuestLandmarks(layout, landmarks);
+            BuildJamPile();
             var tanda = BuildServicePointMarks(out int snapped);
             int skipped = BuildDressing(layout, lampuJalan, plants, tanda, quest);
             AssetDatabase.SaveAssets();
@@ -89,6 +94,8 @@ namespace KaliRiverSweeper.EnvEditor
             Weathered("M_Env_DaunRimbunPadat", "T_Env_DaunRimbun", new Color(0.82f, 0.86f, 0.8f), 0.18f, 0f);
             Weathered("M_Env_Bambu", "T_Env_Bambu", Color.white, 0.35f, 0.1f);
             Weathered("M_Env_BatuSungai", "T_Env_BetonKotor", new Color(0.52f, 0.50f, 0.46f), 0.2f, 0.55f);
+            Weathered("M_Env_PapanDropOffSampah", "T_Env_PapanDropOffSampah", new Color(0.93f, 0.93f, 0.93f), 0.25f, 0f);
+            Weathered("M_Env_PapanEkskavator", "T_Env_PapanEkskavator", new Color(0.93f, 0.93f, 0.93f), 0.2f, 0.05f);
             Weathered("M_Env_PapanDropOff", "T_Env_PapanDropOff", new Color(0.93f, 0.93f, 0.93f), 0.25f, 0f);
             Weathered("M_Env_PapanLayanan", "T_Env_PapanLayanan", new Color(0.93f, 0.93f, 0.93f), 0.2f, 0f);
             Paint("M_Env_TandaLantai", Color.white);
@@ -488,6 +495,38 @@ namespace KaliRiverSweeper.EnvEditor
             }
             AddBohlam(root, bohlam, new Vector3(-0.2f, 2.28f, 0f), 180f, 0.14f);
             map["PF_Env_DropOffB3"] = Save(root, "PF_Env_DropOffB3");
+
+            // R2-W1: Bank Sampah twin of the B3 kiosk (front -X, bin centre at the origin)
+            root = MeshObject(DropSampahFbx, "SM_Env_DropOffSampah", "PF_Env_DropOffSampah");
+            Box(root, "DropOff_BinSampah", new Vector3(-0.03f, 0.6f, 0f), new Vector3(1.06f, 1.0f, 2.16f));
+            Box(root, "DropOff_Karung", new Vector3(0.84f, 0.45f, 0f), new Vector3(0.55f, 0.8f, 2.6f));
+            foreach (var pz in new[] { -1.48f, 1.48f })
+                foreach (var px in new[] { -1.15f, 1.15f })
+                    Box(root, "DropOff_Post", new Vector3(px, 1.3f, pz), new Vector3(0.1f, 2.4f, 0.1f));
+            var st = new GameObject("DropOff_Sampah_Trigger");
+            st.transform.SetParent(root.transform, false);
+            st.transform.localPosition = new Vector3(-2.9f, 1.0f, 0f);
+            var ssc = st.AddComponent<SphereCollider>();
+            ssc.isTrigger = true;
+            ssc.radius = 1.4f;
+            AddBohlam(root, bohlam, new Vector3(-0.2f, 2.28f, 0f), 180f, 0.14f);
+            map["PF_Env_DropOffSampah"] = Save(root, "PF_Env_DropOffSampah");
+
+            // R3-W1: excavator slipway (walkable mesh collider) + truck stop, each with a park marker for Ivan
+            root = MeshObject(EkskFbx, "SM_Env_LandasanEkskavator", "PF_Env_LandasanEkskavator");
+            root.AddComponent<MeshCollider>().sharedMesh = root.GetComponent<MeshFilter>().sharedMesh;
+            var park = new GameObject("Excavator_Park");                         // forward (+Z) faces the river (+X)
+            park.transform.SetParent(root.transform, false);
+            park.transform.localPosition = new Vector3(2.6f, 0.751f, 0f);
+            park.transform.localRotation = Quaternion.Euler(0f, 90f, 0f);
+            map["PF_Env_LandasanEkskavator"] = Save(root, "PF_Env_LandasanEkskavator");
+            root = MeshObject(EkskFbx, "SM_Env_HalteTruk", "PF_Env_HalteTruk");
+            Box(root, "Halte_WheelStops", new Vector3(0f, 0.1f, 4.35f), new Vector3(2.7f, 0.12f, 0.2f));
+            Box(root, "Halte_Sign", new Vector3(-2.34f, 1.15f, 3.6f), new Vector3(0.14f, 2.3f, 1.3f));
+            var tp = new GameObject("Truck_Park");                               // JC's PF_Prop_TrukSampah: origin at ground, forward +Z
+            tp.transform.SetParent(root.transform, false);
+            tp.transform.localPosition = new Vector3(0f, 0f, -0.4f);
+            map["PF_Env_HalteTruk"] = Save(root, "PF_Env_HalteTruk");
             return map;
         }
 
@@ -518,6 +557,8 @@ namespace KaliRiverSweeper.EnvEditor
                 if (l.p[1] > 0.5f && !NudgeToFreeGround(inst, 7f)) UnityEngine.Object.DestroyImmediate(inst);
             }
             PlaceDropOff(root, map["PF_Env_DropOffB3"]);
+            PlaceExcavatorPad(root, map["PF_Env_LandasanEkskavator"], map["PF_Env_HalteTruk"]);
+            PlaceEasterEggSpots(root);
             return Save(root, "PF_Env_QuestLandmarks");
         }
 
@@ -566,9 +607,160 @@ namespace KaliRiverSweeper.EnvEditor
             if (!NudgeToFreeGround(inst, 8f)) UnityEngine.Object.DestroyImmediate(inst);
         }
 
+        private static bool BoxFree(Vector3 centre, Vector3 half, Quaternion rot, GameObject self, bool allowWater)
+        {
+            foreach (var h in Physics.OverlapBox(centre, half, rot, ~0, QueryTriggerInteraction.Ignore))
+            {
+                if (self != null && h.transform.IsChildOf(self.transform)) continue;
+                if (IgnoredForPlacement(h)) continue;
+                return false;
+            }
+            return true;
+        }
+
+        /// <summary>R3-W1: slipway on the west talud near the mountain end of the map, truck stop behind it.
+        /// Tries z = -52 first and walks outward until neither piece hits a scene collider.</summary>
+        private static void PlaceExcavatorPad(GameObject root, GameObject padPrefab, GameObject haltePrefab)
+        {
+            var pad = (GameObject)PrefabUtility.InstantiatePrefab(padPrefab, root.transform);
+            var halte = (GameObject)PrefabUtility.InstantiatePrefab(haltePrefab, root.transform);
+            pad.name = "LandasanEkskavator_Barat";
+            halte.name = "HalteTruk_Barat";
+            foreach (var c in pad.GetComponentsInChildren<Collider>()) c.enabled = false;
+            foreach (var c in halte.GetComponentsInChildren<Collider>()) c.enabled = false;
+            for (int i = 0; i < 60; i++)
+            {
+                float z = -52f + (i % 2 == 0 ? 1 : -1) * (i / 2) * 0.5f;
+                float my = z / RiverMath.MapScale + RiverMath.WorldH * 0.5f;
+                float edge = (RiverMath.RiverCenterMapX(my) - RiverMath.RiverHalfWidthMap(my) - RiverMath.WorldW * 0.5f) * RiverMath.MapScale;
+                if (!BoxFree(new Vector3(edge - 2.6f, 2.6f, z), new Vector3(2.6f, 1.1f, 3.2f), Quaternion.identity, pad, false)) continue;   // head pad
+                if (!BoxFree(new Vector3(edge + 4f, 1.6f, z), new Vector3(4f, 1.2f, 3.1f), Quaternion.identity, pad, true)) continue;       // ramp over the water
+                if (!FlatGround(new Vector3(edge - 4.6f, 1.4f, z - 2.7f), 1.4f) || !FlatGround(new Vector3(edge - 4.6f, 1.4f, z + 2.7f), 1.4f)) continue;
+                foreach (var hx in new[] { 9.5f, 11.5f, 13.5f })
+                {
+                    var hc = new Vector3(edge - hx, 1.4f, z);
+                    if (!BoxFree(hc + new Vector3(-0.35f, 1.6f, 0f), new Vector3(2.3f, 1.4f, 4.9f), Quaternion.identity, halte, false)) continue;
+                    bool flat = true;
+                    foreach (var k in new[] { new Vector3(-1.8f, 0, -4.7f), new Vector3(1.8f, 0, -4.7f), new Vector3(-1.8f, 0, 4.7f), new Vector3(1.8f, 0, 4.7f) })
+                        if (!FlatGround(hc + k, 1.4f)) { flat = false; break; }
+                    if (!flat) continue;
+                    pad.transform.SetPositionAndRotation(new Vector3(edge, 0f, z), Quaternion.identity);
+                    halte.transform.SetPositionAndRotation(hc, Quaternion.identity);
+                    foreach (var c in pad.GetComponentsInChildren<Collider>()) c.enabled = true;
+                    foreach (var c in halte.GetComponentsInChildren<Collider>()) c.enabled = true;
+                    Physics.SyncTransforms();
+                    Debug.Log($"[EnvDressingBuilder] Landasan Ekskavator at {pad.transform.position}, Halte Truk at {hc}");
+                    return;
+                }
+            }
+            Debug.LogWarning("[EnvDressingBuilder] no free west-bank spot for the excavator slipway; not placed");
+            UnityEngine.Object.DestroyImmediate(pad);
+            UnityEngine.Object.DestroyImmediate(halte);
+        }
+
+        /// <summary>R4-W1: hidden spots at the mountain foot - flat bank-top ground inside the play area,
+        /// 1.2-3.5 m from a Gunung mesh (close, never touching), clear of every other collider. One per
+        /// mountain plus one extra, as far apart as possible. Each gets a few rocks + grass to frame it.</summary>
+        private static void PlaceEasterEggSpots(GameObject root)
+        {
+            var gunung = new List<Collider>();
+            foreach (var t in UnityEngine.Object.FindObjectsOfType<Transform>())
+                if (t.name.Contains("Gunung Sampah") && !t.name.StartsWith("VFX"))
+                    gunung.AddRange(t.GetComponentsInChildren<Collider>());
+            if (gunung.Count == 0) { Debug.LogWarning("[EnvDressingBuilder] no Gunung colliders in the scene: easter egg spots skipped"); return; }
+            // walkable cells (1 m grid): bank-top ground with nothing solid at body height; flood-filled from
+            // the kampung side (z = -44) so pockets boxed in between the peaks are never picked
+            var walk = new HashSet<Vector2Int>();
+            for (int gx = -63; gx <= 63; gx++)
+                for (int gz = -89; gz <= -44; gz++)
+                {
+                    var p = new Vector3(gx, 1.4f, gz);
+                    if (!FlatGround(p, 1.4f)) continue;
+                    bool solid = false;
+                    foreach (var h in Physics.OverlapSphere(p + Vector3.up * 0.9f, 1.0f, ~0, QueryTriggerInteraction.Ignore))   // >= 2 m wide paths only
+                        if (!IgnoredForPlacement(h)) { solid = true; break; }
+                    if (!solid) walk.Add(new Vector2Int(gx, gz));
+                }
+            var reached = new HashSet<Vector2Int>();
+            var queue = new Queue<Vector2Int>();
+            for (int gx = -63; gx <= 63; gx++)
+                if (walk.Contains(new Vector2Int(gx, -44))) { reached.Add(new Vector2Int(gx, -44)); queue.Enqueue(new Vector2Int(gx, -44)); }
+            while (queue.Count > 0)
+            {
+                var c = queue.Dequeue();
+                foreach (var d in new[] { Vector2Int.right, Vector2Int.left, Vector2Int.up, Vector2Int.down })
+                {
+                    var n = c + d;
+                    if (walk.Contains(n) && reached.Add(n)) queue.Enqueue(n);
+                }
+            }
+            var cand = new List<Vector3>();
+            for (float x = -62f; x <= 62f; x += 1f)
+                for (float z = -88f; z <= -46f; z += 1f)
+                {
+                    var p = new Vector3(x, 1.4f, z);
+                    if (!reached.Contains(new Vector2Int((int)x, (int)z))) continue;     // must be reachable on foot
+                    bool near = false, touching = false, blocked = false;
+                    foreach (var h in Physics.OverlapSphere(p + Vector3.up * 0.9f, 3.5f, ~0, QueryTriggerInteraction.Ignore))
+                        if (gunung.Contains(h)) near = true;
+                    if (!near) continue;
+                    foreach (var h in Physics.OverlapSphere(p + Vector3.up * 0.9f, 1.2f, ~0, QueryTriggerInteraction.Ignore))
+                    {
+                        if (gunung.Contains(h)) touching = true;
+                        else if (!IgnoredForPlacement(h)) blocked = true;
+                    }
+                    if (!touching && !blocked) cand.Add(p);
+                }
+            var picked = new List<Vector3>();
+            while (picked.Count < 4 && cand.Count > 0)                         // farthest-point sampling
+            {
+                Vector3 best = cand[0];
+                float bestD = -1f;
+                foreach (var c in cand)
+                {
+                    float d = float.MaxValue;
+                    foreach (var q in picked) d = Mathf.Min(d, Vector3.Distance(c, q));
+                    if (picked.Count == 0) d = -Mathf.Abs(c.x + 40f);              // start on the far west flank
+                    if (d > bestD) { bestD = d; best = c; }
+                }
+                picked.Add(best);
+                cand.RemoveAll(c => Vector3.Distance(c, best) < 8f);
+            }
+            var batu = AssetDatabase.LoadAssetAtPath<GameObject>(Prefabs + "PF_Env_Batu.prefab");
+            var alang = AssetDatabase.LoadAssetAtPath<GameObject>(Prefabs + "PF_Env_Alang.prefab");
+            var rng = new System.Random(29);
+            for (int i = 0; i < picked.Count; i++)
+            {
+                var spot = new GameObject($"EasterEggSpot_{i + 1}");
+                spot.transform.SetParent(root.transform, false);
+                spot.transform.position = picked[i];
+                for (int k = 0; k < 3; k++)                                          // frame it, leave the centre free
+                {
+                    float a = (float)(rng.NextDouble() * Mathf.PI * 2.0);
+                    var off = new Vector3(Mathf.Cos(a), 0f, Mathf.Sin(a)) * (0.9f + (float)rng.NextDouble() * 0.5f);
+                    var pf = k == 2 ? alang : batu;
+                    if (pf == null) continue;
+                    var d = (GameObject)PrefabUtility.InstantiatePrefab(pf, spot.transform);
+                    d.transform.SetPositionAndRotation(picked[i] + off, Quaternion.Euler(0f, (float)rng.NextDouble() * 360f, 0f));
+                    d.transform.localScale = Vector3.one * (0.7f + (float)rng.NextDouble() * 0.5f);
+                }
+            }
+            Debug.Log($"[EnvDressingBuilder] {picked.Count} easter egg spots: {string.Join(" ", picked)}");
+        }
+
         private static bool IgnoredForPlacement(Collider c) =>
             c is TerrainCollider || c.name.Contains("Terrain") || c.name.Contains("Ground") || c.name.Contains("Water")
-            || c.transform.root.name.StartsWith("NPC_") || c.name.StartsWith("NPC_") || c.name.Contains("Player");
+            || c.transform.root.name.StartsWith("NPC_") || c.name.StartsWith("NPC_") || c.name.Contains("Player")
+            || InOwnScenePrefab(c, "PF_Env_QuestLandmarks") || InOwnScenePrefab(c, "PF_Env_KampungDressing");
+
+        /// <summary>True when the collider belongs to the copy of one of these prefabs that Ivan already placed in
+        /// Main.unity - the builder is about to replace that copy, so it must not block the new layout.</summary>
+        private static bool InOwnScenePrefab(Collider c, string prefabName)
+        {
+            var outer = PrefabUtility.GetOutermostPrefabInstanceRoot(c.gameObject);
+            if (outer == null) return false;
+            return PrefabUtility.GetPrefabAssetPathOfNearestInstanceRoot(outer).EndsWith("/" + prefabName + ".prefab");
+        }
 
         private static bool FlatGround(Vector3 p, float groundY)
         {
@@ -612,6 +804,92 @@ namespace KaliRiverSweeper.EnvEditor
             return false;
         }
 
+        // ---------------- PF_Env_PintuAirSumbatan (R1-W1 jam at Pintu Air) ----------------
+
+        /// <summary>Art for Ivan's "PintuAirPile_Zone" greybox: same footprint (24.8 x 4.5 m, pivot = zone centre
+        /// at the waterline, gate on +Z). Three tiers of Gunung trash pieces on a mud scum; EnvJamPile switches
+        /// them by JamCount and floats the pile on the water level.</summary>
+        private static void BuildJamPile()
+        {
+            const string Pieces = Env + "Meshes/SM_Env_TrashPieces.fbx";
+            string[] kinds = { "KresekMerah", "KresekHitam", "KresekAbu", "KresekBiru", "KresekPutih", "BotolHijau", "BotolBening",
+                               "JerigenBiru", "JerigenKuning", "Kardus", "KarungPutih", "KarungOranye" };
+            var root = new GameObject("PF_Env_PintuAirSumbatan");
+            var rng = new System.Random(76);
+            float R(float a, float b) => a + (float)rng.NextDouble() * (b - a);
+            var tiers = new GameObject[3];
+            for (int t = 0; t < 3; t++)
+            {
+                tiers[t] = new GameObject($"Tier{t + 1}");
+                tiers[t].transform.SetParent(root.transform, false);
+            }
+            var scum = new GameObject("Scum");                                       // brown foam mat on the water
+            scum.transform.SetParent(tiers[0].transform, false);
+            scum.transform.localPosition = new Vector3(0f, 0.025f, 0f);
+            scum.AddComponent<MeshFilter>().sharedMesh = ScumMesh();
+            var sr = scum.AddComponent<MeshRenderer>();
+            var foam = LoadOrCreate("M_Env_BusaSampah", Shader.Find(WeatheredShader));
+            foam.SetTexture("_BaseMap", AssetDatabase.LoadAssetAtPath<Texture2D>(Tex + "T_Env_LumpurDasar.png"));
+            foam.SetTextureScale("_BaseMap", new Vector2(3f, 3f));
+            foam.SetColor("_BaseColor", new Color(0.86f, 0.80f, 0.62f));            // dirty yellow-grey foam
+            foam.SetFloat("_Smoothness", 0.35f);
+            foam.SetFloat("_MossAmount", 0.2f);
+            foam.SetFloat("_WetHeight", -10f);
+            EditorUtility.SetDirty(foam);
+            sr.sharedMaterial = foam;
+            sr.shadowCastingMode = ShadowCastingMode.Off;
+            int[] counts = { 24, 46, 72 };
+            for (int t = 0; t < 3; t++)
+                for (int i = 0; i < counts[t]; i++)
+                {
+                    float z = t == 0 ? R(0.6f, 2.2f) : t == 1 ? R(-1.6f, 2.2f) : R(-2.2f, 2.2f);
+                    float near = Mathf.InverseLerp(-2.25f, 2.25f, z);                // 1 at the gate
+                    float y = t == 0 ? R(-0.05f, 0.12f) : t == 1 ? R(0.05f, 0.5f) : 0.25f + near * R(0.4f, 1.7f);
+                    var piece = MeshObject(Pieces, "SM_Env_TrashPiece_" + kinds[rng.Next(kinds.Length)], "Sampah");
+                    piece.transform.SetParent(tiers[t].transform, false);
+                    piece.transform.localPosition = new Vector3(R(-12f, 12f), y, z);
+                    piece.transform.localRotation = Quaternion.Euler(R(-40f, 40f), R(0f, 360f), R(-40f, 40f));
+                    piece.transform.localScale = Vector3.one * R(0.8f, 1.35f);
+                }
+            var jam = root.AddComponent<EnvJamPile>();
+            jam.tiers = tiers;
+            Save(root, "PF_Env_PintuAirSumbatan");
+        }
+
+        /// <summary>Flat foam scum with a ragged outline (fan around the centre), saved as an asset so the
+        /// prefab can reference it. Wider at the gate (+Z), thinning upstream.</summary>
+        private static Mesh ScumMesh()
+        {
+            const string path = Env + "Meshes/SM_Env_BusaSampah.asset";
+            var mesh = AssetDatabase.LoadAssetAtPath<Mesh>(path);
+            if (mesh == null) { mesh = new Mesh { name = "SM_Env_BusaSampah" }; AssetDatabase.CreateAsset(mesh, path); }
+            var rng = new System.Random(5);
+            const int n = 40;
+            var verts = new Vector3[n + 1];
+            var uvs = new Vector2[n + 1];
+            var tris = new int[n * 3];
+            verts[0] = new Vector3(0f, 0f, 0.4f);
+            for (int i = 0; i < n; i++)
+            {
+                float a = i * Mathf.PI * 2f / n;
+                float rx = 12.6f * (0.86f + 0.14f * (float)rng.NextDouble());
+                float rz = (Mathf.Sin(a) > 0f ? 2.0f : 2.6f) * (0.7f + 0.35f * (float)rng.NextDouble());
+                verts[i + 1] = new Vector3(Mathf.Cos(a) * rx, 0f, 0.4f + Mathf.Sin(a) * rz);
+            }
+            for (int i = 0; i <= n; i++) uvs[i] = new Vector2(verts[i].x / 6f, verts[i].z / 6f);
+            for (int i = 0; i < n; i++) { tris[i * 3] = 0; tris[i * 3 + 1] = (i + 1) % n + 1; tris[i * 3 + 2] = i + 1; }
+            mesh.Clear();
+            mesh.vertices = verts;
+            mesh.uv = uvs;
+            mesh.triangles = tris;
+            mesh.RecalculateNormals();
+            if (mesh.normals[0].y < 0f) { System.Array.Reverse(tris); mesh.triangles = tris; mesh.RecalculateNormals(); }
+            mesh.RecalculateBounds();
+            mesh.RecalculateTangents();
+            EditorUtility.SetDirty(mesh);
+            return mesh;
+        }
+
         // ---------------- PF_Env_KampungDressing ----------------
 
         /// <summary>True when a spot is free in the open scene: no building / house / prop collider
@@ -624,6 +902,7 @@ namespace KaliRiverSweeper.EnvEditor
             foreach (var c in Physics.OverlapSphere(p + Vector3.up * (radius + 0.25f), radius, ~0, QueryTriggerInteraction.Ignore))
             {
                 if (c is TerrainCollider || c.name.Contains("Terrain") || c.name.Contains("Ground") || c.name.Contains("Water")) continue;
+                if (InOwnScenePrefab(c, "PF_Env_KampungDressing")) continue;     // the old dressing copy being replaced
                 return false;
             }
             return true;
@@ -631,7 +910,11 @@ namespace KaliRiverSweeper.EnvEditor
 
         private static int BuildDressing(Layout layout, GameObject lampuJalan, Dictionary<string, GameObject> plants, GameObject tanda, GameObject quest)
         {
-            var questProbe = (GameObject)PrefabUtility.InstantiatePrefab(quest);   // so plants/lamps keep off the landmarks
+            // so plants/lamps keep off the landmarks (Ivan's scene copy updates with the prefab; probe only if absent)
+            bool sceneHasQuest = false;
+            foreach (var t in UnityEngine.Object.FindObjectsOfType<Transform>())
+                if (PrefabUtility.IsOutermostPrefabInstanceRoot(t.gameObject) && PrefabUtility.GetPrefabAssetPathOfNearestInstanceRoot(t.gameObject).EndsWith("/PF_Env_QuestLandmarks.prefab")) { sceneHasQuest = true; break; }
+            var questProbe = sceneHasQuest ? null : (GameObject)PrefabUtility.InstantiatePrefab(quest);
             Physics.SyncTransforms();
             var npcs = new List<Vector3>();
             foreach (var t in UnityEngine.Object.FindObjectsOfType<Transform>())
@@ -664,7 +947,7 @@ namespace KaliRiverSweeper.EnvEditor
                 inst.transform.localScale = Vector3.one * p.s;
                 GameObjectUtility.SetStaticEditorFlags(inst, StaticEditorFlags.BatchingStatic | StaticEditorFlags.OccludeeStatic);
             }
-            UnityEngine.Object.DestroyImmediate(questProbe);
+            if (questProbe != null) UnityEngine.Object.DestroyImmediate(questProbe);
             PrefabUtility.InstantiatePrefab(tanda, root.transform);                   // service-point marks ride along
             Save(root, "PF_Env_KampungDressing");
             return skipped;
