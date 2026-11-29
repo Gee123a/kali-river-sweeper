@@ -23,9 +23,9 @@ Markers: **[agreed]** said by Ivan. **[default]** proposed, change if wrong. **[
 |---|---|---|
 | River capacity (overflow) | 8,000 bundles | default |
 | River at the start | 3,000 bundles | default |
-| Base pour rate | 17 bundles/s below 3,000 in the river; half that at or above it; slowing as HP drops | playtest |
+| Base pour rate | 17 bundles/s below 3,000 in the river; at or above it 17 x 0.18 with the spoon rising to 17 x 0.5 with a 60-lift Serok or the excavator; slowing as HP drops | playtest |
 | Top-up floor (keeps the river looking full) | 3,000 bundles while stock lasts | default |
-| Idle player floods at | about 9:00 (was 5:00; too fast in playtest) | playtest |
+| Spoon-only idle player floods at | about 22 minutes (was 5, then 9; too fast in playtest) | playtest |
 | Target winning run | about 15 minutes | default |
 
 - Water level follows fill **above the starting 3,000 bundles**: `waterY = fatal * clamp01((count - 3000) / 5000) + storm rise` (fatal 2.45 m), so a run starts at the normal water line. Built in Phase 1.

@@ -1099,6 +1099,12 @@ namespace KaliRiverSweeper.Editor
                     RiverWaterSurfaceFollower follower = part.GetComponent<RiverWaterSurfaceFollower>();
                     if (follower == null) follower = part.gameObject.AddComponent<RiverWaterSurfaceFollower>();
                     follower.verticalOffset = part.position.y - RiverGameManager.BaseWaterLevelY;
+                    // Docks are marked static decor, but static batching would leave the floating meshes behind.
+                    foreach (Transform piece in part.GetComponentsInChildren<Transform>(true))
+                    {
+                        GameObjectUtility.SetStaticEditorFlags(piece.gameObject, 0);
+                        PrefabUtility.RecordPrefabInstancePropertyModifications(piece.gameObject);
+                    }
                 }
             }
         }

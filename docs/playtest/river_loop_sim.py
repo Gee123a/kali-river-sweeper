@@ -39,6 +39,9 @@ POUR_STEP = 0.0            # OPTION A: pour *= (1 + POUR_STEP) ** storage level 
 
 # ---------------- assumptions (plan is silent) ----------------
 POUR_ABOVE = 1.0           # playtest 2026-11-29: pour multiplier at or above the floor (slower flooding)
+POUR_BY_TOOL = 1           # playtest 2026-11-29: above the floor the pour follows the best tool owned
+POUR_START = 0.18          # multiplier with the starting spoon (lift 1)
+POUR_FULL_LIFT = 60.0      # best lift at which the multiplier reaches POUR_ABOVE
 POUR_SLOW_MIN = 0.5        # ASSUMPTION: above the floor, pour = base * (0.5 + 0.5 * HP fraction)
 PENGEPUL_FRAC = 0.5        # ASSUMPTION: Gudang Pengepul takes every class at 50% of price
 TRUCK_TIME = 40.0          # [default] plan 5
@@ -248,6 +251,14 @@ class Sim:
     def hold_cap(self):
         return SAMPAN_CAP if self.sampan else (SACK_CAP if self.sack else HANDS_CAP)   # boat replaces hands/sack (plan 4)
 
+    def above_scale(self):
+        if not POUR_BY_TOOL:
+            return POUR_ABOVE
+        serok = self.slots.get("Serok")
+        lift = EXC_SCOOP if self.exc else (TOOLS[serok][1] if serok else 1)
+        progress = min(1.0, math.log(max(1, lift)) / math.log(POUR_FULL_LIFT))
+        return POUR_START + (POUR_ABOVE - POUR_START) * progress
+
     def pour_rate(self):
         rate = POUR_EARLY + (POUR_BASE - POUR_EARLY) * min(1.0, self.t / POUR_RAMP_T) if POUR_RAMP_T > 0 else POUR_BASE
         return rate * (1 + POUR_STEP) ** (self.sack + self.sampan + self.exc)
@@ -369,7 +380,7 @@ class Sim:
             frac = self.hp_units / TOTAL_BUNDLES
             rate = self.pour_rate()
             if self.river_n() >= POUR_FLOOR:
-                rate *= POUR_ABOVE * (POUR_SLOW_MIN + (1 - POUR_SLOW_MIN) * frac)
+                rate *= self.above_scale() * (POUR_SLOW_MIN + (1 - POUR_SLOW_MIN) * frac)
             self.pour_acc += rate * dt
             n = min(int(self.pour_acc), self.stock())
             self.pour_acc -= n

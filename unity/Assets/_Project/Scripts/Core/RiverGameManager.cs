@@ -142,7 +142,23 @@ namespace KaliRiverSweeper.Core
         // Phase 1: bundles live in KaliBundleField. Invariant: mountainHp / HpPerBundle == MountainStock + BundleField.Count.
         public const int MountainHpStart = 1000000, HpPerBundle = 50, RiverCapacity = 8000, RiverStartBundles = 3000, PourFloor = 3000;
         public const float PourPerSecond = 17f;
-        public const float PourAboveFloorScale = 0.5f; // playtest 2026-11-29: flooding was far too fast (idle ~9 min, was ~5)
+        // Playtest 2026-11-29: the water rose faster than the player could get better tools. Above the floor the pour
+        // now follows the scoop owned: gentle with the spoon, full pressure from a 60-lift Serok or the excavator.
+        public const float PourStartScale = 0.18f, PourFullScale = 0.5f;
+        public const int PourFullLift = 60;
+
+        public float PourAboveFloorScale
+        {
+            get
+            {
+                // Only the Serok (and the excavator) clear loose Normal waste in bulk; other roles take one at a time,
+                // so owning them must not make the river rise faster.
+                int serok = hotbar[(int)ToolRole.Serok];
+                int lift = excavatorUnlocked ? PourFullLift : serok > 0 ? ToolCatalog.GetTool(serok).BatchCount : 1;
+                float progress = Mathf.Clamp01(Mathf.Log(lift) / Mathf.Log(PourFullLift));
+                return Mathf.Lerp(PourStartScale, PourFullScale, progress);
+            }
+        }
         public int mountainHp = MountainHpStart;
         public int stockNormal, stockMedical, stockBiohazard; // trash still inside the mountain
         public int MountainStock => stockNormal + stockMedical + stockBiohazard;
@@ -1253,12 +1269,6 @@ namespace KaliRiverSweeper.Core
                 RaiseAlert($"#{tool.Index:00} {tool.DisplayName} tidak dijual: dapatkan dari {from}.", false);
                 return false;
             }
-            if (!IsToolUnlocked(toolIndex))
-            {
-                RaiseAlert($"#{tool.Index:00} {tool.DisplayName} belum terbuka — kumpulkan Rp {tool.UnlockRupiah - cumulativeEarnings:N0} lagi dari sungai.", true);
-                return false;
-            }
-
             int slot = (int)tool.Role;
             int cost = GetToolPrice(toolIndex);
             if (rupiah < cost)
@@ -1305,7 +1315,7 @@ namespace KaliRiverSweeper.Core
             kampungBinsInstalled = true;
             communityTrust = Mathf.Min(100, communityTrust + 25);
             UpdateTrustAuditState();
-            RaiseAlert("Tempat Sampah Kampung terpasang! Sampah desa turun 60%.", false);
+            RaiseAlert("Tempat Sampah Kampung terpasang! Sampah dari hulu turun 20%.", false);
             NotifyState();
             OnPurchase?.Invoke("Tempat Sampah Kampung");
             return true;
@@ -1510,7 +1520,7 @@ namespace KaliRiverSweeper.Core
             CheckToolMilestones(prevCumulative);
         }
 
-        // Role ladders are not index-sorted, so announce every tool whose price was crossed by this payout.
+        // Earnings milestones only raise an event (and the galah flag): money alone decides what can be bought.
         private void CheckToolMilestones(int prevCumulative)
         {
             highestUnlockedToolIndex = ToolCatalog.GetHighestUnlockedIndex(cumulativeEarnings);
@@ -1520,7 +1530,6 @@ namespace KaliRiverSweeper.Core
             {
                 if (tool.UnlockRupiah <= prevCumulative || tool.UnlockRupiah > cumulativeEarnings) continue;
                 OnToolUnlocked?.Invoke(tool);
-                RaiseAlert($"Alat Baru di Kopdes: #{tool.Index:00} {tool.DisplayName} ({ToolCatalog.RoleName(tool.Role)}, slot {(int)tool.Role + 1})!", false);
             }
         }
 
