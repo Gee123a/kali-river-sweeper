@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using UnityEditor;
 using UnityEngine;
 using KaliRiverSweeper.Player;
 
@@ -44,6 +45,10 @@ namespace KaliRiverSweeper.Editor
                 }
                 if (t.name.EndsWith(KaliPlayerController.ServicePointSuffix)) continue;
                 Color color;
+                KaliMinimap.Kind kind = n.Contains("jembatan") ? KaliMinimap.Kind.Bridge
+                    : n.StartsWith("dermaga") || n.Contains("jetty") ? KaliMinimap.Kind.Jetty
+                    : n.Contains("warung") ? KaliMinimap.Kind.Warung
+                    : n.Contains("rumah") ? KaliMinimap.Kind.House : KaliMinimap.Kind.Station;
                 if (n.Contains("jembatan")) color = new Color(0.43f, 0.28f, 0.17f);
                 else if (n.StartsWith("dermaga") || n.Contains("jetty") && !n.Contains("npc")) color = new Color(0.55f, 0.38f, 0.22f);
                 else if (n.Contains("warung")) color = new Color(0.95f, 0.76f, 0.22f);
@@ -53,6 +58,7 @@ namespace KaliRiverSweeper.Editor
                 else continue;
                 if (n.StartsWith("npc") || !TryFootprint(t, out KaliMinimap.Footprint print)) continue;
                 print.color = color;
+                print.kind = kind;
                 prints.Add(print);
                 taken.Add(t);
             }
@@ -60,6 +66,8 @@ namespace KaliRiverSweeper.Editor
             string json = System.IO.File.ReadAllText("Assets/_Project/Data/kali-river-map.json");
             map.paths = KaliKampungBuilder.ParseFootpathsFromJson(json)
                 .Select(s => new KaliMinimap.PathLine { a = s.a, b = s.b, halfWidth = Mathf.Max(0.8f, s.halfWidthM) }).ToArray();
+            map.headingFont = AssetDatabase.LoadAssetAtPath<Font>("Assets/_Project/UI/Fonts/BarlowCondensed-Bold.ttf");
+            map.monoFont = AssetDatabase.LoadAssetAtPath<Font>("Assets/_Project/UI/Fonts/IBMPlexMono-SemiBold.ttf");
             map.footprints = prints.ToArray();
             map.mountains = mountains.ToArray();
         }
