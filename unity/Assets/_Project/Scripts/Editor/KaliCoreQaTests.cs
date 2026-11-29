@@ -126,7 +126,8 @@ namespace KaliRiverSweeper.Editor
                 VerifyQuests,
                 VerifyEasterEggs,
                 VerifyToolSwingAndHeadLook,
-                VerifyWesleyScenery
+                VerifyWesleyScenery,
+                VerifyDropBoxPickupAndMap
             };
 
             assertCount = 0;
@@ -1686,12 +1687,14 @@ namespace KaliRiverSweeper.Editor
                 Assert(gm.BuyTool(4) && before - gm.rupiah == expectedPrice, "Trade-in charges price minus credit");
                 Assert(gm.hotbar[1] == 4 && !gm.IsToolOwned(3) && gm.activeSlot == 1, "#03 removed, #04 equipped in slot 2");
 
-                // Granted quest tools are free: holding #10 gives no trade-in credit when buying a shop tool.
-                Assert(gm.GrantTool(13) && gm.hotbar[2] == 13, "Granted #13 Ganco takes slot 3");
+                // Quest tools are sold in the shop since the 2026-11-29 rebalance; egg tools stay free finds with no resale.
+                foreach (int index in new[] { 10, 12, 13, 18 })
+                    Assert(ToolCatalog.SourceOf(index) == ToolSource.Shop, $"Tool #{index} is sold at Kopdes");
+                Assert(gm.GrantTool(16) && gm.hotbar[2] == 16, "Granted egg tool #16 takes slot 3");
                 Assert(gm.GrantTool(ToolCatalog.SnakeGrabberIndex) && gm.hotbar[1] == ToolCatalog.SnakeGrabberIndex, "Granted #10 Capitan Ular takes slot 2");
                 AssertApprox(0f, gm.GetEffectiveMedicalPrickChance(), 0.0001f, "#10 Capitan Ular 0% prick");
                 int beforeShop = gm.rupiah;
-                Assert(gm.GetTradeInCredit(3) == 0 && gm.BuyTool(3) && beforeShop - gm.rupiah == ToolCatalog.GetTool(3).UnlockRupiah, "Shop buy while holding granted #10 gets no trade-in credit");
+                Assert(gm.GetTradeInCredit(8) == 0 && gm.BuyTool(8) && beforeShop - gm.rupiah == ToolCatalog.GetTool(8).UnlockRupiah, "Shop buy while holding egg tool #16 gets no trade-in credit");
             }
         }
 

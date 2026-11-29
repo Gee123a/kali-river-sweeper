@@ -119,6 +119,7 @@ namespace KaliRiverSweeper.Player
         private void OnGUI()
         {
             EnsureStyles();
+            if (KaliMinimap.IsExpanded) return; // the big map owns the screen
             RiverGameManager gmState = subscribedManager != null ? subscribedManager : RiverGameManager.Instance;
             if (gmState != null && gmState.State == KaliGameState.Title)
             {
@@ -204,6 +205,7 @@ namespace KaliRiverSweeper.Player
                 "  Berenang di Sungai  : Menguras stamina (habis = tenggelam! Pulih di darat/perahu)\n" +
                 "  Klik Kanan (Tahan/Klik) : Putar & Kunci Kamera\n" +
                 "  Klik Kiri : Pakai alat  |  [1]-[4] / Scroll / [ ] : Ganti slot  |  [Esc] Jeda\n" +
+                "  [M] : Peta besar  |  [N] : Zoom peta kecil\n" +
                 "  Slot = peran: [1] SEROK sampah biasa (cepat) | [2] CAPIT limbah medis\n" +
                 "  [3] GANCO drum biohazard | [4] GARUK sampah tersangkut di Pintu Air\n\n" +
                 "STASIUN (berdiri di depan loket, hadap gedung):\n" +

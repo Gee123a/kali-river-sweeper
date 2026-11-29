@@ -524,6 +524,8 @@ namespace KaliRiverSweeper.Editor
                 KaliQuestSetup.Setup(root.transform);
                 KaliEasterEggSetup.Setup(root.transform);
                 KaliToolSwingSetup.Setup(root.transform);
+                KaliDropBoxSetup.Setup(root.transform);
+                KaliMinimapSetup.Setup(root.transform);
 
                 Debug.Log(
                     $"[KALI] Imported {data.items.Length} JSON items + kampung expansion from {path} into _KALI_World | " +
@@ -1081,13 +1083,9 @@ namespace KaliRiverSweeper.Editor
             {
                 if (hud.Find(sheet) is RectTransform rt) rt.localScale = Vector3.one * 0.85f;
             }
-            // The map moves under the cargo ledger: bottom-right belongs to the first-person arms.
-            if (hud.Find("BR_VellumHydroMap") is RectTransform map)
-            {
-                map.anchorMin = map.anchorMax = map.pivot = Vector2.one;
-                map.anchoredPosition = new Vector2(-36f, -216f);
-                map.localScale = Vector3.one * 0.6f;
-            }
+            // Replaced by Ivan's player-centred KaliMinimap (playtest 2026-11-29).
+            Transform oldMap = hud.Find("BR_VellumHydroMap");
+            if (oldMap != null) oldMap.gameObject.SetActive(false);
         }
 
         private static void CreatePintuAirPileZone(MapItem item, Transform parent)

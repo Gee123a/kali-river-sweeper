@@ -31,9 +31,11 @@ PALETTE = rc.Palette([
 IDLE_FRAMES = 60
 TAKES = {"Idle_Hold": IDLE_FRAMES, **T.TAKES}
 LEFT_ON_SHAFT = 0.42                     # metres up the tool shaft from the grip
-# shoulder points in ToolSocket space (Unity metres): camera-space (+-0.22, -0.30, -0.05) minus the socket
-ANCHOR_U = {"R": (0.22 - T.SOCKET_IN_CAMERA[0], -0.30 - T.SOCKET_IN_CAMERA[1], -0.05 - T.SOCKET_IN_CAMERA[2]),
-            "L": (-0.22 - T.SOCKET_IN_CAMERA[0], -0.30 - T.SOCKET_IN_CAMERA[1], -0.05 - T.SOCKET_IN_CAMERA[2])}
+# Elbow-side points in ToolSocket space (Unity metres): camera space minus the socket. Low and OUTWARD of each
+# grip, so the right forearm enters from the bottom right and the left from the bottom left. The old points sat above
+# and inward of the right grip, which wrapped the fist from the wrong side (read as a hand twisted backward).
+ELBOW_IN_CAMERA = {"R": (0.85, -0.65, 0.35), "L": (-0.45, -0.75, 0.30)}
+ANCHOR_U = {side: tuple(p[i] - T.SOCKET_IN_CAMERA[i] for i in range(3)) for side, p in ELBOW_IN_CAMERA.items()}
 ARM_LEN = 0.90
 X, Y, Z = Vector((1, 0, 0)), Vector((0, 1, 0)), Vector((0, 0, 1))
 IDLE_KEYS = [(0, (0, 0, 0), (0, 0, 0)), (30, (0.004, 0.010, 0.0), (-2.0, 1.0, 1.0)), (60, (0, 0, 0), (0, 0, 0))]

@@ -203,3 +203,10 @@ Open follow-ups:
 - [x] HUD: guide starts closed, smaller hotbar on the bottom edge, smaller top sheets, map under the cargo ledger.
 - [x] Prompts under the crosshair (talk, accept quest, easter egg + 9 m hint); `!` over every quest giver and a nearest-quest line.
 - [ ] Re-test in Play Mode.
+
+## Playtest round 2 (2026-11-29)
+- [x] Hand no longer wraps backward: elbow points moved low and outward in `blender/kali_blender/player_arms.py`, FBX rebuilt.
+- [x] Quests harder, cash + trust prizes only; quest tools sold at Kopdes.
+- [x] 20 drop points; petugas collects after 15 s and pays then. Trash Boom labelled as the automatic machine.
+- [x] New player-centred, zoomable, animated map (`KaliMinimap`, `[M]` big, `[N]` zoom).
+- [ ] Re-test in Play Mode.
