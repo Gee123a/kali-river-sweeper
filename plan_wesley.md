@@ -4,6 +4,18 @@
 
 ---
 
+## Status 2026-11-29: what changed in your area
+
+Ownership of `Environment/` and `Shaders/` has not changed.
+
+- Ivan edited `SG_KaliWater` for the sky and sun glint (`4c02fbe`, `146e7e4`); the repo has no record of asking you first. Tell Ivan if it should be undone.
+- Ivan added a small `TODO(Wesley)` edit to `EnvServicePointMarks` (`52ca6df`); you resolved it.
+- Ivan changed some of your `Environment/` prefabs and added new ones and a material while placing the kampung dressing and quest landmarks (`a63234c`).
+- Scene overrides, your prefabs untouched: Pengepul sign position (`d6c3c1e`), your R1-R5 hand-over points connected (`ab2df99`), and station service zones now ignore your lamp glow quads (`9f702aa`). These three are not on GitHub yet.
+- The HUD, shop, menus and audio are now Ivan's: replaced without asking Niki first, agreed by Niki afterwards ([plan.md](./plan.md) "Who owns what now"). Step 7C: the title menu is Ivan's `KaliHud` and **no camera fly-over is built yet**.
+
+**Still open for you:** 4E (ongoing check), an in-Unity look at 7A (trash on turbid water), and the washer position on `tangga cuci`. Waiting on others: truck calling (Ivan R3-I2) and the noon-light decision in your lighting note.
+
 ## 1. Identity & Scope Boundaries
 
 - **Owner**: Wesley Goeinawan (Wesley)
@@ -25,7 +37,7 @@
 - `unity/Assets/_Project/Scripts/**`, `Data/**` *(Owned by Ivan - C# contracts are locked)*
 - `unity/Assets/_Project/Props/**`, `Rigging/**`, `Lighting/**` *(Owned by JC)*
 - `unity/Assets/_Project/VFX/**`, `UI/**` *(Owned by Niki)*
-- `unity/Assets/_Project/Audio/**` *(Owned by Ivan since 2026-11-29)*
+- `unity/Assets/_Project/Audio/**` *(Ivan's since 2026-11-29)*
 
 ### Context Files to Read
 1. `AGENTS.md` (Scale, `RiverMath` `130m x 180m` curve, `_WaterClarity`, Collider name hooks)
