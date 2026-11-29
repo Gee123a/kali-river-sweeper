@@ -203,13 +203,13 @@ namespace KaliRiverSweeper.Editor
 
                 int hp0 = gm.mountainHp, river0 = field.Count;
                 InvokeNonPublic(gm, "Tick", 1f);
-                // At or above the floor the pour is halved (17 * 0.5 = 8.5/s, whole bundles only).
-                Assert(field.Count == river0 + 8 && gm.mountainHp == hp0, "At the floor the pour is half rate (8 bundles in 1 s) without changing HP");
+                // At or above the floor the pour follows the best tool: spoon 17 * 0.18 = 3.06/s (whole bundles only).
+                Assert(field.Count == river0 + 3 && gm.mountainHp == hp0, "At the floor with only the spoon the pour is gentle (3 bundles in 1 s) without changing HP");
                 Assert(gm.MountainStock + field.Count == gm.mountainHp / RiverGameManager.HpPerBundle, "Pour conserves stock + river == HP / 50");
 
                 gm.stockNormal = 5; gm.stockMedical = 0; gm.stockBiohazard = 0;
                 InvokeNonPublic(gm, "Tick", 10f);
-                Assert(gm.MountainStock == 0 && field.Count == river0 + 8 + 5 && gm.mountainHp == hp0, "Pour stops at zero stock and leaves HP alone");
+                Assert(gm.MountainStock == 0 && field.Count == river0 + 3 + 5 && gm.mountainHp == hp0, "Pour stops at zero stock and leaves HP alone");
             }
         }
 
@@ -511,7 +511,7 @@ namespace KaliRiverSweeper.Editor
                 Assert(gm.BuyTool(6) && gm.equippedToolIndex == 6 && gm.hotbar[0] == 6 && gm.activeSlot == 0, "BuyTool #06 (Serok) replaces #01 in slot 1");
                 Assert(gm.rupiah == 30000 - 18000, "Trading in #01 (Rp 0) credits nothing");
                 Assert(!gm.BuyTool(6), "BuyTool blocks duplicate purchase");
-                Assert(!gm.BuyTool(20), "BuyTool blocks locked tool");
+                Assert(!gm.BuyTool(20), "BuyTool blocks a tool the player cannot pay for");
                 Assert(gm.BuyTool(3) && gm.hotbar[1] == 3 && gm.activeSlot == 1, "BuyTool #03 Capit goes into slot 2");
                 Assert(gm.rupiah == 7000 && gm.cumulativeEarnings == 30000, "Buying tools spends rupiah only");
 
@@ -1696,6 +1696,17 @@ namespace KaliRiverSweeper.Editor
                 AssertApprox(0f, gm.GetEffectiveMedicalPrickChance(), 0.0001f, "#10 Capitan Ular 0% prick");
                 int beforeShop = gm.rupiah;
                 Assert(gm.GetTradeInCredit(8) == 0 && gm.BuyTool(8) && beforeShop - gm.rupiah == ToolCatalog.GetTool(8).UnlockRupiah, "Shop buy while holding egg tool #16 gets no trade-in credit");
+
+                // Playtest 2026-11-29: money alone decides, and the water presses harder only as the scoop improves.
+                for (int slot = 0; slot < RiverGameManager.HotbarSize; slot++) gm.hotbar[slot] = slot == 0 ? 1 : 0;
+                Assert(Mathf.Approximately(gm.PourAboveFloorScale, RiverGameManager.PourStartScale), "Spoon only: the gentlest pour");
+                gm.rupiah = 500000;
+                int earned = gm.cumulativeEarnings;
+                Assert(!gm.IsToolUnlocked(20) && gm.BuyTool(20) && gm.cumulativeEarnings == earned, "Cash buys the best tool without any earnings lock");
+                Assert(Mathf.Approximately(gm.PourAboveFloorScale, RiverGameManager.PourStartScale), "A rake alone does not speed the river up");
+                Assert(gm.BuyTool(2) && gm.PourAboveFloorScale > RiverGameManager.PourStartScale
+                    && gm.PourAboveFloorScale < RiverGameManager.PourFullScale, "A better scoop raises the pour a little");
+                Assert(gm.BuyTool(14) && Mathf.Approximately(gm.PourAboveFloorScale, RiverGameManager.PourFullScale), "A 150-lift scoop brings full pour pressure");
             }
         }
 

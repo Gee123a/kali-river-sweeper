@@ -148,7 +148,6 @@ namespace KaliRiverSweeper.Audio
                 manager.OnWeatherChanged -= HandleWeatherChanged;
                 manager.OnWaterSplash -= HandleWaterSplash;
                 manager.OnGunungTierBreached -= HandleGunungTierBreached;
-                manager.OnToolUnlocked -= HandleToolUnlocked;
                 manager.OnEquippedToolChanged -= HandleEquippedToolChanged;
                 manager.OnHazardOrAlert -= HandleHazardOrAlert;
                 manager.OnStationAuditReceipt -= HandleStationAuditReceipt;
@@ -235,7 +234,6 @@ namespace KaliRiverSweeper.Audio
             manager.OnWeatherChanged += HandleWeatherChanged;
             manager.OnWaterSplash += HandleWaterSplash;
             manager.OnGunungTierBreached += HandleGunungTierBreached;
-            manager.OnToolUnlocked += HandleToolUnlocked;
             manager.OnEquippedToolChanged += HandleEquippedToolChanged;
             manager.OnHazardOrAlert += HandleHazardOrAlert;
             manager.OnStationAuditReceipt += HandleStationAuditReceipt;
@@ -322,11 +320,6 @@ namespace KaliRiverSweeper.Audio
         private void HandleGunungTierBreached(Vector3 worldPos)
         {
             PlayOneShot(sfxGunungAvalanche, 1f, Random.Range(0.94f, 1.04f));
-        }
-
-        private void HandleToolUnlocked(ToolDefinition tool)
-        {
-            PlayVoice(sfxToolUnlockFanfare, 0.9f);
         }
 
         private void HandleEquippedToolChanged(ToolDefinition tool)
