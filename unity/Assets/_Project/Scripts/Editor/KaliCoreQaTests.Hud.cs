@@ -1,0 +1,107 @@
+using UnityEngine;
+using UnityEngine.UI;
+using KaliRiverSweeper.Core;
+using KaliRiverSweeper.Player;
+
+namespace KaliRiverSweeper.Editor
+{
+    public static partial class KaliCoreQaTests
+    {
+        // Playtest 2026-11-29: crosshair advice matches the pickup rules, and box pickup timing shows only at the box.
+        private static void VerifyHudAdviceAndStationSheet()
+        {
+            KaliHud baked = UnityEngine.Object.FindObjectOfType<KaliHud>();
+            Assert(baked != null && baked.headingFont != null && baked.monoFont != null, "Baked scene has the KaliHud with its fonts");
+            Assert(baked.toolIcons.Length == ToolCatalog.AllTools.Count && System.Array.TrueForAll(baked.toolIcons, t => t != null), "Every tool has an ink icon");
+            Assert(baked.wasteIcons.Length == 4 && System.Array.TrueForAll(baked.wasteIcons, t => t != null), "All waste icons are wired");
+            GameObject oldHud = GameObject.Find("Canvas_HUD");
+            Assert(oldHud == null, "The old Canvas_HUD is switched off");
+
+            using (QaContext ctx = new QaContext())
+            {
+                RiverGameManager gm = ctx.Manager;
+                KaliBundleField field = QaField;
+                field.Clear();
+                Vector3 at = QaCenter(20f);
+                field.Pour(WasteClass.Medical, 1);
+                Assert(field.TryFindNearest(new Vector3(0f, 0f, KaliBundleField.SourceZ), out Vector3 medical, out _, WasteClass.Medical), "A medical bundle exists");
+                Vector3 player = medical + Vector3.left * 1.5f;
+
+                gm.hotbar[1] = 0;
+                gm.SelectSlot(0);
+                AimAdvice none = KaliAimAdvisor.Evaluate(gm, field, medical, player, false);
+                Assert(none.Show && none.Blocked && none.SwitchSlot < 0 && none.Action.Contains("Butuh Capit"), "Spoon on medical without Capit: buy one (" + none.Action + ")");
+
+                gm.hotbar[1] = 3;
+                AimAdvice swap = KaliAimAdvisor.Evaluate(gm, field, medical, player, false);
+                Assert(swap.Blocked && swap.SwitchSlot == 1 && swap.Action == "Ganti ke Capit", "Spoon on medical with Capit owned: switch to slot 2");
+                int before = field.Count;
+
+                gm.SelectSlot(1);
+                AimAdvice ok = KaliAimAdvisor.Evaluate(gm, field, medical, player, false);
+                Assert(!ok.Blocked && ok.Action.StartsWith("Klik kiri") && ok.Detail.Contains("Risiko"), "Capit on medical: click, with the prick risk");
+                Assert(field.Count == before && gm.cargoCount == 0, "Advice never moves a bundle");
+
+                // A scoop aimed at the needle still takes a full batch of the Normal waste beside it: say so.
+                gm.hotbar[0] = 2;
+                gm.SelectSlot(0);
+                for (int i = 0; i < 400; i++) field.Pour(WasteClass.Normal, 1);
+                Vector3 mixed = medical;
+                if (field.TryFindNearest(mixed, out _, out _, WasteClass.Normal, gm.ScoopRadius, false, player, gm.ScoopReach(false)))
+                {
+                    AimAdvice both = KaliAimAdvisor.Evaluate(gm, field, mixed, player, false);
+                    Assert(!both.Show || both.Class != WasteClass.Medical || both.Detail.Contains($"maks. {ToolCatalog.GetTool(2).BatchCount}"),
+                        "The fallback count matches the scoop's batch: " + both.Detail);
+                }
+
+                gm.cargoCapacity = 0;
+                Assert(KaliAimAdvisor.Evaluate(gm, field, medical, player, false).Action == "Muatan penuh", "Full cargo is said first");
+                gm.cargoCapacity = 40;
+                Assert(!KaliAimAdvisor.Evaluate(gm, field, medical + Vector3.right * 200f, player, false).Show, "Nothing under the crosshair, no card");
+
+                // Station sheet: pickup timing only while standing at a box that holds something.
+                var host = ctx.Track(new GameObject("QA_Hud"));
+                KaliHud hud = host.AddComponent<KaliHud>();
+                hud.Build();
+                var playerGo = ctx.Track(new GameObject("QA_HudPlayer"));
+                playerGo.AddComponent<CharacterController>().enabled = false;
+                KaliPlayerController who = playerGo.AddComponent<KaliPlayerController>();
+                var boxes = ctx.Track(new GameObject("QA_HudBoxes")).AddComponent<KaliDropBoxManager>();
+                boxes.Configure(new System.Collections.Generic.List<KaliDropBoxManager.Box>
+                {
+                    new KaliDropBoxManager.Box { hubName = "Kotak QA", station = DiscardStationType.BankSampah, bin = host.transform, point = host.transform }
+                }, null, null, null, null);
+                var instance = typeof(KaliDropBoxManager).GetProperty("Instance");
+                object previous = instance.GetValue(null);
+                instance.GetSetMethod(true).Invoke(null, new object[] { boxes });
+                try
+                {
+                    field.Pour(WasteClass.Normal, 3);
+                    Assert(QaPickup(gm, WasteClass.Normal, 2) && boxes.TryDeposit("Kotak QA", gm), "Put waste in the box");
+                    string Pickup()
+                    {
+                        hud.Refresh(gm, who, 1f);
+                        foreach (Text t in host.GetComponentsInChildren<Text>(true))
+                            if (t.name == "Pickup") return t.gameObject.activeInHierarchy ? t.text : string.Empty;
+                        return null;
+                    }
+                    Assert(Pickup() == string.Empty, "Away from the box, no pickup timing is shown");
+                    SetProperty(who, "HasNearbyHub", true);
+                    SetProperty(who, "NearbyHubName", "Kotak QA");
+                    SetProperty(who, "NearbyStationType", DiscardStationType.BankSampah);
+                    string shown = Pickup();
+                    Assert(shown != null && shown.Contains("Petugas datang"), "At the box the sheet says when the petugas comes (" + shown + ")");
+                    SetProperty(who, "NearbyHubName", "Bank Sampah Berkah");
+                    Assert(Pickup() == string.Empty, "A main station shows no pickup timing");
+                }
+                finally
+                {
+                    instance.GetSetMethod(true).Invoke(null, new[] { previous });
+                }
+            }
+        }
+
+        private static void SetProperty(object target, string name, object value) =>
+            target.GetType().GetProperty(name).GetSetMethod(true).Invoke(target, new[] { value });
+    }
+}

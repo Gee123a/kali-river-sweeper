@@ -1,0 +1,162 @@
+using System;
+using UnityEngine;
+using UnityEngine.EventSystems;
+using UnityEngine.UI;
+using KaliRiverSweeper.Core;
+#if ENABLE_INPUT_SYSTEM
+using UnityEngine.InputSystem;
+#endif
+
+namespace KaliRiverSweeper.Player
+{
+    // Title, pause and end-of-run menus plus the [H] controls sheet, on their own canvas above the map.
+    public sealed partial class KaliHud
+    {
+        private sealed class PressScale : MonoBehaviour, IPointerDownHandler, IPointerUpHandler, IPointerExitHandler
+        {
+            public void OnPointerDown(PointerEventData e) => transform.localScale = Vector3.one * 0.97f;
+            public void OnPointerUp(PointerEventData e) => transform.localScale = Vector3.one;
+            public void OnPointerExit(PointerEventData e) => transform.localScale = Vector3.one;
+        }
+
+        private Canvas menuCanvas;
+        private Image menuDim;
+        private RectTransform title, pause, ended, help;
+        private Button endRestart;
+        private bool helpOpen;
+        private CanvasGroup report;
+        private bool otherStartMenu, otherPauseMenu;
+        private float nextMenuScan;
+
+        private void Update()
+        {
+            RiverGameManager gm = RiverGameManager.Instance;
+            bool toggleHelp = false, start = false;
+#if ENABLE_INPUT_SYSTEM
+            Keyboard k = Keyboard.current;
+            if (k != null)
+            {
+                toggleHelp = k.hKey.wasPressedThisFrame || k.f1Key.wasPressedThisFrame;
+                start = k.enterKey.wasPressedThisFrame || k.numpadEnterKey.wasPressedThisFrame;
+            }
+#elif ENABLE_LEGACY_INPUT_MANAGER
+            toggleHelp = Input.GetKeyDown(KeyCode.H) || Input.GetKeyDown(KeyCode.F1);
+            start = Input.GetKeyDown(KeyCode.Return) || Input.GetKeyDown(KeyCode.KeypadEnter);
+#endif
+            if (toggleHelp) helpOpen = !helpOpen;
+            if (start && gm != null && gm.State == KaliGameState.Title && !otherStartMenu) gm.StartRun();
+        }
+
+        private void BuildMenus()
+        {
+            Canvas menus = menuCanvas = Kalkir.NewCanvas("Canvas_KaliMenus", transform, 15); // above the map
+            menus.gameObject.AddComponent<GraphicRaycaster>();
+            Transform root = menus.transform;
+            menuDim = Kalkir.Box("Dim", root, new Color(0.07f, 0.08f, 0.07f, 0.66f));
+            menuDim.raycastTarget = true;
+            Kalkir.Stretch(menuDim);
+
+            title = Menu(root, "Title", 560f, 480f);
+            Head(title, 120, Kalkir.Ink, 0f, 26f, 560f, TextAnchor.UpperCenter).text = "KALI";
+            Mono(title, 20, Kalkir.Dim, 0f, 170f, 560f, TextAnchor.UpperCenter).text = "PENYAPU SUNGAI";
+            MenuButton(title, "Mulai  [Enter]", 232f, () => RiverGameManager.Instance?.StartRun());
+            MenuButton(title, "Panduan  [H]", 304f, () => helpOpen = !helpOpen);
+            MenuButton(title, "Keluar", 376f, Application.Quit);
+
+            pause = Menu(root, "Pause", 460f, 430f);
+            Head(pause, 56, Kalkir.Ink, 0f, 26f, 460f, TextAnchor.UpperCenter).text = "Jeda";
+            MenuButton(pause, "Lanjut  [Esc]", 110f, () => RiverGameManager.Instance?.TogglePause());
+            MenuButton(pause, "Ulang dari awal", 182f, () => RiverGameManager.Instance?.RestartRun());
+            MenuButton(pause, "Panduan  [H]", 254f, () => helpOpen = !helpOpen);
+            MenuButton(pause, "Menu utama", 326f, () => RiverGameManager.Instance?.ReturnToTitle());
+
+            ended = Kalkir.At(Kalkir.Node("Ended", root), 0.5f, 0f, 0f, 24f, 520f, 56f);
+            endRestart = MenuButton(ended, "Main lagi  [R]", 0f, () => RiverGameManager.Instance?.RestartRun(), 0f, 250f);
+            MenuButton(ended, "Menu utama", 0f, () => RiverGameManager.Instance?.ReturnToTitle(), 270f, 250f);
+
+            help = Kalkir.At(Kalkir.Sheet("Help", root, 0.98f), 0.5f, 0.5f, 0f, 0f, 980f, 560f);
+            Kalkir.Tape(help, 0f, 1f, 42f, 0f, 6f);
+            Head(help, 40, Kalkir.Ink, 32f, 22f, 600f).text = "Panduan";
+            Mono(help, 14, Kalkir.Dim, 648f, 40f, 300f, TextAnchor.UpperRight).text = "[H] tutup";
+            Bar(help, 32f, 82f, 916f, 1f, Kalkir.Ink);
+            HelpColumn(help, 32f, "GERAK DAN ALAT",
+                "WASD  jalan\nShift  lari\nSpace  lompat / berenang\nKlik kanan  kunci kamera\nKlik kiri  pakai alat\n1-4 / roda / [ ]  ganti alat\n" +
+                "E  setor, bicara, naik perahu\nTahan E  jual semua di Pengepul\nTahan Q  buang muatan\nTahan Shift+X  buka pintu air\n\nM  peta besar    N  zoom peta\nEsc  jeda");
+            HelpColumn(help, 506f, "MEMILAH SAMPAH",
+                "Normal  →  Bank Sampah (B)\nMedis   →  Pos Medis (M)\nBio     →  Karantina (K)\n\nSerok  Normal, angkat banyak\nCapit  satu-satunya untuk medis\n" +
+                "Ganco  satu-satunya untuk drum\nGaruk  Normal tersangkut di Pintu Air\n\nKotak titip: dibayar saat petugas\nmengangkut. Gudang Pengepul membeli\nsemua dengan harga murah.");
+        }
+
+        private RectTransform Menu(Transform root, string name, float w, float h)
+        {
+            RectTransform sheet = Kalkir.At(Kalkir.Sheet(name, root, 0.98f), 0.5f, 0.5f, 0f, 0f, w, h);
+            Kalkir.Tape(sheet, 0f, 1f, 42f, 0f, 6f);
+            Kalkir.Tape(sheet, 1f, 0f, -16f, 4f, 37f);
+            return sheet;
+        }
+
+        private void HelpColumn(Transform parent, float x, string heading, string body)
+        {
+            Head(parent, 24, Kalkir.Ink, x, 100f, 440f).text = heading;
+            Text text = Kalkir.TL(Kalkir.Text("Body", parent, monoFont, 17, Kalkir.Ink), x, 144f, 442f, 400f);
+            text.lineSpacing = 1.15f;
+            text.text = body;
+        }
+
+        private Button MenuButton(RectTransform parent, string label, float y, Action onClick, float x = -1f, float w = 340f)
+        {
+            Image face = Kalkir.Box(label, parent, Kalkir.Cream);
+            face.raycastTarget = true;
+            Kalkir.TL(face, x >= 0f ? x : (parent.sizeDelta.x - w) * 0.5f, y, w, 54f);
+            Kalkir.Border(face.transform, Kalkir.Ink);
+            Text text = Kalkir.Text("Label", face.transform, headingFont, 28, Kalkir.Ink, TextAnchor.MiddleCenter);
+            Kalkir.Stretch(text);
+            text.text = label;
+            var button = face.gameObject.AddComponent<Button>();
+            ColorBlock colors = button.colors;
+            colors.highlightedColor = new Color(0.86f, 0.85f, 0.78f);
+            colors.pressedColor = new Color(0.74f, 0.73f, 0.66f);
+            colors.selectedColor = Color.white;
+            button.colors = colors;
+            button.onClick.AddListener(() => onClick());
+            face.gameObject.AddComponent<PressScale>();
+            return button;
+        }
+
+        private void RefreshMenus(RiverGameManager gm)
+        {
+            // Teammates' own menus take over when present; scanned once a second (unscaled: paused time is frozen).
+            if (Time.unscaledTime >= nextMenuScan)
+            {
+                nextMenuScan = Time.unscaledTime + 1f;
+                otherStartMenu = GameObject.Find("Canvas_StartMenu") != null;
+                otherPauseMenu = GameObject.Find("Canvas_PauseMenu") != null;
+                if (report == null)
+                {
+                    GameObject found = GameObject.Find("Canvas_SDGImpactReport");
+                    if (found != null) report = found.GetComponent<CanvasGroup>();
+                }
+            }
+            KaliGameState state = gm != null ? gm.State : KaliGameState.Playing;
+            // ponytail: the report only ever shows itself, so hide it again after Main Lagi / Menu utama.
+            if (report != null && state != KaliGameState.Ended && report.alpha > 0f)
+            {
+                report.alpha = 0f;
+                report.blocksRaycasts = false;
+                report.interactable = false;
+            }
+            bool showTitle = state == KaliGameState.Title && !otherStartMenu;
+            bool showPause = state == KaliGameState.Paused && !otherPauseMenu;
+            bool showEnd = state == KaliGameState.Ended;
+            title.gameObject.SetActive(showTitle && !helpOpen);
+            pause.gameObject.SetActive(showPause && !helpOpen);
+            ended.gameObject.SetActive(showEnd);
+            menuCanvas.sortingOrder = showEnd ? 35 : 15; // the report (30) dims the whole screen and would eat the clicks
+            help.gameObject.SetActive(helpOpen && !showEnd);
+            menuDim.gameObject.SetActive(showTitle || showPause);
+            // The report brings its own Main Lagi; then only Menu utama is added.
+            bool reportRestarts = report != null && report.transform.Find("Card/Btn_PlayAgain") != null;
+            endRestart.gameObject.SetActive(!reportRestarts);
+        }
+    }
+}

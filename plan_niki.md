@@ -135,3 +135,4 @@ Spec: [docs/PROGRESSION_REDESIGN.md](./docs/PROGRESSION_REDESIGN.md) (evidence: 
 HUD was too crowded, so `MapJsonImporter.ApplyPlaytestLayout` overrides your `Canvas_HUD` in the scene (prefab untouched): TL/TC/TR sheets at 0.85, `BR_VellumHydroMap` moved to top-right under the cargo ledger at 0.6. Tell Ivan if you redo the layout so the override can go.
 `KaliMinimap` (player-centred, `[M]`/`[N]`) now replaces `BR_VellumHydroMap`, which the importer hides. The shop's quest-tool entries are ordinary purchases again.
 `KaliMinimap` now uses your Lembar Kalkir style and the two project TTF fonts.
+`KaliHud` (Codex's design, your Lembar Kalkir tokens and fonts) now draws the in-game HUD and menus; `Canvas_HUD` is switched off in the scene (prefab kept). Shop and SDG report are still yours and unchanged.

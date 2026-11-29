@@ -526,6 +526,7 @@ namespace KaliRiverSweeper.Editor
                 KaliToolSwingSetup.Setup(root.transform);
                 KaliDropBoxSetup.Setup(root.transform);
                 KaliMinimapSetup.Setup(root.transform);
+                KaliPlayerHudSetup.Setup(root.transform);
 
                 Debug.Log(
                     $"[KALI] Imported {data.items.Length} JSON items + kampung expansion from {path} into _KALI_World | " +
@@ -969,7 +970,6 @@ namespace KaliRiverSweeper.Editor
             cc.height = 1.8f;
             cc.radius = 0.4f;
             KaliPlayerController ctrl = player.AddComponent<KaliPlayerController>();
-            player.AddComponent<KaliFieldGuideOverlay>();
 
             Camera mainCam = Camera.main;
             if (mainCam == null)
@@ -1062,7 +1062,7 @@ namespace KaliRiverSweeper.Editor
         }
 
         /// <summary>
-        /// Playtest 2026-11-29: Ivan's hand-placed Pengepul sign and a less crowded HUD. Applied as scene overrides
+        /// Playtest 2026-11-29: Ivan's hand-placed Pengepul sign, and the old HUD switched off. Applied as scene overrides
         /// so Wesley's and Niki's prefabs stay untouched.
         /// </summary>
         public static void ApplyPlaytestLayout(Transform root)
@@ -1076,16 +1076,9 @@ namespace KaliRiverSweeper.Editor
                 if (board != null) board.localPosition = new Vector3(1.61f, 0f, 0.65f);
             }
 
-            GameObject hudRoot = FindDescendantByName(root, "Canvas_HUD");
-            Transform hud = hudRoot != null ? hudRoot.transform : null;
-            if (hud == null) return;
-            foreach (string sheet in new[] { "TL_SurvivalFloodSheet", "TL_ToolUnlockToast", "TC_EcologicalHydroRail", "TR_EconomyCargoLedger" })
-            {
-                if (hud.Find(sheet) is RectTransform rt) rt.localScale = Vector3.one * 0.85f;
-            }
-            // Replaced by Ivan's player-centred KaliMinimap (playtest 2026-11-29).
-            Transform oldMap = hud.Find("BR_VellumHydroMap");
-            if (oldMap != null) oldMap.gameObject.SetActive(false);
+            // Replaced by Ivan's KaliHud (playtest 2026-11-29). The prefab stays in the project, switched off.
+            GameObject oldHud = FindDescendantByName(root, "Canvas_HUD");
+            if (oldHud != null) oldHud.SetActive(false);
         }
 
         private static void CreatePintuAirPileZone(MapItem item, Transform parent)

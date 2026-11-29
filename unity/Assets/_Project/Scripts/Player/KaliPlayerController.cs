@@ -64,8 +64,16 @@ namespace KaliRiverSweeper.Player
         }
 
         public bool IsShopOpen { get; private set; }
-        // Spec C2: which slot/role the aimed target needs (empty when the equipped role fits). Shown by KaliFieldGuideOverlay.
+        // Spec C2: which slot/role the aimed target needs (empty when the equipped role fits).
         public string AimHint { get; private set; } = string.Empty;
+        public Vector3 AimPoint { get; private set; } // where a click would scoop
+
+        // HUD query for the three hold actions: Q dump, Shift+X flush, [E] sell-all at Pengepul.
+        public string HoldLabel => pengepulHoldTimer > 0f && !pengepulHoldDone ? "Tahan E · Jual semua"
+            : flushHoldTimer > 0f ? "Tahan Shift+X · Buka pintu air" : qHoldTimer > 0f ? "Tahan Q · Buang muatan" : null;
+        public bool IsSellHolding => pengepulHoldTimer > 0f && !pengepulHoldDone;
+        public float HoldProgress => Mathf.Clamp01(pengepulHoldTimer > 0f ? pengepulHoldTimer / 1.0f
+            : flushHoldTimer > 0f ? flushHoldTimer / 1.5f : qHoldTimer / 0.5f);
         public bool HasNearbyHub { get; private set; }
         public DiscardStationType NearbyStationType { get; private set; }
         public bool NearbyIsKopdes { get; private set; }
@@ -1058,6 +1066,7 @@ namespace KaliRiverSweeper.Player
             if (gm == null) return;
 
             Vector3 aim = AimPointOnWater(gm, gm.ScoopReach(isInBoat));
+            AimPoint = aim;
             float prickPct = gm.GetEffectiveMedicalPrickChance();
 
             bool hasTarget = gm.TryGetScoopTarget(aim, gm.ScoopRadius, transform.position, isInBoat, out WasteClass targetClass, out bool jammedOnly);
