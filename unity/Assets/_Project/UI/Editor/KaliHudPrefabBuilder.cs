@@ -96,7 +96,11 @@ namespace KaliRiverSweeper.UI.Editor
             rankGo.GetComponent<TextMeshProUGUI>().alignment = TextAlignmentOptions.Right;
             Text(card.transform, "TMP_EndingHeadline", string.Empty, 24f, Ink, new Vector2(40f, -78f), new Vector2(800f, 32f), new Vector2(0f, 1f));
             GameObject bodyGo = Text(card.transform, "TMP_EndingBody", string.Empty, 17f, InkSecondary, new Vector2(40f, -114f), new Vector2(800f, 52f), new Vector2(0f, 1f));
-            bodyGo.GetComponent<TextMeshProUGUI>().enableWordWrapping = true;
+            TextMeshProUGUI bodyTmp = bodyGo.GetComponent<TextMeshProUGUI>();
+            bodyTmp.enableWordWrapping = true;
+            bodyTmp.enableAutoSizing = true;
+            bodyTmp.fontSizeMin = 13f;
+            bodyTmp.fontSizeMax = 17f;
 
             string[] labels = {
                 "Sampah didaur ulang",
