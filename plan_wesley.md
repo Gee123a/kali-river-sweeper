@@ -141,3 +141,6 @@ Be ready to open Blender + Shader Graph live and explain:
 
 ## Note from Ivan (2026-11-29 playtest)
 Gudang Pengepul sign and board were repositioned (`Tanda_Pengepul` x -22.69, board +1.61 x / +0.65 z) as scene overrides in `MapJsonImporter.ApplyPlaytestLayout`; your prefab is untouched.
+
+### Ivan: hand-over connected (2026-11-29)
+All five are wired in `MapJsonImporter` / `KaliEasterEggSetup` and survive a re-bake: drop-off kiosk, jam art at the gate (the zone marker has no collider any more, nothing used it), excavator on `Excavator_Park`, truck parked as scenery on `Truck_Park` (calling it is not built), eggs on spots 1-3 (spot 4 unused, there are three eggs), Dermaga pontoons and boats float with the water.
