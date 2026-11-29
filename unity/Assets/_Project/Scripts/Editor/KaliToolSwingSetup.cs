@@ -30,9 +30,11 @@ namespace KaliRiverSweeper.Editor
             {
                 socket = new GameObject("ToolSocket").transform;
                 socket.SetParent(cam.transform, false);
-                socket.localPosition = new Vector3(0.38f, -0.32f, 0.65f);
                 socket.localRotation = Quaternion.identity;
             }
+            // Higher and nearer the middle than JC's (0.38, -0.32, 0.65), where the grip sat behind the HUD.
+            socket.localPosition = new Vector3(0.30f, -0.22f, 0.68f);
+            cam.nearClipPlane = 0.1f; // 0.3 sliced the sleeves open at the bottom of the screen
             ctrl.toolSocket = socket; // fallback until the arms rig is in place
 
             Transform arms = socket.Find(ArmsName);

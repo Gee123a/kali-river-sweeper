@@ -38,6 +38,7 @@ POUR_RAMP_T = 0.0          # OPTION A: seconds for the pour to ramp from POUR_EA
 POUR_STEP = 0.0            # OPTION A: pour *= (1 + POUR_STEP) ** storage level (sack, sampan, excavator); 0 = off
 
 # ---------------- assumptions (plan is silent) ----------------
+POUR_ABOVE = 1.0           # playtest 2026-11-29: pour multiplier at or above the floor (slower flooding)
 POUR_SLOW_MIN = 0.5        # ASSUMPTION: above the floor, pour = base * (0.5 + 0.5 * HP fraction)
 PENGEPUL_FRAC = 0.5        # ASSUMPTION: Gudang Pengepul takes every class at 50% of price
 TRUCK_TIME = 40.0          # [default] plan 5
@@ -368,7 +369,7 @@ class Sim:
             frac = self.hp_units / TOTAL_BUNDLES
             rate = self.pour_rate()
             if self.river_n() >= POUR_FLOOR:
-                rate *= POUR_SLOW_MIN + (1 - POUR_SLOW_MIN) * frac
+                rate *= POUR_ABOVE * (POUR_SLOW_MIN + (1 - POUR_SLOW_MIN) * frac)
             self.pour_acc += rate * dt
             n = min(int(self.pour_acc), self.stock())
             self.pour_acc -= n

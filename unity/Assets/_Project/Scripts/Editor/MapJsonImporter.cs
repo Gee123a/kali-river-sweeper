@@ -520,6 +520,7 @@ namespace KaliRiverSweeper.Editor
                 }
 
                 EnsureEventSystem(root.transform);
+                ApplyPlaytestLayout(root.transform);
                 KaliQuestSetup.Setup(root.transform);
                 KaliEasterEggSetup.Setup(root.transform);
                 KaliToolSwingSetup.Setup(root.transform);
@@ -833,7 +834,10 @@ namespace KaliRiverSweeper.Editor
             float dirX = cxWorld >= b.center.x ? 1f : -1f;
             float x = (dirX > 0f ? b.max.x : b.min.x) + dirX * GapFromWall;
 
-            AddServicePoint(stationTransform, item.name, new Vector3(x, BankTopY, b.center.z));
+            Vector3 point = new Vector3(x, BankTopY, b.center.z);
+            // Ivan placed the Pengepul zone by hand (playtest 2026-11-29): the computed spot hung over the bank slope.
+            if (item.type == "pengepul") point = stationTransform.TransformPoint(new Vector3(6.67f, 0f, -0.6f));
+            AddServicePoint(stationTransform, item.name, point);
         }
 
         private static void AddServicePoint(Transform station, string stationName, Vector3 position)
@@ -1055,24 +1059,46 @@ namespace KaliRiverSweeper.Editor
             return bridgeRoot;
         }
 
+        /// <summary>
+        /// Playtest 2026-11-29: Ivan's hand-placed Pengepul sign and a less crowded HUD. Applied as scene overrides
+        /// so Wesley's and Niki's prefabs stay untouched.
+        /// </summary>
+        public static void ApplyPlaytestLayout(Transform root)
+        {
+            GameObject signRoot = FindDescendantByName(root, "Tanda_Pengepul");
+            Transform sign = signRoot != null ? signRoot.transform : null;
+            if (sign != null)
+            {
+                sign.localPosition = new Vector3(-22.69f, BankTopY, 69.4f);
+                Transform board = sign.Find("SM_Env_PapanLayanan_Pengepul");
+                if (board != null) board.localPosition = new Vector3(1.61f, 0f, 0.65f);
+            }
+
+            GameObject hudRoot = FindDescendantByName(root, "Canvas_HUD");
+            Transform hud = hudRoot != null ? hudRoot.transform : null;
+            if (hud == null) return;
+            foreach (string sheet in new[] { "TL_SurvivalFloodSheet", "TL_ToolUnlockToast", "TC_EcologicalHydroRail", "TR_EconomyCargoLedger" })
+            {
+                if (hud.Find(sheet) is RectTransform rt) rt.localScale = Vector3.one * 0.85f;
+            }
+            // The map moves under the cargo ledger: bottom-right belongs to the first-person arms.
+            if (hud.Find("BR_VellumHydroMap") is RectTransform map)
+            {
+                map.anchorMin = map.anchorMax = map.pivot = Vector2.one;
+                map.anchoredPosition = new Vector2(-36f, -216f);
+                map.localScale = Vector3.one * 0.6f;
+            }
+        }
+
         private static void CreatePintuAirPileZone(MapItem item, Transform parent)
         {
-            float sx = Mathf.Max(16f, item.w * RiverMath.MapScale);
             Vector3 center = RiverMath.ToWorld3D(item.x, item.y, 0f);
 
-            // Scoopable barrier pile zone just upstream (-Z) of downstream Pintu Air
-            GameObject pileZone = GameObject.CreatePrimitive(PrimitiveType.Cube);
-            pileZone.name = "PintuAirPile_Zone";
+            // Marker only (storm chevron target) just upstream (-Z) of the downstream Pintu Air; the jammed
+            // trash itself comes from KaliBundleField, so there is nothing to draw or collide with.
+            GameObject pileZone = new GameObject("PintuAirPile_Zone");
             pileZone.transform.SetParent(parent);
-            // Column spanning the full water range so the trigger stays reachable as water rises
-            const float floodWaterY = 2.45f; // ponytail: mirrors RiverGameManager.fatalFloodWaterY default (instance field, not const)
-            float bottomY = RiverGameManager.BaseWaterLevelY - 0.5f;
-            float topY = floodWaterY + 0.5f;
-            pileZone.transform.position = new Vector3(center.x, (bottomY + topY) * 0.5f, center.z - 7.5f);
-            pileZone.transform.localScale = new Vector3(sx * 0.55f, topY - bottomY, 4.5f);
-            BoxCollider bc = pileZone.GetComponent<BoxCollider>();
-            if (bc != null) bc.isTrigger = true;
-            ApplyTint(pileZone, new Color(0.47f, 0.35f, 0.24f));
+            pileZone.transform.position = new Vector3(center.x, 1.23f, center.z - 7.5f);
         }
 
         private static KaliBundleField.Variant[] BuildBundleVariants()

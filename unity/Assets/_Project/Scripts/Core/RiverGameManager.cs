@@ -142,6 +142,7 @@ namespace KaliRiverSweeper.Core
         // Phase 1: bundles live in KaliBundleField. Invariant: mountainHp / HpPerBundle == MountainStock + BundleField.Count.
         public const int MountainHpStart = 1000000, HpPerBundle = 50, RiverCapacity = 8000, RiverStartBundles = 3000, PourFloor = 3000;
         public const float PourPerSecond = 17f;
+        public const float PourAboveFloorScale = 0.5f; // playtest 2026-11-29: flooding was far too fast (idle ~9 min, was ~5)
         public int mountainHp = MountainHpStart;
         public int stockNormal, stockMedical, stockBiohazard; // trash still inside the mountain
         public int MountainStock => stockNormal + stockMedical + stockBiohazard;
@@ -495,7 +496,7 @@ namespace KaliRiverSweeper.Core
             if (MountainStock > 0)
             {
                 float hpFraction = mountainHp / (float)MountainHpStart;
-                float rate = field.Count < PourFloor ? PourPerSecond : PourPerSecond * (0.5f + 0.5f * hpFraction);
+                float rate = field.Count < PourFloor ? PourPerSecond : PourPerSecond * PourAboveFloorScale * (0.5f + 0.5f * hpFraction);
                 if (kampungBinsInstalled) rate *= 0.8f;
                 pourAccumulator += rate * dt;
                 int due = Mathf.FloorToInt(pourAccumulator);

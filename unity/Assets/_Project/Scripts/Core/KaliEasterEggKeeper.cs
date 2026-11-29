@@ -8,12 +8,12 @@ namespace KaliRiverSweeper.Core
     public sealed class KaliEasterEggKeeper : MonoBehaviour
     {
         private const float PromptRange = 2.5f;
+        private const float HintRange = 9f; // "something glints" before the pickup prompt, so eggs can be found
 
         public KaliEasterEgg[] eggs = new KaliEasterEgg[0];
 
         private RiverGameManager subscribed;
         private KaliPlayerController player;
-        private GUIStyle promptStyle;
 
         private void OnEnable() => Subscribe();
 
@@ -67,10 +67,12 @@ namespace KaliRiverSweeper.Core
                 if (egg != null) egg.Restore();
         }
 
-        public bool IsEggInReach(Vector3 position)
+        public bool IsEggInReach(Vector3 position) => AnyEggWithin(position, PromptRange);
+
+        private bool AnyEggWithin(Vector3 position, float range)
         {
             foreach (KaliEasterEgg egg in eggs)
-                if (egg != null && egg.gameObject.activeInHierarchy && egg.IsInReach(position, PromptRange)) return true;
+                if (egg != null && egg.gameObject.activeInHierarchy && egg.IsInReach(position, range)) return true;
             return false;
         }
 
@@ -78,10 +80,9 @@ namespace KaliRiverSweeper.Core
         {
             RiverGameManager gm = RiverGameManager.Instance;
             if (player == null || gm == null || gm.State != KaliGameState.Playing) return;
-            if (!IsEggInReach(player.transform.position)) return;
-
-            promptStyle ??= new GUIStyle(GUI.skin.label) { fontSize = 18, alignment = TextAnchor.MiddleCenter };
-            GUI.Label(new Rect(Screen.width * 0.5f - 180f, Screen.height * 0.8f, 360f, 32f), "[E] Ambil harta karun", promptStyle);
+            Vector3 at = player.transform.position;
+            if (IsEggInReach(at)) KaliFieldGuideOverlay.DrawPrompt("[E] Ambil harta karun");
+            else if (AnyEggWithin(at, HintRange)) KaliFieldGuideOverlay.DrawPrompt("Ada yang berkilau di dekat sini...", 40f); // below an NPC prompt
         }
     }
 }

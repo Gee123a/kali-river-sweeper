@@ -130,3 +130,6 @@ Spec: [docs/PROGRESSION_REDESIGN.md](./docs/PROGRESSION_REDESIGN.md) (evidence: 
 ## 4. Verification & Live Sidang Talking Points
 - Test every UI panel at `1920x1080` and `1280x720` with zero overlapping text.
 - Be ready to explain VFX particle emission/collision parameters, how C# events drive the `Siaga` warning feedback without polling every frame, and how `Canvas_SDGImpactReport` proves SDG consequences (**10% Problem & Message + 10% Presentation**).
+
+## Note from Ivan (2026-11-29 playtest)
+HUD was too crowded, so `MapJsonImporter.ApplyPlaytestLayout` overrides your `Canvas_HUD` in the scene (prefab untouched): TL/TC/TR sheets at 0.85, `BR_VellumHydroMap` moved to top-right under the cargo ledger at 0.6. Tell Ivan if you redo the layout so the override can go.

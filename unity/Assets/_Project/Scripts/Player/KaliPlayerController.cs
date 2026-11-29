@@ -985,7 +985,16 @@ namespace KaliRiverSweeper.Player
             }
 
             // README step 3: buckets (-Z) and tools too short to reach the left fist have no shaft to hold.
-            SetLeftArmHidden(tool.HeadDir == "-Z" || (activeToolVisual != null && !ReachesShaft(activeToolVisual.transform)));
+            bool shortTool = activeToolVisual != null && !ReachesShaft(activeToolVisual.transform);
+            SetLeftArmHidden(tool.HeadDir == "-Z" || shortTool);
+
+            // Spoon-sized tools are modelled around the grip and vanish inside the fist: enlarge and slide them out.
+            if (shortTool && tool.HeadDir != "-Z")
+            {
+                Transform held = activeToolVisual.transform;
+                held.localScale *= ShortToolScale;
+                held.localPosition = held.localRotation * new Vector3(0f, ShortToolLift, 0f);
+            }
         }
 
         // Equip-time only (no per-frame Find). Sibling L_Arm of ToolHolder and its L_Hand; no-op without the arms rig.
@@ -1007,6 +1016,7 @@ namespace KaliRiverSweeper.Player
             if (leftHandBone != null) leftHandBone.localScale = Vector3.zero;
         }
 
+        private const float ShortToolScale = 1.5f, ShortToolLift = 0.13f;
         public const float ShaftReachM = 0.40f; // left fist sits 0.42 m up the shaft (Rigging/README.md)
 
         // ponytail: mesh AABB corners in the tool root's local space; the shaft runs along local +Y (measured in Unity).

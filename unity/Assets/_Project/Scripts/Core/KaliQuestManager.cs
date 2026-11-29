@@ -41,7 +41,7 @@ namespace KaliRiverSweeper.Core
         private GameObject ball;       // Bola Hanyut
         private float lookupCooldown;
         private RiverGameManager subscribed;
-        private static GUIStyle trackerStyle;
+        private readonly List<GameObject> extraMarkers = new List<GameObject>(); // one "!" per further giver
 
         public GameObject Ball => ball;
         public GameObject Marker => questMarker;
@@ -407,21 +407,53 @@ namespace KaliRiverSweeper.Core
             return RiverMath.ToWorld3D(RiverMath.RiverCenterMapX(mapY), mapY, y);
         }
 
+        // Title of the quest [E] would start at this giver right now, or null.
+        public string OfferTitle(string groupId)
+        {
+            if (!Playing(Gm)) return null;
+            for (int i = 0; i < All.Length; i++)
+            {
+                if (All[i].Trigger == KaliQuestTrigger.Talk && All[i].GiverGroup == groupId && CanStart(i)) return All[i].Title;
+            }
+            return null;
+        }
+
+        // A "!" over every giver with a quest on offer; during Evakuasi only the kid to reach is marked.
         private void RefreshMarker(bool playing)
         {
-            Transform giver = null;
-            if (playing)
+            if (questMarker == null) return;
+            int shown = 0;
+            if (playing && IsActive(Evakuasi))
             {
-                if (IsActive(Evakuasi)) giver = FirstKid();
-                for (int i = 0; i < All.Length && giver == null; i++)
+                Transform kid = FirstKid();
+                if (kid != null) ShowMarker(shown++, kid);
+            }
+            else if (playing)
+            {
+                for (int i = 0; i < All.Length; i++)
                 {
-                    if (All[i].Trigger == KaliQuestTrigger.Talk && CanStart(i)) giver = GiverTransform(All[i].GiverGroup);
+                    if (All[i].Trigger != KaliQuestTrigger.Talk || !CanStart(i)) continue;
+                    Transform giver = GiverTransform(All[i].GiverGroup);
+                    if (giver != null) ShowMarker(shown++, giver);
                 }
             }
-            if (questMarker == null) return;
-            bool show = giver != null;
-            if (questMarker.activeSelf != show) questMarker.SetActive(show);
-            if (show) questMarker.transform.position = giver.position + Vector3.up * MarkerHeight;
+            if (shown == 0 && questMarker.activeSelf) questMarker.SetActive(false);
+            for (int e = Mathf.Max(0, shown - 1); e < extraMarkers.Count; e++)
+            {
+                if (extraMarkers[e] != null && extraMarkers[e].activeSelf) extraMarkers[e].SetActive(false);
+            }
+        }
+
+        private void ShowMarker(int slot, Transform target)
+        {
+            GameObject marker = questMarker;
+            if (slot > 0)
+            {
+                if (extraMarkers.Count < slot) extraMarkers.Add(Instantiate(questMarker, questMarker.transform.parent));
+                marker = extraMarkers[slot - 1];
+            }
+            if (!marker.activeSelf) marker.SetActive(true);
+            marker.transform.position = target.position + Vector3.up * MarkerHeight;
         }
 
         private Transform FirstKid()
@@ -465,25 +497,41 @@ namespace KaliRiverSweeper.Core
             return count;
         }
 
-        // Tracker line on the right edge, vertically centred, clear of the top-left and top-right HUD sheets.
+        // Tracker on the right edge, vertically centred: the active quests, else the nearest quest on offer.
         private void OnGUI()
         {
             if (Event.current.type != EventType.Repaint || !Playing(Gm)) return;
-            if (trackerStyle == null)
-            {
-                trackerStyle = new GUIStyle(GUI.skin.label) { fontSize = 15, alignment = TextAnchor.MiddleRight };
-                trackerStyle.normal.textColor = Color.white;
-            }
 
             float y = Screen.height * 0.5f;
             for (int i = 0; i < All.Length; i++)
             {
                 if (!IsActive(i)) continue;
-                string line = All[i].Title + "  " + ProgressText(i);
+                string line = "TUGAS: " + All[i].Title + "  " + ProgressText(i);
                 if (All[i].TimeLimit > 0f) line += "  " + Mathf.CeilToInt(timeLeft[i]) + "s";
-                GUI.Label(new Rect(Screen.width - 340f, y, 320f, 22f), line, trackerStyle);
-                y += 24f;
+                DrawTrackerLine(line, ref y);
             }
+            if (normalIndex >= 0 || stormIndex >= 0 || player == null) return;
+
+            string nearest = null;
+            float best = float.MaxValue;
+            for (int i = 0; i < All.Length; i++)
+            {
+                if (All[i].Trigger != KaliQuestTrigger.Talk || !CanStart(i)) continue;
+                Transform giver = GiverTransform(All[i].GiverGroup);
+                if (giver == null) continue;
+                float d = HorizontalDistance(player.position, giver.position);
+                if (d < best) { best = d; nearest = All[i].Title; }
+            }
+            if (nearest != null) DrawTrackerLine($"! Tugas terdekat: {nearest}  {Mathf.RoundToInt(best)} m", ref y);
+        }
+
+        private static void DrawTrackerLine(string text, ref float y)
+        {
+            GUIStyle style = KaliFieldGuideOverlay.DarkStyle();
+            GUIContent content = new GUIContent(text);
+            float w = style.CalcSize(content).x + 20f;
+            GUI.Box(new Rect(Screen.width - w - 12f, y, w, 30f), content, style);
+            y += 34f;
         }
     }
 }
