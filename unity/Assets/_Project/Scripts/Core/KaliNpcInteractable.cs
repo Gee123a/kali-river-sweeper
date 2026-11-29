@@ -26,7 +26,6 @@ namespace KaliRiverSweeper.Core
         private static float nextPlayerLookup;
         private static Camera cachedCamera;
         private static GUIStyle bubbleStyle;
-        private static GUIStyle promptStyle;
 
         private readonly GUIContent speechContent = new GUIContent();
         private float speechUntil = -1f;
@@ -124,8 +123,6 @@ namespace KaliRiverSweeper.Core
             {
                 bubbleStyle = new GUIStyle(GUI.skin.box) { fontSize = 16, wordWrap = true };
                 bubbleStyle.normal.textColor = Color.white;
-                promptStyle = new GUIStyle(GUI.skin.label) { fontSize = 18, alignment = TextAnchor.MiddleCenter };
-                promptStyle.normal.textColor = Color.white;
             }
 
             if (speechUntil > Time.unscaledTime) DrawSpeechBubble();
@@ -162,10 +159,13 @@ namespace KaliRiverSweeper.Core
 
         private void DrawPrompt()
         {
-            string label = isEsTehSeller
-                ? "[E] Beli Es Teh Rp 5.000"
+            KaliAmbientNpc ambient = GetComponent<KaliAmbientNpc>();
+            KaliQuestManager quests = KaliQuestManager.Instance;
+            string quest = !isEsTehSeller && ambient != null && quests != null ? quests.OfferTitle(ambient.groupId) : null;
+            string label = isEsTehSeller ? "[E] Beli Es Teh Rp 5.000"
+                : quest != null ? "[E] Terima tugas: " + quest
                 : "[E] Bicara dengan " + npcName;
-            GUI.Label(new Rect(Screen.width * 0.5f - 180f, Screen.height * 0.8f, 360f, 32f), label, promptStyle);
+            KaliFieldGuideOverlay.DrawPrompt(label);
         }
 
         private static Camera GetCamera()

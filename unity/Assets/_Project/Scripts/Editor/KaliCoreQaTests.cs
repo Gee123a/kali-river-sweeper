@@ -201,12 +201,13 @@ namespace KaliRiverSweeper.Editor
 
                 int hp0 = gm.mountainHp, river0 = field.Count;
                 InvokeNonPublic(gm, "Tick", 1f);
-                Assert(field.Count == river0 + 17 && gm.mountainHp == hp0, "Pour adds 17 bundles per second without changing HP");
+                // At or above the floor the pour is halved (17 * 0.5 = 8.5/s, whole bundles only).
+                Assert(field.Count == river0 + 8 && gm.mountainHp == hp0, "At the floor the pour is half rate (8 bundles in 1 s) without changing HP");
                 Assert(gm.MountainStock + field.Count == gm.mountainHp / RiverGameManager.HpPerBundle, "Pour conserves stock + river == HP / 50");
 
                 gm.stockNormal = 5; gm.stockMedical = 0; gm.stockBiohazard = 0;
                 InvokeNonPublic(gm, "Tick", 10f);
-                Assert(gm.MountainStock == 0 && field.Count == river0 + 17 + 5 && gm.mountainHp == hp0, "Pour stops at zero stock and leaves HP alone");
+                Assert(gm.MountainStock == 0 && field.Count == river0 + 8 + 5 && gm.mountainHp == hp0, "Pour stops at zero stock and leaves HP alone");
             }
         }
 

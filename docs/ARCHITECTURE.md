@@ -81,7 +81,7 @@ All subsystems integrate via these verified symbols in `Scripts/`:
   - Wrong-station discards trigger Rupiah fines (`[E]` calls safe `DiscardLegalAtStation`); during `IsSellLocked` (`waterLevelY >= 1.85m`), hubs lock and player holds **`Q`** (`0.5s`) to dump cargo on high ground.
 - `TryScoopOrDredge()` uses camera-aimed nearest-target selection (`SafeClosestPoint` for non-convex `MeshCollider` safety) on **`Left Click`**:
   - GameObject with **`RiverFlowBuoyancy`** + **`RiverTrashItem`** + Collider $\rightarrow$ scoops `Normal`, `Medical` (prick risk mitigated to `0%` once `#10 Capitan Ular` milestone unlocks), or `Biohazard` (DoT in cargo past 10s).
-  - GameObject containing **`"PintuAirPile"`** with Collider $\rightarrow$ scoops piled downstream barrier debris (`TryScoopPiledBarrierTrash`).
+  - `PintuAirPile_Zone` is an invisible marker (storm chevron target) with no collider or renderer; jammed trash at the gate comes from `KaliBundleField`.
   - GameObject containing **`"Gunung Sampah"`** + `GunungNodeController` + Collider $\rightarrow$ bottom-anchored dredge scaling (`excavatorUnlocked` or tool `#13+`).
   - **Equipped Tool Colliders**: `PF_Tool_*` `BoxCollider` must be **`isTrigger = true` or disabled while equipped** (`KaliPlayerController` forces this on equip).
 

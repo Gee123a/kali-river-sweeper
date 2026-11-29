@@ -131,3 +131,6 @@ Be ready to open Blender + Shader Graph live and explain:
 1. Why **`Scene Depth - Screen Position (W)`** + **`_WaterClarity`** models the Beer-Lambert light absorption switch from turbid brown sewage to crystal river water.
 2. Why **Dual Normal Panning along `+V`** avoids visible seam loops and visually matches `RiverFlowBuoyancy`'s **`+Z` downstream** current.
 3. Why **World-Space Triplanar Mapping (`SG_TrashTriplanar`)** eliminates UV stretching across huge organic shapes like `Gunung Sampah`.
+
+## Note from Ivan (2026-11-29 playtest)
+Gudang Pengepul sign and board were repositioned (`Tanda_Pengepul` x -22.69, board +1.61 x / +0.65 z) as scene overrides in `MapJsonImporter.ApplyPlaytestLayout`; your prefab is untouched.
