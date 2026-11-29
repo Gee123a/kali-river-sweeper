@@ -1,13 +1,11 @@
 using System.Collections.Generic;
 using UnityEngine;
-using KaliRiverSweeper.Player;
 
 namespace KaliRiverSweeper.Core
 {
     /// <summary>
-    /// [E] talk to a kampung villager. Picks a state-based line, optionally sells es teh,
-    /// and draws a fallback IMGUI speech box and "[E] Bicara" prompt.
-    /// ponytail: IMGUI fallback only; a real UI can subscribe to OnSpoke.
+    /// [E] talk to a kampung villager. Picks a state-based line and optionally sells es teh;
+    /// KaliHud draws the prompt and the speech bubble from the two queries below.
     /// </summary>
     public sealed class KaliNpcInteractable : MonoBehaviour
     {
@@ -22,12 +20,8 @@ namespace KaliRiverSweeper.Core
         public static event System.Action<KaliNpcInteractable, string> OnSpoke;
 
         private static readonly List<KaliNpcInteractable> Registry = new List<KaliNpcInteractable>();
-        private static KaliPlayerController player;
-        private static float nextPlayerLookup;
-        private static Camera cachedCamera;
-        private static GUIStyle bubbleStyle;
 
-        private readonly GUIContent speechContent = new GUIContent();
+        private string speech = string.Empty;
         private float speechUntil = -1f;
 
         private void OnEnable()
@@ -108,70 +102,33 @@ namespace KaliRiverSweeper.Core
                 line = PickLine(gm);
             }
 
-            speechContent.text = npcName + ": " + line;
+            speech = npcName + ": " + line;
             speechUntil = Time.unscaledTime + SpeechSeconds;
             KaliAmbientNpc ambient = GetComponent<KaliAmbientNpc>();
             if (ambient != null) ambient.PlayTalk();
             OnSpoke?.Invoke(this, line);
         }
 
-        private void OnGUI()
+        /// <summary>HUD query: the "[E] ..." line for the villager the player is facing, if any.</summary>
+        public static bool TryGetPrompt(Transform playerTf, out string prompt)
         {
-            if (Event.current.type != EventType.Repaint || KaliMinimap.IsExpanded) return;
-
-            if (bubbleStyle == null)
-            {
-                bubbleStyle = new GUIStyle(GUI.skin.box) { fontSize = 16, wordWrap = true };
-                bubbleStyle.normal.textColor = Color.white;
-            }
-
-            if (speechUntil > Time.unscaledTime) DrawSpeechBubble();
-            if (IsPromptTarget()) DrawPrompt();
-        }
-
-        private void DrawSpeechBubble()
-        {
-            Camera cam = GetCamera();
-            if (cam == null) return;
-
-            Vector3 sp = cam.WorldToScreenPoint(transform.position + Vector3.up * 2.1f);
-            if (sp.z <= 0f) return;
-
-            float w = Mathf.Min(bubbleStyle.CalcSize(speechContent).x + 12f, 320f);
-            float h = bubbleStyle.CalcHeight(speechContent, w) + 4f;
-            GUI.Box(new Rect(sp.x - w * 0.5f, Screen.height - sp.y - h, w, h), speechContent, bubbleStyle);
-        }
-
-        private bool IsPromptTarget()
-        {
-            RiverGameManager gm = RiverGameManager.Instance;
-            if (gm == null || gm.State != KaliGameState.Playing) return false;
-
-            if (player == null && Time.unscaledTime >= nextPlayerLookup)
-            {
-                player = FindObjectOfType<KaliPlayerController>();
-                nextPlayerLookup = Time.unscaledTime + 1f;
-            }
-            if (player == null || player.IsInBoat || player.IsSwimming || player.HasNearbyHub) return false;
-
-            return FindNearest(player.transform) == this;
-        }
-
-        private void DrawPrompt()
-        {
-            KaliAmbientNpc ambient = GetComponent<KaliAmbientNpc>();
+            prompt = null;
+            KaliNpcInteractable npc = playerTf != null ? FindNearest(playerTf) : null;
+            if (npc == null) return false;
+            KaliAmbientNpc ambient = npc.GetComponent<KaliAmbientNpc>();
             KaliQuestManager quests = KaliQuestManager.Instance;
-            string quest = !isEsTehSeller && ambient != null && quests != null ? quests.OfferTitle(ambient.groupId) : null;
-            string label = isEsTehSeller ? "[E] Beli Es Teh Rp 5.000"
+            string quest = !npc.isEsTehSeller && ambient != null && quests != null ? quests.OfferTitle(ambient.groupId) : null;
+            prompt = npc.isEsTehSeller ? "[E] Beli es teh · Rp 5.000"
                 : quest != null ? "[E] Terima tugas: " + quest
-                : "[E] Bicara dengan " + npcName;
-            KaliFieldGuideOverlay.DrawPrompt(label);
+                : "[E] Bicara dengan " + npc.npcName;
+            return true;
         }
 
-        private static Camera GetCamera()
+        /// <summary>HUD query: everyone speaking right now, with the point above their head.</summary>
+        public static void GetSpeech(List<(Vector3 at, string words)> into)
         {
-            if (cachedCamera == null) cachedCamera = Camera.main;
-            return cachedCamera;
+            for (int i = 0; i < Registry.Count; i++)
+                if (Registry[i].speechUntil > Time.unscaledTime) into.Add((Registry[i].transform.position + Vector3.up * 2.1f, Registry[i].speech));
         }
     }
 }

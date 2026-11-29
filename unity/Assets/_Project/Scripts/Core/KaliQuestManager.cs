@@ -548,18 +548,21 @@ namespace KaliRiverSweeper.Core
             }
         }
 
-        // Tracker on the right edge, vertically centred: the active quests, else the nearest quest on offer.
-        private void OnGUI()
+        public struct QuestStatus
         {
-            if (Event.current.type != EventType.Repaint || !Playing(Gm) || KaliMinimap.IsExpanded) return;
+            public string Title, Detail;
+            public float Seconds; // -1 = no time limit
+            public bool Offer;    // not accepted yet: where to find it
+        }
 
-            float y = Screen.height * 0.5f;
+        /// <summary>HUD query: the running quests, else the nearest quest on offer.</summary>
+        public void GetStatus(List<QuestStatus> into)
+        {
+            if (!Playing(Gm)) return;
             for (int i = 0; i < All.Length; i++)
             {
                 if (!IsActive(i)) continue;
-                string line = "TUGAS: " + All[i].Title + "  " + ProgressText(i);
-                if (All[i].TimeLimit > 0f) line += "  " + Mathf.CeilToInt(timeLeft[i]) + "s";
-                DrawTrackerLine(line, ref y);
+                into.Add(new QuestStatus { Title = All[i].Title, Detail = ProgressText(i), Seconds = All[i].TimeLimit > 0f ? timeLeft[i] : -1f });
             }
             if (normalIndex >= 0 || stormIndex >= 0 || player == null) return;
 
@@ -573,16 +576,8 @@ namespace KaliRiverSweeper.Core
                 float d = HorizontalDistance(player.position, giver.position);
                 if (d < best) { best = d; nearest = All[i].Title; }
             }
-            if (nearest != null) DrawTrackerLine($"! Tugas terdekat: {nearest}  {Mathf.RoundToInt(best)} m", ref y);
-        }
-
-        private static void DrawTrackerLine(string text, ref float y)
-        {
-            GUIStyle style = KaliFieldGuideOverlay.DarkStyle();
-            GUIContent content = new GUIContent(text);
-            float w = style.CalcSize(content).x + 20f;
-            GUI.Box(new Rect(Screen.width - w - 12f, y, w, 30f), content, style);
-            y += 34f;
+            if (nearest != null)
+                into.Add(new QuestStatus { Title = nearest, Detail = $"Cari tanda ! · {Mathf.RoundToInt(best)} m", Seconds = -1f, Offer = true });
         }
     }
 }

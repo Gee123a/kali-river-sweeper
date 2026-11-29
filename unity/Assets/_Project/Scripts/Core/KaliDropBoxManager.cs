@@ -3,13 +3,12 @@ using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.Animations;
 using UnityEngine.Playables;
-using KaliRiverSweeper.Player;
 
 namespace KaliRiverSweeper.Core
 {
     /// <summary>
     /// Drop boxes scattered along the banks. [E] puts the matching class in the box; after HoldSeconds a petugas walks
-    /// over, empties it and the player is paid then. Also labels the automatic Trash Boom machine so it can be found.
+    /// over, empties it and the player is paid then. Pickup timing is only shown by KaliHud while standing at the box.
     /// Tick and TryDeposit are public for edit-mode tests.
     /// </summary>
     public sealed class KaliDropBoxManager : MonoBehaviour
@@ -17,7 +16,6 @@ namespace KaliRiverSweeper.Core
         public const float HoldSeconds = 15f;
         public const float WalkSeconds = 4f;   // petugas appears this long before pickup, and walks away as long
         private const float WalkDistance = 6f;
-        private const float LabelRange = 30f;
 
         [Serializable]
         public sealed class Box
@@ -47,7 +45,6 @@ namespace KaliRiverSweeper.Core
 
         private State[] states;
         private RiverGameManager subscribed;
-        private Camera cam;
 
         private void Awake() => Instance = this;
         private void OnEnable() => Instance = this;
@@ -223,34 +220,20 @@ namespace KaliRiverSweeper.Core
             }
         }
 
-        private void OnGUI()
+        /// <summary>HUD query for the box the player stands at: bags waiting and seconds until the petugas collects.</summary>
+        public bool TryGetStatus(string hubName, out int pending, out float seconds)
         {
-            RiverGameManager gm = RiverGameManager.Instance;
-            if (Event.current.type != EventType.Repaint || gm == null || gm.State != KaliGameState.Playing || KaliMinimap.IsExpanded) return;
-            if (cam == null) cam = Camera.main;
-            if (cam == null) return;
             for (int i = 0; i < boxes.Count; i++)
             {
+                if (boxes[i].hubName != hubName) continue;
                 State s = StateOf(i);
-                if (s.pending <= 0 || boxes[i].bin == null) continue;
-                Label(boxes[i].bin.position + Vector3.up * 2f, $"{s.pending} sampah · petugas {Mathf.CeilToInt(s.timeLeft)} dtk");
+                pending = s.pending;
+                seconds = Mathf.Max(0f, s.timeLeft);
+                return pending > 0;
             }
-            if (trashBoomProp != null)
-            {
-                Label(trashBoomProp.position + Vector3.up * 2.5f, gm.trashBoomActive
-                    ? $"Mesin otomatis: +Rp {RiverGameManager.BoomPayoutRupiah:N0} dalam {Mathf.CeilToInt(gm.BoomSecondsLeft)} dtk"
-                    : "Trash Boom (mesin otomatis): beli di Kopdes");
-            }
-        }
-
-        private void Label(Vector3 world, string text)
-        {
-            Vector3 sp = cam.WorldToScreenPoint(world);
-            if (sp.z <= 0f || sp.z > LabelRange) return;
-            GUIStyle style = KaliFieldGuideOverlay.DarkStyle();
-            var content = new GUIContent(text);
-            float w = style.CalcSize(content).x + 16f;
-            GUI.Box(new Rect(sp.x - w * 0.5f, Screen.height - sp.y - 28f, w, 28f), content, style);
+            pending = 0;
+            seconds = 0f;
+            return false;
         }
     }
 }

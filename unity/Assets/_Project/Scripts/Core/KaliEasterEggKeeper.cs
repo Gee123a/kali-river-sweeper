@@ -1,10 +1,9 @@
 using UnityEngine;
-using KaliRiverSweeper.Player;
 
 namespace KaliRiverSweeper.Core
 {
     // Holds the easter eggs (collected ones are inactive, so it keeps the references), grants their tool
-    // on pickup and restores them on a new run. Prompt is IMGUI, no per-frame Find calls.
+    // on pickup and restores them on a new run. KaliHud shows PromptFor.
     public sealed class KaliEasterEggKeeper : MonoBehaviour
     {
         private const float PromptRange = 2.5f;
@@ -13,14 +12,12 @@ namespace KaliRiverSweeper.Core
         public KaliEasterEgg[] eggs = new KaliEasterEgg[0];
 
         private RiverGameManager subscribed;
-        private KaliPlayerController player;
 
         private void OnEnable() => Subscribe();
 
         private void Start()
         {
             Subscribe(); // the manager may have awoken after us
-            player = FindObjectOfType<KaliPlayerController>();
         }
 
         private void OnDisable() => Unsubscribe();
@@ -76,13 +73,8 @@ namespace KaliRiverSweeper.Core
             return false;
         }
 
-        private void OnGUI()
-        {
-            RiverGameManager gm = RiverGameManager.Instance;
-            if (player == null || gm == null || gm.State != KaliGameState.Playing || KaliMinimap.IsExpanded) return;
-            Vector3 at = player.transform.position;
-            if (IsEggInReach(at)) KaliFieldGuideOverlay.DrawPrompt("[E] Ambil harta karun");
-            else if (AnyEggWithin(at, HintRange)) KaliFieldGuideOverlay.DrawPrompt("Ada yang berkilau di dekat sini...", 40f); // below an NPC prompt
-        }
+        /// <summary>HUD query: the pickup prompt within reach, a glint hint a bit further out, else null.</summary>
+        public string PromptFor(Vector3 at) => IsEggInReach(at) ? "[E] Ambil harta karun"
+            : AnyEggWithin(at, HintRange) ? "Ada yang berkilau di dekat sini..." : null;
     }
 }
