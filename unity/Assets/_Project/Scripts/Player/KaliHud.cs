@@ -102,7 +102,6 @@ namespace KaliRiverSweeper.Player
             if (subscribed != null)
             {
                 subscribed.OnHazardOrAlert -= PushToast;
-                subscribed.OnToolUnlocked -= HandleUnlock;
                 subscribed.OnRunReset -= ClearToasts;
             }
             subscribed = gm;
@@ -110,13 +109,9 @@ namespace KaliRiverSweeper.Player
             if (gm != null)
             {
                 gm.OnHazardOrAlert += PushToast;
-                gm.OnToolUnlocked += HandleUnlock;
                 gm.OnRunReset += ClearToasts;
             }
         }
-
-        private void HandleUnlock(ToolDefinition tool) =>
-            PushToast($"Alat baru di Kopdes: {tool.DisplayName} · {Kalkir.Rp(tool.UnlockRupiah)}", false);
 
         private void LateUpdate()
         {

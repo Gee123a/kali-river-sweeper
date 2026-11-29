@@ -212,4 +212,5 @@ Open follow-ups:
 - [x] Map restyled in the HUD's Lembar Kalkir look (vellum, ink contours, seal pins, tape, Barlow / Plex lettering).
 - [x] New HUD (`KaliHud`, Codex design): tool rack with ink tool icons, crosshair advice, station / box sheet (pickup time only there), alerts, toasts, menus. Replaces `Canvas_HUD` and the IMGUI overlay.
 - [x] Merged Wesley's R1-R5 and connected his five hand-over points (kiosk, jam art, vehicle parking, egg spots, floating pontoons).
+- [x] Playtest 3: water pressure follows the best tool; no earnings lock; shop says why each item cannot be bought (descriptions corrected, Galah not sold).
 - [ ] Re-test in Play Mode.

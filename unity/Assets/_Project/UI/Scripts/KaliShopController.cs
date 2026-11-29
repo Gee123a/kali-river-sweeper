@@ -44,6 +44,7 @@ namespace KaliRiverSweeper.UI
         private TMP_Text[] toolStatus;
         private Image[] toolBg;
         private TMP_Text[] toolLift;
+        private TMP_Text[] toolName;
         private TMP_Text footer;
 
         // Tiers in the order the armada row is built: Galah 4m, Sampan, Trash Boom, Excavator, Karung (TODO(Niki): restyle).
@@ -77,15 +78,27 @@ namespace KaliRiverSweeper.UI
             toolStatus = new TMP_Text[ToolCount];
             toolBg = new Image[ToolCount];
             toolLift = new TMP_Text[ToolCount];
+            toolName = new TMP_Text[ToolCount];
             for (int i = 0; i < ToolCount; i++)
             {
                 toolButtons[i] = Find<Button>("Tools/Grid/Tool_" + (i + 1).ToString("00", Invariant) + "/Btn_Select");
                 toolStatus[i] = Find<TMP_Text>("Tools/Grid/Tool_" + (i + 1).ToString("00", Invariant) + "/TMP_Status");
                 toolBg[i] = Find<Image>("Tools/Grid/Tool_" + (i + 1).ToString("00", Invariant));
                 toolLift[i] = Find<TMP_Text>("Tools/Grid/Tool_" + (i + 1).ToString("00", Invariant) + "/TMP_Lift");
+                toolName[i] = Find<TMP_Text>("Tools/Grid/Tool_" + (i + 1).ToString("00", Invariant) + "/TMP_Name");
             }
 
             footer = Find<TMP_Text>("Footer/TMP_Hint");
+
+            // The prefab's descriptions promised effects the game does not have; say what actually happens.
+            SetText(Find<TMP_Text>("Bins/TMP_BinsDesc"), "Sampah dari hulu turun 20%. Warga +25.");
+            for (int i = 0; i < Tiers.Length; i++)
+            {
+                TMP_Text desc = Find<TMP_Text>("Armada/Tier_" + i + "/TMP_TierDesc");
+                if (Tiers[i] == UpgradeTier.Galah4m) SetText(desc, "Belum ada fungsinya.");
+                if (Tiers[i] == UpgradeTier.TrashBoom)
+                    SetText(desc, "Otomatis: +Rp " + FormatRupiah(RiverGameManager.BoomPayoutRupiah) + " tiap " + RiverGameManager.BoomIntervalSeconds.ToString("0", Invariant) + " dtk.");
+            }
 
             WireButtons();
             SetOpen(false);
@@ -243,7 +256,7 @@ namespace KaliRiverSweeper.UI
             bool binsOwned = manager.kampungBinsInstalled;
             bool binsAffordable = manager.rupiah >= BinsPrice;
             SetButton(binsButton, !binsOwned && binsAffordable);
-            SetText(binsStatus, binsOwned ? "TERPASANG" : (binsAffordable ? "BELI  Rp " + FormatRupiah(BinsPrice) : "Rp " + FormatRupiah(BinsPrice)));
+            SetText(binsStatus, binsOwned ? "TERPASANG" : (binsAffordable ? "BELI  Rp " + FormatRupiah(BinsPrice) : "KURANG Rp " + FormatRupiah(BinsPrice - manager.rupiah)));
 
             // Armada tiers: owned, affordable, or locked by price.
             for (int i = 0; i < Tiers.Length; i++)
@@ -251,36 +264,45 @@ namespace KaliRiverSweeper.UI
                 bool owned = manager.IsUpgradeOwned(Tiers[i]);
                 int cost = RiverGameManager.GetUpgradeCost(Tiers[i]);
                 bool affordable = manager.rupiah >= cost;
-                SetButton(tierButtons[i], !owned && affordable);
-                SetText(tierStatus[i], owned ? "DIMILIKI" : (affordable ? "BELI  Rp " + FormatRupiah(cost) : "Rp " + FormatRupiah(cost)));
+                bool forSale = Tiers[i] != UpgradeTier.Galah4m; // it only sets a flag nothing reads
+                SetButton(tierButtons[i], forSale && !owned && affordable);
+                SetText(tierStatus[i], !forSale ? "TIDAK DIJUAL" : owned ? "DIMILIKI" : (affordable ? "BELI  Rp " + FormatRupiah(cost) : "KURANG Rp " + FormatRupiah(cost - manager.rupiah)));
             }
 
-            // Tools (grouped by role rows in the prefab): owned tools are selectable; unlocked ones show the net price
-            // after the automatic 50% trade-in of the tool already in that role slot.
+            // Tools (grouped by role rows in the prefab). Money alone decides what can be bought; every card says why it
+            // cannot be: not sold (treasure) or how much money is still missing. Clicking one repeats the reason.
             // TODO(Niki): restyle the role rows / cards (DESIGN.md vellum panels, role icons).
             for (int i = 0; i < ToolCount; i++)
             {
                 int index = i + 1;
-                bool unlocked = manager.IsToolUnlocked(index);
                 bool owned = manager.IsToolOwned(index);
                 bool equipped = index == manager.equippedToolIndex;
+                bool sold = ToolCatalog.SourceOf(index) == ToolSource.Shop;
                 int price = manager.GetToolPrice(index);
-                bool canBuy = unlocked && !owned && manager.rupiah >= price;
-                SetButton(toolButtons[i], (owned && !equipped) || canBuy);
-                if (toolBg[i] != null) toolBg[i].color = equipped ? Zone0 : (owned ? Vellum : Track);
-                string status = equipped ? "DIPAKAI" : (owned ? "PILIH" : (unlocked
-                    ? (manager.GetTradeInCredit(index) > 0 ? "TUKAR " : "BELI ") + (price >= 0 ? "Rp " + FormatRupiah(price) : "+Rp " + FormatRupiah(-price))
-                    : "TERKUNCI"));
-                SetText(toolStatus[i], status);
-                if (toolStatus[i] != null) toolStatus[i].color = equipped ? Vellum : (owned ? Ink : InkSecondary);
+                bool canBuy = sold && !owned && manager.rupiah >= price;
+                SetButton(toolButtons[i], !equipped);
+                if (toolBg[i] != null) toolBg[i].color = equipped ? Zone0 : (owned || canBuy ? Vellum : Track);
+                SetText(toolStatus[i], ToolStatus(index, equipped, owned, sold, canBuy, price));
+                if (toolStatus[i] != null) toolStatus[i].color = equipped ? Vellum : (canBuy ? Teal : (owned ? Ink : (sold ? InkSecondary : Alert)));
                 // TODO(Niki): restyle the lift line.
                 int lift = ToolCatalog.GetTool(index).BatchCount;
                 bool tooMuch = lift > manager.cargoCapacity;
-                SetText(toolLift[i], tooMuch ? lift.ToString(Invariant) + ": melebihi daya angkut" : "Angkat " + lift.ToString(Invariant));
+                SetText(toolLift[i], !sold && !owned ? "Cari di kaki gunung"
+                    : tooMuch ? lift.ToString(Invariant) + ": melebihi daya angkut" : "Angkat " + lift.ToString(Invariant));
                 if (toolLift[i] != null) toolLift[i].color = equipped ? Vellum : (tooMuch ? Ink : InkSecondary);
+                if (toolName[i] != null) toolName[i].color = equipped ? Vellum : Ink; // ink on the black card was unreadable
             }
 
-            SetText(footer, "Satu slot = satu peran. Beli → masuk slot perannya; alat lama ditukar otomatis (kredit 50%). [E] / Esc untuk menutup.");
+            SetText(footer, "Satu slot = satu peran; alat lama ditukar (kredit 50%). TIDAK DIJUAL = harta karun di kaki Gunung Sampah. [E] / Esc menutup.");
+        }
+
+        private string ToolStatus(int index, bool equipped, bool owned, bool sold, bool canBuy, int price)
+        {
+            if (equipped) return "DIPAKAI";
+            if (owned) return "PILIH";
+            if (!sold) return "TIDAK DIJUAL";
+            if (!canBuy) return "KURANG Rp " + FormatRupiah(price - manager.rupiah);
+            return (manager.GetTradeInCredit(index) > 0 ? "TUKAR " : "BELI ") + (price >= 0 ? "Rp " + FormatRupiah(price) : "+Rp " + FormatRupiah(-price));
         }
 
         private static void SetButton(Button button, bool interactable)

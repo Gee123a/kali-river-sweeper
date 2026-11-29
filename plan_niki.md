@@ -136,3 +136,4 @@ HUD was too crowded, so `MapJsonImporter.ApplyPlaytestLayout` overrides your `Ca
 `KaliMinimap` (player-centred, `[M]`/`[N]`) now replaces `BR_VellumHydroMap`, which the importer hides. The shop's quest-tool entries are ordinary purchases again.
 `KaliMinimap` now uses your Lembar Kalkir style and the two project TTF fonts.
 `KaliHud` (Codex's design, your Lembar Kalkir tokens and fonts) now draws the in-game HUD and menus; `Canvas_HUD` is switched off in the scene (prefab kept). Shop and SDG report are still yours and unchanged.
+Shop (`KaliShopController`): statuses are now `TIDAK DIJUAL` / `KURANG Rp` / `BELI`, no `TERKUNCI`; three prefab descriptions are overridden at runtime because they were wrong (bins 20%, boom Rp 1,500 per 5 s, Galah not sold). Please fix the builder strings when you next touch it.
