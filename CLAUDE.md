@@ -9,10 +9,10 @@
 > See [docs/TECH_STACK.md](./docs/TECH_STACK.md) for Unity `2022.3.46f1` LTS packages, Blender `5.3.0`, core scripts, and polycount budgets.
 
 ## Quick Team Ownership
-- **Ivan** (Coordinator & Core Lead): C# Gameplay (`RiverGameManager`, `ToolCatalog`, `RiverTrashSpawner`, `RiverTrashItem`, `KaliPlayerController`, `KaliFieldGuideOverlay`), `+Z` Buoyancy, surface swimming/stamina/drowning, `MapJsonImporter`, `kali-river-map.json`, `tools/play-3d.html`, Audio & SFX (`Audio/`), Academic Report — [plan_ivan.md](./plan_ivan.md)
+- **Ivan** (Coordinator & Core Lead): C# Gameplay (`RiverGameManager`, `ToolCatalog`, `RiverTrashSpawner`, `RiverTrashItem`, `KaliPlayerController`), in-game HUD & menus (`KaliHud`), minimap (`KaliMinimap`), Kopdes shop (`KaliShop`), `HudArt/`, `+Z` Buoyancy, surface swimming/stamina/drowning, `MapJsonImporter`, `kali-river-map.json`, `tools/play-3d.html`, Audio & SFX (`Audio/`), Academic Report — [plan_ivan.md](./plan_ivan.md)
 - **JC** (Props, 3D, Rigging & Lighting): Trash, Medical B3 & Biohazard Props, 20 Tools (`PF_Tool_*` with `isTrigger = true` / disabled while equipped), Boats, `SK_ExcavatorAmfibi` IK Rig, `PF_LightingRig` — [plan_jc.md](./plan_jc.md)
 - **Wesley** (Environment Architecture & Shaders): `SM_Env_*` FBX Meshes (`130m × 180m`, `+Z` `Pintu Air`, `Pos Medis B3`, `Karantina Biohazard`, `Gudang Pengepul`), `SG_KaliWater` (`_WaterClarity`, `+V` normal scroll), `SG_TrashTriplanar` — [plan_wesley.md](./plan_wesley.md)
-- **Niki** (VFX, UI & Narrative): 4 VFX Particle Systems, HUD Canvas (`playerHealth`, `swimStamina`, 3-class cargo, Biohazard DoT, Sell-Lock & `Q` dump hint, Monsoon timer, Kopdes milestone toast), Shop/Station Prompts, SDG Impact Report Screen (`5` endings) & Sidang Script — [plan_niki.md](./plan_niki.md)
+- **Niki** (VFX, UI & Narrative): 4 VFX Particle Systems, SDG Impact Report Screen (`5` endings), villager dialogue lines & Sidang Script — [plan_niki.md](./plan_niki.md). HUD, menus, minimap, shop and audio are Ivan's since 29 Nov: do not build `Canvas_HUD` or `Canvas_ShopBankSampah` ([plan.md](./plan.md) "Who owns what now")
 
 ## Core Rule
 Every member edits ONLY inside their assigned `unity/Assets/_Project/` folders and isolated `plan_<member>.md` tasks. Never edit shared C# contracts (`RiverGameManager`, `RiverMath`, `MapJsonImporter`) without syncing with **Ivan**. Always run `Ctrl + A -> All Transforms` in Blender before exporting FBX (`-Z Forward`, `Y Up`, scale `1.0`).

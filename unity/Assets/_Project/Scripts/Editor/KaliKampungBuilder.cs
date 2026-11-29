@@ -21,6 +21,7 @@ namespace KaliRiverSweeper.Editor
         private const string LanternPrefabPath = "Assets/_Project/Lighting/Prefabs/PF_Lantern_Warung.prefab";
         private const string JettyDeckMatPath = "Assets/_Project/Environment/Materials/M_Env_KayuPapan.mat";
         private const string JettyPilingMatPath = "Assets/_Project/Environment/Materials/M_Env_KayuTiang.mat";
+        private const string JettyPrefabPath = "Assets/_Project/Environment/Prefabs/PF_Env_JettyKayu.prefab";
 
         private static readonly Vector2 QaSwimLaneCenterXZ = new Vector2(-45f, 1.5f);
         private static readonly Regex PointPairRegex = new Regex(
@@ -377,6 +378,7 @@ namespace KaliRiverSweeper.Editor
             GameObject sampanPrefab = AssetDatabase.LoadAssetAtPath<GameObject>(SampanPrefabPath);
             GameObject rakitPrefab = AssetDatabase.LoadAssetAtPath<GameObject>(RakitPrefabPath);
             GameObject lanternPrefab = AssetDatabase.LoadAssetAtPath<GameObject>(LanternPrefabPath);
+            GameObject jettyPrefab = AssetDatabase.LoadAssetAtPath<GameObject>(JettyPrefabPath);
 
             Material deckMat = AssetDatabase.LoadAssetAtPath<Material>(JettyDeckMatPath)
                 ?? KaliMapBackdropBuilder.GetSharedTintMaterial(cache, new Color(0.46f, 0.33f, 0.20f));
@@ -426,7 +428,8 @@ namespace KaliRiverSweeper.Editor
                         jettyDeckMesh,
                         jettyPilingMesh,
                         deckMat,
-                        pilingMat);
+                        pilingMat,
+                        jettyPrefab);
                     KaliMapBackdropBuilder.MarkStaticDecor(jettyGo, includeOccluder: false);
 
                     if (clutterRng.NextDouble() < 0.85)
@@ -712,8 +715,18 @@ namespace KaliRiverSweeper.Editor
             Mesh deckMesh,
             Mesh pilingMesh,
             Material deckMat,
-            Material pilingMat)
+            Material pilingMat,
+            GameObject jettyPrefab)
         {
+            // Wesley's jetty prefab: same pivot (bank edge, +X to the river) and same deck collider as the procedural one below.
+            if (jettyPrefab != null)
+            {
+                GameObject prefabJetty = (GameObject)PrefabUtility.InstantiatePrefab(jettyPrefab, parent);
+                prefabJetty.name = $"Kampung_Jetty_{jettyNumber:00}";
+                prefabJetty.transform.SetPositionAndRotation(worldPos, Quaternion.Euler(0f, yawDeg, 0f));
+                return prefabJetty;
+            }
+
             GameObject root = new GameObject($"Kampung_Jetty_{jettyNumber:00}");
             root.transform.SetParent(parent, worldPositionStays: false);
             root.transform.SetPositionAndRotation(worldPos, Quaternion.Euler(0f, yawDeg, 0f));
@@ -1054,7 +1067,7 @@ namespace KaliRiverSweeper.Editor
             return r != null && r.sharedMaterial != null && r.sharedMaterial.name.StartsWith("M_Env_LightPool");
         }
 
-        private static bool TryGetLocalBounds(GameObject root, out Bounds localBounds)
+        internal static bool TryGetLocalBounds(GameObject root, out Bounds localBounds)
         {
             localBounds = new Bounds();
             bool any = false;

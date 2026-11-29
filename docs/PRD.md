@@ -5,8 +5,8 @@
 | **Project Title** | **KALI: Indonesian River Sweeper** (*Penjaga Terakhir Sungai Nusantara*) |
 | **Course & Rubric** | IMT01303501 Computer Graphics (Universitas Ciputra Surabaya) — `20261-CG-Penilaian ALP.pdf` (**GAME** track, target **85–100% Grade A**) |
 | **Engine / Art Pipeline** | Unity `2022.3.46f1` LTS (URP `14.0.11`) + Blender `5.3.0` |
-| **Coordinator / Lead** | **Stevanus Ivan Santoso** (`0706012410029`) — Core C# Logic, Physics, Map Spawner, Contracts |
-| **Team Authors** | **Jason Christopher (JC)** (Props, Rigging & Lighting), **Wesley Goeinawan** (Environment & Water Shaders), **Nicholas Gerwin Mawardji (Niki)** (VFX, UI & Audio/Narrative) |
+| **Coordinator / Lead** | **Stevanus Ivan Santoso** (`0706012410029`) — Core C# Logic, Physics, Map Spawner, Contracts, HUD, menus, minimap, shop & audio (moved from Niki on 2026-11-29) |
+| **Team Authors** | **Jason Christopher (JC)** (Props, Rigging & Lighting), **Wesley Goeinawan** (Environment & Water Shaders), **Nicholas Gerwin Mawardji (Niki)** (VFX, UI & Narrative) |
 
 ![Game Flow & River Topology](./kali_game_flow_and_architecture.png)
 
@@ -16,10 +16,10 @@
 
 > *"Di dunia ini, gunung sampah telah menumpuk sangat tinggi hingga mencekik satu-satunya sungai di desa, dan kamu adalah generasi terakhir penjaga sungai yang tersisa."*
 
-* **English Summary**: In this world, mountains of trash (*Gunung Sampah* upstream at `-Z`) shed waste downstream (`+Z`) toward the floodgate (*Pintu Air Siaga 1*). Walk, sprint, swim on the river surface (managing swim stamina against drowning), or steer boats along `+Z` currents to scoop `Normal`, `Medical`, and `Biohazard` waste, routing each to its dedicated sorting station (or risking fines / cheap bulk sales at `Gudang Pengepul`). Your 20 official JC scavenging tools unlock purchase eligibility at **Koperasi Desa (Kopdes)** as cumulative Rupiah rises (`BuyTool`). Win by completely dismantling `Gunung Sampah` (`0%` -> `TrueSdgVictory`) before fatal flood or `0 HP` death (surviving the 5-minute Monsoon Countdown with Gunung intact yields `PartialSurvival`).
+* **English Summary**: In this world, mountains of trash (*Gunung Sampah* upstream at `-Z`) shed waste downstream (`+Z`) toward the floodgate (*Pintu Air Siaga 1*). Walk, sprint, swim on the river surface (managing swim stamina against drowning), or steer boats along `+Z` currents to scoop `Normal`, `Medical`, and `Biohazard` waste, routing each to its dedicated sorting station (or risking cheap bulk sales at `Gudang Pengepul`). Your 20 official JC scavenging tools come from the **Koperasi Desa (Kopdes)** shop (13 tools, bought with Rupiah once cumulative Rupiah reaches the price), six village quests, and three easter eggs near the mountain. Win by removing all of `Gunung Sampah`'s 1,000,000 HP (`0%` -> `TrueSdgVictory`) before fatal flood, `0 HP` death or emergency flush. Storms repeat and never end the run; there is no timer ending.
 * **SDG Targets Integrated Into Mechanics**:
   * **SDG 6.3 (Clean Water & Sanitation)**: Driving `_WaterClarity` from polluted toxic brown (`0.05`) to healthy river turquoise (`1.00`) while safely isolating Medical (`Pos Medis B3`) and Radioactive Biohazard (`Karantina Biohazard`) waste.
-  * **SDG 11.5 (Sustainable Cities / Flood Mitigation)**: Controlling linear river rise (`waterLevelY = -0.25 + 0.020 * trashInRiver`) before banks overflow (`+1.40m`), stations hit `Sell-Lock` (`+1.85m`), or fatal flood (`+2.45m`) submerges Kampung Hulu.
+  * **SDG 11.5 (Sustainable Cities / Flood Mitigation)**: Controlling river rise (`waterLevelY = 2.45m * clamp((bundles - 3000) / 5000) + storm rain`) before banks overflow (`+1.40m`, about 5,860 bundles), stations hit `Sell-Lock` (`+1.85m`), or fatal flood (`+2.45m`, 8,000 bundles) submerges Kampung Hulu.
   * **SDG 14.1 (Life Below Water)**: Choosing to clear river debris, dump on high ground (`Q`) during Sell-Lock, and dismantle `Gunung Sampah` rather than triggering `CompromisedOceanFlush`.
 
 ---
@@ -34,43 +34,65 @@
                                  [4. LINEAR WATER RISE -> SELL-LOCK -> MONSOON]
 ```
 
-1. **Dynamic `+Z` Current & Linear Water Level (`RiverFlowBuoyancy.cs`, `RiverGameManager.cs`)**: Floating waste sheds from upstream `Gunung Sampah` (`-Z`) and drifts **`+Z` downstream** toward `Pintu Air` (`2.2x` faster in monsoon). `waterLevelY = -0.25f + TotalTrashInRiver * 0.020f` reacts immediately to every item scooped (`Overflow >= 1.40m`, `Sell-Lock >= 1.85m`, `Fatal Flood >= 2.45m`).
-2. **20 Milestone-Unlocked Tools Purchased at Kopdes + 3-Class Waste Hazards (`ToolCatalog.cs`, `RiverGameManager.cs`)**: Any tool can scoop all 3 classes (`Normal`, `Medical`, `Biohazard`). Tools `#01..#20` unlock purchase eligibility as cumulative Rupiah crosses milestones (`CheckToolMilestones()` / `OnToolUnlocked`), and are bought using Rupiah at Kopdes via `BuyTool(int)` (`#01` starts owned; buying equips it without auto-equipping free milestones). `Medical` waste risks needle-prick HP damage (`-18 HP`) mitigated to `0%` once **`#10 Capitan Ular`** is unlocked. `Biohazard`/Radioactive waste inflicts Cargo DoT after a 10s grace period (`0 HP` triggers `HealthFail`).
-3. **3 Dedicated Stations (+ Fines) vs `Gudang Pengepul` (`1 / 2 / 3 / E`)**: Sort `Normal` at `Bank Sampah` (`4,000` IDR), `Medical` at `Pos Medis B3` (`9,000` + `+10 HP`), and `Biohazard` at `Karantina Biohazard` (`14,000`). Safe `[E]` (`DiscardLegalAtStation`) deposits only the station's matching class; `[1]/[2]/[3]` allow explicit class discard (wrong station incurs Rupiah fine + Trust loss!). Alternatively, `Gudang Pengepul` (near Spawn) buys all classes in one go cheaply (`2k/3k/4.5k`) with SDG/Trust penalties for hazardous waste.
-4. **Sell-Lock, High-Ground Dump (`Q`), Surface Swimming & `Dermaga` Boat Port**: Past `+1.85m`, stations flood (`Sell-Lock`) and reject sales (`Pos Medis B3` keeps emergency `+10 HP` triage accessible). Players hold **`Q`** (`0.5s`) to dump cargo safely onto high ground or hold **`Shift+X`** (`1.5s`) for Emergency Ocean Flush. On foot, players walk (`6.5 m/s`), sprint (`10.5 m/s`), or enter `RiverMath.IsInRiver` to **swim on the water surface** (`swimSpeed = 4.2`, `swimSprintSpeed = 6.2`, `swimStamina` `100` draining `8/16/4 s⁻¹` and recovering `18 s⁻¹` on dry land/`Jembatan`/`Dermaga`/boat; exhausting `swimStamina` to `0` triggers **drowning** at `14 HP/s` -> `HealthFail`). Boarding/disembarking boats (`[E]`) remains exclusive to **`Dermaga Awal`** and **`Dermaga Tengah`**.
-5. **Root-Cause Prevention & River Automation (`Koperasi Desa / Kopdes`)**: Buying **Kampung Trash Bins** (`30,000 IDR`) cuts upstream shedding by **60%**, while **Trash Boom Timur** (`75,000 IDR`) slows downstream drift and earns passive income.
-6. **12-Minute Procedural Sky, Day/Night Cycle & Water Sun Glint (`KaliSky.shader`, `KaliDayNightCycle.cs`, `SG_KaliWater.shadergraph`)**: An independent 720-second day/night clock (shown as `HH:MM` on `Canvas_HUD`, not reset by `RestartRun()`) starts at evening Golden Hour (`17:30`) with the sun rising over `Pintu Air` (`+Z`) and setting behind `Gunung Sampah` (`-Z`). Atmosphere, trilight ambient, exponential fog, `SG_KaliWater` sun glint/sky tint, and URP Bloom/Tonemapping/ColorAdjustments respond dynamically to time of day (`T` cycles Golden Hour → Dusk → Night → Dawn → Noon), Monsoon overcast (`~6s` blend), and pollution smog (`waterClarity < 0.60`).
+1. **Dynamic `+Z` Current & Water Level (`RiverFlowBuoyancy.cs`, `RiverGameManager.cs`)**: Floating waste sheds from upstream `Gunung Sampah` (`-Z`) and drifts **`+Z` downstream** toward `Pintu Air` (`1.5x` faster in storms). `waterLevelY = 2.45m * clamp01((TotalTrashInRiver - 3000) / 5000) + rainRiseY` (rain up to `0.55m`): overflow at `1.40m` (~5,860 bundles), Sell-Lock at `1.85m` (~6,780), fatal flood at `2.45m` (8,000 bundles). The mountain pours `17` bundles/s while the river is under 3,000. At or above that the rate follows the Serok owned (the other roles clear one loose bundle at a time): `17 x 0.18` (about `3`/s) with the spoon, rising on a log curve to `17 x 0.5` (`8.5`/s) with a Serok lift of 60 or the excavator, and slowing as mountain HP drops. A spoon-only idle run floods after about 22 minutes.
+2. **Tools From Three Sources, One Per Role (`ToolCatalog.cs`, `RiverGameManager.cs`)**: The 4 hotbar slots are roles: Serok (scoop), Capit (medical), Ganco (biohazard), Garuk (jam). Buying a tool puts it in its role slot and trades in the old one at 50% (shop tools only). Easter-egg tools are found, not sold (§3). Each Capit click rolls one medical prick (`-10 HP`) at `25%` (#3), `12%` (#4), or `0%` (#10 `Capitan Ular`). `Biohazard`: `30 s` safe carry, then `1.5 HP/s` + `0.5` per extra drum (cap `4 HP/s`); `0 HP` triggers `HealthFail`.
+3. **Stations, Drop Boxes & Pengepul (`RiverGameManager.cs`, `MapJsonImporter.cs`)**: `[E]` at a station deposits only the class it accepts: `Bank Sampah` (Normal), `Pos Medis B3` (Medical), `Karantina Biohazard` (Biohazard). Pay is `Rp 200 / 450 / 700` per bundle times the trust multiplier. 20 drop points along both banks (the mid-map box and kiosks plus five three-bin sites) hold the waste; a petugas collects it 15 s after the first bag and the player is paid then, at station rates. `Gudang Pengepul` (hold `[E]` 1 s) buys all classes at 50% and costs trust `-1` per 5 hazard bundles (max `-10`); it stays open in Sell-Lock. The wrong-station fine code path exists, but `[E]` does not reach it.
+4. **Sell-Lock, High-Ground Dump (`Q`), Surface Swimming & `Dermaga` Boat Port**: Past `+1.85m`, stations flood (`Sell-Lock`) and reject sales (`Pos Medis B3` keeps emergency `+10 HP` triage accessible). Hold **`Q`** (`0.5s`) to dump cargo onto high ground: the river takes only what keeps water below Sell-Lock, the rest goes back to mountain stock, and the mountain regains HP. Dumping hazards outside Sell-Lock costs trust (max `-10`); during Sell-Lock it is free. Hold **`Shift+X`** (`1.5s`, Sell-Lock only) for Emergency Ocean Flush. On foot, players walk (`6.5 m/s`), sprint (`10.5 m/s`), or enter `RiverMath.IsInRiver` to **swim on the water surface** (`swimSpeed = 4.2`, `swimSprintSpeed = 6.2`, `swimStamina` `100` draining `8/16/4 s⁻¹` and recovering `18 s⁻¹` on dry land/`Jembatan`/`Dermaga`/boat; exhausting `swimStamina` to `0` triggers **drowning** at `14 HP/s` -> `HealthFail`). Boat boarding at `Dermaga` (`[E]`, `KaliPlayerController.TryToggleBoat`) is in code and is not gated by owning a sampan. Excavator boarding and truck service are **not built** (Phase 3).
+5. **Root-Cause Prevention & River Automation (`Koperasi Desa / Kopdes`)**: Buying **Kampung Trash Bins** (`30,000 IDR`) cuts the pour rate by 20% and gives `+25` trust. **Trash Boom** (`75,000 IDR`, the automatic machine) pays `Rp 1,500` every 5 s and pulls up to 5 jammed bundles at the gate, which lowers mountain HP.
+6. **12-Minute Procedural Sky, Day/Night Cycle & Water Sun Glint (`KaliSky.shader`, `KaliDayNightCycle.cs`, `SG_KaliWater.shadergraph`)**: An independent 720-second day/night clock (shown as `HH:MM` on `KaliHud`, not reset by `RestartRun()`) starts at evening Golden Hour (`17:30`) with the sun rising over `Pintu Air` (`+Z`) and setting behind `Gunung Sampah` (`-Z`). Atmosphere, trilight ambient, exponential fog, `SG_KaliWater` sun glint/sky tint, and URP Bloom/Tonemapping/ColorAdjustments respond dynamically to time of day (`T` cycles Golden Hour → Dusk → Night → Dawn → Noon), Monsoon overcast (`~6s` blend), and pollution smog (`waterClarity < 0.60`).
 
 ---
 
-## 3. Itemized 20-Tool Kopdes Milestones (`SM_Tool_*` Exact Contracts)
+## 3. 20-Tool Roster (`ToolCatalog.cs`, as built)
 
-Cumulative **Rupiah (`cumulativeEarnings`)** unlocks purchase availability (`IsToolUnlocked(int)` / `OnToolUnlocked`), and players buy tools with **Rupiah** via `BuyTool(int)` at **Kopdes** (`#01` starts owned; `Scroll` / `[ ]` cycles owned tools; `PF_Tool_*` `BoxCollider`s stay `isTrigger = true` / disabled while equipped):
+Shop tools cost Rupiah and can be bought whenever the player has the money (`BuyTool`); there is no earnings lock (`IsToolUnlocked` is only a milestone event). Easter-egg tools are granted (`GrantTool`) and cannot be bought. `#01` starts owned. The role (hotbar slot) is shown in brackets. Trust and quest tier gates from the earlier design are **not built**. Prick is the effective chance after the `×0.5` scale in code. The Kopdes shop (`KaliShop`) shows one upgrade ladder per slot (in hand, buyable, too expensive with the missing amount, or treasure) and a second page for boats and machines.
 
-| # | Official Mesh (`SM_Tool_*`) | Indonesian Name | Milestone (IDR) | Reach / Batch | Medical Prick Risk & Role |
-| :---: | :--- | :--- | :---: | :---: | :--- |
-| **01** | `SM_Tool_SendokMakanBengkok` | *Sendok Makan Bengkok* | `0` | `4.2m / 1` | `60%` prick — Starter dining spoon |
-| **02** | `SM_Tool_GayungMandi` | *Gayung Mandi* | `4,000` | `4.5m / 1` | `55%` prick — Bath dipper |
-| **03** | `SM_Tool_CentongNasi` | *Centong Nasi* | `8,000` | `4.8m / 1` | `50%` prick — Flat rice paddle |
-| **04** | `SM_Tool_GarpuTaman` | *Garpu Taman* | `14,000` | `5.0m / 2` | `45%` prick — Garden hand fork |
-| **05** | `SM_Tool_EmberCat5L` | *Ember Cat 5L* | `20,000` | `5.2m / 2` | `42%` prick — 5L paint pail |
-| **06** | `SM_Tool_GayungSaringanBambu` | *Gayung Saringan Bambu* | `28,000` | `6.2m / 2` | `35%` prick — Perforated bamboo dipper |
-| **07** | `SM_Tool_SerokanWaring3m` | *Serokan Waring 3m* | `38,000` | `6.8m / 3` | `30%` prick — 3m bamboo hand net |
-| **08** | `SM_Tool_GancoBesi1Mata` | *Ganco Besi 1-Mata* | `50,000` | `7.0m / 2` | `25%` prick — Single spike iron hook |
-| **09** | `SM_Tool_EmberCat20L` | *Ember Cat 20L* | `64,000` | `7.4m / 3` | `22%` prick — Weighted 20L rope bucket |
-| **10** | `SM_Tool_CapitanUlar` | *Capitan Ular* | `80,000` | `7.8m / 2` | **`0%` prick** — Dedicated B3 snake grabber |
-| **11** | `SM_Tool_AritSabitPanjang` | *Arit Sabit Panjang* | `98,000` | `8.2m / 3` | `14%` prick — Long grass sickle |
-| **12** | `SM_Tool_SerokanJumbo4_5m` | *Serokan Jumbo 4.5m* | `118,000` | `8.8m / 4` | `12%` prick — 4.5m jumbo waring net |
-| **13** | `SM_Tool_GancoGandaWinch` | *Ganco Ganda Winch* | `140,000` | `9.0m / 3` | `8%` prick — Double winch (chips Gunung!) |
-| **14** | `SM_Tool_JalaCincinLempar` | *Jala Cincin Lempar* | `165,000` | `9.6m / 4` | `10%` prick — Float ring cast net |
-| **15** | `SM_Tool_PompaSiphonManual` | *Pompa Siphon Manual* | `192,000` | `9.8m / 4` | `6%` prick — Manual bilge siphon |
-| **16** | `SM_Tool_BlokMagnet50kg` | *Blok Magnet 50kg* | `222,000` | `10.4m / 4` | `6%` prick — 50kg salvage magnet |
-| **17** | `SM_Tool_SenapanPanahTali` | *Senapan Panah Tali* | `254,000` | `11.2m / 3` | `4%` prick — Pneumatic harpoon |
-| **18** | `SM_Tool_PompaMesinRumput49cc` | *Pompa Mesin Rumput 49cc* | `288,000` | `11.6m / 5` | `5%` prick — 49cc vacuum impeller |
-| **19** | `SM_Tool_PenebasGergajiGanda` | *Penebas Gergaji Ganda* | `324,000` | `12.2m / 5` | `5%` prick — Twin-saw weed slasher |
-| **20** | `SM_Tool_GarukSkimmerHidrolik` | *Garuk Skimmer Hidrolik* | `360,000` | `13.0m / 6` | `3%` prick — Hydraulic bow skimmer |
+| # | Mesh (`SM_Tool_*`) | Name | Role | Price (Rp) | Source | Reach / Lift | Medical Prick |
+| :---: | :--- | :--- | :---: | :---: | :---: | :---: | :---: |
+| **01** | `SendokMakanBengkok` | *Sendok Makan Bengkok* | Serok | `0` (start) | Start | `4.2m / 1` | `0%` |
+| **02** | `GayungMandi` | *Gayung Mandi* | Serok | `3,000` | Shop | `4.5m / 3` | `0%` |
+| **03** | `CentongNasi` | *Centong Nasi* | Capit | `5,000` | Shop | `4.8m / 1` | `25%` |
+| **04** | `GarpuTaman` | *Garpu Taman* | Capit | `22,000` | Shop | `5.0m / 2` | `12%` |
+| **05** | `EmberCat5L` | *Ember Cat 5L* | Serok | `9,000` | Easter egg | `5.2m / 8` | `0%` |
+| **06** | `GayungSaringanBambu` | *Gayung Saringan Bambu* | Serok | `18,000` | Shop | `6.2m / 12` | `0%` |
+| **07** | `SerokanWaring3m` | *Serokan Waring 3m* | Serok | `30,000` | Shop | `6.8m / 20` | `0%` |
+| **08** | `GancoBesi1Mata` | *Ganco Besi 1-Mata* | Ganco | `6,000` | Shop | `7.0m / 1` | `0%` |
+| **09** | `EmberCat20L` | *Ember Cat 20L* | Serok | `45,000` | Shop | `7.4m / 30` | `0%` |
+| **10** | `CapitanUlar` | *Capitan Ular* | Capit | `55,000` | Kopdes | `7.8m / 4` | **`0%`** |
+| **11** | `AritSabitPanjang` | *Arit Sabit Panjang* | Garuk | `6,000` | Shop | `5.5m / 8` | `0%` |
+| **12** | `SerokanJumbo4_5m` | *Serokan Jumbo 4.5m* | Serok | `75,000` | Kopdes | `8.8m / 60` | `0%` |
+| **13** | `GancoGandaWinch` | *Ganco Ganda Winch* | Ganco | `65,000` | Kopdes | `9.0m / 5` | `0%` |
+| **14** | `JalaCincinLempar` | *Jala Cincin Lempar* | Serok | `120,000` | Shop | `9.6m / 150` | `0%` |
+| **15** | `PompaSiphonManual` | *Pompa Siphon Manual* | Garuk | `50,000` | Shop | `9.8m / 25` | `0%` |
+| **16** | `BlokMagnet50kg` | *Blok Magnet 50kg* | Ganco | `150,000` | Easter egg | `10.4m / 12` | `0%` |
+| **17** | `SenapanPanahTali` | *Senapan Panah Tali* | Ganco | `210,000` | Shop | `11.2m / 16` | `0%` |
+| **18** | `PompaMesinRumput49cc` | *Pompa Mesin Rumput 49cc* | Garuk | `110,000` | Kopdes | `11.6m / 60` | `0%` |
+| **19** | `PenebasGergajiGanda` | *Penebas Gergaji Ganda* | Garuk | `180,000` | Easter egg | `12.2m / 80` | `0%` |
+| **20** | `GarukSkimmerHidrolik` | *Garuk Skimmer Hidrolik* | Garuk | `280,000` | Shop | `13.0m / 200` | `0%` |
 
-**Vessel Upgrades (`Koperasi Desa / Kopdes`)**: *Rakit Gabus* (8 cap) $\to$ *Perahu Sampan Kayu* (22 cap, `40k`) $\to$ *Trash Boom Timur* (`75k`) $\to$ **Amphibious Excavator (`SK_ExcavatorAmfibi`)** (60 cap + fast `DamageGunungSampah()`, `120k`). Boat embark/disembark is strictly gated through `Dermaga Awal` and `Dermaga Tengah` (foot swimmers can also enter/exit the river and climb back onto banks/`Dermaga`).
+**Gunung dredging is removed.** `ToolDefinition.GunungDamagePerSwing` still exists for #13/#16/#17, but no gameplay path reads it. Only pickups (and the Trash Boom) lower Gunung HP.
+
+**Vessel and storage (`KaliStorage.cs`, `Kopdes`)**: the load is held in one holder at a time:
+
+| Holder | Capacity | Price | Source |
+| :--- | :---: | :---: | :--- |
+| Hands | `40` | start | — |
+| Sack | `150` | `Rp 3,000` | Kopdes |
+| Sampan | `600` | `Rp 40,000` | Kopdes |
+| Excavator | `2,000` | `Rp 120,000` | Kopdes; counts once owned (boarding not built) |
+
+On foot the sack replaces hands; the sampan hold works only while aboard. A click grabs `min(lift, free storage, bundles in reach)`. Trash Boom `Rp 75,000`. Galah 4 m (`Rp 20,000`) has no gameplay use, so the shop shows it as not sold.
+
+**Village quests (`KaliQuestCatalog.cs`)**: prizes are cash and trust only.
+
+| Quest | Goal | Prize |
+| :--- | :--- | :--- |
+| Belajar Memilah | 5 clean bundles to each of the 3 stations | `Rp 2,000`, +5 trust |
+| Jarum di Tangga Cuci | 6 medical to Pos Medis in 150 s, one prick forgiven | `Rp 6,000`, +8 trust |
+| Kail Nyangkut | 25 bundles at jetty 2 in 45 s | `Rp 5,000`, +6 trust |
+| Bola Hanyut | catch 3 balls in a row, each faster | `Rp 4,000`, +5 trust |
+| Gotong Royong | sort 60 before the storm | `Rp 15,000`, +12 trust |
+| Evakuasi (storm) | help all 3 kids out, 3 s each, in 25 s | `Rp 3,000`, +8 / -10 trust |
 
 ---
 
@@ -78,23 +100,25 @@ Cumulative **Rupiah (`cumulativeEarnings`)** unlocks purchase availability (`IsT
 
 | Class | Assets | Hazard & Station Contract |
 | :--- | :--- | :--- |
-| **`Normal`** | Shipped: `PF_Trash_BotolLifeman`, `BotolSprit`, `BungkusIndomy`, `BungkusRisol`, `BungkusSariBoti`, `KotakRokok`, `SachetKecapBingo`, `SachetMoli`, `StyrofoamMakanan`, `AquaBottle_600ml`, `AquaGalon_19L` *(plus `SandalSwallow`, `PopMieCup`, `KresekBag`, `KasurKapuk`, `BanBekas`, `EcengGondok`, `BatangPisang`)* | Safe to scoop; sort at **`Bank Sampah Berkah`** (`4,000 IDR`). |
-| **`Medical`** | `PF_Trash_MedicalBag`, `PF_Trash_SyringeBox` (yellow + red B3 markings) | **Pickup Prick Hazard**: Any tool can scoop, but lower tools risk `-18 HP` needle pricks (`0%` once **`#10 Capitan Ular`** milestone is unlocked). Sort at **`Pos Medis B3`** (`9,000 IDR` + `+10 HP`). |
-| **`Biohazard`** | `PF_Trash_BiohazardDrum` / `RadioactiveBarrel` (runtime fallback; purple/lime glow) | **Cargo DoT Hazard**: Deals escalating Damage Over Time if held past `10s` grace period. Sort at **`Karantina Biohazard`** (`14,000 IDR`). |
+| **`Normal`** | Shipped: `PF_Trash_BotolLifeman`, `BotolSprit`, `BungkusIndomy`, `BungkusRisol`, `BungkusSariBoti`, `KotakRokok`, `SachetKecapBingo`, `SachetMoli`, `StyrofoamMakanan`, `AquaBottle_600ml`, `AquaGalon_19L` *(plus `SandalSwallow`, `PopMieCup`, `KresekBag`, `KasurKapuk`, `BanBekas`, `EcengGondok`, `BatangPisang`)* | Safe to scoop; sort at **`Bank Sampah`** (`Rp 200` per bundle). |
+| **`Medical`** | `PF_Trash_MedicalBag`, `PF_Trash_SyringeBox` (yellow + red B3 markings) | **Pickup Prick Hazard**: only the Capit role can pick it up. Each click rolls `-10 HP` at `25%` (#3), `12%` (#4), `0%` (#10). Sort at **`Pos Medis B3`** (`Rp 450` per bundle + `+10 HP`). |
+| **`Biohazard`** | `PF_Trash_BiohazardDrum` / `RadioactiveBarrel` (runtime fallback; purple/lime glow) | **Cargo DoT Hazard**: `30 s` safe carry, then escalating DoT (see §2). Ganco role only. Sort at **`Karantina Biohazard`** (`Rp 700` per bundle). |
+
+Pay per bundle is multiplied by trust: `×1.15` at trust 70+, `×0.75` under audit (trust below 25 until it recovers to 30).
 
 ---
 
 ## 5. Three Meaningful Player Choices & Five Endings
 
 1. **Choice A — 3 Dedicated Stations vs. `Gudang Pengepul` Shortcut**:
-   - Routing `Normal` $\to$ `Bank Sampah`, `Medical` $\to$ `Pos Medis B3`, and `Biohazard` $\to$ `Karantina Biohazard` (`1/2/3/E`) pays full Rupiah and builds Trust (wrong-station discards incur Rupiah fines!).
-   - Dumping everything in one go at **`Gudang Pengepul`** (near Spawn) pays cheaper rates (`2k/3k/4.5k`) with **no fine**, but inflicts severe Community Trust / SDG penalties if hazardous cargo is mixed in.
+   - `[E]` at each station (`Bank Sampah`, `Pos Medis B3`, `Karantina Biohazard`) pays full rate and builds trust.
+   - `Gudang Pengepul` pays 50% (`Rp 100 / 225 / 350` per bundle) with no fine. Hazardous loads cost trust (`-1` per 5 bundles, max `-10`). It is the only sale point open in Sell-Lock.
 2. **Choice B — Personal Vessel vs. Upstream `Kampung Bins` (`30,000 IDR`)**:
-   - Skipping prevention keeps upstream shedding relentless; buying `Kampung Bins` cuts upstream shedding ~60% (spawn interval x2.5) and the `Trash Boom` slows downstream drift along `Trash Boom Timur` and pays passive Rp 2.500 / 4 s.
+   - Skipping prevention keeps the full pour rate. Buying `Kampung Bins` cuts it by 20% (code: `×0.8`). The `Trash Boom` (`Rp 75,000`) pays `Rp 1,500` every 5 s and pulls jammed bundles at the gate.
 3. **Choice C — Repeating Monsoon Storms & Endings**:
-   - **Storms repeat forever**: first storm at 180 s of play, 45 s long, then every 180 s start to start. 30 s warning alert before each storm; alerts on start and end. Each storm raises the river (rain ramps 0 → 0.55 m, then drains in ~20 s) with the upstream surge. `monsoonCountdownRemaining` (HUD `MONSUN` timer) = seconds to the next storm while calm, seconds left during a storm. Survived storms are counted in `stormsSurvived`.
-   - **`TrueSdgVictory`**: Reach **`0% Gunung Sampah`** (dredging brings `gunungSampahHealth <= 0.01f`, which calls `CompleteCleanBreach()`), at any time, including during a storm, without fatal flood or `0 HP` death.
+   - **Storms repeat forever**: first storm at 180 s of play, 45 s long, then every 180 s start to start. 30 s warning alert before each storm; alerts on start and end. Each storm raises the river (rain ramps 0 → 0.55 m, then drains in ~20 s) with the upstream drift at `1.5x`. `monsoonCountdownRemaining` (HUD `MONSUN` timer) = seconds to the next storm while calm, seconds left during a storm. Survived storms are counted in `stormsSurvived`.
+   - **`TrueSdgVictory`**: Reach **`0% Gunung Sampah`** (`mountainHp <= 0` from pickups only; calls `CompleteCleanBreach()`), at any time, including during a storm, without fatal flood or `0 HP` death.
    - **`PartialSurvival`**: Unreachable since the rework. Storms never end the run, so this enum value is kept only for UI code.
-   - **`CompromisedOceanFlush`**: Panic-open the floodgate (`TriggerEmergencyFlush(confirmed: true)` during Sell-Lock). Saves Kampung from flooding, but flags **SDG 14.1 Failed**.
-   - **`FloodFail`**: `waterLevelY >= 2.45m` (`+1.05m` over bank top) floods Kampung Hulu fatally.
+   - **`CompromisedOceanFlush`**: Hold `Shift+X` (`1.5s`) during Sell-Lock (`TriggerEmergencyFlush(confirmed: true)`). Saves Kampung from flooding, but flags **SDG 14.1 Failed**.
+   - **`FloodFail`**: `waterLevelY >= 2.45m` (`+1.05m` over bank top, 8,000 bundles) floods Kampung Hulu fatally.
    - **`HealthFail`**: `playerHealth <= 0` from repeated `Medical` needle pricks, untreated `Biohazard` Cargo DoT, or **drowning** after exhausting `swimStamina`.
