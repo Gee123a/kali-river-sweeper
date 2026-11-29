@@ -112,7 +112,7 @@ SM_Product_Risol,Props - Equipment,SM Product Risol,JC,Assets/_Project/Props/Pro
 SM_Product_SariBoti,Props - Equipment,SM Product SariBoti,JC,Assets/_Project/Props/Products/Meshes/,FBX,Auto,DONE (Prefab + .meta in main),Auto-Discovered,Detected at unity/Assets/_Project/Props/Products/Meshes/SM_Product_SariBoti.fbx
 SM_Product_Sprit,Props - Equipment,SM Product Sprit,JC,Assets/_Project/Props/Products/Meshes/,FBX,Auto,DONE (Prefab + .meta in main),Auto-Discovered,Detected at unity/Assets/_Project/Props/Products/Meshes/SM_Product_Sprit.fbx
 SM_Product_StyrofoamMakanan,Props - Equipment,SM Product StyrofoamMakanan,JC,Assets/_Project/Props/Products/Meshes/,FBX,Auto,DONE (Prefab + .meta in main),Auto-Discovered,Detected at unity/Assets/_Project/Props/Products/Meshes/SM_Product_StyrofoamMakanan.fbx
-KaliFieldGuideOverlay.cs,Core Code,KaliFieldGuideOverlay,Ivan (Lead),Assets/_Project/Scripts/Player/,CS,Auto,DONE (In main),Auto-Discovered,Detected at unity/Assets/_Project/Scripts/Player/KaliFieldGuideOverlay.cs
+KaliFieldGuideOverlay.cs,Core Code,KaliFieldGuideOverlay,Ivan (Lead),Assets/_Project/Scripts/Player/,CS,Auto,In Branch (niki-shop) - Scripted Ready,Auto-Discovered,Detected at unity/Assets/_Project/Scripts/Player/KaliFieldGuideOverlay.cs
 LanternFlicker.cs,Lighting,LanternFlicker,JC,Assets/_Project/Lighting/Scripts/,CS,Auto,DONE (In main),Auto-Discovered,Detected at unity/Assets/_Project/Lighting/Scripts/LanternFlicker.cs
 WarningBeaconRotator.cs,Lighting,WarningBeaconRotator,JC,Assets/_Project/Lighting/Scripts/,CS,Auto,DONE (In main),Auto-Discovered,Detected at unity/Assets/_Project/Lighting/Scripts/WarningBeaconRotator.cs
 KaliSky,Shaders,KaliSky,Wesley,Assets/_Project/Lighting/Shaders/,SHADER,Auto,In main,Auto-Discovered,Detected at unity/Assets/_Project/Lighting/Shaders/KaliSky.shader
@@ -241,3 +241,82 @@ KaliBundleField.cs,Core Code,KaliBundleField,Ivan (Lead),Assets/_Project/Scripts
 KaliEasterEgg.cs,Core Code,KaliEasterEgg,Ivan (Lead),Assets/_Project/Scripts/Core/,CS,Auto,DONE (In main),Auto-Discovered,Detected at unity/Assets/_Project/Scripts/Core/KaliEasterEgg.cs
 KaliStorage.cs,Core Code,KaliStorage,Ivan (Lead),Assets/_Project/Scripts/Core/,CS,Auto,DONE (In main),Auto-Discovered,Detected at unity/Assets/_Project/Scripts/Core/KaliStorage.cs
 KaliTruckService.cs,Core Code,KaliTruckService,Ivan (Lead),Assets/_Project/Scripts/Core/,CS,Auto,DONE (In main),Auto-Discovered,Detected at unity/Assets/_Project/Scripts/Core/KaliTruckService.cs
+AMB_BoatEngine,UI & Audio,AMB BoatEngine,Niki,Assets/_Project/Audio/Clips/,WAV,Auto,In main,Auto-Discovered,Detected at unity/Assets/_Project/Audio/Clips/AMB_BoatEngine.wav
+AMB_TrashDense,UI & Audio,AMB TrashDense,Niki,Assets/_Project/Audio/Clips/,WAV,Auto,In main,Auto-Discovered,Detected at unity/Assets/_Project/Audio/Clips/AMB_TrashDense.wav
+SFX_DangerBeep,UI & Audio,SFX DangerBeep,Niki,Assets/_Project/Audio/Clips/,WAV,Auto,In main,Auto-Discovered,Detected at unity/Assets/_Project/Audio/Clips/SFX_DangerBeep.wav
+SFX_DepositBio,UI & Audio,SFX DepositBio,Niki,Assets/_Project/Audio/Clips/,WAV,Auto,In main,Auto-Discovered,Detected at unity/Assets/_Project/Audio/Clips/SFX_DepositBio.wav
+SFX_DepositMedical,UI & Audio,SFX DepositMedical,Niki,Assets/_Project/Audio/Clips/,WAV,Auto,In main,Auto-Discovered,Detected at unity/Assets/_Project/Audio/Clips/SFX_DepositMedical.wav
+SFX_DepositNormal,UI & Audio,SFX DepositNormal,Niki,Assets/_Project/Audio/Clips/,WAV,Auto,In main,Auto-Discovered,Detected at unity/Assets/_Project/Audio/Clips/SFX_DepositNormal.wav
+SFX_Dump,UI & Audio,SFX Dump,Niki,Assets/_Project/Audio/Clips/,WAV,Auto,In main,Auto-Discovered,Detected at unity/Assets/_Project/Audio/Clips/SFX_Dump.wav
+SFX_ExcavatorEngine,UI & Audio,SFX ExcavatorEngine,Niki,Assets/_Project/Audio/Clips/,WAV,Auto,In main,Auto-Discovered,Detected at unity/Assets/_Project/Audio/Clips/SFX_ExcavatorEngine.wav
+SFX_Footstep1,UI & Audio,SFX Footstep1,Niki,Assets/_Project/Audio/Clips/,WAV,Auto,In main,Auto-Discovered,Detected at unity/Assets/_Project/Audio/Clips/SFX_Footstep1.wav
+SFX_Footstep2,UI & Audio,SFX Footstep2,Niki,Assets/_Project/Audio/Clips/,WAV,Auto,In main,Auto-Discovered,Detected at unity/Assets/_Project/Audio/Clips/SFX_Footstep2.wav
+SFX_Footstep3,UI & Audio,SFX Footstep3,Niki,Assets/_Project/Audio/Clips/,WAV,Auto,In main,Auto-Discovered,Detected at unity/Assets/_Project/Audio/Clips/SFX_Footstep3.wav
+SFX_KidsCheer,UI & Audio,SFX KidsCheer,Niki,Assets/_Project/Audio/Clips/,WAV,Auto,In main,Auto-Discovered,Detected at unity/Assets/_Project/Audio/Clips/SFX_KidsCheer.wav
+SFX_KidsLaugh,UI & Audio,SFX KidsLaugh,Niki,Assets/_Project/Audio/Clips/,WAV,Auto,In main,Auto-Discovered,Detected at unity/Assets/_Project/Audio/Clips/SFX_KidsLaugh.wav
+SFX_PayoutCoins,UI & Audio,SFX PayoutCoins,Niki,Assets/_Project/Audio/Clips/,WAV,Auto,In main,Auto-Discovered,Detected at unity/Assets/_Project/Audio/Clips/SFX_PayoutCoins.wav
+SFX_Purchase,UI & Audio,SFX Purchase,Niki,Assets/_Project/Audio/Clips/,WAV,Auto,In main,Auto-Discovered,Detected at unity/Assets/_Project/Audio/Clips/SFX_Purchase.wav
+SFX_ScoopBig,UI & Audio,SFX ScoopBig,Niki,Assets/_Project/Audio/Clips/,WAV,Auto,In main,Auto-Discovered,Detected at unity/Assets/_Project/Audio/Clips/SFX_ScoopBig.wav
+SFX_Step_Boat1,UI & Audio,SFX Step Boat1,Niki,Assets/_Project/Audio/Clips/,WAV,Auto,In main,Auto-Discovered,Detected at unity/Assets/_Project/Audio/Clips/SFX_Step_Boat1.wav
+SFX_Step_Boat2,UI & Audio,SFX Step Boat2,Niki,Assets/_Project/Audio/Clips/,WAV,Auto,In main,Auto-Discovered,Detected at unity/Assets/_Project/Audio/Clips/SFX_Step_Boat2.wav
+SFX_Step_Boat3,UI & Audio,SFX Step Boat3,Niki,Assets/_Project/Audio/Clips/,WAV,Auto,In main,Auto-Discovered,Detected at unity/Assets/_Project/Audio/Clips/SFX_Step_Boat3.wav
+SFX_Step_Concrete1,UI & Audio,SFX Step Concrete1,Niki,Assets/_Project/Audio/Clips/,WAV,Auto,In main,Auto-Discovered,Detected at unity/Assets/_Project/Audio/Clips/SFX_Step_Concrete1.wav
+SFX_Step_Concrete2,UI & Audio,SFX Step Concrete2,Niki,Assets/_Project/Audio/Clips/,WAV,Auto,In main,Auto-Discovered,Detected at unity/Assets/_Project/Audio/Clips/SFX_Step_Concrete2.wav
+SFX_Step_Concrete3,UI & Audio,SFX Step Concrete3,Niki,Assets/_Project/Audio/Clips/,WAV,Auto,In main,Auto-Discovered,Detected at unity/Assets/_Project/Audio/Clips/SFX_Step_Concrete3.wav
+SFX_Step_Grass1,UI & Audio,SFX Step Grass1,Niki,Assets/_Project/Audio/Clips/,WAV,Auto,In main,Auto-Discovered,Detected at unity/Assets/_Project/Audio/Clips/SFX_Step_Grass1.wav
+SFX_Step_Grass2,UI & Audio,SFX Step Grass2,Niki,Assets/_Project/Audio/Clips/,WAV,Auto,In main,Auto-Discovered,Detected at unity/Assets/_Project/Audio/Clips/SFX_Step_Grass2.wav
+SFX_Step_Grass3,UI & Audio,SFX Step Grass3,Niki,Assets/_Project/Audio/Clips/,WAV,Auto,In main,Auto-Discovered,Detected at unity/Assets/_Project/Audio/Clips/SFX_Step_Grass3.wav
+SFX_Step_Wading1,UI & Audio,SFX Step Wading1,Niki,Assets/_Project/Audio/Clips/,WAV,Auto,In main,Auto-Discovered,Detected at unity/Assets/_Project/Audio/Clips/SFX_Step_Wading1.wav
+SFX_Step_Wading2,UI & Audio,SFX Step Wading2,Niki,Assets/_Project/Audio/Clips/,WAV,Auto,In main,Auto-Discovered,Detected at unity/Assets/_Project/Audio/Clips/SFX_Step_Wading2.wav
+SFX_Step_Wading3,UI & Audio,SFX Step Wading3,Niki,Assets/_Project/Audio/Clips/,WAV,Auto,In main,Auto-Discovered,Detected at unity/Assets/_Project/Audio/Clips/SFX_Step_Wading3.wav
+SFX_Step_Wood1,UI & Audio,SFX Step Wood1,Niki,Assets/_Project/Audio/Clips/,WAV,Auto,In main,Auto-Discovered,Detected at unity/Assets/_Project/Audio/Clips/SFX_Step_Wood1.wav
+SFX_Step_Wood2,UI & Audio,SFX Step Wood2,Niki,Assets/_Project/Audio/Clips/,WAV,Auto,In main,Auto-Discovered,Detected at unity/Assets/_Project/Audio/Clips/SFX_Step_Wood2.wav
+SFX_Step_Wood3,UI & Audio,SFX Step Wood3,Niki,Assets/_Project/Audio/Clips/,WAV,Auto,In main,Auto-Discovered,Detected at unity/Assets/_Project/Audio/Clips/SFX_Step_Wood3.wav
+SFX_SwimEnter,UI & Audio,SFX SwimEnter,Niki,Assets/_Project/Audio/Clips/,WAV,Auto,In main,Auto-Discovered,Detected at unity/Assets/_Project/Audio/Clips/SFX_SwimEnter.wav
+SFX_SwimExit,UI & Audio,SFX SwimExit,Niki,Assets/_Project/Audio/Clips/,WAV,Auto,In main,Auto-Discovered,Detected at unity/Assets/_Project/Audio/Clips/SFX_SwimExit.wav
+SFX_SwimStroke,UI & Audio,SFX SwimStroke,Niki,Assets/_Project/Audio/Clips/,WAV,Auto,In main,Auto-Discovered,Detected at unity/Assets/_Project/Audio/Clips/SFX_SwimStroke.wav
+SFX_SwimTread,UI & Audio,SFX SwimTread,Niki,Assets/_Project/Audio/Clips/,WAV,Auto,In main,Auto-Discovered,Detected at unity/Assets/_Project/Audio/Clips/SFX_SwimTread.wav
+SFX_TruckEngine,UI & Audio,SFX TruckEngine,Niki,Assets/_Project/Audio/Clips/,WAV,Auto,In main,Auto-Discovered,Detected at unity/Assets/_Project/Audio/Clips/SFX_TruckEngine.wav
+SFX_UI_CardFlip,UI & Audio,SFX UI CardFlip,Niki,Assets/_Project/Audio/Clips/,WAV,Auto,In main,Auto-Discovered,Detected at unity/Assets/_Project/Audio/Clips/SFX_UI_CardFlip.wav
+SFX_UI_PageFlip,UI & Audio,SFX UI PageFlip,Niki,Assets/_Project/Audio/Clips/,WAV,Auto,In main,Auto-Discovered,Detected at unity/Assets/_Project/Audio/Clips/SFX_UI_PageFlip.wav
+SFX_UI_PaperClose,UI & Audio,SFX UI PaperClose,Niki,Assets/_Project/Audio/Clips/,WAV,Auto,In main,Auto-Discovered,Detected at unity/Assets/_Project/Audio/Clips/SFX_UI_PaperClose.wav
+SFX_UI_PaperOpen,UI & Audio,SFX UI PaperOpen,Niki,Assets/_Project/Audio/Clips/,WAV,Auto,In main,Auto-Discovered,Detected at unity/Assets/_Project/Audio/Clips/SFX_UI_PaperOpen.wav
+SFX_UI_Refuse,UI & Audio,SFX UI Refuse,Niki,Assets/_Project/Audio/Clips/,WAV,Auto,In main,Auto-Discovered,Detected at unity/Assets/_Project/Audio/Clips/SFX_UI_Refuse.wav
+SFX_UI_Slide,UI & Audio,SFX UI Slide,Niki,Assets/_Project/Audio/Clips/,WAV,Auto,In main,Auto-Discovered,Detected at unity/Assets/_Project/Audio/Clips/SFX_UI_Slide.wav
+SFX_UI_Stamp,UI & Audio,SFX UI Stamp,Niki,Assets/_Project/Audio/Clips/,WAV,Auto,In main,Auto-Discovered,Detected at unity/Assets/_Project/Audio/Clips/SFX_UI_Stamp.wav
+SFX_UI_Tick,UI & Audio,SFX UI Tick,Niki,Assets/_Project/Audio/Clips/,WAV,Auto,In main,Auto-Discovered,Detected at unity/Assets/_Project/Audio/Clips/SFX_UI_Tick.wav
+VO_Bark1,UI & Audio,VO Bark1,Niki,Assets/_Project/Audio/Clips/,WAV,Auto,In main,Auto-Discovered,Detected at unity/Assets/_Project/Audio/Clips/VO_Bark1.wav
+VO_Bark2,UI & Audio,VO Bark2,Niki,Assets/_Project/Audio/Clips/,WAV,Auto,In main,Auto-Discovered,Detected at unity/Assets/_Project/Audio/Clips/VO_Bark2.wav
+VO_Bark3,UI & Audio,VO Bark3,Niki,Assets/_Project/Audio/Clips/,WAV,Auto,In main,Auto-Discovered,Detected at unity/Assets/_Project/Audio/Clips/VO_Bark3.wav
+VO_Bark4,UI & Audio,VO Bark4,Niki,Assets/_Project/Audio/Clips/,WAV,Auto,In main,Auto-Discovered,Detected at unity/Assets/_Project/Audio/Clips/VO_Bark4.wav
+VO_Storm,UI & Audio,VO Storm,Niki,Assets/_Project/Audio/Clips/,WAV,Auto,In main,Auto-Discovered,Detected at unity/Assets/_Project/Audio/Clips/VO_Storm.wav
+generate_clips,UI & Audio,generate clips,Niki,Assets/_Project/Audio/Editor/,PY,Auto,In main,Auto-Discovered,Detected at unity/Assets/_Project/Audio/Editor/generate_clips.py
+KaliCues.cs,UI & Audio,KaliCues,Niki,Assets/_Project/Audio/Scripts/,CS,Auto,DONE (In main),Auto-Discovered,Detected at unity/Assets/_Project/Audio/Scripts/KaliCues.cs
+KaliFootSurfaces.cs,UI & Audio,KaliFootSurfaces,Niki,Assets/_Project/Audio/Scripts/,CS,Auto,DONE (In main),Auto-Discovered,Detected at unity/Assets/_Project/Audio/Scripts/KaliFootSurfaces.cs
+KaliIconNormals,Asset,KaliIconNormals,Team,Assets/_Project/HudArt/,SHADER,Auto,In main,Auto-Discovered,Detected at unity/Assets/_Project/HudArt/KaliIconNormals.shader
+KaliAimAdvisor.cs,Core Code,KaliAimAdvisor,Ivan (Lead),Assets/_Project/Scripts/Core/,CS,Auto,DONE (In main),Auto-Discovered,Detected at unity/Assets/_Project/Scripts/Core/KaliAimAdvisor.cs
+KaliDropBoxManager.cs,Core Code,KaliDropBoxManager,Ivan (Lead),Assets/_Project/Scripts/Core/,CS,Auto,DONE (In main),Auto-Discovered,Detected at unity/Assets/_Project/Scripts/Core/KaliDropBoxManager.cs
+KaliEasterEggKeeper.cs,Core Code,KaliEasterEggKeeper,Ivan (Lead),Assets/_Project/Scripts/Core/,CS,Auto,DONE (In main),Auto-Discovered,Detected at unity/Assets/_Project/Scripts/Core/KaliEasterEggKeeper.cs
+KaliHeadLook.cs,Core Code,KaliHeadLook,Ivan (Lead),Assets/_Project/Scripts/Core/,CS,Auto,DONE (In main),Auto-Discovered,Detected at unity/Assets/_Project/Scripts/Core/KaliHeadLook.cs
+KaliQuestCatalog.cs,Core Code,KaliQuestCatalog,Ivan (Lead),Assets/_Project/Scripts/Core/,CS,Auto,DONE (In main),Auto-Discovered,Detected at unity/Assets/_Project/Scripts/Core/KaliQuestCatalog.cs
+KaliQuestManager.cs,Core Code,KaliQuestManager,Ivan (Lead),Assets/_Project/Scripts/Core/,CS,Auto,DONE (In main),Auto-Discovered,Detected at unity/Assets/_Project/Scripts/Core/KaliQuestManager.cs
+KaliCoreQaTests.Audio.cs,Core Code,KaliCoreQaTests.Audio,Ivan (Lead),Assets/_Project/Scripts/Editor/,CS,Auto,DONE (In main),Auto-Discovered,Detected at unity/Assets/_Project/Scripts/Editor/KaliCoreQaTests.Audio.cs
+KaliCoreQaTests.DropBox.cs,Core Code,KaliCoreQaTests.DropBox,Ivan (Lead),Assets/_Project/Scripts/Editor/,CS,Auto,DONE (In main),Auto-Discovered,Detected at unity/Assets/_Project/Scripts/Editor/KaliCoreQaTests.DropBox.cs
+KaliCoreQaTests.Eggs.cs,Core Code,KaliCoreQaTests.Eggs,Ivan (Lead),Assets/_Project/Scripts/Editor/,CS,Auto,DONE (In main),Auto-Discovered,Detected at unity/Assets/_Project/Scripts/Editor/KaliCoreQaTests.Eggs.cs
+KaliCoreQaTests.Env.cs,Core Code,KaliCoreQaTests.Env,Ivan (Lead),Assets/_Project/Scripts/Editor/,CS,Auto,DONE (In main),Auto-Discovered,Detected at unity/Assets/_Project/Scripts/Editor/KaliCoreQaTests.Env.cs
+KaliCoreQaTests.Hud.cs,Core Code,KaliCoreQaTests.Hud,Ivan (Lead),Assets/_Project/Scripts/Editor/,CS,Auto,DONE (In main),Auto-Discovered,Detected at unity/Assets/_Project/Scripts/Editor/KaliCoreQaTests.Hud.cs
+KaliCoreQaTests.Quests.cs,Core Code,KaliCoreQaTests.Quests,Ivan (Lead),Assets/_Project/Scripts/Editor/,CS,Auto,DONE (In main),Auto-Discovered,Detected at unity/Assets/_Project/Scripts/Editor/KaliCoreQaTests.Quests.cs
+KaliCoreQaTests.Rig.cs,Core Code,KaliCoreQaTests.Rig,Ivan (Lead),Assets/_Project/Scripts/Editor/,CS,Auto,DONE (In main),Auto-Discovered,Detected at unity/Assets/_Project/Scripts/Editor/KaliCoreQaTests.Rig.cs
+KaliCoreQaTests.Shop.cs,Core Code,KaliCoreQaTests.Shop,Ivan (Lead),Assets/_Project/Scripts/Editor/,CS,Auto,DONE (In main),Auto-Discovered,Detected at unity/Assets/_Project/Scripts/Editor/KaliCoreQaTests.Shop.cs
+KaliDropBoxSetup.cs,Core Code,KaliDropBoxSetup,Ivan (Lead),Assets/_Project/Scripts/Editor/,CS,Auto,DONE (In main),Auto-Discovered,Detected at unity/Assets/_Project/Scripts/Editor/KaliDropBoxSetup.cs
+KaliEasterEggSetup.cs,Core Code,KaliEasterEggSetup,Ivan (Lead),Assets/_Project/Scripts/Editor/,CS,Auto,DONE (In main),Auto-Discovered,Detected at unity/Assets/_Project/Scripts/Editor/KaliEasterEggSetup.cs
+KaliMinimapSetup.cs,Core Code,KaliMinimapSetup,Ivan (Lead),Assets/_Project/Scripts/Editor/,CS,Auto,DONE (In main),Auto-Discovered,Detected at unity/Assets/_Project/Scripts/Editor/KaliMinimapSetup.cs
+KaliPlayerHudSetup.cs,Core Code,KaliPlayerHudSetup,Ivan (Lead),Assets/_Project/Scripts/Editor/,CS,Auto,DONE (In main),Auto-Discovered,Detected at unity/Assets/_Project/Scripts/Editor/KaliPlayerHudSetup.cs
+KaliQuestSetup.cs,Core Code,KaliQuestSetup,Ivan (Lead),Assets/_Project/Scripts/Editor/,CS,Auto,DONE (In main),Auto-Discovered,Detected at unity/Assets/_Project/Scripts/Editor/KaliQuestSetup.cs
+KaliToolIconBaker.cs,Core Code,KaliToolIconBaker,Ivan (Lead),Assets/_Project/Scripts/Editor/,CS,Auto,DONE (In main),Auto-Discovered,Detected at unity/Assets/_Project/Scripts/Editor/KaliToolIconBaker.cs
+KaliToolSwingSetup.cs,Core Code,KaliToolSwingSetup,Ivan (Lead),Assets/_Project/Scripts/Editor/,CS,Auto,DONE (In main),Auto-Discovered,Detected at unity/Assets/_Project/Scripts/Editor/KaliToolSwingSetup.cs
+KaliHud.Menus.cs,Core Code,KaliHud.Menus,Ivan (Lead),Assets/_Project/Scripts/Player/,CS,Auto,DONE (In main),Auto-Discovered,Detected at unity/Assets/_Project/Scripts/Player/KaliHud.Menus.cs
+KaliHud.cs,Core Code,KaliHud,Ivan (Lead),Assets/_Project/Scripts/Player/,CS,Auto,DONE (In main),Auto-Discovered,Detected at unity/Assets/_Project/Scripts/Player/KaliHud.cs
+KaliMinimap.cs,Core Code,KaliMinimap,Ivan (Lead),Assets/_Project/Scripts/Player/,CS,Auto,DONE (In main),Auto-Discovered,Detected at unity/Assets/_Project/Scripts/Player/KaliMinimap.cs
+KaliShop.cs,Core Code,KaliShop,Ivan (Lead),Assets/_Project/Scripts/Player/,CS,Auto,DONE (In main),Auto-Discovered,Detected at unity/Assets/_Project/Scripts/Player/KaliShop.cs
+Kalkir.cs,Core Code,Kalkir,Ivan (Lead),Assets/_Project/Scripts/Player/,CS,Auto,DONE (In main),Auto-Discovered,Detected at unity/Assets/_Project/Scripts/Player/Kalkir.cs
