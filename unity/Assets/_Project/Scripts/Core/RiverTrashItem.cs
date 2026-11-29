@@ -3,17 +3,13 @@ using UnityEngine;
 namespace KaliRiverSweeper.Core
 {
     /// <summary>
-    /// Tracks waste classification (Normal / Medical / Biohazard) and live river registration
-    /// so RiverGameManager.TotalTrashInRiver drives linear water rise in real time.
+    /// Waste class tag for trash prefabs. Phase 1: river bundles are not GameObjects (KaliBundleField draws and
+    /// tracks them), so this component never registers with RiverGameManager.
     /// </summary>
     public class RiverTrashItem : MonoBehaviour
     {
         public WasteClass wasteClass = WasteClass.Normal;
         public int trashUnits = 1;
-        public bool isPiledAtBarrier;
-        public bool isCollected;
-
-        private bool isRegistered;
 
         private void Awake()
         {
@@ -21,80 +17,6 @@ namespace KaliRiverSweeper.Core
             {
                 wasteClass = InferWasteClassFromName(gameObject.name);
             }
-        }
-
-        private void Start()
-        {
-            TryRegister();
-        }
-
-        private void OnEnable()
-        {
-            TryRegister();
-        }
-
-        private void OnDisable()
-        {
-            TryUnregister();
-        }
-
-        public void TryRegister()
-        {
-            if (isRegistered || isCollected || RiverGameManager.Instance == null) return;
-            isRegistered = true;
-            if (isPiledAtBarrier)
-            {
-                RiverGameManager.Instance.AddPiledTrash(trashUnits);
-            }
-            else
-            {
-                RiverGameManager.Instance.RegisterActiveTrash(trashUnits);
-            }
-        }
-
-        public void TryUnregister()
-        {
-            if (!isRegistered || RiverGameManager.Instance == null) return;
-            isRegistered = false;
-            if (isPiledAtBarrier)
-            {
-                RiverGameManager.Instance.RemovePiledTrash(trashUnits);
-            }
-            else
-            {
-                RiverGameManager.Instance.UnregisterActiveTrash(trashUnits);
-            }
-        }
-
-        public void MarkPiledAtBarrier()
-        {
-            if (isPiledAtBarrier || isCollected) return;
-            if (isRegistered && RiverGameManager.Instance != null)
-            {
-                RiverGameManager.Instance.ConvertActiveToPiled(trashUnits);
-            }
-            isPiledAtBarrier = true;
-        }
-
-        /// <summary>
-        /// Frees the GameObject once piled visual cap is reached while keeping its trashUnits
-        /// counted inside RiverGameManager.piledRiverTrashCount.
-        /// </summary>
-        public void AbsorbIntoNumericPile()
-        {
-            if (isCollected) return;
-            MarkPiledAtBarrier();
-            isCollected = true;
-            isRegistered = false; // Prevent OnDisable from unregistering the numeric pile count
-            Destroy(gameObject);
-        }
-
-        public void ConsumeOnScoop()
-        {
-            if (isCollected) return;
-            isCollected = true;
-            TryUnregister();
-            Destroy(gameObject);
         }
 
         public static WasteClass InferWasteClassFromName(string objName)

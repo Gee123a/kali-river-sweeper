@@ -218,9 +218,8 @@ namespace KaliRiverSweeper.Editor
                             continue;
                         }
 
-                        float totalW = Mathf.Max(0.001f, row.rumahWeight + row.warungWeight);
-                        float warungProb = row.warungWeight / totalW;
-                        string bType = (typeRoll < warungProb) ? "warung_madura" : "rumah";
+                        // Keep the legacy draw above so house placement RNG stays unchanged.
+                        string bType = "rumah";
 
                         // Real XZ footprint of this house at its yaw, checked bounds-to-bounds against avoid zones.
                         ComputeHouseFootprintXZ(bType, worldPos, finalYaw, out Vector2 houseCenterXZ, out Vector2 houseHalfXZ);
@@ -276,11 +275,87 @@ namespace KaliRiverSweeper.Editor
                 }
             }
 
+            AssignWarungLocations(result, avoidZones);
+
             var sbReject = new System.Text.StringBuilder("[KALI] kampung reject breakdown (row|reason=count): ");
             foreach (var kv in RejectCounts) sbReject.Append(kv.Key).Append('=').Append(kv.Value).Append("; ");
             sbReject.Append("accepted=").Append(result.Count);
             Debug.Log(sbReject.ToString());
             return result;
+        }
+
+        private static void AssignWarungLocations(List<ExpandedBuilding> buildings, IReadOnlyList<AvoidanceZone> avoidZones)
+        {
+            Vector3 west3 = RiverMath.ToWorld3D(472f, 563f, BankTopY);
+            Vector3 east3 = RiverMath.ToWorld3D(598f, 1058f, BankTopY);
+            Vector2 west = new Vector2(west3.x, west3.z);
+            Vector2 east = new Vector2(east3.x, east3.z);
+            int westIndex = FindWarungCandidate(buildings, west, null, avoidZones);
+            if (westIndex < 0) return;
+            buildings[westIndex] = AsWarung(buildings[westIndex]);
+
+            int eastIndex = FindWarungCandidate(buildings, east, new HashSet<int> { westIndex }, avoidZones);
+            if (eastIndex >= 0) buildings[eastIndex] = AsWarung(buildings[eastIndex]);
+
+            var used = new HashSet<int> { westIndex };
+            if (eastIndex >= 0) used.Add(eastIndex);
+            int third = -1;
+            float farthest = float.MinValue;
+            for (int i = 0; i < buildings.Count; i++)
+            {
+                if (used.Contains(i) || !FitsWarung(buildings[i], avoidZones)) continue;
+                Vector2 p = new Vector2(buildings[i].worldPos.x, buildings[i].worldPos.z);
+                float distance = Mathf.Min((p - west).magnitude, (p - east).magnitude) - 100f * ClipCount(buildings, i);
+                if (distance > farthest) { farthest = distance; third = i; }
+            }
+            if (third >= 0) buildings[third] = AsWarung(buildings[third]);
+
+            // A warung is wider than a stilt house: drop the neighbours it would clip into by over 1 m.
+            var warungs = buildings.FindAll(b => b.buildingType == "warung_madura");
+            buildings.RemoveAll(b => b.buildingType != "warung_madura" && warungs.Exists(w => FootprintsClip(b, w)));
+        }
+
+        private static int ClipCount(List<ExpandedBuilding> buildings, int index)
+        {
+            ExpandedBuilding warung = AsWarung(buildings[index]);
+            int clips = 0;
+            for (int j = 0; j < buildings.Count; j++)
+                if (j != index && FootprintsClip(buildings[j], warung)) clips++;
+            return clips;
+        }
+
+        private static bool FootprintsClip(ExpandedBuilding a, ExpandedBuilding b)
+        {
+            ComputeHouseFootprintXZ(a.buildingType, a.worldPos, a.yawDeg, out Vector2 ac, out Vector2 ah);
+            ComputeHouseFootprintXZ(b.buildingType, b.worldPos, b.yawDeg, out Vector2 bc, out Vector2 bh);
+            return ah.x + bh.x - Mathf.Abs(ac.x - bc.x) > 1f && ah.y + bh.y - Mathf.Abs(ac.y - bc.y) > 1f;
+        }
+
+        private static int FindWarungCandidate(List<ExpandedBuilding> buildings, Vector2 target, HashSet<int> excluded, IReadOnlyList<AvoidanceZone> avoidZones)
+        {
+            int best = -1;
+            float bestDistance = float.MaxValue;
+            for (int i = 0; i < buildings.Count; i++)
+            {
+                if ((excluded != null && excluded.Contains(i)) || !FitsWarung(buildings[i], avoidZones)) continue;
+                Vector3 p3 = buildings[i].worldPos;
+                // Each neighbour the warung would clip costs 12 m, so a roomy lot wins over the very nearest one.
+                float distance = (new Vector2(p3.x, p3.z) - target).magnitude + 12f * ClipCount(buildings, i);
+                if (distance < bestDistance) { bestDistance = distance; best = i; }
+            }
+            return best;
+        }
+
+        private static bool FitsWarung(ExpandedBuilding building, IReadOnlyList<AvoidanceZone> avoidZones)
+        {
+            ComputeHouseFootprintXZ("warung_madura", building.worldPos, building.yawDeg, out Vector2 center, out Vector2 half);
+            return FirstBlockingZone(center, avoidZones, half) == null;
+        }
+
+        private static ExpandedBuilding AsWarung(ExpandedBuilding building)
+        {
+            building.buildingType = "warung_madura";
+            return building;
         }
 
         internal static KampungSpawnStats SpawnKampungAndClutter(
@@ -311,6 +386,7 @@ namespace KaliRiverSweeper.Editor
             Mesh jettyDeckMesh = BuildJettyDeckMesh();
             Mesh jettyPilingMesh = BuildJettyPilingMesh();
 
+            var paints = new Dictionary<string, Material>();
             var clutterRng = new System.Random(clutterSeed);
             var treeRng = new System.Random(clutterSeed + 777);
 
@@ -324,7 +400,10 @@ namespace KaliRiverSweeper.Editor
                 if (inst != null)
                 {
                     KaliMapBackdropBuilder.MarkStaticDecor(inst, includeOccluder: true);
-                    if (isWarung && lanternPrefab != null && AttachWarungLantern(inst.transform, lanternPrefab))
+                    if (!isWarung) PaintHouse(inst, stats.rumahCount, paints);
+                    // Warungs with their own wall bulbs need no roof lantern (it hung ~1 m in mid-air).
+                    if (isWarung && lanternPrefab != null && inst.transform.Find("LampuBohlam_1") == null
+                        && AttachWarungLantern(inst.transform, lanternPrefab))
                     {
                         stats.lanternCount++;
                     }
@@ -563,6 +642,54 @@ namespace KaliRiverSweeper.Editor
             inst.transform.SetPositionAndRotation(b.worldPos, Quaternion.Euler(0f, b.yawDeg, 0f));
             EnsureFittedBoxCollider(inst);
             return inst;
+        }
+
+        // Painted kampung walls and roofs (sRGB). Stepping by 3 and 2 keeps neighbours in a row different.
+        private static readonly Color32[] WallPaints =
+        {
+            new Color32(77, 181, 165, 255), new Color32(158, 209, 140, 255), new Color32(237, 140, 115, 255),
+            new Color32(237, 189, 71, 255), new Color32(115, 173, 224, 255), new Color32(237, 222, 179, 255),
+            new Color32(204, 107, 71, 255)
+        };
+        private static readonly Color32[] RoofPaints =
+        {
+            new Color32(168, 71, 51, 255), new Color32(154, 107, 72, 255), new Color32(169, 173, 176, 255),
+            new Color32(97, 143, 115, 255), new Color32(87, 122, 168, 255)
+        };
+
+        // The house shares neutral wood and zinc textures, so a tinted copy of its own material is enough.
+        // One material per colour; the scene serializes them.
+        private static void PaintHouse(GameObject house, int number, Dictionary<string, Material> cache)
+        {
+            Color wall = WallPaints[number * 3 % WallPaints.Length];
+            Color roof = RoofPaints[(number * 2 + 1) % RoofPaints.Length];
+            foreach (Renderer r in house.GetComponentsInChildren<Renderer>(true))
+            {
+                Material[] mats = r.sharedMaterials;
+                bool changed = false;
+                for (int i = 0; i < mats.Length; i++)
+                {
+                    if (mats[i] == null) continue;
+                    Color tint;
+                    switch (mats[i].name)
+                    {
+                        case "M_Env_PapanTeal": tint = wall; break;                             // river facade, shutters
+                        case "M_Env_KayuAbu": tint = Color.Lerp(wall, Color.white, 0.3f); break; // plank body, deck
+                        case "M_Env_SengKarat": tint = roof; break;
+                        default: continue;
+                    }
+                    string key = mats[i].name + "_" + ColorUtility.ToHtmlStringRGB(tint);
+                    if (!cache.TryGetValue(key, out Material painted))
+                    {
+                        painted = new Material(mats[i]) { name = key, enableInstancing = true };
+                        painted.SetColor("_BaseColor", tint);
+                        cache[key] = painted;
+                    }
+                    mats[i] = painted;
+                    changed = true;
+                }
+                if (changed) r.sharedMaterials = mats;
+            }
         }
 
         private static bool AttachWarungLantern(Transform warungTransform, GameObject lanternPrefab)
@@ -920,6 +1047,13 @@ namespace KaliRiverSweeper.Editor
             }
         }
 
+        // The 6x6 m "CahayaTanah" ground-glow quads (M_Env_LightPool, EnvNightLamp) are painted light on the
+        // ground, not building. Counting them inflated every house/hub footprint by up to ~3 m after the lamp pass.
+        internal static bool IsGroundLightPool(Renderer r)
+        {
+            return r != null && r.sharedMaterial != null && r.sharedMaterial.name.StartsWith("M_Env_LightPool");
+        }
+
         private static bool TryGetLocalBounds(GameObject root, out Bounds localBounds)
         {
             localBounds = new Bounds();
@@ -929,6 +1063,7 @@ namespace KaliRiverSweeper.Editor
             foreach (MeshFilter mf in root.GetComponentsInChildren<MeshFilter>(true))
             {
                 if (mf.sharedMesh == null) continue;
+                if (IsGroundLightPool(mf.GetComponent<Renderer>())) continue;
                 Bounds mb = mf.sharedMesh.bounds;
                 Matrix4x4 m = worldToLocal * mf.transform.localToWorldMatrix;
                 for (int cx = -1; cx <= 1; cx += 2)

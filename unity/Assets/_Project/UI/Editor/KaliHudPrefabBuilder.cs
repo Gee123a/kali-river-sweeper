@@ -176,47 +176,58 @@ namespace KaliRiverSweeper.UI.Editor
             Text(c, "Header/TMP_TrustValue", "Kepercayaan warga 0", 14f, InkSecondary, new Vector2(-340f, -70f), new Vector2(284f, 22f), new Vector2(1f, 1f));
 
             // Bins: a one-time install, bought with a button.
-            GameObject bins = Panel(c, "Bins", new Vector2(0f, 1f), new Vector2(40f, -130f), new Vector2(360f, 306f), Vellum);
-            Text(bins.transform, "TMP_BinsTitle", "Tempat Sampah Kampung", 20f, Ink, new Vector2(16f, -16f), new Vector2(330f, 28f), new Vector2(0f, 1f));
-            Text(bins.transform, "TMP_BinsDesc", "Sampah desa turun 60%.", 15f, InkSecondary, new Vector2(16f, -52f), new Vector2(330f, 22f), new Vector2(0f, 1f));
-            Text(bins.transform, "TMP_BinsDesc2", "Kepercayaan warga +25.", 15f, InkSecondary, new Vector2(16f, -76f), new Vector2(330f, 22f), new Vector2(0f, 1f));
-            ButtonPanel(bins.transform, "Btn_BuyBins", new Vector2(16f, -120f), new Vector2(328f, 56f), Zone0);
-            ShopLabel(bins.transform, "TMP_BinsStatus", "BELI  Rp 30.000", 18f, Vellum, new Vector2(28f, -136f), new Vector2(304f, 26f), TextAlignmentOptions.Center);
+            // TODO(Niki): Bins shrunk to one tier tile to make room for the sack tile below it.
+            GameObject bins = Panel(c, "Bins", new Vector2(0f, 1f), new Vector2(40f, -120f), new Vector2(360f, 150f), Vellum);
+            Text(bins.transform, "TMP_BinsTitle", "Tempat Sampah Kampung", 19f, Ink, new Vector2(16f, -14f), new Vector2(328f, 28f), new Vector2(0f, 1f));
+            Text(bins.transform, "TMP_BinsDesc", "Sampah desa turun 60%. Warga +25.", 14f, InkSecondary, new Vector2(16f, -44f), new Vector2(328f, 22f), new Vector2(0f, 1f));
+            ButtonPanel(bins.transform, "Btn_BuyBins", new Vector2(16f, -80f), new Vector2(328f, 52f), Zone0);
+            ShopLabel(bins.transform, "TMP_BinsStatus", "BELI  Rp 30.000", 17f, Vellum, new Vector2(28f, -93f), new Vector2(304f, 26f), TextAlignmentOptions.Center);
 
-            // Armada: four upgrade tiers in a 2 x 2 grid.
+            // Armada: four upgrade tiers in a 2 x 2 grid, the sack (Tier_4) under the bins.
             GameObject armada = Holder(c, "Armada").gameObject;
-            string[] tierNames = { "Galah 4 m", "Perahu Sampan Kayu", "Trash Boom & Pos Sortir", "Amphibious Excavator" };
-            string[] tierDesc = { "Alat dasar untuk sungai.", "Kapasitas 22, dari 8.", "Passive +Rp 2.500 tiap 4 detik.", "Kapasitas 60, keruk Gunung Sampah." };
-            string[] tierPrice = { "Rp 20.000", "Rp 40.000", "Rp 75.000", "Rp 120.000" };
-            for (int i = 0; i < 4; i++)
+            string[] tierNames = { "Galah 4 m", "Perahu Sampan Kayu", "Trash Boom & Pos Sortir", "Amphibious Excavator", "Karung Angkut" };
+            string[] tierDesc = { "Alat dasar untuk sungai.", "Muatan perahu 600.", "Passive +Rp 2.500 tiap 4 detik.", "Muatan 2.000.", "Muatan 150, dari 40 (tangan)." };
+            string[] tierPrice = { "Rp 20.000", "Rp 40.000", "Rp 75.000", "Rp 120.000", "Rp 3.000" };
+            for (int i = 0; i < tierNames.Length; i++)
             {
-                float x = 420f + (i % 2) * 390f;
-                float y = -120f - (i / 2) * 166f;
-                GameObject tier = Panel(armada.transform, "Tier_" + i, new Vector2(0f, 1f), new Vector2(x, y), new Vector2(375f, 150f), Vellum);
-                Text(tier.transform, "TMP_TierName", tierNames[i], 19f, Ink, new Vector2(16f, -14f), new Vector2(343f, 28f), new Vector2(0f, 1f));
-                Text(tier.transform, "TMP_TierDesc", tierDesc[i], 14f, InkSecondary, new Vector2(16f, -44f), new Vector2(343f, 22f), new Vector2(0f, 1f));
-                ButtonPanel(tier.transform, "Btn_Buy", new Vector2(16f, -80f), new Vector2(343f, 52f), Zone0);
-                ShopLabel(tier.transform, "TMP_Status", tierPrice[i], 17f, Vellum, new Vector2(28f, -93f), new Vector2(319f, 26f), TextAlignmentOptions.Center);
+                bool sack = i == 4;
+                float x = sack ? 40f : 420f + (i % 2) * 390f;
+                float y = sack ? -286f : -120f - (i / 2) * 166f;
+                float w = sack ? 360f : 375f;
+                GameObject tier = Panel(armada.transform, "Tier_" + i, new Vector2(0f, 1f), new Vector2(x, y), new Vector2(w, 150f), Vellum);
+                Text(tier.transform, "TMP_TierName", tierNames[i], 19f, Ink, new Vector2(16f, -14f), new Vector2(w - 32f, 28f), new Vector2(0f, 1f));
+                Text(tier.transform, "TMP_TierDesc", tierDesc[i], 14f, InkSecondary, new Vector2(16f, -44f), new Vector2(w - 32f, 22f), new Vector2(0f, 1f));
+                ButtonPanel(tier.transform, "Btn_Buy", new Vector2(16f, -80f), new Vector2(w - 32f, 52f), Zone0);
+                ShopLabel(tier.transform, "TMP_Status", tierPrice[i], 17f, Vellum, new Vector2(28f, -93f), new Vector2(w - 56f, 26f), TextAlignmentOptions.Center);
             }
 
-            // Tools: 20 selectable cells, 5 columns by 4 rows.
-            Text(c, "Tools/TMP_ToolsTitle", "ALAT · 01–20", 16f, InkSecondary, new Vector2(40f, -456f), new Vector2(400f, 24f), new Vector2(0f, 1f));
+            // Tools: one row per role (slot 1-4 = Serok, Capit, Ganco, Garuk), cells in ladder order. Names stay Tool_XX.
+            // TODO(Niki): restyle role rows (icons, DESIGN.md tokens).
+            Text(c, "Tools/TMP_ToolsTitle", "ALAT · SATU SLOT = SATU PERAN", 16f, InkSecondary, new Vector2(40f, -456f), new Vector2(600f, 24f), new Vector2(0f, 1f));
             Transform tools = Holder(c, "Tools");
             Transform grid = Holder(tools, "Grid");
+            int[] perRow = new int[4];
             for (int t = 1; t <= 20; t++)
             {
-                int idx = t - 1;
-                int col = idx % 5;
-                int row = idx / 5;
                 ToolDefinition def = ToolCatalog.GetTool(t);
-                string label = t.ToString("00") + "  " + (def != null ? def.DisplayName : "Alat");
-                int price = def != null ? def.UnlockRupiah : 0;
+                int row = (int)def.Role;
+                if (perRow[row] == 0)
+                {
+                    Text(c, "Tools/Role_" + row, (row + 1) + " " + ToolCatalog.RoleName(def.Role), 14f, Ink, new Vector2(40f, -492f - row * 72f), new Vector2(100f, 40f), new Vector2(0f, 1f));
+                }
+                int col = perRow[row]++;
+                string label = t.ToString("00") + " " + def.DisplayName;
 
-                GameObject cell = Panel(grid, "Tool_" + t.ToString("00"), new Vector2(0f, 1f), new Vector2(40f + col * 212f, -486f - row * 72f), new Vector2(200f, 64f), Track);
-                ButtonPanel(cell.transform, "Btn_Select", Vector2.zero, new Vector2(200f, 64f), Clear);
-                ShopLabel(cell.transform, "TMP_Name", label, 13f, Ink, new Vector2(10f, -7f), new Vector2(184f, 20f), TextAlignmentOptions.Left);
-                ShopLabel(cell.transform, "TMP_Status", "TERKUNCI", 12f, InkSecondary, new Vector2(10f, -34f), new Vector2(110f, 20f), TextAlignmentOptions.Left);
-                ShopLabel(cell.transform, "TMP_Price", price > 0 ? "Rp " + price.ToString("#,0").Replace(',', '.') : "—", 12f, InkSecondary, new Vector2(100f, -34f), new Vector2(90f, 20f), TextAlignmentOptions.Right);
+                GameObject cell = Panel(grid, "Tool_" + t.ToString("00"), new Vector2(0f, 1f), new Vector2(140f + col * 132f, -486f - row * 72f), new Vector2(126f, 70f), Track);
+                ButtonPanel(cell.transform, "Btn_Select", Vector2.zero, new Vector2(126f, 70f), Clear);
+                ShopLabel(cell.transform, "TMP_Name", label, 11f, Ink, new Vector2(6f, -3f), new Vector2(116f, 30f), TextAlignmentOptions.TopLeft);
+                cell.transform.Find("TMP_Name").GetComponent<TMP_Text>().enableWordWrapping = true;
+                ShopLabel(cell.transform, "TMP_Lift", "Angkat " + def.BatchCount, 10f, InkSecondary, new Vector2(6f, -34f), new Vector2(116f, 14f), TextAlignmentOptions.Left);
+                TMP_Text liftText = cell.transform.Find("TMP_Lift").GetComponent<TMP_Text>();
+                liftText.enableAutoSizing = true; // "150: melebihi daya angkut" must fit the 116 px cell
+                liftText.fontSizeMin = 7f;
+                liftText.fontSizeMax = 10f;
+                ShopLabel(cell.transform, "TMP_Status", "TERKUNCI", 10f, InkSecondary, new Vector2(6f, -49f), new Vector2(116f, 18f), TextAlignmentOptions.Left);
             }
 
             Text(c, "Footer/TMP_Hint", string.Empty, 15f, InkSecondary, new Vector2(40f, -800f), new Vector2(1160f, 22f), new Vector2(0f, 1f));

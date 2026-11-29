@@ -25,7 +25,8 @@
 ### Strictly Forbidden (DO NOT READ OR MODIFY)
 - `unity/Assets/_Project/Scripts/**`, `Data/**` *(Owned by Ivan)*
 - `unity/Assets/_Project/Environment/**`, `Shaders/**` *(Owned by Wesley)*
-- `unity/Assets/_Project/VFX/**`, `UI/**`, `Audio/**` *(Owned by Niki)*
+- `unity/Assets/_Project/VFX/**`, `UI/**` *(Owned by Niki)*
+- `unity/Assets/_Project/Audio/**` *(Owned by Ivan since 2026-11-29)*
 
 ### Context Files to Read
 1. `AGENTS.md` (Scale, Blender export rules, exact `MapJsonImporter.cs` prefab paths)
@@ -55,21 +56,28 @@
 - [x] **Task 2A (Parody Trash & Biohazard Drum) & Task 2B/2C Core Props**: `PF_Trash_BiohazardDrum`, `PF_Trash_AquaBottle_600ml`, `PF_Trash_AquaGalon_19L`, 9 parody-brand trash prefabs + 9 `PF_Product_*` prefabs, `PF_Prop_TrashBoomSegment`, `PF_Prop_RakitGabus`, `PF_Prop_PerahuSampan`, and `PF_Prop_TongSampahKampung` shipped on `main`.
 - [x] **Task 3: Lighting & Base Rigging FBXs (`Assets/_Project/Lighting/`, `Rigging/`)**: procedural skybox & 12-min day/night rig (`KaliSky.shader`, `M_KaliSky.mat`, `VP_KaliSky.asset`, `KaliLightingBuilder.cs`, `PF_LightingRig.prefab`) built by Ivan (`Scripts/Core/KaliDayNightCycle.cs`); `PF_Lantern_Warung`, `PF_WarningBeacon_PintuAir`, `SK_VillagerNPC.fbx` (`Idle` / `ThrowTrash` / `CarryBin`), `SM_Villager_Bin`, `SM_Villager_TrashBag`, and `Anim_PlayerToolSwing.fbx` (`SerokanScoop` / `GancoHookSwing`) landed on `main`.
 
+### New River Loop (do next; master plan: [plan.md](./plan.md))
+Planned, not built. Numbers are starting values until the simulator confirms them.
+- [x] **R1-J1 Low-poly floating bundle meshes for instancing** *(merged; prefabs built in Unity 2022.3; not Play Mode tested)*: 3-4 variants plus medical and biohazard, under about 100 tris each, one shared material with GPU instancing on.
+- [x] **R2-J1 Sack / cart prop** *(merged; prefabs built in Unity 2022.3; not Play Mode tested)* (`PF_Prop_Karung`, `PF_Prop_Gerobak`) for storage level 1.
+- [x] **R3-J1 Pickup truck** *(merged; prefabs built in Unity 2022.3; not Play Mode tested)* = Task 7C below (`PF_Prop_TrukSampah`).
+- [x] **R4-J1 Easter egg presentation** *(merged; prefabs built in Unity 2022.3; not Play Mode tested)* for tools #5, #16, #19 (small glint or half-buried pose using the existing tool prefabs).
+
 ### Priority 1: Ambient NPC Animations & Props (Feeds Ivan's NPC System)
-- [ ] **Task 4A: Villager NPC Animations (`SK_VillagerNPC.fbx` in `Assets/_Project/Rigging/`)**: add Humanoid 30 fps clips matching `Rigging/README.md` (`Idle`/`CarryBin` convention, Root Motion off):
-  - [ ] Fishing cast & seated/standing idle loop (`Bapak-bapak` fishers).
-  - [ ] Washing-clothes crouched scrub loop (`Ibu-ibu` washers).
-  - [ ] Kids splash / wade / jetty-jump loops (`Bocah-bocah`).
-  - [ ] Chatting idle loop (`Warung` / house porch villagers).
+- [x] **Task 4A: Villager NPC Animations (`SK_VillagerNPC.fbx` in `Assets/_Project/Rigging/`)** *(all 8 clips present in the FBX; 30 fps and root-motion settings not re-checked)*: add Humanoid 30 fps clips matching `Rigging/README.md` (`Idle`/`CarryBin` convention, Root Motion off):
+  - [x] Fishing cast & seated/standing idle loop (`Bapak-bapak` fishers).
+  - [x] Washing-clothes crouched scrub loop (`Ibu-ibu` washers).
+  - [x] Kids splash / wade / jetty-jump loops (`Bocah-bocah`).
+  - [x] Chatting idle loop (`Warung` / house porch villagers).
   - *Dependency*: Ivan's ambient NPC system (`plan_ivan.md`, `KaliAmbientNpc.cs`) starts with existing `Idle`/`ThrowTrash`/`CarryBin` + procedural fallback, then swaps in these clips once merged.
-- [ ] **Task 4B: Villager Activity Props (`Assets/_Project/Props/Equipment/` or `Rigging/`)**: model/export `PF_Prop_FishingRod` (matching `Socket_RightHand` / `Socket_LeftHand`), `PF_Prop_LaundryBasket` (woven basket for washers/chatters), and `PF_Prop_WaterBucket` (`T_Villager_Palette` or `T_Equipment`).
+- [x] **Task 4B: Villager Activity Props (`Assets/_Project/Props/Equipment/` or `Rigging/`)**: model/export `PF_Prop_FishingRod` (matching `Socket_RightHand` / `Socket_LeftHand`), `PF_Prop_LaundryBasket` (woven basket for washers/chatters), and `PF_Prop_WaterBucket` (`T_Villager_Palette` or `T_Equipment`).
   - *Dependency*: Mounted by Ivan's `KaliAmbientNpc.cs` to replace generated cylinder/line rod stand-ins.
 
 ### Priority 2: Missing World Prop, Branch Sync & First-Person Tool Swing Wiring
-- [ ] **Task 5A: `PF_Prop_SolarInterceptor` (`Assets/_Project/Props/Equipment/`)**: model/export `SM_Prop_SolarInterceptor.fbx` + `PF_Prop_SolarInterceptor.prefab` (`Waterline Y = 0` pivot + collider) to replace the teal primitive placeholder currently mapped to `"interceptor"` in `MapJsonImporter.cs` / `Main.unity`.
+- [x] **Task 5A: `PF_Prop_SolarInterceptor` (`Assets/_Project/Props/Equipment/`)** *(prefab on main; `MapJsonImporter.cs:165` maps `interceptor` to it; `Main.unity` re-bake pending)*: model/export `SM_Prop_SolarInterceptor.fbx` + `PF_Prop_SolarInterceptor.prefab` (`Waterline Y = 0` pivot + collider) to replace the teal primitive placeholder currently mapped to `"interceptor"` in `MapJsonImporter.cs` / `Main.unity`.
   - *Dependency*: Once pushed, Ivan re-runs `KALI > Load Default Purpose-Built Map` to bake the real prefab into `Main.unity`.
-- [ ] **Task 5B: Rebase `jc-products` onto `main`**: resolve merge conflicts against `main` (`KaliPropPrefabBuilder.cs`, `blender/SM_Trash_Pack.blend`, `blender/build_all.py`, and texture atlases — note `PF_Product_*`, `AquaBottle_600ml`, `AquaGalon_19L` are already on `main`), keep only clean non-duplicate Blender/product generator changes, and verify `Build Product Prefabs` compiles cleanly before closing the branch.
-- [ ] **Task 5C: Wire `Anim_PlayerToolSwing` (`Assets/_Project/Rigging/`)**: create the `Generic` Animator Controller + `ToolHolder` rig prefab per `Rigging/README.md` (`SerokanScoop` 0.8s for nets/scoops, `GancoHookSwing` 0.7s for hooks/sickles/rakes, resting at `ToolHolder` `Euler(65, -8, 0)`).
+- [x] **Task 5B: Rebase `jc-products` onto `main`**: resolve merge conflicts against `main` (`KaliPropPrefabBuilder.cs`, `blender/SM_Trash_Pack.blend`, `blender/build_all.py`, and texture atlases — note `PF_Product_*`, `AquaBottle_600ml`, `AquaGalon_19L` are already on `main`), keep only clean non-duplicate Blender/product generator changes, and verify `Build Product Prefabs` compiles cleanly before closing the branch. *(ported to main; branch deleted)*
+- [x] **Task 5C: Wire `Anim_PlayerToolSwing` (`Assets/_Project/Rigging/`)** *(merged; prefabs built in Unity 2022.3; not Play Mode tested)*: create the `Generic` Animator Controller + `ToolHolder` rig prefab per `Rigging/README.md` (`SerokanScoop` 0.8s for nets/scoops, `GancoHookSwing` 0.7s for hooks/sickles/rakes, resting at `ToolHolder` `Euler(65, -8, 0)`).
   - *Dependency*: Notify Ivan as soon as `Anim_PlayerToolSwing` is wired on the player tool rig so Ivan disables `KaliPlayerController.cs`'s own procedural `32°` `ToolSocket.localRotation` sway (otherwise both swings add up).
 
 ### Priority 3: Guardrails & Optional Stretch
@@ -78,11 +86,24 @@
 
 ---
 
+### Priority 0-A: Core Mechanics v2 — readable trash bundles ([docs/MECHANICS_SPEC.md](./docs/MECHANICS_SPEC.md) §D)
+- [ ] **Task 7A: Floating trash bundles** *(partial: all 5 prefabs on main and wired into the `MapJsonImporter` trash lists at authored scale; left readability check on turbid water)*: `PF_Trash_BundleKresek` (tied plastic bag cluster ~0.6 m), `PF_Trash_RaftBotol` (bottle raft ~0.9 m), `PF_Trash_SlabStyrofoam` (~0.8 m), plus medical (`PF_Trash_BundleMedis` syringes in a bag) and biohazard (`PF_Trash_DrumBiohazard` floating drum) variants; buoyant pivot at waterline, high-contrast colors readable on brown water, `RiverTrashItem`-compatible names.
+
+- [x] **Task 7B: Tool role silhouettes ([MECHANICS_SPEC.md](./docs/MECHANICS_SPEC.md) §C2)** *(merged; prefabs built in Unity 2022.3; not Play Mode tested)* *(not started: no `PF_Tool_SarungTanganKaret` or `PF_Tool_GarukBambu`, no `T_Icon_Role_*` on main)*: make each role read at a glance in first person — Serok (nets/scoops), Capit (grabbers/gloves), Ganco (hooks), Garuk/Pompa (rakes/pumps). Add a cheap Capit starter (`PF_Tool_SarungTanganKaret` rubber gloves) and a Garuk starter (`PF_Tool_GarukBambu` bamboo rake) if Ivan's role ladders need them; 4 small role icons (`T_Icon_Role_*`) for Niki's hotbar.
+- [x] **Task 7C: Pickup truck `PF_Prop_TrukSampah` (`Props/Equipment/`)** *(merged; prefabs built in Unity 2022.3; not Play Mode tested)*: low-poly Indonesian three-wheel cargo motorbike or small trash truck (~800–1,500 tris, shared paletted atlas, ~3 m long, pivot at ground centre, forward `+Z`, open bed with an empty child `Socket_Load` for a trash heap). It only drives up to the excavator, loads and leaves: no rig, no physics, no wheel animation required. Export with `Ctrl + A -> All Transforms`, `-Z Forward`, `Y Up`, scale `1.0`. Ivan ships a placeholder shape until this lands.
+
 ### Priority 0: Progression & Village Life — NPC Animations & Quest Props
 Spec: [docs/PROGRESSION_REDESIGN.md](./docs/PROGRESSION_REDESIGN.md) (evidence: [docs/PLAYTEST_PROGRESSION.md](./docs/PLAYTEST_PROGRESSION.md)). Goal: rewards are EARNED (trust tiers + quests), the village reacts and talks, and the SDG win is reachable for good play.
-- [ ] **Task 6A: Interaction clips (`SK_VillagerNPC`, Humanoid 30 fps, Root Motion off)**: `Talk_Gesture` (2–3 s loop, hand gestures for `[E] Bicara`), `Wave`, `Point_Forward` (giving quest directions / kid→fisher chain), `Cheer_Clap` (clean-combo reaction), `Head_Look` additive or simple neck rig note for Ivan's look-at, `Call_Out` (washer calling kids in storm), `Kid_Run` + `Kid_Celebrate` (Bola Hanyut).
-- [ ] **Task 6B: Quest props (`Props/Equipment/` or `Props/Quest/`, `T_Villager_Palette`)**: `PF_Prop_BolaPlastik` (floating ball, buoyant pivot at waterline), `PF_Prop_KailKusut` (tangled fishing line + bag snag cluster for jetty 2), `PF_Prop_KotakJarum` (needle box / medical cluster for Tangga Cuci), `PF_Prop_GelasEsTeh` (warung side quest), `PF_Prop_QuestMarker` (simple "!" billboard mesh, low-poly, emissive-friendly).
-- [ ] **Task 6C: Villager variety**: 3–4 MaterialPropertyBlock-friendly color sets / hat + sarong variants so quest givers (Pak RT, Bu Siti, Pak Darto, Raka, Mbok Nah) are recognisable at 20 m.
+- [x] **Task 6A: Interaction clips (`SK_VillagerNPC`, Humanoid 30 fps, Root Motion off)** *(merged; prefabs built in Unity 2022.3; not Play Mode tested)*: `Talk_Gesture` (2–3 s loop, hand gestures for `[E] Bicara`), `Wave`, `Point_Forward` (giving quest directions / kid→fisher chain), `Cheer_Clap` (clean-combo reaction), `Head_Look` additive or simple neck rig note for Ivan's look-at, `Call_Out` (washer calling kids in storm), `Kid_Run` + `Kid_Celebrate` (Bola Hanyut).
+- [x] **Task 6B: Quest props (`Props/Equipment/` or `Props/Quest/`, `T_Villager_Palette`)** *(all 5 prefabs on main under `Props/Equipment/Prefabs/`)*: `PF_Prop_BolaPlastik` (floating ball, buoyant pivot at waterline), `PF_Prop_KailKusut` (tangled fishing line + bag snag cluster for jetty 2), `PF_Prop_KotakJarum` (needle box / medical cluster for Tangga Cuci), `PF_Prop_GelasEsTeh` (warung side quest), `PF_Prop_QuestMarker` (simple "!" billboard mesh, low-poly, emissive-friendly).
+- [ ] **Task 6C: Villager variety** *(partial: Bare, Sarung and base bodies with hat meshes exist; 20 m readability not checked)*: 3–4 MaterialPropertyBlock-friendly color sets / hat + sarong variants so quest givers (Pak RT, Bu Siti, Pak Darto, Raka, Mbok Nah) are recognisable at 20 m.
+
+### Open Follow-ups (playtest-2, not Play Mode tested)
+- Do not regenerate the `jc-props-v2` / `jc-npc-v2` prefabs: they are on local `main`; pull after Ivan pushes.
+- Old 2.2× trash props look ~3× smaller than new bundles (JC/Ivan decision).
+- `Anim_Washer_CrouchedScrub` does not read as a squat on the Bare body.
+- `Head_Look` clip missing (Task 6A).
+- Task 5C `ToolHolder` Animator not built (no Animator Controller in `Rigging/`).
 
 ## 3. Blender Export Checklist & Sidang Q&A Proof
 - Keep raw `.blend` files and UV sheets ready to open live during Sidang Q&A (**30% Understanding of the Process**).

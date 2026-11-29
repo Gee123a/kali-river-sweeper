@@ -22,9 +22,12 @@ namespace KaliRiverSweeper.Player
         public float swimClimbVerticalSpeed = 6.5f;
         public float boatSpeed = 10.0f;
         public float boatRideHeight = 0.80f;
+        public GameObject boatVisualPrefab;
+        public Vector3 boatVisualEuler;
+        public float boatVisualYOffset;
         public float freeCamSpeed = 18f;
         public float mouseSensitivity = 2.2f;
-        public float interactRange = 7.5f;
+        public float interactRange = 7.5f; // legacy field kept for serialized scenes; hubs use *_ServicePoint triggers only
         public float dockInteractRange = 8.5f;
 
         [Header("Tool Socket (Optional)")]
@@ -39,6 +42,7 @@ namespace KaliRiverSweeper.Player
         public event Action<bool, DiscardStationType, bool, string> OnNearbyHubChanged;
         public event Action<bool, bool, string> OnNearbyDermagaChanged;
         public event Action OnShopRequested;
+        public event Action OnShopClosed;
         public event Action<bool> OnBoatStateChanged;
         public event Action<bool> OnSwimStateChanged;
         public event Action<bool> OnFreeCamStateChanged;
@@ -59,6 +63,9 @@ namespace KaliRiverSweeper.Player
             }
         }
 
+        public bool IsShopOpen { get; private set; }
+        // Spec C2: which slot/role the aimed target needs (empty when the equipped role fits). Shown by KaliFieldGuideOverlay.
+        public string AimHint { get; private set; } = string.Empty;
         public bool HasNearbyHub { get; private set; }
         public DiscardStationType NearbyStationType { get; private set; }
         public bool NearbyIsKopdes { get; private set; }
@@ -84,6 +91,8 @@ namespace KaliRiverSweeper.Player
         private bool qHoldWarned;
         private float flushHoldTimer;
         private bool flushHoldWarned;
+        private float pengepulHoldTimer;
+        private bool pengepulHoldDone;
         private bool lastAimHasTarget;
         private WasteClass lastAimClass;
         private bool lastAimInReach;
@@ -92,6 +101,7 @@ namespace KaliRiverSweeper.Player
         private GameObject activeToolVisual;
         private Quaternion toolSocketBaseRot = Quaternion.identity;
         private float toolSwingTimer;
+        private GameObject boatVisual;
 
         private void Awake()
         {
@@ -108,6 +118,7 @@ namespace KaliRiverSweeper.Player
 
         public void ResetToInitialSpawn()
         {
+            CloseShop();
             isInBoat = false;
             climbOutAssistTimer = 0f;
             SetSwimmingState(RiverGameManager.Instance, false, false, false);
@@ -149,13 +160,13 @@ namespace KaliRiverSweeper.Player
 
         private void Update()
         {
+            SyncBoatVisual();
             RiverGameManager gm = RiverGameManager.Instance;
-            if (gm != null && gm.activeEnding != GameEnding.None)
+            if (gm != null && (gm.State != KaliGameState.Playing || gm.activeEnding != GameEnding.None))
             {
-                if (WasKeyPressed(KeyAction.R))
-                {
-                    gm.RestartRun();
-                }
+                // Spec I: input frozen outside Playing. Title is driven by the menu; Esc resumes from Paused; [R] restarts at the end.
+                if (gm.State == KaliGameState.Paused && WasKeyPressed(KeyAction.Escape)) gm.TogglePause();
+                else if (gm.activeEnding != GameEnding.None && WasKeyPressed(KeyAction.R)) gm.RestartRun();
                 return;
             }
 
@@ -165,9 +176,22 @@ namespace KaliRiverSweeper.Player
                 toolSocket.localRotation = toolSocketBaseRot * Quaternion.Euler(Mathf.Sin(toolSwingTimer * Mathf.PI) * 32f, 0f, 0f);
             }
 
-            HandleLook();
-            HandleActions();
-            HandleMove();
+            if (IsShopOpen)
+            {
+                // Shop UI owns the mouse; movement, look and scoop are paused. Esc / [E] closes.
+                if (WasKeyPressed(KeyAction.Escape) || WasKeyPressed(KeyAction.E)) CloseShop();
+            }
+            else if (gm != null && WasKeyPressed(KeyAction.Escape))
+            {
+                gm.TogglePause();
+                return;
+            }
+            else
+            {
+                HandleLook();
+                HandleActions();
+                HandleMove();
+            }
             if (Time.unscaledTime >= nextHubPollTime)
             {
                 nextHubPollTime = Time.unscaledTime + HubPollInterval;
@@ -220,6 +244,7 @@ namespace KaliRiverSweeper.Player
 
             float waterY = gm != null ? gm.currentWaterLevelY : 0f;
             float stormMult = gm != null && gm.isMonsoonStorm ? 2.2f : 1f;
+            if (gm != null) gm.isPlayerInBoat = isInBoat; // ponytail: mirrored per frame, like the swim state
 
             if (isInBoat)
             {
@@ -385,9 +410,14 @@ namespace KaliRiverSweeper.Player
                 gm?.NotifyInfo($"WAKTU: {cycle.CurrentPhaseName} ({cycle.ClockText})");
             }
 
-            // Tool switching via Mouse Scroll or [ / ]
+            // Hotbar: keys 1-4 select a slot; scroll / [ ] cycle non-empty slots
             if (gm != null)
             {
+                if (WasKeyPressed(KeyAction.Digit1)) gm.SelectSlot(0);
+                else if (WasKeyPressed(KeyAction.Digit2)) gm.SelectSlot(1);
+                else if (WasKeyPressed(KeyAction.Digit3)) gm.SelectSlot(2);
+                else if (WasKeyPressed(KeyAction.Digit4)) gm.SelectSlot(3);
+
                 float scroll = GetScrollDelta();
                 if (scroll > 0.01f || WasKeyPressed(KeyAction.BracketRight))
                 {
@@ -410,7 +440,7 @@ namespace KaliRiverSweeper.Player
                         int hazardQty = gm.medicalCargo + gm.biohazardCargo;
                         if (!gm.IsSellLocked && hazardQty > 0)
                         {
-                            gm.NotifyInfo($"Tahan [Q] 0.5 detik untuk buang kargo (penalti -{hazardQty * 2} Trust sebelum Sell-Lock)...", true);
+                            gm.NotifyInfo($"Tahan [Q] 0.5 detik untuk buang kargo (penalti {KaliStorage.TrustDelta(hazardQty, false)} Trust sebelum Sell-Lock)...", true);
                         }
                         else
                         {
@@ -422,7 +452,7 @@ namespace KaliRiverSweeper.Player
                     {
                         qHoldTimer = 0f;
                         qHoldWarned = false;
-                        gm.DumpCargoOnHighGround();
+                        gm.DumpCargoOnHighGround(transform.position);
                     }
                 }
             }
@@ -465,57 +495,38 @@ namespace KaliRiverSweeper.Player
                 flushHoldWarned = false;
             }
 
-            // Station Quick-Discard (1/2/3), Kopdes explicit upgrade selection (1-4), & Safe Deposit / Boat Toggle (E)
-            if (gm != null && !isFreeCam)
+            // Gudang Pengepul "jual semua" is deliberate: hold [E] for 1 s at its service point.
+            bool atPengepul = gm != null && !isFreeCam && HasNearbyHub && !NearbyIsKopdes && NearbyStationType == DiscardStationType.GudangPengepul;
+            if (atPengepul && IsKeyHeld(KeyAction.E))
             {
-                bool nearStation = TryFindNearestHub(out DiscardStationType station, out bool isKopdes);
-                if (nearStation && !isKopdes)
+                pengepulHoldTimer += Time.deltaTime;
+                if (!pengepulHoldDone && pengepulHoldTimer >= 1.0f)
                 {
-                    if (WasKeyPressed(KeyAction.Digit1)) gm.DiscardWasteAtStation(station, WasteClass.Normal);
-                    else if (WasKeyPressed(KeyAction.Digit2)) gm.DiscardWasteAtStation(station, WasteClass.Medical);
-                    else if (WasKeyPressed(KeyAction.Digit3)) gm.DiscardWasteAtStation(station, WasteClass.Biohazard);
+                    pengepulHoldDone = true;
+                    gm.SellAllAtPengepul();
                 }
-                else if (nearStation && isKopdes && OnShopRequested == null)
-                {
-                    HandleKopdesKeySelection(gm);
-                }
+            }
+            else
+            {
+                pengepulHoldTimer = 0f;
+                pengepulHoldDone = false;
             }
 
             if (WasKeyPressed(KeyAction.E) && !isFreeCam)
             {
                 if (!TryInteractWithNearbyHub())
                 {
-                    TryToggleBoat(gm);
+                    if (isInBoat || !KaliRiverSweeper.Core.KaliNpcInteractable.TryTalkNearest(transform))
+                    {
+                        TryToggleBoat(gm);
+                    }
                 }
             }
 
             bool pointerOverUi = EventSystem.current != null && EventSystem.current.IsPointerOverGameObject();
             if (WasLeftMousePressed() && !isFreeCam && !pointerOverUi)
             {
-                TryScoopOrDredge();
-            }
-        }
-
-        private static void HandleKopdesKeySelection(RiverGameManager gm)
-        {
-            if (WasKeyPressed(KeyAction.Digit1))
-            {
-                if (!gm.BuyKampungBins()) gm.NotifyInfo("Tong Sampah Kampung sudah terpasang atau Rupiah belum cukup (Rp 30.000).", true);
-            }
-            else if (WasKeyPressed(KeyAction.Digit2))
-            {
-                if (gm.BuyUpgrade(UpgradeTier.WoodenSampan)) gm.NotifyInfo("Perahu Sampan Kayu dibeli di Kopdes! (Kapasitas 22)");
-                else gm.NotifyInfo("Perahu Sampan Kayu sudah dimiliki atau Rupiah belum cukup (Rp 40.000).", true);
-            }
-            else if (WasKeyPressed(KeyAction.Digit3))
-            {
-                if (gm.BuyUpgrade(UpgradeTier.TrashBoom)) gm.NotifyInfo("Trash Boom aktif! (+Rp 2.500/4s)");
-                else gm.NotifyInfo("Trash Boom sudah aktif atau Rupiah belum cukup (Rp 75.000).", true);
-            }
-            else if (WasKeyPressed(KeyAction.Digit4))
-            {
-                if (gm.BuyUpgrade(UpgradeTier.AmphibiousExcavator)) gm.NotifyInfo("Pindad Amphibious Excavator terbuka! Keruk Gunung Sampah!");
-                else gm.NotifyInfo("Excavator sudah terbuka atau Rupiah belum cukup (Rp 120.000).", true);
+                TryScoop();
             }
         }
 
@@ -563,44 +574,67 @@ namespace KaliRiverSweeper.Player
             return TryFindNearestHub(out stationType, out isKopdes, out _);
         }
 
+        public const string ServicePointSuffix = "_ServicePoint";
+        public const float ServicePointSlack = 0.3f;
+        public const float ServicePointFacingDot = 0.5f;
+
+        /// <summary>
+        /// Spec A: valid only inside the service point (horizontal distance <= radius + 0.3, similar height),
+        /// facing the counter (dot >= 0.5) and not swimming.
+        /// ponytail: "facing" is measured toward the station counter (the point's parent), so standing
+        /// between the point centre and the door still counts.
+        /// </summary>
+        public static bool IsAtServicePoint(Vector3 playerPos, Vector3 playerForward, Vector3 pointPos, float radius, Vector3 counterPos, bool swimming)
+        {
+            if (swimming) return false;
+            Vector3 d = pointPos - playerPos;
+            if (Mathf.Abs(d.y) > 2.5f) return false;
+            d.y = 0f;
+            if (d.magnitude > radius + ServicePointSlack) return false;
+
+            Vector3 toCounter = counterPos - playerPos;
+            toCounter.y = 0f;
+            Vector3 fwd = playerForward;
+            fwd.y = 0f;
+            if (toCounter.sqrMagnitude < 0.0001f || fwd.sqrMagnitude < 0.0001f) return true;
+            return Vector3.Dot(fwd.normalized, toCounter.normalized) >= ServicePointFacingDot;
+        }
+
         private bool TryFindNearestHub(out DiscardStationType stationType, out bool isKopdes, out string hubName)
         {
             stationType = DiscardStationType.BankSampah;
             isKopdes = false;
             hubName = string.Empty;
+            if (isFreeCam || isSwimming) return false;
 
-            Collider[] hits = Physics.OverlapSphere(transform.position, interactRange);
+            Collider[] hits = Physics.OverlapSphere(transform.position, 3.5f, ~0, QueryTriggerInteraction.Collide);
             float bestDistSq = float.MaxValue;
             bool found = false;
 
             foreach (Collider col in hits)
             {
-                if (col == null) continue;
+                if (!(col is SphereCollider sphere) || !col.name.EndsWith(ServicePointSuffix, StringComparison.Ordinal)) continue;
 
-                Transform match = null;
-                DiscardStationType candidateType = DiscardStationType.BankSampah;
-                bool candidateShop = false;
-
+                int rule = -1;
                 for (int i = 0; i < HubRules.Length; i++)
                 {
-                    match = FindHierarchyMatch(col.transform, HubRules[i].token);
-                    if (match != null)
-                    {
-                        candidateType = HubRules[i].station;
-                        candidateShop = HubRules[i].isShop;
-                        break;
-                    }
+                    if (col.name.Contains(HubRules[i].token)) { rule = i; break; }
                 }
+                if (rule < 0) continue;
 
-                if (match == null) continue;
+                Transform t = col.transform;
+                Vector3 center = t.TransformPoint(sphere.center);
+                float radius = sphere.radius * Mathf.Max(Mathf.Abs(t.lossyScale.x), Mathf.Abs(t.lossyScale.z));
+                Vector3 counter = t.parent != null ? t.parent.position : center;
+                if (!IsAtServicePoint(transform.position, transform.forward, center, radius, counter, isSwimming)) continue;
 
-                float dSq = (SafeClosestPoint(col, transform.position) - transform.position).sqrMagnitude;
+                float dSq = (center - transform.position).sqrMagnitude;
                 if (dSq < bestDistSq)
                 {
                     bestDistSq = dSq;
-                    stationType = candidateType;
-                    isKopdes = candidateShop;
-                    hubName = match.name;
+                    stationType = HubRules[rule].station;
+                    isKopdes = HubRules[rule].isShop;
+                    hubName = t.parent != null ? t.parent.name : col.name.Substring(0, col.name.Length - ServicePointSuffix.Length);
                     found = true;
                 }
             }
@@ -620,13 +654,41 @@ namespace KaliRiverSweeper.Player
 
             if (isKopdes)
             {
-                if (OnShopRequested != null) { OnShopRequested.Invoke(); return true; }
-                gm.NotifyInfo("Kopdes: [1] Tong Kampung (30rb) | [2] Sampan (40rb) | [3] Trash Boom (75rb) | [4] Excavator (120rb)");
+                if (OnShopRequested == null)
+                {
+                    gm.NotifyInfo("Toko Kopdes belum terpasang di scene (Canvas_ShopBankSampah).", true);
+                    return true;
+                }
+                IsShopOpen = true;
+                Time.timeScale = 0f; // spec I: the open shop freezes time
+                Cursor.lockState = CursorLockMode.None;
+                Cursor.visible = true;
+                OnShopRequested.Invoke();
+                return true;
+            }
+
+            if (station == DiscardStationType.GudangPengepul)
+            {
+                gm.NotifyInfo("Tahan [E] 1 detik untuk jual semua ke Pengepul. " + gm.GetDepositPreview(station).Replace("\n", " | "), gm.medicalCargo + gm.biohazardCargo > 0);
                 return true;
             }
 
             gm.DiscardLegalAtStation(station);
             return true;
+        }
+
+        public void CloseShop()
+        {
+            if (!IsShopOpen) return;
+            IsShopOpen = false;
+            RiverGameManager gm = RiverGameManager.Instance;
+            if (gm == null || gm.State == KaliGameState.Playing)
+            {
+                Time.timeScale = 1f;
+                Cursor.lockState = CursorLockMode.Locked;
+                Cursor.visible = false;
+            }
+            OnShopClosed?.Invoke();
         }
 
         private bool TryToggleBoat(RiverGameManager gm)
@@ -653,7 +715,9 @@ namespace KaliRiverSweeper.Player
 
             if (!isInBoat)
             {
-                float waterX = dockOnEastSide ? dockBounds.min.x - 1.6f : dockBounds.max.x + 1.6f;
+                // 4 m out from the whole dock footprint (was 1.6 from the nearest pile, which landed under the deck). Still clamped to the river below.
+                Bounds footprint = DermagaFootprint(dockCol.transform);
+                float waterX = dockOnEastSide ? footprint.min.x - 4.0f : footprint.max.x + 4.0f;
                 float minRiverX = cxWorld - Mathf.Max(0.5f, hwWorld - 1.0f);
                 float maxRiverX = cxWorld + Mathf.Max(0.5f, hwWorld - 1.0f);
                 waterX = Mathf.Clamp(waterX, minRiverX, maxRiverX);
@@ -661,6 +725,7 @@ namespace KaliRiverSweeper.Player
                 climbOutAssistTimer = 0f;
                 SetSwimmingState(gm, false, false, false);
                 isInBoat = true;
+                if (gm != null) gm.isPlayerInBoat = true; // switch to the sampan hold at once
                 verticalVel = 0f;
                 TeleportPlayer(new Vector3(waterX, waterY + boatRideHeight, dockBounds.center.z));
                 OnBoatStateChanged?.Invoke(true);
@@ -676,6 +741,7 @@ namespace KaliRiverSweeper.Player
             float bankSurfaceY = Mathf.Max(dockBounds.max.y, 1.40f, waterY) + 1.0f;
 
             isInBoat = false;
+            if (gm != null) gm.isPlayerInBoat = false; // the load stays in the boat
             verticalVel = 0f;
             TeleportPlayer(new Vector3(landX, bankSurfaceY, dockBounds.center.z));
             OnBoatStateChanged?.Invoke(false);
@@ -758,6 +824,17 @@ namespace KaliRiverSweeper.Player
             return false;
         }
 
+        // Bounds of the whole dock: colliders under the topmost "Dermaga" ancestor of a piece.
+        private static Bounds DermagaFootprint(Transform piece)
+        {
+            Transform top = piece;
+            while (top.parent != null && top.parent.name.Contains("Dermaga")) top = top.parent;
+            Collider[] cols = top.GetComponentsInChildren<Collider>();
+            Bounds b = cols[0].bounds;
+            for (int i = 1; i < cols.Length; i++) b.Encapsulate(cols[i].bounds);
+            return b;
+        }
+
         private static bool TryFindNearestDermaga(Vector3 pos, float range, out Collider bestCol, out Transform bestRoot)
         {
             bestCol = null;
@@ -800,6 +877,21 @@ namespace KaliRiverSweeper.Player
             return col.bounds.ClosestPoint(point);
         }
 
+        // ponytail: one sync per frame; instance is created lazily and hidden via SetActive, never destroyed.
+        private void SyncBoatVisual()
+        {
+            if (boatVisual == null && isInBoat && boatVisualPrefab != null)
+            {
+                boatVisual = Instantiate(boatVisualPrefab, transform);
+                foreach (Collider col in boatVisual.GetComponentsInChildren<Collider>(true)) Destroy(col);
+                foreach (Rigidbody body in boatVisual.GetComponentsInChildren<Rigidbody>(true)) Destroy(body);
+                // Player pivot sits boatRideHeight above water, so the hull lands at waterY + offset.
+                boatVisual.transform.localPosition = new Vector3(0f, boatVisualYOffset - boatRideHeight, 0f);
+                boatVisual.transform.localRotation = Quaternion.Euler(boatVisualEuler);
+            }
+            if (boatVisual != null && boatVisual.activeSelf != isInBoat) boatVisual.SetActive(isInBoat);
+        }
+
         private void TeleportPlayer(Vector3 worldPos)
         {
             climbOutAssistTimer = 0f;
@@ -808,172 +900,33 @@ namespace KaliRiverSweeper.Player
             if (controller != null) controller.enabled = true;
         }
 
-        private void TryScoopOrDredge()
+        private void TryScoop()
         {
             RiverGameManager gm = RiverGameManager.Instance;
             if (gm == null || Time.time < nextScoopTime) return;
-            if (gm.cargoCount >= gm.cargoCapacity)
-            {
-                gm.NotifyInfo("Kargo penuh! Setor ke stasiun atau tahan [Q] di daratan tinggi.", true);
-                return;
-            }
 
             ToolDefinition tool = gm.EquippedTool;
             nextScoopTime = Time.time + tool.Cooldown;
             toolSwingTimer = 1f;
 
-            float reach = tool.Reach + (gm.excavatorUnlocked && isInBoat ? 3.5f : 0f);
-            Vector3 eyeOrigin = cam != null ? cam.transform.position : (transform.position + Vector3.up * 0.7f);
-            Vector3 eyeForward = cam != null ? cam.transform.forward : transform.forward;
-
-            // 1. Collect camera-aimed floating trash, barrier pile, and Gunung Sampah candidates
-            Vector3 scanCenter = eyeOrigin + eyeForward * (reach * 0.55f);
-            Collider[] hits = Physics.OverlapSphere(scanCenter, reach * 0.65f, ~0, QueryTriggerInteraction.Collide);
-
-            List<(Collider col, RiverTrashItem item, float score, float dist)> trashCandidates = new List<(Collider, RiverTrashItem, float, float)>();
-            Collider bestGunungCol = null;
-            float bestGunungScore = float.MaxValue;
-            float bestGunungDist = float.MaxValue;
-            Collider bestPileCol = null;
-            float bestPileScore = float.MaxValue;
-
-            foreach (Collider col in hits)
-            {
-                if (col == null || col.gameObject == gameObject) continue;
-
-                Vector3 toTarget = SafeClosestPoint(col, eyeOrigin) - eyeOrigin;
-                float dist = toTarget.magnitude;
-                if (dist > reach + 0.5f) continue;
-
-                float dot = dist > 0.05f ? Vector3.Dot(eyeForward, toTarget / dist) : 1f;
-                if (dot < 0.25f && dist > 2.2f) continue; // Ignore targets behind the camera
-
-                // Lower score = higher priority (centered in crosshair + closer)
-                float score = dist * (1.35f - dot);
-
-                RiverTrashItem trashItem = col.GetComponentInParent<RiverTrashItem>();
-                if (trashItem == null)
-                {
-                    RiverFlowBuoyancy buoyancy = col.GetComponentInParent<RiverFlowBuoyancy>();
-                    if (buoyancy != null)
-                    {
-                        trashItem = buoyancy.gameObject.AddComponent<RiverTrashItem>();
-                    }
-                }
-
-                if (trashItem != null && !trashItem.isCollected)
-                {
-                    trashCandidates.Add((col, trashItem, score, dist));
-                }
-                else if (HasHierarchyName(col.transform, "PintuAirPile"))
-                {
-                    if (score < bestPileScore) { bestPileScore = score; bestPileCol = col; }
-                }
-                else if (HasHierarchyName(col.transform, "Gunung Sampah") || col.GetComponentInParent<GunungNodeController>() != null)
-                {
-                    if (score < bestGunungScore) { bestGunungScore = score; bestGunungDist = dist; bestGunungCol = col; }
-                }
-            }
-
-            // Direct crosshair ray check: only prioritize Gunung Sampah ahead of floating trash if directly aimed closer than any floating trash
-            if (Physics.Raycast(eyeOrigin, eyeForward, out RaycastHit directHit, reach, ~0, QueryTriggerInteraction.Ignore))
-            {
-                Collider dCol = directHit.collider;
-                if (dCol != null && (HasHierarchyName(dCol.transform, "Gunung Sampah") || dCol.GetComponentInParent<GunungNodeController>() != null))
-                {
-                    float closestTrashDist = float.MaxValue;
-                    for (int i = 0; i < trashCandidates.Count; i++)
-                    {
-                        if (trashCandidates[i].dist < closestTrashDist) closestTrashDist = trashCandidates[i].dist;
-                    }
-                    if (directHit.distance <= closestTrashDist + 0.25f)
-                    {
-                        TryDamageGunungCollider(dCol, gm, tool);
-                        return;
-                    }
-                }
-            }
-
-            // 2. Scoop aimed floating trash props FIRST (never hijacked by PintuAirPile trigger box)
-            if (trashCandidates.Count > 0)
-            {
-                trashCandidates.Sort((a, b) => a.score.CompareTo(b.score));
-                int batchLimit = Mathf.Max(1, tool.BatchCount);
-                int scooped = 0;
-                Vector3 lastScoopPos = transform.position;
-
-                for (int i = 0; i < trashCandidates.Count && scooped < batchLimit; i++)
-                {
-                    RiverTrashItem item = trashCandidates[i].item;
-                    if (gm.TryPickupWaste(item.wasteClass, item.trashUnits))
-                    {
-                        lastScoopPos = item.transform.position;
-                        item.ConsumeOnScoop();
-                        scooped++;
-                    }
-                    else
-                    {
-                        break; // Cargo full
-                    }
-                }
-                if (scooped > 0)
-                {
-                    gm.NotifyWaterSplash(new Vector3(lastScoopPos.x, gm.currentWaterLevelY, lastScoopPos.z));
-                    return;
-                }
-                // Nothing scooped (e.g. cargo full): fall through to pile / Gunung branches
-            }
-
-            // 3. Fallback: scoop piled barrier trash at downstream Pintu Air
-            if (bestPileCol != null && gm.piledRiverTrashCount > 0)
-            {
-                int pileScooped = gm.TryScoopPiledBarrierTrash(tool.BatchCount);
-                if (pileScooped > 0)
-                {
-                    gm.NotifyWaterSplash(new Vector3(bestPileCol.transform.position.x, gm.currentWaterLevelY, bestPileCol.transform.position.z));
-                }
-                return;
-            }
-
-            // 4. Dredge Gunung Sampah if aimed at a mountain node
-            if (bestGunungCol != null && bestGunungDist <= reach + 0.5f)
-            {
-                TryDamageGunungCollider(bestGunungCol, gm, tool);
-            }
+            Vector3 aim = AimPointOnWater(gm, gm.ScoopReach(isInBoat));
+            if (gm.GrabFromRiver(aim, gm.ScoopRadius, transform.position, isInBoat) > 0) gm.NotifyWaterSplash(aim);
         }
 
-        private static bool TryDamageGunungCollider(Collider col, RiverGameManager gm, ToolDefinition tool)
+        // Camera ray hit on the water plane, clamped to tool reach. Looking at the sky aims at reach ahead.
+        private Vector3 AimPointOnWater(RiverGameManager gm, float reach)
         {
-            bool canDredge = gm.excavatorUnlocked || tool.GunungDamagePerSwing > 0f;
-            if (!canDredge)
-            {
-                gm.NotifyCannotDredgeGunung();
-                return false;
-            }
-
-            float dmg = gm.excavatorUnlocked ? Mathf.Max(0.20f, tool.GunungDamagePerSwing) : tool.GunungDamagePerSwing;
-            GunungNodeController nodeCtrl = col.GetComponentInParent<GunungNodeController>();
-            if (nodeCtrl != null)
-            {
-                nodeCtrl.ApplyDamage(dmg * 1.5f);
-            }
-            else
-            {
-                // Bottom-anchored fallback scaling using ratio (avoids stale cached bounds)
-                float prevBottomY = col.bounds.min.y;
-                float prevHalfY = col.bounds.extents.y;
-                Vector3 scale = col.transform.localScale;
-                float oldScaleY = Mathf.Max(0.01f, scale.y);
-                scale.y = Mathf.Max(0.25f, oldScaleY * 0.85f);
-                col.transform.localScale = scale;
-                Vector3 pos = col.transform.position;
-                pos.y = prevBottomY + prevHalfY * (scale.y / oldScaleY);
-                col.transform.position = pos;
-                Physics.SyncTransforms();
-            }
-
-            gm.DamageGunungSampah(dmg * 0.5f, col.transform.position);
-            return true;
+            Vector3 origin = cam != null ? cam.transform.position : transform.position + Vector3.up * 0.7f;
+            Vector3 forward = cam != null ? cam.transform.forward : transform.forward;
+            float waterY = gm.currentWaterLevelY;
+            Vector3 flat = Vector3.ProjectOnPlane(forward, Vector3.up);
+            if (flat.sqrMagnitude < 1e-6f) flat = transform.forward; // ponytail: looking straight up or down
+            float t = forward.y < -0.001f ? (waterY - origin.y) / forward.y : -1f;
+            Vector3 aim = t > 0f ? origin + forward * t : transform.position + flat.normalized * reach;
+            Vector3 offset = aim - transform.position;
+            offset.y = 0f;
+            if (offset.magnitude > reach) offset = offset.normalized * reach;
+            return new Vector3(transform.position.x + offset.x, waterY, transform.position.z + offset.z);
         }
 
         private void OnEquippedToolChanged(ToolDefinition tool)
@@ -1034,25 +987,14 @@ namespace KaliRiverSweeper.Player
             RiverGameManager gm = RiverGameManager.Instance;
             if (gm == null) return;
 
-            float reach = gm.EquippedTool.Reach + (gm.excavatorUnlocked && isInBoat ? 3.5f : 0f);
-            Vector3 eyeOrigin = cam != null ? cam.transform.position : (transform.position + Vector3.up * 0.7f);
-            Vector3 eyeForward = cam != null ? cam.transform.forward : transform.forward;
+            Vector3 aim = AimPointOnWater(gm, gm.ScoopReach(isInBoat));
             float prickPct = gm.GetEffectiveMedicalPrickChance();
 
-            bool hasTarget = false;
-            WasteClass targetClass = WasteClass.Normal;
-            bool inReach = false;
-
-            if (Physics.Raycast(eyeOrigin, eyeForward, out RaycastHit hit, reach + 4f, ~0, QueryTriggerInteraction.Collide))
-            {
-                RiverTrashItem item = hit.collider != null ? hit.collider.GetComponentInParent<RiverTrashItem>() : null;
-                if (item != null && !item.isCollected)
-                {
-                    hasTarget = true;
-                    targetClass = item.wasteClass;
-                    inReach = hit.distance <= reach + 0.5f;
-                }
-            }
+            bool hasTarget = gm.TryGetScoopTarget(aim, gm.ScoopRadius, transform.position, isInBoat, out WasteClass targetClass, out bool jammedOnly);
+            bool inReach = hasTarget;
+            AimHint = !hasTarget ? gm.GetScoopHazardHint(aim, gm.ScoopRadius, transform.position, isInBoat) ?? string.Empty
+                : targetClass == WasteClass.Normal && !jammedOnly && gm.EquippedTool.Role != ToolRole.Serok
+                    ? "Sampah biasa: 1 per serok — SEROK [1] lebih cepat" : string.Empty;
 
             if (hasTarget != lastAimHasTarget || targetClass != lastAimClass || inReach != lastAimInReach || !Mathf.Approximately(prickPct, lastAimPrick))
             {
@@ -1064,7 +1006,7 @@ namespace KaliRiverSweeper.Player
             }
         }
 
-        private enum KeyAction { E, Q, F, R, T, X, Space, Digit1, Digit2, Digit3, Digit4, BracketLeft, BracketRight }
+        private enum KeyAction { E, Q, F, R, T, X, Space, Digit1, Digit2, Digit3, Digit4, BracketLeft, BracketRight, Escape }
 
         private static Vector2 GetMoveAxis()
         {
@@ -1205,6 +1147,7 @@ namespace KaliRiverSweeper.Player
                     KeyAction.Digit4 => Keyboard.current.digit4Key.wasPressedThisFrame,
                     KeyAction.BracketLeft => Keyboard.current.leftBracketKey.wasPressedThisFrame,
                     KeyAction.BracketRight => Keyboard.current.rightBracketKey.wasPressedThisFrame,
+                    KeyAction.Escape => Keyboard.current.escapeKey.wasPressedThisFrame,
                     _ => false
                 };
                 if (hit) return true;
@@ -1226,6 +1169,7 @@ namespace KaliRiverSweeper.Player
                 KeyAction.Digit4 => KeyCode.Alpha4,
                 KeyAction.BracketLeft => KeyCode.LeftBracket,
                 KeyAction.BracketRight => KeyCode.RightBracket,
+                KeyAction.Escape => KeyCode.Escape,
                 _ => KeyCode.None
             };
             if (kc != KeyCode.None && Input.GetKeyDown(kc)) return true;
