@@ -8,10 +8,10 @@
 
 | Track | Member | Owned Unity Folders | Primary Deliverables |
 | :--- | :--- | :--- | :--- |
-| **Core & Integration** | **Ivan** | `Scripts/`, `Data/`, `tools/` | C# game loop (`RiverGameManager`, `ToolCatalog`, `RiverTrashSpawner`, `KaliFieldGuideOverlay`), `+Z` `RiverMath` buoyancy, surface swimming/stamina/drowning, linear water rise / Sell-Lock / `Q` dump, 3-class waste & stations, `Dermaga` boat port, `MapJsonImporter`, `kali-river-map.json` (53 nodes), `tools/play-3d.html`, Academic Report |
+| **Core & Integration** | **Ivan** | `Scripts/`, `Data/`, `Audio/`, `HudArt/`, `tools/` | C# game loop (`RiverGameManager`, `ToolCatalog`, `RiverTrashSpawner`), in-game HUD & menus (`KaliHud`), `KaliMinimap`, Kopdes shop (`KaliShop`), audio, `+Z` `RiverMath` buoyancy, surface swimming/stamina/drowning, linear water rise / Sell-Lock / `Q` dump, 3-class waste & stations, `Dermaga` boat port, `MapJsonImporter`, `kali-river-map.json` (53 nodes), `tools/play-3d.html`, Academic Report |
 | **Props, Rig & Lighting** | **JC** | `Props/`, `Rigging/`, `Lighting/` | Trash + Medical (`MedicalBag`, `SyringeBox`) & Biohazard props, 20 tools (`PF_Tool_*` with `isTrigger=true`/disabled collider while equipped), vessels (`Rakit`, `Sampan`), `PF_Prop_TrashBoomSegment`, `SK_ExcavatorAmfibi` 3-bone IK + `Damped Track` hydraulic rig, `KaliLightingBuilder` + `PF_LightingRig` (`Pintu Air` beacon at `+Z`) |
 | **Environment & Shaders** | **Wesley** | `Environment/`, `Shaders/` | `SM_Env_*` FBX meshes synced to `130m × 180m` `RiverMath` curve (`+Z` `Pintu Air`, `Pos Medis B3`, `Karantina Biohazard`, `Gudang Pengepul` near Spawn, elevated `Jembatan Utama`), `SG_KaliWater` (`_WaterClarity`, `+V` normal scroll), `SG_TrashTriplanar` |
-| **VFX, UI & Audio** | **Niki** | `VFX/`, `UI/`, `Audio/` | 4 particle VFX prefabs (`MonsoonRain`, `WaterSplashMuddy`, `MethaneSludgeBubbles`, `TrashAvalanche`), 3 UI Canvases (`HUD` w/ `playerHealth`, `swimStamina`, 3-class cargo, DoT/Sell-Lock/`Q` dump/Monsoon timer/Kopdes milestone toast; `ShopBankSampah` w/ `BuyTool`, `1/2/3/E` station & Pengepul; `SDGImpactReport` w/ 5 endings), SFX triggers & Sidang script |
+| **VFX, UI & Narrative** | **Niki** | `VFX/`, `UI/` | 4 particle VFX prefabs (`MonsoonRain`, `WaterSplashMuddy`, `MethaneSludgeBubbles`, `TrashAvalanche`), `SDGImpactReport` canvas w/ 5 endings, villager dialogue lines & Sidang script (HUD, shop and audio moved to Ivan on 2026-11-29) |
 
 ---
 
@@ -22,7 +22,7 @@
 2. **Phase 1 — Parallel Build (JC, Wesley, Niki work simultaneously with zero merge clashes)**:
    - **JC**: Builds `SK_ExcavatorAmfibi.fbx`, trash, Medical B3 & Biohazard props, 20 tools (`PF_Tool_*` trigger/disabled while equipped), and generates lighting prefabs inside `Props/`, `Rigging/`, `Lighting/`.
    - **Wesley**: Models terrain + 11 landmark/kampung structures (`12 SM_Env_*` meshes) inside `Environment/` and wires `SG_KaliWater` (`+V` flow) + `SG_TrashTriplanar` inside `Shaders/`.
-   - **Niki**: Creates 4 VFX systems inside `VFX/`, builds HUD/Shop/Impact Report UI bound to `RiverGameManager` events inside `UI/`, and imports river/alarm audio inside `Audio/`.
+   - **Niki**: Creates 4 VFX systems inside `VFX/`, builds the Impact Report UI bound to `RiverGameManager` events inside `UI/`, and writes the villager dialogue lines.
 3. **Phase 2 — Prefab Wire-Up (Ivan)**:
    - Maps Wesley's 12 `SM_Env_*` prefabs, JC's `SK_ExcavatorAmfibi`, and Niki's UI/VFX into `MapJsonImporter.cs` / main scene; attaches Colliders (`"Bank Sampah"`, `"Pos Medis B3"`, `"Karantina Biohazard"`, `"Gudang Pengepul"`, `"Koperasi Desa"` / `"Kopdes"`, `"Dermaga"`, `"Gunung Sampah"`).
 4. **Phase 3 — Sidang Rehearsal & Polish (All)**:
@@ -38,10 +38,12 @@ Read AGENTS.md, plan_ivan.md, docs/PRD.md and docs/ARCHITECTURE.md first. Follow
 I am Ivan (Coordinator & Core Lead). Stay inside my assigned paths:
 - unity/Assets/_Project/Scripts/ (Core/, Player/, Editor/)
 - unity/Assets/_Project/Data/kali-river-map.json
+- unity/Assets/_Project/Audio/ and HudArt/
 - tools/ (play-3d.html, map-editor.html) and docs/
+The in-game HUD, menus, minimap, Kopdes shop and audio are mine (plan.md "Who owns what now").
 
 Help me finish my remaining milestones cleanly:
-1. Keep RiverGameManager.cs, ToolCatalog.cs, KaliPlayerController.cs, and RiverFlowBuoyancy.cs synced with JC's 20 milestone-unlocked / Kopdes-purchased tools (`BuyTool`, #01 SendokMakanBengkok .. #20 GarukSkimmerHidrolik; #10 Capitan Ular milestone mitigates Medical prick to 0%), Wesley's colliders ("Bank Sampah", "Pos Medis B3", "Karantina Biohazard", "Gudang Pengepul", "Koperasi Desa", "Dermaga", "Gunung Sampah"), surface swimming/stamina/drowning, and Niki's UI events.
+1. Keep RiverGameManager.cs, ToolCatalog.cs, KaliPlayerController.cs, and RiverFlowBuoyancy.cs synced with JC's 20 milestone-unlocked / Kopdes-purchased tools (`BuyTool`, #01 SendokMakanBengkok .. #20 GarukSkimmerHidrolik; #10 Capitan Ular milestone mitigates Medical prick to 0%), Wesley's colliders ("Bank Sampah", "Pos Medis B3", "Karantina Biohazard", "Gudang Pengepul", "Koperasi Desa", "Dermaga", "Gunung Sampah"), surface swimming/stamina/drowning, and the events Niki's SDG report and VFX use.
 2. Extend MapJsonImporter.cs so Wesley's SM_Env_* prefabs and SG_KaliWater material attach cleanly alongside JC's PF_LightingRig and PF_Trash_* (Normal, MedicalBag, SyringeBox, Biohazard) prefabs.
 3. Verify the demo flow (`T` time-of-day cycle) and standalone browser preview (tools/play-3d.html) match every finalized game requirement for 85-100 rubric score.
 ```
@@ -75,21 +77,18 @@ My deliverables:
 Guide me click-by-click in Blender 5.3.0 and Unity URP, and teach me how to explain Beer-Lambert absorption & triplanar mapping for our 30% Process Q&A grade.
 ```
 
-### For Niki — VFX, UI Canvases & Audio/Narrative (`plan_niki.md`)
+### For Niki — VFX, SDG Report & Narrative (`plan_niki.md`)
 ```text
-Read AGENTS.md, plan_niki.md, docs/PRD.md, docs/ARCHITECTURE.md, and docs/DESIGN.md first.
-I am Niki (VFX, UI & Audio/Narrative Lead). Work strictly inside:
+Read AGENTS.md, plan_niki.md (start at "Read this first"), docs/PRD.md, docs/ARCHITECTURE.md, and docs/DESIGN.md first.
+I am Niki (VFX, UI & Narrative Lead). Work strictly inside:
 - unity/Assets/_Project/VFX/
 - unity/Assets/_Project/UI/
-- unity/Assets/_Project/Audio/
+Do NOT build or change the in-game HUD, menus, minimap, Kopdes shop or audio: Ivan's KaliHud, KaliMinimap, KaliShop and Audio/ replaced them on 2026-11-29 (plan.md "Who owns what now"). Canvas_HUD and Canvas_ShopBankSampah are retired. Keep UI/Fonts, Ivan's screens use them.
 
 My deliverables (guide me click-by-click in Unity 2022.3.46f1 URP):
 1. 4 VFX Systems: VFX_MonsoonRain (reacts to RiverGameManager.OnWeatherChanged), VFX_WaterSplashMuddy (scoop/boat wake), VFX_MethaneSludgeBubbles (anaerobic sludge gas), VFX_TrashAvalanche (Gunung Sampah breach).
-2. 3 UI Canvases (following docs/DESIGN.md Siaga 4->1 alert tokens & RiverGameManager events):
-   - Canvas_HUD (playerHealth HP bar, swimStamina gauge, 3-class Cargo Normal/Medical/Biohazard, Rupiah, Siaga 4->1 + linear currentWaterLevelY, Water Clarity %, Biohazard DoT countdown/alert, Sell-Lock banner + [Q] High-Ground Dump hint, Monsoon countdown timer, active tool badge #01..#20 + Kopdes availability toast on OnToolUnlocked, station [1/2/3/E] prompt).
-   - Canvas_ShopBankSampah (3-station quick-discard & fines vs Gudang Pengepul bulk sell; Vessels, Kampung Bins & 20-tool Kopdes shop via BuyTool/IsToolUnlocked/IsToolOwned/SelectTool; Emergency Flush).
-   - Canvas_SDGImpactReport (Triggered by OnEndingTriggered: handles TrueSdgVictory, PartialSurvival, CompromisedOceanFlush, FloodFail, and HealthFail metrics for SDGs 6.3, 11.5, 14.1).
-3. Ambient river audio, scoop splash, medical prick / biohazard DoT warning, wrong-station buzzer, tool unlock chime, Pintu Air siren + 3-minute Sidang presentation flow synced to the demo flow.
+2. Canvas_SDGImpactReport (triggered by OnEndingTriggered: TrueSdgVictory, PartialSurvival, CompromisedOceanFlush, FloodFail and HealthFail metrics for SDGs 6.3, 11.5, 14.1; follow docs/DESIGN.md). Open items are in plan_niki.md Tasks 4A and 6E.
+3. Villager dialogue lines in Bahasa as a text/CSV table for Ivan (Task 6C) + the 3-minute Sidang presentation flow synced to the demo flow (Task 5).
 ```
 
 ---
