@@ -94,7 +94,7 @@ Builds on [PROGRESSION_REDESIGN.md](./PROGRESSION_REDESIGN.md) and [PLAYTEST_PRO
 | Part | Owner |
 |---|---|
 | A, B, C, D, E, F logic and events (`RiverGameManager`, `KaliPlayerController`, `RiverTrashSpawner`, `MapJsonImporter`, `KaliFieldGuideOverlay`) | Ivan |
-| Shop UI polish, hotbar HUD art, Accepts card art, objective pill art | Niki. A minimal functional version ships from Ivan first so the game is playable; Niki restyles. |
+| Shop UI polish, hotbar HUD art, Accepts card art, objective pill art | Ivan (moved from Niki on 2026-11-29; built in `KaliHud` / `KaliShop`) |
 | Bundle trash meshes (kresek bundle, bottle raft, styrofoam slab) | JC |
 | Water shader readability (trash visible on turbid water), service-point floor decals at each counter | Wesley |
 | Audio (R5-I1 to R5-I5: clips, director, SFX) | Ivan (moved from Niki) |
@@ -119,4 +119,4 @@ One slot per **role**; each role is the only way to handle one kind of trash, so
 | Start (Title) | KALI title, Mulai, Kontrol, Kredit, Keluar; slow camera fly-over of the river |
 | Pause (Esc) | Lanjut, Kontrol (tool roles + which station takes what), Pengaturan (volume, mouse sensitivity), Ulang, Keluar ke Menu |
 | End | Extend `Canvas_SDGImpactReport`: all 5 endings, score/rank, quests done, Main Lagi / Menu |
-**Consistency:** all menus, the shop and the Accepts card use the HUD design system in `docs/DESIGN.md` (*Lembar Kalkir Zona Cahaya*): same fonts, vellum panels, color tokens and button style. Ivan ships state logic + a minimal functional fallback; Niki owns the real menu UI.
+**Consistency:** all menus, the shop and the Accepts card use the HUD design system in `docs/DESIGN.md` (*Lembar Kalkir Zona Cahaya*): same fonts, vellum panels, color tokens and button style. Since 2026-11-29 Ivan owns the menu and shop UI; Niki owns the SDG report.

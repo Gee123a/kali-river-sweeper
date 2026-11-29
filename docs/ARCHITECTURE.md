@@ -16,7 +16,7 @@ kali-river-sweeper/
 ├── plan_ivan.md                             # [Ivan] Isolated implementation plan (Core C#, Map, Report)
 ├── plan_jc.md                               # [JC] Isolated implementation plan (Props, Tools, IK Rig, Lighting)
 ├── plan_wesley.md                           # [Wesley] Isolated implementation plan (12 Env Meshes, Shaders)
-├── plan_niki.md                             # [Niki] Isolated implementation plan (VFX, UI Canvases, Audio)
+├── plan_niki.md                             # [Niki] Isolated implementation plan (VFX, SDG report, narrative)
 ├── docs/
 │   ├── PLAYBOOK.md                          # Master AI-assisted production playbook & rubric scorecard
 │   ├── PRD.md                               # Product Requirements, 20 Kopdes BuyTool tools, swim/stamina/drowning, 3-class waste & 5 endings
@@ -32,7 +32,7 @@ kali-river-sweeper/
     ├── ProjectSettings/ProjectVersion.txt   # Unity 2022.3.46f1
     ├── Packages/manifest.json               # URP 14.0.11, ShaderGraph, VFX Graph, AnimationRigging
     └── Assets/_Project/
-        ├── Scripts/                         # [Ivan ONLY] Core/ (incl. ToolCatalog, RiverTrashItem, RiverTrashSpawner), Player/, Editor/
+        ├── Scripts/                         # [Ivan ONLY] Core/ (incl. ToolCatalog, RiverTrashItem, RiverTrashSpawner), Player/ (incl. KaliHud, KaliShop, KaliMinimap), Editor/
         ├── Data/kali-river-map.json         # [Ivan ONLY] 53 spatial river nodes, +Z flow & 3 stations + Pengepul
         ├── Props/                           # [JC ONLY] Trash/ (Normal, Medical, Biohazard), Tools/ (20 PF_Tool_*), Equipment/
         ├── Rigging/                         # [JC ONLY] SK_ExcavatorAmfibi.fbx & Animator controllers
@@ -40,8 +40,9 @@ kali-river-sweeper/
         ├── Environment/                     # [Wesley ONLY] Meshes/, Materials/, Textures/, Prefabs/ (SM_Env_*)
         ├── Shaders/                         # [Wesley ONLY] SG_KaliWater.shadergraph, SG_TrashTriplanar
         ├── VFX/                             # [Niki ONLY] 4 URP VFX / Shuriken particle prefabs
-        ├── UI/                              # [Niki ONLY] Canvas_HUD, Canvas_ShopBankSampah, Canvas_SDGImpactReport
-        ├── Audio/                           # [Niki ONLY] Ambience, splash, siren & UI SFX
+        ├── UI/                              # [Niki ONLY] Canvas_SDGImpactReport, Fonts (also used by Ivan's HUD & shop); Canvas_HUD, Canvas_ShopBankSampah retired
+        ├── Audio/                           # [Ivan ONLY] Ambience, splash, siren, footsteps & UI SFX
+        ├── HudArt/                          # [Ivan ONLY] Ink icons for the HUD and shop
         └── Scenes/                          # [Ivan Integration] Generated via KALI > Load Default Purpose-Built Map
 ```
 
@@ -86,7 +87,7 @@ All subsystems integrate via these verified symbols in `Scripts/`:
   - **Equipped Tool Colliders**: `PF_Tool_*` `BoxCollider` must be **`isTrigger = true` or disabled while equipped** (`KaliPlayerController` forces this on equip).
 
 ### C. Prefab Auto-Spawner Hooks (`MapJsonImporter.cs` $\leftrightarrow$ `JC` & `Wesley`)
-Menu item **`KALI > Load Default Purpose-Built Map`** splits West/East `Ground_Daratan` banks (open water channel down to `-2.0m`, when `SM_Env_RiverValleyTerrain` is absent), elevates `Jembatan Utama` (`Y = +3.6m`), attaches `RiverTrashSpawner` + `KaliFieldGuideOverlay` (`[H]` guide), parses all **53 nodes** in `kali-river-map.json` (`11` rumah, `7` warung (`Warung Madura`), `11` pohon, `8` trash_pile, `3` gunung_node, `2` dermaga (`Dermaga Awal` & `Dermaga Tengah`), `1` sluice_gate at `+Z`, `1` jembatan, `1` bank_sampah, `1` pos_medis, `1` karantina_biohazard, `1` pengepul near Spawn, `1` kopdes (`Koperasi Desa (Kopdes)`), `1` trash_boom, `1` excavator, `1` interceptor, `1` spawn), and auto-loads:
+Menu item **`KALI > Load Default Purpose-Built Map`** splits West/East `Ground_Daratan` banks (open water channel down to `-2.0m`, when `SM_Env_RiverValleyTerrain` is absent), elevates `Jembatan Utama` (`Y = +3.6m`), attaches `RiverTrashSpawner`, adds `HUD_Kali` (`KaliHud` with the `[H]` guide, `KaliShop`) and `KaliMinimap`, parses all **53 nodes** in `kali-river-map.json` (`11` rumah, `7` warung (`Warung Madura`), `11` pohon, `8` trash_pile, `3` gunung_node, `2` dermaga (`Dermaga Awal` & `Dermaga Tengah`), `1` sluice_gate at `+Z`, `1` jembatan, `1` bank_sampah, `1` pos_medis, `1` karantina_biohazard, `1` pengepul near Spawn, `1` kopdes (`Koperasi Desa (Kopdes)`), `1` trash_boom, `1` excavator, `1` interceptor, `1` spawn), and auto-loads:
 - `Assets/_Project/Lighting/Prefabs/PF_LightingRig.prefab`
 - `Assets/_Project/Lighting/Prefabs/PF_Lantern_Warung.prefab` (attached above `warung` nodes)
 - `Assets/_Project/Lighting/Prefabs/PF_WarningBeacon_PintuAir.prefab` (attached atop `+Z` downstream `sluice_gate`)
@@ -94,8 +95,8 @@ Menu item **`KALI > Load Default Purpose-Built Map`** splits West/East `Ground_D
 - `Assets/_Project/Props/Trash/Prefabs/PF_Trash_{BotolLifeman,BotolSprit,BungkusIndomy,BungkusRisol,BungkusSariBoti,KotakRokok,SachetKecapBingo,SachetMoli,StyrofoamMakanan,AquaBottle_600ml,AquaGalon_19L,MedicalBag,SyringeBox}.prefab` (plus legacy/fallback `PF_Trash_BiohazardDrum` / `PF_Trash_RadioactiveBarrel`)
 - `Assets/_Project/Props/Tools/Prefabs/PF_Tool_<Name>.prefab` (`#01 SendokMakanBengkok` .. `#20 GarukSkimmerHidrolik`)
 
-### D. Event Subscriptions for UI & VFX (`RiverGameManager.cs` & `KaliPlayerController.cs` $\leftrightarrow$ `Niki`)
-- `RiverGameManager.Instance.OnStateChanged` (throttled ~10 Hz on continuous ticks) $\rightarrow$ Refresh `Canvas_HUD` (`rupiah`, `cumulativeEarnings`, `playerHealth`, `swimStamina`, `maxSwimStamina`, `SwimStaminaNormalized`, `isPlayerSwimming`, `IsSwimming`, `IsDrowning`, `cargoCount/cargoCapacity`, `normalCargo/medicalCargo/biohazardCargo`, `currentWaterLevelY`, `IsBankOverflowing`, `IsSellLocked`, `IsBiohazardDotActive`, `BiohazardGraceRemaining`, `SiagaLevel`, `floodPressure`, `monsoonCountdownRemaining`, `equippedToolIndex/highestUnlockedToolIndex`, `waterClarity`, `gunungSampahHealth`, `communityTrust`, `medicalWasteSecured`, `biohazardWasteSecured`, `infectionIncidents`, `wrongDiscardCount`, `totalFinesPaid`, `unpaidFineDebt`, `pengepulHazardDumped`).
+### D. Event Subscriptions for UI & VFX (`RiverGameManager.cs` & `KaliPlayerController.cs` $\leftrightarrow$ `Ivan`: HUD, shop, audio; `Niki`: VFX, SDG report)
+- `RiverGameManager.Instance.OnStateChanged` (throttled ~10 Hz on continuous ticks) $\rightarrow$ Refresh the HUD (`KaliHud`: `rupiah`, `cumulativeEarnings`, `playerHealth`, `swimStamina`, `maxSwimStamina`, `SwimStaminaNormalized`, `isPlayerSwimming`, `IsSwimming`, `IsDrowning`, `cargoCount/cargoCapacity`, `normalCargo/medicalCargo/biohazardCargo`, `currentWaterLevelY`, `IsBankOverflowing`, `IsSellLocked`, `IsBiohazardDotActive`, `BiohazardGraceRemaining`, `SiagaLevel`, `floodPressure`, `monsoonCountdownRemaining`, `equippedToolIndex/highestUnlockedToolIndex`, `waterClarity`, `gunungSampahHealth`, `communityTrust`, `medicalWasteSecured`, `biohazardWasteSecured`, `infectionIncidents`, `wrongDiscardCount`, `totalFinesPaid`, `unpaidFineDebt`, `pengepulHazardDumped`).
 - As built since 2026-11-29: `Canvas_HUD` is switched off; `KaliHud` (code-built uGUI under `HUD_Kali`) reads the state itself each frame and draws the HUD and menus. `KaliMinimap` draws the map.
 - `RiverGameManager.Instance.OnToolUnlocked(ToolDefinition)` & `OnEquippedToolChanged(ToolDefinition)` $\rightarrow$ Show Kopdes tool-availability toast (no free auto-equip; purchase via `BuyTool(int)`) & update active tool HUD slot.
 - `RiverGameManager.Instance.OnHazardOrAlert(string msg, bool isDanger)` & `OnStationAuditReceipt(StationAuditReceipt)` $\rightarrow$ Display prick, Biohazard DoT, swim stamina/drowning warnings, wrong-station fine receipts, and Sell-Lock alert banners.
