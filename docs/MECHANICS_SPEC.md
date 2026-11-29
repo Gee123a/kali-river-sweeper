@@ -1,7 +1,7 @@
 # KALI — Core Mechanics Spec v2 (2026-11-28, from Ivan's playthrough)
 
 Low-poly look, **real-world logic**. A player should be able to guess every rule from what they see.
-Builds on [PROGRESSION_REDESIGN.md](./PROGRESSION_REDESIGN.md) and [PLAYTEST_PROGRESSION.md](./PLAYTEST_PROGRESSION.md).
+Builds on [PROGRESSION_REDESIGN.md](./PROGRESSION_REDESIGN.md).
 
 > **As-built status (2026-11-29, R6-I2):** A, B, C2, E, F and I are built as written, except where a line below says otherwise. D and G are updated to the code. Numbers and mechanics that the code no longer uses are marked *superseded*. The playthrough table is kept as history.
 
@@ -61,7 +61,7 @@ Builds on [PROGRESSION_REDESIGN.md](./PROGRESSION_REDESIGN.md) and [PLAYTEST_PRO
 - **Monsoon storms repeat (no timer ending):** first storm at 180 s of play, 45 s long, then every 180 s start to start (180, 360, 540 …). Alerts: 30 s before, on start, and on end (`Badai reda - air surut.`). The upstream surge (8 s → 3 s per piled unit) runs during each storm. Piled trash stays until the player clears it. Only flood, `0 HP`, dredging Gunung to 0% or an emergency flush end a run.
   - Clearing bundles from the river lowers the water, including the jammed **barrier pile** at Pintu Air (Garuk role). The Trash Boom also pulls jammed bundles at the gate.
   - The storm speeds the upstream drift ×1.5 (as built).
-- **Thresholds stay (as built):** bank overflow 1.40 m (~5,860 bundles), Sell-Lock 1.85 m (~6,780), fatal 2.45 m (8,000). Retune so an idle player floods at ~200–240 s and an active sweeper peaks at Siaga 2–1 in the storm. Check with `docs/playtest/progression_sim.py` (update its water model).
+- **Thresholds stay (as built):** bank overflow 1.40 m (~5,860 bundles), Sell-Lock 1.85 m (~6,780), fatal 2.45 m (8,000). Retune so an idle player floods at ~200–240 s and an active sweeper peaks at Siaga 2–1 in the storm. Check with `docs/playtest/river_loop_sim.py`.
 
 ## E. Hazards — rare and fair
 - **Spawn mix** (household plastic dominates real Indonesian rivers): Normal 80%, Medical 14%, Biohazard 6%.

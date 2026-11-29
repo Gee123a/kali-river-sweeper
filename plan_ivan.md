@@ -161,6 +161,8 @@ Phases 1, 2, 4 and most of 5 are built, not Play Mode tested. Vehicles and truck
   - [ ] Compile it, run `KALI QA` (new `VerifyMovementRules`) and do the movement checks in `plan.md` section 9.
   - [x] Dermaga Tengah turned 180 degrees as `docs/playtest/jetty_turn.patch` (approved 30 Nov), sixth in order.
   - [ ] Check it in Unity: look, walk bank to pontoon, board and land.
+  - [x] Ponytail audit safe first batch (30 Nov): unused TextMesh Pro samples, `KaliBillboard` and the old simulator deleted; jetty trigger, unheard player events and 8 packages in `docs/playtest/safe_cuts.patch`, seventh in order.
+  - [ ] Apply it last, let Unity reload packages, compile, run QA, check particles.
   - [ ] Remaining friction (`docs/playtest/FRICTION_2026-11-29.md`): state the goal, safer bag-full message, settings, saving.
 - [x] **R6-I2 Docs**: update PRD, MECHANICS_SPEC, PROGRESSION_REDESIGN to match. *(done for PRD, MECHANICS_SPEC, PROGRESSION_REDESIGN)*
 
@@ -193,13 +195,13 @@ Phases 1, 2, 4 and most of 5 are built, not Play Mode tested. Vehicles and truck
 - [x] **Task 7C (done): Tool roles + game states ([MECHANICS_SPEC.md](./docs/MECHANICS_SPEC.md) §C2, §I)**: `ToolRole` per tool (Serok/Capit/Ganco/Garuk), slot = role, buy → role slot with auto trade-in, pickup rules per role (Medical needs Capit, Biohazard needs Ganco, barrier pile needs Garuk), re-tuned role ladders + Tier-0 starters; `State` Title/Playing/Paused/Ended + `OnGameStateChanged`, Esc pause, shop freezes time, restart re-seeds map piles; minimal fallback menus until Niki's UI lands.
 
 ### Priority 0: Progression & Village Life Redesign (Core Systems — do first)
-Spec: [docs/PROGRESSION_REDESIGN.md](./docs/PROGRESSION_REDESIGN.md) (evidence: [docs/PLAYTEST_PROGRESSION.md](./docs/PLAYTEST_PROGRESSION.md)). Goal: rewards are EARNED (trust tiers + quests), the village reacts and talks, and the SDG win is reachable for good play.
+Spec: [docs/PROGRESSION_REDESIGN.md](./docs/PROGRESSION_REDESIGN.md). Goal: rewards are EARNED (trust tiers + quests), the village reacts and talks, and the SDG win is reachable for good play.
 - [x] **Task 6F: Monsoon rework** *(Play Mode not tested; compiles 0 errors, `KALI QA` 24/24, `Main.unity` re-baked)*: storms repeat (first at 180 s, 45 s each, every 180 s start to start); only flood, `0 HP`, dredge to 0% or flush end a run; `PartialSurvival` unreachable; `RainDecayPerSecond` 0.05 → 0.0275 (drain ~20 s); `stormsSurvived` added; `docs/playtest/progression_sim.py` runs 900 s with repeating storms.
 - [ ] **Task 6A: Playtest P0 fixes** *(partial: `trash_pile` clusters baked and biohazard grace is 30 s via Task 7B)*: bake `trash_pile` clusters as live `RiverTrashItem`s in `MapJsonImporter.SpawnTrashCluster` (tutorial piles near spawn first); biohazard grace `10s → 25s` (or timer only on land); ~~stronger storm surge (`5s → 1.5s`)~~ superseded by Task 6F.
 - [ ] **Task 6B: Earned tier progression (`RiverGameManager`, `ToolCatalog`)** *(paused: replaced by shop / quest / easter egg sources in plan.md)*: remove cumulative-Rp auto unlocks; add `GetToolTier(int)`, `IsTierOpen(int)` (trust threshold 30/50/70/85 + quest flags), tier gating in `BuyTool`, one `OnTierOpened` event (replaces 20 tool toasts); trust deltas per action (correct sort +2, quest +10–20, prick -5); "Setoran Bersih" combo streak (+5%/step, cap +25%, reset on mistake). Sampan and Trash Boom become quest rewards; Excavator stays Rp + Tier 3.
 - [x] **Task 6C: Quest system** *(feeds R4-I1)*: `Scripts/Core/KaliQuestCatalog.cs` (static table: Q1 Belajar Memilah, Q2 Jarum di Tangga Cuci, Q3 Kail Nyangkut, Q4 Bola Hanyut, Q5 Gotong Royong, Q6 Evakuasi, side Es Teh) + `KaliQuestManager.cs` (listens to existing GM events, `ActiveQuest`, `OnQuestStarted/Progress/Completed/Failed`, max 1 active + 1 storm quest). Quest spawn points in `kali-river-map.json` (`quest_marker` items) and the ball/snag spawns. *(done through R4-I1)*
 - [ ] **Task 6D: NPC interaction (`KaliAmbientNpc`, new `KaliNpcInteractable.cs`, `KaliNpcDialogue.cs`)** *(partial: `[E]` talk with facing and state-based lines in `KaliNpcInteractable.cs` (no `KaliNpcDialogue.cs`), `OnSpoke` event; not built: head-look, reactive behaviours, NPC↔NPC chains)*: `[E] Bicara` within 2.5 m, state-based line pick (calm/dirty/storm/high-low trust) from Niki's Bahasa table; reactive behaviour (washers leave below clarity 0.25, kids swim only at clarity ≥ 0.4, fishers drop a "sampah nyangkut" pickable every ~20 s while dirty, head-look within 4 m, cheer on a nearby clean combo); NPC↔NPC chains (chatter gossip pairs, kid→fisher point-and-follow every ~45 s, washer calls kids out in storm → Q6). *(2026-11-29: head look done; reactive behaviours and NPC chains still open)*
-- [ ] **Task 6E: QA + balance** *(folds into R6-I1)*: `KaliCoreQaTests` suites for tier gating, each quest's complete/fail path, combo reset, NPC talk prompt; re-run `docs/playtest/progression_sim.py` (add tiers + quests) to hit good-Sorter TrueSdgVictory 30–50%, no reward gap > 40 s, Tier 3 by ~150–170 s. *(Depends on 6B–6D; supersedes Task 4K.)*
+- [ ] **Task 6E: QA + balance** *(folds into R6-I1)*: `KaliCoreQaTests` suites for tier gating, each quest's complete/fail path, combo reset, NPC talk prompt; re-run `docs/playtest/river_loop_sim.py` (add tiers + quests) to hit good-Sorter TrueSdgVictory 30–50%, no reward gap > 40 s, Tier 3 by ~150–170 s. *(Depends on 6B–6D; supersedes Task 4K.)*
 
 ### Playtest-2 Fixes (merged to `main`, `3b77747`..`6e88c16`; not Play Mode tested)
 - [x] **Waypoint chevrons**: `KaliWaypointChevrons.cs` points at the current objective target; QA token tests in code, one instance in `Main.unity`.
@@ -210,7 +212,7 @@ Spec: [docs/PROGRESSION_REDESIGN.md](./docs/PROGRESSION_REDESIGN.md) (evidence: 
 - [x] **Mbok Nah sells Es Teh**: Rp 5.000 for +30 HP (`EsTehPrice`, `EsTehHeal`). Differs from `docs/PROGRESSION_REDESIGN.md` (free, once-per-run side quest): pick one.
 - [x] **Trash bundles in importer lists** at authored scale (`PF_Trash_BundleKresek`, `PF_Trash_RaftBotol`, `PF_Trash_SlabStyrofoam`, `PF_Trash_BundleMedis`).
 - [x] **Visible sampan** (boat stays free), **decorative clusters**, **3 seeded start bundles** (kept; more would change flood difficulty), **tutorial piles near the bank**: per commit `3b77747`, not re-checked in code.
-- [x] **`KaliBillboard`** script exists; not attached until quests.
+- [x] **`KaliBillboard`** removed on 30 November: nothing ever used it.
 - [x] **`Audio_Director`**: referenced by the importer (`Audio_Director.prefab`); drives Geiger.
 
 Open follow-ups:
