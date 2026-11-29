@@ -75,6 +75,7 @@ REGEN_BELOW = 0.61         # derived: old 1.40 m water line = 61% of the 2.70 m 
 # ---------------- the game as built (preset "built"; BUILT = 0 keeps the older plan model) ----------------
 BUILT = 0                   # 1 = rules of RiverGameManager / KaliStorage / KaliBundleField on 2026-11-29
 JAM_DENSITY = 3.0           # bundles/m2 where the player scoops: 125 per 2 m slice over ~21 m of jammed river
+RADIUS_MIN = 2.0                   # smallest scoop circle
 RADIUS_K, RADIUS_MAX = 0.25, 5.0   # RiverGameManager.ScoopRadiusFor: 1.5 + sqrt(lift) * k, clamped
 JAM_FULL_AT = 1000          # ASSUMPTION: below this many bundles the jam thins out in proportion
 SELL_LOCK_AT = 6776         # water 1.85 m: (river + rain) at or above this, only Gudang Pengepul buys
@@ -148,6 +149,11 @@ def stretched(price):
     return int(round(6000 * (price / 6000) ** 1.75, -3)) if price > 6000 else price
 
 
+def dearer(price):
+    """Second step (friction fix): bigger bags earn faster, so later tools and the excavator cost 40% more."""
+    return int(round(price * 1.4, -3)) if price > 6000 else price
+
+
 PRESETS = {
     "plan": {},
     "min": {**DROP_NEAR, "STORM_RISE": 1100, "EXC_ALL": 1, "SAMPAN_PRICE": 25000},          # fewest changes
@@ -157,10 +163,11 @@ PRESETS = {
     # and prices above Rp 6,000 stretched to 6000 * (price / 6000) ** 1.75 so upgrades last the whole run.
     # POUR_START / POUR_ABOVE keep the pour at the floor (and so the flood speed) as it is today.
     "proposed": {**DROP_NEAR, "BUILT": 1, "STORM_RISE": 1122, "STATION.kopdes.z": 5, "STATION.kopdes.l": 25, "RUN_CAP": 5400,
-                 "TOTAL_BUNDLES": 40000, "POUR_BASE": 30, "POUR_START": 0.102, "POUR_ABOVE": 0.28333, "POUR_FULL_LIFT": 120,
+                 "TOTAL_BUNDLES": 50000, "POUR_BASE": 30, "PRICK_DMG": 4,
+                 "HANDS_CAP": 100, "SACK_CAP": 500, "SAMPAN_CAP": 1200, "EXC_CAP": 3000, "POUR_START": 0.102, "POUR_ABOVE": 0.28333, "POUR_FULL_LIFT": 120,
                  **{f"TOOL.{i}.lift": v[1] * 2 for i, v in TOOLS.items() if i != 1},
-                 **{f"TOOL.{i}.price": stretched(v[6]) for i, v in TOOLS.items() if v[6]},
-                 "SAMPAN_PRICE": stretched(40000), "EXC_PRICE": stretched(120000),
+                 **{f"TOOL.{i}.price": dearer(stretched(v[6])) for i, v in TOOLS.items() if v[6]},
+                 "SAMPAN_PRICE": stretched(40000), "EXC_PRICE": dearer(stretched(120000)),
                  "BOOM_PRICE": stretched(75000), "BINS_PRICE": stretched(30000),
                  **{f"QUEST_CASH.{k}": v for k, v in (("belajar", 10000), ("jarum", 35000), ("kail", 30000),
                                                       ("bola", 25000), ("gotong", 80000), ("evakuasi", 20000))}},
@@ -342,7 +349,7 @@ class Sim:
             return None, 0
         lift, reach = TOOLS[tool][1], TOOLS[tool][3]
         if BUILT:                              # one click only sweeps a circle of this radius around the aim
-            radius = min(RADIUS_MAX, max(2.0, 1.5 + math.sqrt(lift) * RADIUS_K))
+            radius = min(RADIUS_MAX, max(RADIUS_MIN, 1.5 + math.sqrt(lift) * RADIUS_K))
             n = max(1, self.river_n())
             density = JAM_DENSITY * min(1.0, n / JAM_FULL_AT)
             in_reach = min(self.river[c], math.ceil(density * math.pi * radius * radius * self.river[c] / n))
