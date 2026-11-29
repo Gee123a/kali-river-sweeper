@@ -141,6 +141,7 @@ namespace KaliRiverSweeper.UI.Editor
         public static void BuildShop()
         {
             EnsureFolder("Assets/_Project/UI", "Prefabs");
+            BuildShopModelIcons();
 
             GameObject root = new GameObject("Canvas_ShopBankSampah", typeof(Canvas), typeof(CanvasScaler), typeof(GraphicRaycaster), typeof(CanvasGroup), typeof(KaliShopController));
             Canvas canvas = root.GetComponent<Canvas>();
@@ -175,59 +176,82 @@ namespace KaliRiverSweeper.UI.Editor
             Text(c, "Header/TMP_RupiahValue", "Rp 0", 30f, Ink, new Vector2(-340f, -32f), new Vector2(284f, 40f), new Vector2(1f, 1f));
             Text(c, "Header/TMP_TrustValue", "Kepercayaan warga 0", 14f, InkSecondary, new Vector2(-340f, -70f), new Vector2(284f, 22f), new Vector2(1f, 1f));
 
-            // Bins: a one-time install, bought with a button.
-            // TODO(Niki): Bins shrunk to one tier tile to make room for the sack tile below it.
+            // Bins: one-time install above the sack storage card, with JC's PF_Prop_TongSampahKampung preview.
             GameObject bins = Panel(c, "Bins", new Vector2(0f, 1f), new Vector2(40f, -120f), new Vector2(360f, 150f), Vellum);
-            Text(bins.transform, "TMP_BinsTitle", "Tempat Sampah Kampung", 19f, Ink, new Vector2(16f, -14f), new Vector2(328f, 28f), new Vector2(0f, 1f));
-            Text(bins.transform, "TMP_BinsDesc", "Sampah desa turun 60%. Warga +25.", 14f, InkSecondary, new Vector2(16f, -44f), new Vector2(328f, 22f), new Vector2(0f, 1f));
-            ButtonPanel(bins.transform, "Btn_BuyBins", new Vector2(16f, -80f), new Vector2(328f, 52f), Zone0);
-            ShopLabel(bins.transform, "TMP_BinsStatus", "BELI  Rp 30.000", 17f, Vellum, new Vector2(28f, -93f), new Vector2(304f, 26f), TextAlignmentOptions.Center);
+            Panel(bins.transform, "Accent", new Vector2(0f, 1f), Vector2.zero, new Vector2(360f, 4f), Teal);
+            ShopIcon(bins.transform, "Img_Icon", LoadShopIcon("Shop_Bins"), new Vector2(14f, -14f), new Vector2(60f, 60f));
+            Text(bins.transform, "TMP_BinsTitle", "Tempat Sampah Kampung", 18f, Ink, new Vector2(84f, -14f), new Vector2(204f, 26f), new Vector2(0f, 1f));
+            ShopLabel(bins.transform, "TMP_Tag", "DESA", 11f, Teal, new Vector2(292f, -18f), new Vector2(54f, 18f), TextAlignmentOptions.Right);
+            Text(bins.transform, "TMP_BinsDesc", "Sampah desa turun 20%. Warga +25.", 13f, InkSecondary, new Vector2(84f, -44f), new Vector2(262f, 22f), new Vector2(0f, 1f));
+            ButtonPanel(bins.transform, "Btn_BuyBins", new Vector2(16f, -84f), new Vector2(328f, 50f), Zone0);
+            ShopLabel(bins.transform, "TMP_BinsStatus", "BELI  Rp 30.000", 17f, Vellum, new Vector2(28f, -96f), new Vector2(304f, 26f), TextAlignmentOptions.Center);
 
-            // Armada: four upgrade tiers in a 2 x 2 grid, the sack (Tier_4) under the bins.
+            // Armada & Storage: 2x2 grid on the right + Karung (Tier_4) under Bins on the left, each with JC's 3D model icon.
             GameObject armada = Holder(c, "Armada").gameObject;
             string[] tierNames = { "Galah 4 m", "Perahu Sampan Kayu", "Trash Boom & Pos Sortir", "Amphibious Excavator", "Karung Angkut" };
-            string[] tierDesc = { "Alat dasar untuk sungai.", "Muatan perahu 600.", "Passive +Rp 2.500 tiap 4 detik.", "Muatan 2.000.", "Muatan 150, dari 40 (tangan)." };
+            string[] tierDesc = { "Alat dasar untuk sungai.", "Muatan perahu 600.", "Passive +Rp 1.500 tiap 5 detik.", "Muatan 2.000.", "Muatan 150, dari 40 (tangan)." };
             string[] tierPrice = { "Rp 20.000", "Rp 40.000", "Rp 75.000", "Rp 120.000", "Rp 3.000" };
+            string[] tierTags = { "ALAT", "ARMADA", "PASIF", "ARMADA", "KAPASITAS" };
+            Color sackAccent = new Color32(0xC9, 0x7A, 0x0A, 255);
             for (int i = 0; i < tierNames.Length; i++)
             {
                 bool sack = i == 4;
                 float x = sack ? 40f : 420f + (i % 2) * 390f;
                 float y = sack ? -286f : -120f - (i / 2) * 166f;
                 float w = sack ? 360f : 375f;
+                Color accent = sack ? sackAccent : Ink;
                 GameObject tier = Panel(armada.transform, "Tier_" + i, new Vector2(0f, 1f), new Vector2(x, y), new Vector2(w, 150f), Vellum);
-                Text(tier.transform, "TMP_TierName", tierNames[i], 19f, Ink, new Vector2(16f, -14f), new Vector2(w - 32f, 28f), new Vector2(0f, 1f));
-                Text(tier.transform, "TMP_TierDesc", tierDesc[i], 14f, InkSecondary, new Vector2(16f, -44f), new Vector2(w - 32f, 22f), new Vector2(0f, 1f));
-                ButtonPanel(tier.transform, "Btn_Buy", new Vector2(16f, -80f), new Vector2(w - 32f, 52f), Zone0);
-                ShopLabel(tier.transform, "TMP_Status", tierPrice[i], 17f, Vellum, new Vector2(28f, -93f), new Vector2(w - 56f, 26f), TextAlignmentOptions.Center);
+                Panel(tier.transform, "Accent", new Vector2(0f, 1f), Vector2.zero, new Vector2(w, 4f), accent);
+                ShopIcon(tier.transform, "Img_Icon", LoadShopIcon("Shop_Tier_" + i), new Vector2(14f, -14f), new Vector2(60f, 60f));
+                Text(tier.transform, "TMP_TierName", tierNames[i], 18f, Ink, new Vector2(84f, -14f), new Vector2(w - 154f, 26f), new Vector2(0f, 1f));
+                ShopLabel(tier.transform, "TMP_Tag", tierTags[i], 11f, sack ? sackAccent : InkSecondary, new Vector2(w - 68f, -18f), new Vector2(54f, 18f), TextAlignmentOptions.Right);
+                Text(tier.transform, "TMP_TierDesc", tierDesc[i], 13f, InkSecondary, new Vector2(84f, -44f), new Vector2(w - 98f, 22f), new Vector2(0f, 1f));
+                ButtonPanel(tier.transform, "Btn_Buy", new Vector2(16f, -84f), new Vector2(w - 32f, 50f), Zone0);
+                ShopLabel(tier.transform, "TMP_Status", tierPrice[i], 17f, Vellum, new Vector2(28f, -96f), new Vector2(w - 56f, 26f), TextAlignmentOptions.Center);
             }
 
-            // Tools: one row per role (slot 1-4 = Serok, Capit, Ganco, Garuk), cells in ladder order. Names stay Tool_XX.
-            // TODO(Niki): restyle role rows (icons, DESIGN.md tokens).
+            // Tools: 4 role rows (Serok, Capit, Ganco, Garuk) using JC's T_Icon_Role_* + 198x68 cards with JC's 3D tool thumbnails.
             Text(c, "Tools/TMP_ToolsTitle", "ALAT · SATU SLOT = SATU PERAN", 16f, InkSecondary, new Vector2(40f, -456f), new Vector2(600f, 24f), new Vector2(0f, 1f));
             Transform tools = Holder(c, "Tools");
             Transform grid = Holder(tools, "Grid");
+            Color[] roleColors = {
+                new Color32(0x22, 0xC5, 0x5E, 255),
+                new Color32(0xC9, 0x7A, 0x0A, 255),
+                new Color32(0xA8, 0x55, 0xF7, 255),
+                Teal,
+            };
+            string[] roleTargets = { "Normal", "Medis B3", "Biohazard", "Sumbatan" };
+            string[] roleIconFiles = { "T_Icon_Role_Serok.png", "T_Icon_Role_Capit.png", "T_Icon_Role_Ganco.png", "T_Icon_Role_Garuk.png" };
             int[] perRow = new int[4];
             for (int t = 1; t <= 20; t++)
             {
                 ToolDefinition def = ToolCatalog.GetTool(t);
                 int row = (int)def.Role;
+                Color roleCol = roleColors[row];
                 if (perRow[row] == 0)
                 {
-                    Text(c, "Tools/Role_" + row, (row + 1) + " " + ToolCatalog.RoleName(def.Role), 14f, Ink, new Vector2(40f, -492f - row * 72f), new Vector2(100f, 40f), new Vector2(0f, 1f));
+                    float ry = -486f - row * 74f;
+                    GameObject roleCard = Panel(tools, "Role_" + row, new Vector2(0f, 1f), new Vector2(40f, ry), new Vector2(116f, 68f), VellumSolid);
+                    Panel(roleCard.transform, "Accent", new Vector2(0f, 1f), Vector2.zero, new Vector2(5f, 68f), roleCol);
+                    Sprite roleSprite = AssetDatabase.LoadAssetAtPath<Sprite>("Assets/_Project/Props/Tools/Icons/" + roleIconFiles[row]);
+                    ShopIcon(roleCard.transform, "Img_RoleIcon", roleSprite, new Vector2(10f, -16f), new Vector2(36f, 36f), framed: false);
+                    ShopLabel(roleCard.transform, "TMP_Role", "[" + (row + 1) + "] " + ToolCatalog.RoleName(def.Role).ToUpperInvariant(), 12f, Ink, new Vector2(50f, -14f), new Vector2(62f, 20f), TextAlignmentOptions.Left);
+                    ShopLabel(roleCard.transform, "TMP_Target", roleTargets[row], 10f, InkSecondary, new Vector2(50f, -36f), new Vector2(62f, 18f), TextAlignmentOptions.Left);
                 }
                 int col = perRow[row]++;
                 string label = t.ToString("00") + " " + def.DisplayName;
 
-                GameObject cell = Panel(grid, "Tool_" + t.ToString("00"), new Vector2(0f, 1f), new Vector2(140f + col * 132f, -486f - row * 72f), new Vector2(126f, 70f), Track);
-                ButtonPanel(cell.transform, "Btn_Select", Vector2.zero, new Vector2(126f, 70f), Clear);
-                ShopLabel(cell.transform, "TMP_Name", label, 11f, Ink, new Vector2(6f, -3f), new Vector2(116f, 30f), TextAlignmentOptions.TopLeft);
-                cell.transform.Find("TMP_Name").GetComponent<TMP_Text>().enableWordWrapping = true;
-                ShopLabel(cell.transform, "TMP_Lift", "Angkat " + def.BatchCount, 10f, InkSecondary, new Vector2(6f, -34f), new Vector2(116f, 14f), TextAlignmentOptions.Left);
+                GameObject cell = Panel(grid, "Tool_" + t.ToString("00"), new Vector2(0f, 1f), new Vector2(166f + col * 208f, -486f - row * 74f), new Vector2(198f, 68f), Track);
+                Panel(cell.transform, "Accent", new Vector2(0f, 1f), Vector2.zero, new Vector2(4f, 68f), roleCol);
+                ShopIcon(cell.transform, "Img_Icon", LoadShopIcon("Tool_" + t.ToString("00")), new Vector2(10f, -10f), new Vector2(48f, 48f));
+                ButtonPanel(cell.transform, "Btn_Select", Vector2.zero, new Vector2(198f, 68f), Clear);
+                ShopLabel(cell.transform, "TMP_Name", label, 12f, Ink, new Vector2(64f, -5f), new Vector2(126f, 22f), TextAlignmentOptions.Left);
+                ShopLabel(cell.transform, "TMP_Lift", "Angkat " + def.BatchCount, 10f, InkSecondary, new Vector2(64f, -28f), new Vector2(126f, 16f), TextAlignmentOptions.Left);
                 TMP_Text liftText = cell.transform.Find("TMP_Lift").GetComponent<TMP_Text>();
-                liftText.enableAutoSizing = true; // "150: melebihi daya angkut" must fit the 116 px cell
-                liftText.fontSizeMin = 7f;
-                liftText.fontSizeMax = 10f;
-                ShopLabel(cell.transform, "TMP_Status", "TERKUNCI", 10f, InkSecondary, new Vector2(6f, -49f), new Vector2(116f, 18f), TextAlignmentOptions.Left);
+                liftText.enableAutoSizing = true;
+                liftText.fontSizeMin = 8.5f;
+                liftText.fontSizeMax = 10.5f;
+                ShopLabel(cell.transform, "TMP_Status", "TERKUNCI", 10.5f, InkSecondary, new Vector2(64f, -46f), new Vector2(126f, 18f), TextAlignmentOptions.Left);
             }
 
             Text(c, "Footer/TMP_Hint", string.Empty, 15f, InkSecondary, new Vector2(40f, -800f), new Vector2(1160f, 22f), new Vector2(0f, 1f));
@@ -378,28 +402,41 @@ namespace KaliRiverSweeper.UI.Editor
             Panel(cross.transform, "CenterDot", new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(4f, 4f), Ink);
         }
 
-        // Hidden at rest. Station data is not wired yet; the controller shows it only once a station event exists.
+        // Hidden at rest. Accepts card showing station badge, 2-line cargo preview, and the [E] action button.
         private static void BuildDockSheet(Transform parent)
         {
-            GameObject dock = Panel(parent, "BC_StationDockSheet", new Vector2(0.5f, 0f), new Vector2(0f, 34f), new Vector2(660f, 112f), Vellum);
-            Text(dock.transform, "Header_StationName", "STASIUN", 16f, Ink, new Vector2(12f, -8f), new Vector2(636f, 24f), new Vector2(0f, 1f));
-            Text(dock.transform, "Header_AcceptedClass", "Terima: -", 13f, InkSecondary, new Vector2(12f, -32f), new Vector2(636f, 20f), new Vector2(0f, 1f));
+            GameObject dock = Panel(parent, "BC_StationDockSheet", new Vector2(0.5f, 0f), new Vector2(0f, 34f), new Vector2(680f, 114f), Vellum);
+            GameObject badge = Panel(dock.transform, "Badge_Station", new Vector2(0f, 1f), new Vector2(12f, -12f), new Vector2(112f, 90f), Teal);
+            GameObject badgeText = Text(badge.transform, "TMP_Badge", "B\nNORMAL", 14f, VellumSolid, Vector2.zero, new Vector2(112f, 90f), new Vector2(0.5f, 0.5f));
+            TextMeshProUGUI badgeTmp = badgeText.GetComponent<TextMeshProUGUI>();
+            badgeTmp.enableWordWrapping = true;
+            badgeTmp.alignment = TextAlignmentOptions.Center;
+
+            Text(dock.transform, "Header_StationName", "STASIUN", 17f, Ink, new Vector2(138f, -10f), new Vector2(340f, 24f), new Vector2(0f, 1f));
+            GameObject acceptedGo = Text(dock.transform, "Header_AcceptedClass", "Terima: -", 14f, Ink, new Vector2(138f, -36f), new Vector2(340f, 66f), new Vector2(0f, 1f));
+            TextMeshProUGUI acceptedTmp = acceptedGo.GetComponent<TextMeshProUGUI>();
+            acceptedTmp.enableWordWrapping = true;
+            acceptedTmp.enableAutoSizing = true;
+            acceptedTmp.fontSizeMin = 11f;
+            acceptedTmp.fontSizeMax = 14f;
 
             Transform row = Holder(dock.transform, "Row_ActionKeys");
-            string[] keys = { "[1] Normal", "[2] Medis B3", "[3] Biohazard", "[E] Setor Aman" };
+            string[] keys = { "[1] Normal", "[2] Medis B3", "[3] Biohazard", "[E] SETOR" };
             for (int i = 0; i < keys.Length; i++)
             {
-                // Each slot: a background the controller can invert, a hidden magenta cross-hatch for DENDA, and the label.
-                GameObject slot = Panel(row, "Key_" + i, new Vector2(0f, 1f), new Vector2(12f + i * 160f, -60f), new Vector2(150f, 42f), Clear);
-                GameObject hatch = Texture(slot.transform, "Img_CrossHatch90", "UI_CrossHatch90_Magenta.png", new Vector2(150f, 42f), Vector2.zero, new Vector2(0f, 1f), 1f);
+                Vector2 pos = i == 3 ? new Vector2(492f, -35f) : new Vector2(12f + i * 160f, -60f);
+                Vector2 size = i == 3 ? new Vector2(176f, 44f) : new Vector2(150f, 42f);
+                GameObject slot = Panel(row, "Key_" + i, new Vector2(0f, 1f), pos, size, i == 3 ? Zone0 : Clear);
+                GameObject hatch = Texture(slot.transform, "Img_CrossHatch90", "UI_CrossHatch90_Magenta.png", size, Vector2.zero, new Vector2(0f, 1f), 1f);
                 hatch.SetActive(false);
-                GameObject labelGo = Text(slot.transform, "TMP_KeyLabel", keys[i], 14f, Ink, new Vector2(27f, -1f), new Vector2(96f, 40f), new Vector2(0f, 1f));
+                GameObject labelGo = Text(slot.transform, "TMP_KeyLabel", keys[i], 15f, i == 3 ? VellumSolid : Ink, new Vector2(8f, -2f), new Vector2(size.x - 16f, size.y - 4f), new Vector2(0f, 1f));
                 TextMeshProUGUI keyLabelText = labelGo.GetComponent<TextMeshProUGUI>();
                 keyLabelText.enableWordWrapping = true;
                 keyLabelText.enableAutoSizing = true;
                 keyLabelText.fontSizeMin = 12f;
-                keyLabelText.fontSizeMax = 20f;
+                keyLabelText.fontSizeMax = 16f;
                 keyLabelText.alignment = TextAlignmentOptions.Center;
+                if (i < 3) slot.SetActive(false);
             }
 
             CanvasGroup group = dock.AddComponent<CanvasGroup>();
@@ -613,6 +650,126 @@ namespace KaliRiverSweeper.UI.Editor
                 && Mathf.Approximately(color.g, Vellum.g)
                 && Mathf.Approximately(color.b, Vellum.b)
                 && Mathf.Abs(color.a - Vellum.a) < 0.01f;
+        }
+
+        [MenuItem("KALI/UI/Build Shop Model Icons")]
+        public static void BuildShopModelIcons()
+        {
+            EnsureFolder("Assets/_Project/UI", "Sprites");
+            EnsureFolder("Assets/_Project/UI/Sprites", "ShopIcons");
+
+            var sources = new System.Collections.Generic.List<(string key, string prefabPath)>
+            {
+                ("Shop_Bins", "Assets/_Project/Props/Equipment/Prefabs/PF_Prop_TongSampahKampung.prefab"),
+                ("Shop_Tier_0", "Assets/_Project/Props/Tools/Prefabs/PF_Tool_SerokanWaring3m.prefab"),
+                ("Shop_Tier_1", "Assets/_Project/Props/Equipment/Prefabs/PF_Prop_PerahuSampan.prefab"),
+                ("Shop_Tier_2", "Assets/_Project/Props/Equipment/Prefabs/PF_Prop_TrashBoomSegment.prefab"),
+                ("Shop_Tier_3", "Assets/_Project/Rigging/PF_ExcavatorAmfibi.prefab"),
+                ("Shop_Tier_4", "Assets/_Project/Props/Equipment/Prefabs/PF_Prop_Karung.prefab"),
+            };
+            for (int t = 1; t <= 20; t++)
+            {
+                ToolDefinition def = ToolCatalog.GetTool(t);
+                sources.Add(("Tool_" + t.ToString("00"), "Assets/_Project/Props/Tools/Prefabs/" + def.PrefabName + ".prefab"));
+            }
+
+            var prefabs = new System.Collections.Generic.List<(string key, GameObject go)>();
+            foreach (var entry in sources)
+            {
+                GameObject go = AssetDatabase.LoadAssetAtPath<GameObject>(entry.prefabPath);
+                if (go == null) continue;
+                AssetPreview.GetAssetPreview(go);
+                prefabs.Add((entry.key, go));
+            }
+
+            for (int wait = 0; wait < 60; wait++)
+            {
+                bool anyLoading = false;
+                foreach (var p in prefabs)
+                {
+                    if (AssetPreview.IsLoadingAssetPreview(p.go.GetInstanceID()))
+                    {
+                        anyLoading = true;
+                        break;
+                    }
+                }
+                if (!anyLoading) break;
+                System.Threading.Thread.Sleep(50);
+            }
+
+            foreach (var p in prefabs)
+            {
+                Texture2D preview = AssetPreview.GetAssetPreview(p.go) ?? AssetPreview.GetMiniThumbnail(p.go);
+                if (preview == null) continue;
+                SavePreviewSprite(preview, SpriteFolder + "ShopIcons/" + p.key + ".png");
+            }
+            AssetDatabase.Refresh();
+        }
+
+        private static void SavePreviewSprite(Texture2D source, string assetPath)
+        {
+            int w = Mathf.Max(64, source.width);
+            int h = Mathf.Max(64, source.height);
+            RenderTexture rt = RenderTexture.GetTemporary(w, h, 0, RenderTextureFormat.ARGB32);
+            RenderTexture prev = RenderTexture.active;
+            Graphics.Blit(source, rt);
+            RenderTexture.active = rt;
+            Texture2D copy = new Texture2D(w, h, TextureFormat.RGBA32, false);
+            copy.ReadPixels(new Rect(0, 0, w, h), 0, 0);
+            copy.Apply();
+            RenderTexture.active = prev;
+            RenderTexture.ReleaseTemporary(rt);
+
+            System.IO.File.WriteAllBytes(assetPath, copy.EncodeToPNG());
+            Object.DestroyImmediate(copy);
+            AssetDatabase.ImportAsset(assetPath, ImportAssetOptions.ForceUpdate);
+            TextureImporter importer = AssetImporter.GetAtPath(assetPath) as TextureImporter;
+            if (importer != null)
+            {
+                importer.textureType = TextureImporterType.Sprite;
+                importer.alphaIsTransparency = true;
+                importer.mipmapEnabled = false;
+                importer.SaveAndReimport();
+            }
+        }
+
+        private static void ShopIcon(Transform parent, string name, Sprite sprite, Vector2 pos, Vector2 size, bool framed = true)
+        {
+            Transform host = parent;
+            if (framed)
+            {
+                GameObject frame = Panel(parent, name + "_Frame", new Vector2(0f, 1f), pos, size, VellumSolid);
+                frame.GetComponent<Image>().raycastTarget = false;
+                host = frame.transform;
+            }
+            GameObject go = new GameObject(name, typeof(RectTransform), typeof(Image));
+            go.transform.SetParent(host, false);
+            RectTransform rt = (RectTransform)go.transform;
+            if (framed)
+            {
+                rt.anchorMin = Vector2.zero;
+                rt.anchorMax = Vector2.one;
+                rt.offsetMin = new Vector2(3f, 3f);
+                rt.offsetMax = new Vector2(-3f, -3f);
+            }
+            else
+            {
+                rt.anchorMin = new Vector2(0f, 1f);
+                rt.anchorMax = new Vector2(0f, 1f);
+                rt.pivot = new Vector2(0f, 1f);
+                rt.anchoredPosition = pos;
+                rt.sizeDelta = size;
+            }
+            Image img = go.GetComponent<Image>();
+            img.sprite = sprite;
+            img.preserveAspect = true;
+            img.raycastTarget = false;
+            img.color = sprite != null ? Color.white : new Color(0.85f, 0.84f, 0.80f, 0.6f);
+        }
+
+        private static Sprite LoadShopIcon(string key)
+        {
+            return AssetDatabase.LoadAssetAtPath<Sprite>(SpriteFolder + "ShopIcons/" + key + ".png");
         }
 
         private static Sprite LoadSprite(string fileName)
