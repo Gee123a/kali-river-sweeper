@@ -424,6 +424,15 @@ namespace KaliRiverSweeper.EnvEditor
             var stain = root.AddComponent<EnvClarityStain>();
             stain.dirtyOnly = new[] { litter };
             stain.stainRenderers = new Renderer[] { steps.GetComponent<MeshRenderer>() };
+            // where Bu Siti's washers crouch: on the landing (top y 0.20) at the river lip, forward (+Z) facing the
+            // water (+X), clear of the needle-box corner (2.97, 0.18, -1.15). Ivan snaps npc_washer_west_mid here.
+            foreach (var w in new[] { ("Washer_Spot_1", new Vector3(3.05f, 0.20f, 0.25f)), ("Washer_Spot_2", new Vector3(2.85f, 0.20f, 1.10f)) })
+            {
+                var ws = new GameObject(w.Item1);
+                ws.transform.SetParent(root.transform, false);
+                ws.transform.localPosition = w.Item2;
+                ws.transform.localRotation = Quaternion.Euler(0f, 90f, 0f);
+            }
             map["PF_Env_TanggaCuci"] = Save(root, "PF_Env_TanggaCuci");
 
             // Q3 Kail Nyangkut: pilings block boats (capsules), plastic snag shows while dirty
@@ -530,8 +539,19 @@ namespace KaliRiverSweeper.EnvEditor
             return map;
         }
 
+        /// <summary>Poses of the previous PF_Env_QuestLandmarks build, by child name. Once a piece has been placed,
+        /// Ivan wires gameplay to it (parked excavator and truck, eggs, kiosk service points), and those objects
+        /// then block a fresh search - so a rebuild keeps every searched placement where it already is.</summary>
+        private static Dictionary<string, Pose> s_prevQuest = new Dictionary<string, Pose>();
+
+        private static bool TryPrev(string name, out Pose pose) => s_prevQuest.TryGetValue(name, out pose);
+
         private static GameObject BuildQuestLandmarks(Layout layout, Dictionary<string, GameObject> map)
         {
+            s_prevQuest = new Dictionary<string, Pose>();
+            var old = AssetDatabase.LoadAssetAtPath<GameObject>(Prefabs + "PF_Env_QuestLandmarks.prefab");
+            if (old != null)
+                foreach (Transform c in old.transform) s_prevQuest[c.name] = new Pose(c.localPosition, c.localRotation);
             var root = new GameObject("PF_Env_QuestLandmarks");
             for (int i = 0; i < layout.signposts.Length; i++)
             {
@@ -554,7 +574,11 @@ namespace KaliRiverSweeper.EnvEditor
                 inst.transform.SetPositionAndRotation(new Vector3(l.p[0], l.p[1], l.p[2]), Quaternion.Euler(0f, l.yaw, 0f));
                 // land pieces (stalls, pos ronda) slide to the nearest free flat ground if Ivan's houses moved in
                 // a stall with no free ground means Ivan's kampung already has a warung there: skip the duplicate
-                if (l.p[1] > 0.5f && !NudgeToFreeGround(inst, 7f)) UnityEngine.Object.DestroyImmediate(inst);
+                if (l.p[1] > 0.5f)
+                {
+                    if (TryPrev(inst.name, out var pp)) inst.transform.SetPositionAndRotation(pp.position, pp.rotation);
+                    else if (!NudgeToFreeGround(inst, 7f)) UnityEngine.Object.DestroyImmediate(inst);
+                }
             }
             PlaceDropOff(root, map["PF_Env_DropOffB3"]);
             PlaceExcavatorPad(root, map["PF_Env_LandasanEkskavator"], map["PF_Env_HalteTruk"]);
@@ -601,6 +625,7 @@ namespace KaliRiverSweeper.EnvEditor
             bool east = dock.position.x > riverX;
             var inst = (GameObject)PrefabUtility.InstantiatePrefab(prefab, root.transform);
             inst.name = "DropOffB3_DermagaTengah";
+            if (TryPrev(inst.name, out var keep)) { inst.transform.SetPositionAndRotation(keep.position, keep.rotation); return; }
             inst.transform.SetPositionAndRotation(new Vector3(east ? b.max.x + 2.2f : b.min.x - 2.2f, 1.4f, dock.position.z),
                 Quaternion.Euler(0f, east ? 0f : 180f, 0f));                       // front (-X) toward the water
             Physics.SyncTransforms();
@@ -626,6 +651,12 @@ namespace KaliRiverSweeper.EnvEditor
             var halte = (GameObject)PrefabUtility.InstantiatePrefab(haltePrefab, root.transform);
             pad.name = "LandasanEkskavator_Barat";
             halte.name = "HalteTruk_Barat";
+            if (TryPrev(pad.name, out var pp) && TryPrev(halte.name, out var hp))
+            {
+                pad.transform.SetPositionAndRotation(pp.position, pp.rotation);
+                halte.transform.SetPositionAndRotation(hp.position, hp.rotation);
+                return;
+            }
             foreach (var c in pad.GetComponentsInChildren<Collider>()) c.enabled = false;
             foreach (var c in halte.GetComponentsInChildren<Collider>()) c.enabled = false;
             for (int i = 0; i < 60; i++)
@@ -667,7 +698,16 @@ namespace KaliRiverSweeper.EnvEditor
             foreach (var t in UnityEngine.Object.FindObjectsOfType<Transform>())
                 if (t.name.Contains("Gunung Sampah") && !t.name.StartsWith("VFX"))
                     gunung.AddRange(t.GetComponentsInChildren<Collider>());
-            if (gunung.Count == 0) { Debug.LogWarning("[EnvDressingBuilder] no Gunung colliders in the scene: easter egg spots skipped"); return; }
+            var picked = new List<Vector3>();
+            for (int i = 1; TryPrev($"EasterEggSpot_{i}", out var ep); i++) picked.Add(ep.position);
+            if (picked.Count == 0) picked = FindEasterEggSpots(gunung);
+            if (picked == null) return;
+            DressEasterEggSpots(root, picked);
+        }
+
+        private static List<Vector3> FindEasterEggSpots(List<Collider> gunung)
+        {
+            if (gunung.Count == 0) { Debug.LogWarning("[EnvDressingBuilder] no Gunung colliders in the scene: easter egg spots skipped"); return null; }
             // walkable cells (1 m grid): bank-top ground with nothing solid at body height; flood-filled from
             // the kampung side (z = -44) so pockets boxed in between the peaks are never picked
             var walk = new HashSet<Vector2Int>();
@@ -726,6 +766,11 @@ namespace KaliRiverSweeper.EnvEditor
                 picked.Add(best);
                 cand.RemoveAll(c => Vector3.Distance(c, best) < 8f);
             }
+            return picked;
+        }
+
+        private static void DressEasterEggSpots(GameObject root, List<Vector3> picked)
+        {
             var batu = AssetDatabase.LoadAssetAtPath<GameObject>(Prefabs + "PF_Env_Batu.prefab");
             var alang = AssetDatabase.LoadAssetAtPath<GameObject>(Prefabs + "PF_Env_Alang.prefab");
             var rng = new System.Random(29);
