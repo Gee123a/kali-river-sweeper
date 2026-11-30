@@ -51,9 +51,9 @@
 4. [x] Worker B: villagers speak Niki's dialogue CSV.
 5. [x] Worker C: `AGENTS.md` and `CLAUDE.md` show the 30 Nov assignments.
 6. [x] Integrate, re-bake, run all suites and the official check, independent review.
-7. [ ] Play Mode checks by Ivan, then push after Ivan's OK.
+7. [ ] Play Mode checks by Ivan (pushed 30 Nov on Ivan's OK, before these checks).
 
-**Result (30 Nov):** all patches applied, scene re-baked, 55/55 test groups and the official check pass. Not played, not pushed.
+**Result (30 Nov):** all patches applied, scene re-baked, 55/55 test groups and the official check pass. Pushed, not played yet.
 - Villagers hovered because the Bare and Sarung bodies carried a humanoid avatar that folds the knees on the plain bone clips. The builder now removes it; checked in editor renders.
 - Review fixes: a box deposit no longer resets the biohazard clock, pause forgets a held scoop, free cam forgets the pontoon, finished quest lines play once, the death text shows the real Capitan Ular price, two old test numbers updated.
 
@@ -65,7 +65,7 @@
 
 ## New assignments (2026-11-30): what is on Ivan
 
-- [ ] **Before JC starts on quests:** push `balance_45min` (applied, tested and committed on 30 Nov; it changes `KaliQuestCatalog.cs`, `KaliQuestManager.cs` and the quest tests).
+- [x] **Before JC starts on quests:** `balance_45min` pushed on 30 Nov (it changes `KaliQuestCatalog.cs`, `KaliQuestManager.cs` and the quest tests).
 - [ ] Hand the quest files to JC (list in `plan_jc.md`); stop editing them without telling JC. The quest line in `KaliHud` stays Ivan's.
 - [ ] Agree with Niki which shadows are wanted; check the frame rate after the change.
 - [ ] Niki's `Canvas_StartMenu`: place it from `MapJsonImporter`, check start (button and Enter), the `H` guide and returning to the title.
@@ -303,5 +303,5 @@ Open follow-ups:
 - [ ] Play Mode: check the slower river looks alive and the south has trash to collect.
 - [ ] Map balance, open: move Bank Sampah north-east, perk for main stations.
 - [x] **HUD too cluttered** (30 Nov): handed to Niki (HUD remodel, see `plan_niki.md`).
-- [ ] Before Niki starts on the HUD: push the 30 Nov changes (the HUD patches are applied).
+- [x] Before Niki starts on the HUD: the 30 Nov changes are pushed.
 - [ ] Review Niki's HUD mockup.

@@ -20,7 +20,7 @@ Ownership of `Environment/` and `Shaders/` has not changed.
 - Ivan edited `SG_KaliWater` for the sky and sun glint (`4c02fbe`, `146e7e4`); the repo has no record of asking you first. Tell Ivan if it should be undone.
 - Ivan added a small `TODO(Wesley)` edit to `EnvServicePointMarks` (`52ca6df`); you resolved it.
 - Ivan changed some of your `Environment/` prefabs and added new ones and a material while placing the kampung dressing and quest landmarks (`a63234c`).
-- Scene overrides, your prefabs untouched: Pengepul sign position (`d6c3c1e`), your R1-R5 hand-over points connected (`ab2df99`), and station service zones now ignore your lamp glow quads (`9f702aa`). These three are not on GitHub yet.
+- Scene overrides, your prefabs untouched: Pengepul sign position (`d6c3c1e`), your R1-R5 hand-over points connected (`ab2df99`), and station service zones now ignore your lamp glow quads (`9f702aa`).
 - The HUD, shop, menus and audio are now Ivan's: replaced without asking Niki first, agreed by Niki afterwards ([plan.md](./plan.md) "Who owns what now"). Step 7C: the title menu is Ivan's `KaliHud` and **no camera fly-over is built yet**. *(30 Nov: the welcome screen, with your fly-over, is Niki's.)* *(30 Nov: the HUD layout is Niki's again.)*
 
 **Still open for you:** 4E (ongoing check), an in-Unity look at 7A (trash on turbid water). The washer position on `tangga cuci` is done (30 Nov). Waiting on others: truck calling (Ivan R3-I2) and the noon-light decision in your lighting note.
@@ -29,7 +29,7 @@ Ownership of `Environment/` and `Shaders/` has not changed.
 - `SG_KaliWater` sky/sun-glint edits (`4c02fbe`, `146e7e4`): **keep them** - they tie the water to the day/night cycle. Wesley's later changes sit on top (contact fade 7A, muddy colour ×0.6 and clarity-scaled glint R5-W1).
 - 7A in-Unity look: done in Main.unity - before/after `_ContactFade` renders at clarity 0.12, then 2,500 `PF_Trash_InstBundle_*` at noon and golden hour (R5-W1). Bundles read over the muddy water at both times.
 - Washers on `tangga cuci`: `KaliNpcBuilder` puts `npc_washer_west_mid` on the shoreline formula at y 0.15, not on the steps (landing top is y 0.20). `PF_Env_TanggaCuci` now carries **`Washer_Spot_1`** (local 3.05, 0.20, 0.25) and **`Washer_Spot_2`** (2.85, 0.20, 1.10): on the landing at the river lip, forward (+Z) facing the water, clear of the needle-box corner. **Ivan**: snap Bu Siti's two washers to these two transforms (position + rotation) instead of the shoreline point. Built and checked in Main.unity: today `NPC_Washer_14` stands on the sloped talud wall beside the stairs (Tangga local 1.20, 0.83, −1.78) and `NPC_Washer_15` is in the water behind the hand rail (1.20, −0.05, 1.38); both spots sit on the landing at the water's edge. The builder now keeps every searched placement (Pos Ronda, B3 kiosk, slipway + truck stop, egg spots) where it already is on a rebuild, so your parked excavator / truck / eggs stay aligned.
-  - Done by Ivan on 30 Nov (not pushed yet): both washers sit on your two spots.
+  - Done by Ivan on 30 Nov: both washers sit on your two spots.
 
 ## 1. Identity & Scope Boundaries
 

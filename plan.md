@@ -1,10 +1,10 @@
 # KALI Master Plan: The Million-Piece River
 
-Status: **Phases 1, 2 and 4 built, Phase 5 audio mostly built (not Play Mode tested); Phase 3 vehicles not started. The 30-45 minute balance and the other agreed patches are in the game since 30 Nov (tests pass, not Play Mode tested, not on GitHub yet)** (section 9). Phase 2 design: [docs/PHASE2_SPEC.md](./docs/PHASE2_SPEC.md). Per-member tasks live in [plan_ivan.md](./plan_ivan.md), [plan_jc.md](./plan_jc.md), [plan_wesley.md](./plan_wesley.md), [plan_niki.md](./plan_niki.md) under "New River Loop". Task IDs are `R<phase>-<member><n>` (I Ivan, J JC, W Wesley, N Niki).
+Status: **Phases 1, 2 and 4 built, Phase 5 audio mostly built (not Play Mode tested); Phase 3 vehicles not started. The 30-45 minute balance and the other agreed patches are in the game since 30 Nov (tests pass, not Play Mode tested)** (section 9). Phase 2 design: [docs/PHASE2_SPEC.md](./docs/PHASE2_SPEC.md). Per-member tasks live in [plan_ivan.md](./plan_ivan.md), [plan_jc.md](./plan_jc.md), [plan_wesley.md](./plan_wesley.md), [plan_niki.md](./plan_niki.md) under "New River Loop". Task IDs are `R<phase>-<member><n>` (I Ivan, J JC, W Wesley, N Niki).
 
 Where this plan conflicts with `docs/PRD.md`, `docs/MECHANICS_SPEC.md` or `docs/PROGRESSION_REDESIGN.md`, **this plan wins**. Those docs are updated in Phase 6.
 
-Markers: **[agreed]** said by Ivan (it does not mean the owner of a task agreed to it). **[default]** proposed, change if wrong. **[open]** needs a decision. All numbers are untested in play until a Play Mode run confirms them. Where a row shows **Game today** and **Agreed**, the game on Ivan's machine runs the **Agreed** value since 30 Nov; GitHub still has the first.
+Markers: **[agreed]** said by Ivan (it does not mean the owner of a task agreed to it). **[default]** proposed, change if wrong. **[open]** needs a decision. All numbers are untested in play until a Play Mode run confirms them. Where a row shows **Game today** and **Agreed**, the game runs the **Agreed** value since 30 Nov.
 
 ## Who owns what now (2026-11-29)
 
@@ -32,16 +32,16 @@ Markers: **[agreed]** said by Ivan (it does not mean the owner of a task agreed 
 
 Assigned by Ivan. Details, files and limits are in each person's plan.
 
-**Not on GitHub yet:** the 30 Nov game changes (balance, boat unload, hold to scoop, movement fixes, dermaga boarding area, Dermaga Tengah turn, slower river, weaker drop boxes, villager fix and dialogue). Plan items about them describe Ivan's machine until the code is pushed.
+**On GitHub since 30 Nov:** the 30 Nov game changes (balance, boat unload, hold to scoop, movement fixes, dermaga boarding area, Dermaga Tengah turn, slower river, weaker drop boxes, villager fix and dialogue). Pull `main` before starting; they are not Play Mode tested.
 
 | Work | Who | Touches someone else's area | Wait for |
 |---|---|---|---|
-| Quests | JC | Quest scripts in Ivan's `Scripts/` | Ivan pushing `balance_45min` (applied 30 Nov), which rewrites quest prizes and goals |
+| Quests | JC | Quest scripts in Ivan's `Scripts/` | nothing; pull `main` first (`balance_45min` rewrote quest prizes and goals) |
 | Shadows | Niki | Sun light in JC's `Lighting/`, render settings in `Settings/` | nothing; tell JC and Ivan before changing settings |
 | Village house remodel | Wesley | none (`Environment/`); Ivan places the houses | nothing; Ivan re-bakes the map afterwards |
 | Welcome screen with a map overview (animated or rendered) | Niki | replaces the title screen in Ivan's `KaliHud`; Wesley's six camera points | JC's logo (placeholder until then) |
 | Logo | JC | used on Niki's welcome screen | nothing |
-| HUD remodel: less clutter, money / cargo / waste types to the bottom left with the tools, slimmer | Niki | `KaliHud` layout in Ivan's `Scripts/` | Ivan pushing the 30 Nov changes (HUD patches applied); the slot 4 decision |
+| HUD remodel: less clutter, money / cargo / waste types to the bottom left with the tools, slimmer | Niki | `KaliHud` layout in Ivan's `Scripts/` | the slot 4 decision; pull `main` first |
 
 ## 1. Core loop
 
@@ -171,7 +171,7 @@ Art never blocks code: Ivan ships placeholder shapes first.
 
 ## 9. Applied patches and what is left
 
-1. Done on 30 Nov: balance, boat unload, friction fix, hold-to-scoop, movement fixes with bunny hop, the turned middle jetty and the safe cuts are applied and committed on Ivan's machine.
+1. Done on 30 Nov: balance, boat unload, friction fix, hold-to-scoop, movement fixes with bunny hop, the turned middle jetty and the safe cuts are applied and pushed.
 2. Done: compiled, scene re-baked, 55/55 test groups and the official check pass.
 
 3. Play Mode: time one full run (aim 30-45 min); tap and hold the left button to scoop (a hold must not start from a menu click, and a full bag warns once); board, collect, land, unload with `[E]`, deliver; finish Kail Nyangkut (without the sack it must be started empty-handed); check shop cards with prices up to Rp 6,999,000; listen to the new sounds. Movement ([PHYSICS note](./docs/playtest/PHYSICS_2026-11-30.md)): chain Space on landing (bunny hop), sprint down both bridge ramps, stand on every floating dock while the water rises, drive the boat past bridge posts and into jetties, take it out during a flood and let the water fall, jump under the bridge and stilt houses. At Dermaga Tengah walk bank, deck, stairs and pontoon, then board, unload and land. Safe cuts: let Unity reload the packages, check the Console is clean and the rain, splash and trash particles still play, then rebuild the map so the four old `_RiverDockTrigger` objects leave the scene.
