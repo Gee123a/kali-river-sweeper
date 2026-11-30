@@ -63,9 +63,27 @@
 
 ## Order and validation
 
-- [ ] Wave 1 in parallel: player, menus, path, shop, hud.
-- [ ] Wave 2 in parallel: npc, art, storage.
-- [ ] After each merge: compile both assemblies.
-- [ ] Re-bake `Main.unity`, run **KALI > QA > Run Core Verification**.
-- [ ] Independent QA review of the whole diff.
-- [ ] Play Mode check by a person (not automated).
+- [x] Wave 1 in parallel: player, menus, path, shop, hud.
+- [x] Wave 2 in parallel: npc, art, storage.
+- [x] After each merge: compile both assemblies.
+- [x] Re-bake `Main.unity`; all 57 test groups and **KALI > QA > Run Core Verification** (43/43) pass.
+- [x] Independent QA review of the whole diff; its findings are fixed.
+- [ ] Play Mode check by a person (not automated). **Nothing here has been played.**
+
+## Check in Play Mode
+
+| Owner | Check |
+|---|---|
+| Ivan | Leaving the excavator and its cab view; reach to the water; landing from the boat at a kampung jetty (probably puts you on the bank); swim hop; dock climb-out |
+| Ivan | Pause menu layout; achievements; whether villager help is noticeable (0.5 to 1 bundle/s, a few percent of the refill) |
+| Niki | Tutorial card, key-hint line, flood panel and minimap at 16:9 and 16:10 |
+| JC | Dotted path over the bridge and under roofs; rescued child walking home; villager skin with clothing tints (some may look too dark) |
+| Wesley | Beacon visible from far (thin mast, small panels); pos ronda look; es teh seller behind the counter (offset is assumed); B3 kiosk circles and drum order |
+
+## Still open
+
+- I8 "Audio AI": meaning unclear.
+- I17: the biohazard geiger and flood siren have no on-screen text; villager barks have no timer to slow.
+- W6 is a stagger, not a physics ragdoll. "Pompa ..." tools (15, 18, 20) are Capit without the word in the name.
+- Balance: the simulator misses the 30 to 45 minute target, as before. Its `built` preset still has old storage sizes (40/150), so it now reports 0% wins; with the game's sizes (100/500/1200) it reports 100% wins.
+- `docs/PRD.md`, `docs/MECHANICS_SPEC.md` and `AGENTS.md` still describe the old boat-hold biohazard pause, dock climb-out and tool names.
