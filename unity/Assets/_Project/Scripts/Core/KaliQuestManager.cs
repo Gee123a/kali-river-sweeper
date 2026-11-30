@@ -460,6 +460,17 @@ namespace KaliRiverSweeper.Core
             position = Vector3.zero;
             label = null;
             if (!Playing(Gm)) return false;
+            // Evacuation wins while a child is still outside; with no child left, the other quests take over.
+            if (IsActive(Evakuasi))
+            {
+                Transform kid = FirstKid();
+                if (kid != null)
+                {
+                    position = kid.position;
+                    label = "Anak di air";
+                    return true;
+                }
+            }
             if (normalIndex == Jarum)
             {
                 if (stage == 0)
@@ -481,14 +492,6 @@ namespace KaliRiverSweeper.Core
             {
                 position = ball.transform.position;
                 label = "Bola Hanyut";
-                return true;
-            }
-            if (IsActive(Evakuasi))
-            {
-                Transform kid = FirstKid();
-                if (kid == null) return false;
-                position = kid.position;
-                label = "Anak di air";
                 return true;
             }
             return false;
