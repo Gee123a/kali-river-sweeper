@@ -40,7 +40,7 @@
 - [ ] **Reduce pop-ups**: up to two red alert cards and three toasts stack under the Gunung Sampah panel. One alert (the most urgent) and one toast off the centre; no toast for what a card, the rack or the money already shows. Hide panels with nothing to say.
 - Show Ivan a mockup and get a yes before building.
 - You may edit the layout in `Scripts/Player/KaliHud.cs` (Ivan's folder). Keep its public fields and the element names the tests use (`Pickup`, `Clock`), and run the `KALI QA` HUD suite. Game rules, menus, minimap and shop stay as they are.
-- **Start after** Ivan has pushed the 30 Nov changes (the patches that change HUD files are applied on Ivan's machine, not on GitHub yet).
+- **Pull `main` first:** the 30 Nov changes, including the patches that change HUD files, are pushed.
 - Wait for Ivan's decision on the 4th tool slot: the rack may have 3 slots instead of 4.
 
 **Agreed split:** the pause and end menus, minimap, shop and audio are Ivan's; the HUD layout is yours again (30 Nov), its game logic stays Ivan's. Do not build the items below tagged **[now Ivan's]**, and ask Ivan before changing those screens. Do not merge the `niki-shop` restyle; if you merge `main` into that branch, take `main`'s `KaliShopController.cs`.

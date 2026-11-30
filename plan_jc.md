@@ -7,10 +7,10 @@
 ## New assignment (2026-11-30): quests
 
 - [ ] **Quests are yours.** You may edit these files in `Scripts/`: `Core/KaliQuestCatalog.cs`, `Core/KaliQuestManager.cs`, `Editor/KaliQuestSetup.cs`, `Editor/KaliCoreQaTests.Quests.cs`. Everything else in `Scripts/` is still Ivan's.
-- **Start after** Ivan has pushed `balance_45min` (applied and tested on Ivan's machine on 30 Nov, not on GitHub yet); it changes the same quest files.
+- **Ready to start:** `balance_45min` is on `main` since 30 Nov and changed the same quest files, so pull first.
 - Built today: six quests (Belajar Memilah, Jarum di Tangga Cuci, Kail Nyangkut, Bola Hanyut, Gotong Royong, Evakuasi) with cash and trust prizes only. Quest tools are bought at Kopdes.
 - Playtest so far: quests felt too easy with prizes too good (fixed once). Keep prizes modest and re-check with `docs/playtest/river_loop_sim.py`.
-- Villager lines: Niki's `docs/NPC_DIALOGUE_KALI.csv` is wired in (30 Nov, not pushed yet), including quest offer, progress and done lines. The quest line on screen is drawn by Ivan's `KaliHud`; ask Ivan for UI changes.
+- Villager lines: Niki's `docs/NPC_DIALOGUE_KALI.csv` is wired in (30 Nov), including quest offer, progress and done lines. The quest line on screen is drawn by Ivan's `KaliHud`; ask Ivan for UI changes.
 - Check **Kail Nyangkut**: the river now drifts at 0.15 m/s (was 0.75), so its trash stays near the giver.
 - Run the `KALI QA` quest suite before pushing.
 
@@ -25,7 +25,7 @@
 
 Ownership of `Props/`, `Rigging/`, `Lighting/` and `blender/` has not changed. Ivan did edit or build things there, and the repo has no record of asking you first. Tell Ivan if any of these should be undone.
 
-- `SK_PlayerArms` rebuilt (`.blend`, FBX, `player_arms.py`): the fists wrapped from the wrong side (`923f32e`, not on GitHub yet).
+- `SK_PlayerArms` rebuilt (`.blend`, FBX, `player_arms.py`): the fists wrapped from the wrong side (`923f32e`).
 - First lighting builder, `PF_LightingRig`, sky shader and volume profile built by Ivan in `Lighting/` (`4c02fbe`, `146e7e4`).
 - `Props/Editor/KaliPropPrefabBuilder.cs` rewritten (`dd8dd93`).
 - Unity prefabs built from your meshes on Ivan's machine (`b20d29b`, `75473b5`, `0062fb4`, `6200651`).
