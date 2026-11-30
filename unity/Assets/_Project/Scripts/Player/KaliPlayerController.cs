@@ -914,7 +914,8 @@ namespace KaliRiverSweeper.Player
 
         // Parked excavator, found by its map name; the importer parks it on the Wesley landing. It never drives.
         private const float ExcavatorReach = 5f;     // [E] within this many metres of the machine
-        private const float ExcavatorCabHeight = 1.2f;
+        // Above the whole model (its collider tops out 5.1 m over the pivot): at 1.2 m the camera sat inside the machine.
+        private const float ExcavatorCabHeight = 6f;
         private Transform parkedExcavator;
 
         private Transform ParkedExcavator()

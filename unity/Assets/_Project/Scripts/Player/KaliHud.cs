@@ -378,13 +378,14 @@ namespace KaliRiverSweeper.Player
         private void BuildHints(Transform root)
         {
             // One key line along the bottom edge: the rack and survival sheets both stop 52 px above it.
-            keyHint = Kalkir.Text("KeyHint", root, monoFont, 14, Kalkir.Dim, TextAnchor.MiddleCenter);
+            // Ink on a paper strip: dim text straight over the world could not be read (playtest probe 2026-11-30).
+            RectTransform strip = Kalkir.Box("KeyHintStrip", root, Kalkir.Paper).rectTransform;
+            strip.anchorMin = strip.anchorMax = strip.pivot = new Vector2(0.5f, 0f);
+            strip.anchoredPosition = new Vector2(0f, 10f);
+            strip.sizeDelta = new Vector2(920f, 30f);
+            keyHint = Kalkir.Text("KeyHint", strip, monoFont, 15, Kalkir.Ink, TextAnchor.MiddleCenter);
             keyHint.text = KeyHintText;
-            RectTransform hint = keyHint.rectTransform;
-            hint.anchorMin = Vector2.zero;
-            hint.anchorMax = new Vector2(1f, 0f);
-            hint.offsetMin = new Vector2(MarginX, 14f);
-            hint.offsetMax = new Vector2(-MarginX, 36f);
+            Kalkir.Stretch(keyHint.rectTransform);
 
             // Flood status sits right of the ecology sheet, above the notices (which start at y 159).
             flood = Kalkir.TL(Kalkir.Sheet("Flood", root), 1172f, MarginY, 300f, 78f);
@@ -519,7 +520,9 @@ namespace KaliRiverSweeper.Player
                 return;
             }
 
-            keyHint.text = who.IsScoopHeld ? "Tahan terus untuk menyerok" : KeyHintText;
+            // The boat line lives here, not on the aim card: on the river there is nearly always trash to aim at.
+            keyHint.text = who.IsScoopHeld ? "Tahan terus untuk menyerok"
+                : who.IsInBoat && !who.HasNearbyDermaga ? "WASD kemudikan · dekati dermaga mana saja untuk turun" : KeyHintText;
             RefreshSurvival(gm);
             RefreshEcology(gm);
             RefreshFlood(gm);
@@ -711,7 +714,7 @@ namespace KaliRiverSweeper.Player
             AimAdvice advice = lastAdvice;
             if (!advice.Show || who.IsFreeCam)
             {
-                string boom = MachinePrompt(gm, who) ?? BoatPrompt(who);
+                string boom = MachinePrompt(gm, who);
                 if (boom != null) ShowPrompt(boom);
                 else aim.gameObject.SetActive(false);
                 return none;
@@ -758,10 +761,6 @@ namespace KaliRiverSweeper.Player
                 ? $"Trash Boom aktif: +{Kalkir.Rp(RiverGameManager.BoomPayoutRupiah)} tiap {RiverGameManager.BoomIntervalSeconds:0} dtk"
                 : "Trash Boom otomatis: beli di Kopdes";
         }
-
-        // Driving the boat away from every dock: the dock sheet already offers [E] Turun ke darat when one is near.
-        private static string BoatPrompt(KaliPlayerController who) =>
-            who.IsInBoat && !who.HasNearbyDermaga ? "WASD kemudikan · dekati dermaga mana saja untuk turun" : null;
 
         private void ShowCard(Texture icon, string title, string key, string action, string detail, bool blocked, float hold,
             string key2 = null, string action2 = null)
