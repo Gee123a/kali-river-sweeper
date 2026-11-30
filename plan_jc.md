@@ -4,6 +4,22 @@
 
 ---
 
+## New assignment (2026-11-30): quests
+
+- [ ] **Quests are yours.** You may edit these files in `Scripts/`: `Core/KaliQuestCatalog.cs`, `Core/KaliQuestManager.cs`, `Editor/KaliQuestSetup.cs`, `Editor/KaliCoreQaTests.Quests.cs`. Everything else in `Scripts/` is still Ivan's.
+- **Start after** Ivan has applied and pushed `docs/playtest/balance_45min.patch`; it changes the same quest files.
+- Built today: six quests (Belajar Memilah, Jarum di Tangga Cuci, Kail Nyangkut, Bola Hanyut, Gotong Royong, Evakuasi) with cash and trust prizes only. Quest tools are bought at Kopdes.
+- Playtest so far: quests felt too easy with prizes too good (fixed once). Keep prizes modest and re-check with `docs/playtest/river_loop_sim.py`.
+- Villager lines: Niki's `docs/NPC_DIALOGUE_KALI.csv` (not wired in yet). The quest line on screen is drawn by Ivan's `KaliHud`; ask Ivan for UI changes.
+- Run the `KALI QA` quest suite before pushing.
+
+## New assignment (2026-11-30): logo
+
+- [ ] **Design the KALI logo** ("KALI", with "Penyapu Sungai" as an optional second line).
+- Deliver in a new folder you own, `unity/Assets/_Project/Branding/`: transparent PNG about 2048 px wide, one version for light and one for dark backgrounds, plus the source file. It must still read at small size.
+- Match the game's paper style (`docs/DESIGN.md` colours and fonts).
+- Niki puts it on the welcome screen; send it to Niki and Ivan when pushed.
+
 ## Status 2026-11-29: what changed in your area
 
 Ownership of `Props/`, `Rigging/`, `Lighting/` and `blender/` has not changed. Ivan did edit or build things there, and the repo has no record of asking you first. Tell Ivan if any of these should be undone.
@@ -13,7 +29,7 @@ Ownership of `Props/`, `Rigging/`, `Lighting/` and `blender/` has not changed. I
 - `Props/Editor/KaliPropPrefabBuilder.cs` rewritten (`dd8dd93`).
 - Unity prefabs built from your meshes on Ivan's machine (`b20d29b`, `75473b5`, `0062fb4`, `6200651`).
 - Used as they are: your tool and equipment prefabs are drawn as ink icons in the new HUD and shop; tool swing, villager head look, easter eggs and quest marker are wired.
-- The HUD, menus, shop and audio are now Ivan's: replaced without asking Niki first, agreed by Niki afterwards ([plan.md](./plan.md) "Who owns what now"). Send UI art for those screens to Ivan.
+- The HUD, menus, shop and audio are now Ivan's: replaced without asking Niki first, agreed by Niki afterwards ([plan.md](./plan.md) "Who owns what now"). Send UI art for those screens to Ivan. (30 Nov: the welcome screen is Niki's.) (30 Nov: the HUD layout is Niki's again.)
 
 ## 1. Identity & Scope Boundaries
 
@@ -123,3 +139,11 @@ Spec: [docs/PROGRESSION_REDESIGN.md](./docs/PROGRESSION_REDESIGN.md). Goal: rewa
 
 ## Note from Ivan (2026-11-29 playtest)
 `SK_PlayerArms` was rebuilt: the fists wrapped from the wrong side because the elbow anchors sat above and inside the grip. New `ELBOW_IN_CAMERA` points in `blender/kali_blender/player_arms.py` (+ `.blend`, FBX).
+
+## Playtest round 4 (2026-11-30)
+- Hold the animation work for the 4th-slot tools (#11, 15, 18, 19, 20) until Ivan decides whether the slot stays.
+- [ ] **Tool use animations** on `PF_PlayerArms`: today `SerokanScoop` and `GancoHookSwing` serve all 20 tools. Suggested families: scoop and hand nets (#1, 2, 5, 6, 7, 9, 12), thrown net (#14), tongs and grabber (#3, 4, 10), hooks (#8, 13), magnet (#16), harpoon (#17), sickle and saw (#11, 19), pumps (#15, 18), skimmer (#20). Send Ivan the clip names.
+- [ ] **Picking up trash** (arm rig quality, reported bad 30 Nov): each swing needs a clear dip into the water, a catch moment and a lift back with the load, with the hand gripping the tool properly. Give Ivan the time of the catch frame in every clip.
+- [ ] **Putting trash away**: no animation exists. Make clips for emptying into a station or drop box and for dumping on high ground (`Q`), with the release time of each.
+- [ ] **Excavator animation**: `SK_ExcavatorAmfibi.fbx` has no clips. Make an arm idle and a dig / scoop clip from the IK rig. Driving clips only if the team decides it moves (`plan.md`, Playtest round 4).
+- [ ] **Villager bodies**: check the Sarung and Bare hips and foot height against the base rig under the talk and wash clips; Ivan's code lifts them and some now float.

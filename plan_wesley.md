@@ -4,6 +4,15 @@
 
 ---
 
+## New assignment (2026-11-30): village house remodel
+
+- [ ] **Remodel the village houses** in `Environment/` (`SM_Env_RumahPanggung` and its prefab).
+- Keep, so the game keeps working: the prefab name and pivot, a footprint close to the current one (kampung rows, minimap and clearances depend on it), stilts down to `-0.5` m, collider names that contain `Rumah` (including the floor and stairs; footsteps and villagers use them), and solid colliders on floor and stairs.
+- The 7 wall and 5 roof paint colours are applied by Ivan's importer; say which materials should take them.
+- Stay within the building budget (600-3,000 triangles).
+- Push, then tell Ivan so the map is re-baked and checked.
+- Niki's new welcome screen flies over your Step 7C camera points; re-check those views after the remodel and send Niki any changed points.
+
 ## Status 2026-11-29: what changed in your area
 
 Ownership of `Environment/` and `Shaders/` has not changed.
@@ -12,7 +21,7 @@ Ownership of `Environment/` and `Shaders/` has not changed.
 - Ivan added a small `TODO(Wesley)` edit to `EnvServicePointMarks` (`52ca6df`); you resolved it.
 - Ivan changed some of your `Environment/` prefabs and added new ones and a material while placing the kampung dressing and quest landmarks (`a63234c`).
 - Scene overrides, your prefabs untouched: Pengepul sign position (`d6c3c1e`), your R1-R5 hand-over points connected (`ab2df99`), and station service zones now ignore your lamp glow quads (`9f702aa`). These three are not on GitHub yet.
-- The HUD, shop, menus and audio are now Ivan's: replaced without asking Niki first, agreed by Niki afterwards ([plan.md](./plan.md) "Who owns what now"). Step 7C: the title menu is Ivan's `KaliHud` and **no camera fly-over is built yet**.
+- The HUD, shop, menus and audio are now Ivan's: replaced without asking Niki first, agreed by Niki afterwards ([plan.md](./plan.md) "Who owns what now"). Step 7C: the title menu is Ivan's `KaliHud` and **no camera fly-over is built yet**. *(30 Nov: the welcome screen, with your fly-over, is Niki's.)* *(30 Nov: the HUD layout is Niki's again.)*
 
 **Still open for you:** 4E (ongoing check), an in-Unity look at 7A (trash on turbid water), and the washer position on `tangga cuci`. Waiting on others: truck calling (Ivan R3-I2) and the noon-light decision in your lighting note.
 
