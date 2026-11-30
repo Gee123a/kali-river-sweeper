@@ -78,6 +78,7 @@ namespace KaliRiverSweeper.EnvEditor
                 n++;
             }
             AssetDatabase.SaveAssets();
+            EnvSolidColliders.Run();   // keep the space under the stilts solid after a rebuild
             Debug.Log($"[EnvHouseBuilder] {n} house variants built.");
         }
     }

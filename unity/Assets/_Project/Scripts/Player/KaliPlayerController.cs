@@ -1109,6 +1109,9 @@ namespace KaliRiverSweeper.Player
                 toolSwingTimer = 1f; // fallback: procedural rock when no arms rig is wired
             }
 
+            // A swing at a villager in reach gets a complaint ("Aku bukan sampah!"); the scoop still happens.
+            if (!isInBoat) KaliRiverSweeper.Core.KaliNpcInteractable.TryHitNearest(transform);
+
             Vector3 aim = AimPointOnWater(gm, gm.ScoopReach(isInBoat));
             if (gm.GrabFromRiver(aim, gm.ScoopRadius, transform.position, isInBoat) > 0) gm.NotifyWaterSplash(aim);
         }
