@@ -1900,6 +1900,10 @@ namespace KaliRiverSweeper.Editor
                     Assert(!KaliNpcInteractable.TryTalkNearest(playerGo.transform), "Villager behind the player is not talkable (E boards the boat)");
                     playerGo.transform.rotation = Quaternion.LookRotation(Vector3.right);
                     Assert(!KaliNpcInteractable.TryTalkNearest(playerGo.transform), "Side-on villager (dot 0) is not talkable");
+                    Assert(KaliNpcInteractable.TryHitNearest(playerGo.transform), "Side-on villager (dot 0) can still be hit");
+                    playerGo.transform.rotation = Quaternion.LookRotation(Vector3.back);
+                    Assert(!KaliNpcInteractable.TryHitNearest(playerGo.transform), "Villager behind the player is not hit");
+                    playerGo.transform.rotation = Quaternion.LookRotation(Vector3.right);
 
                     // Es Teh failure line states the reason.
                     npc.isEsTehSeller = true;

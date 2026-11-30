@@ -35,6 +35,8 @@ namespace KaliRiverSweeper.EnvEditor
             ("PF_Env_RumahPanggung", "Rumah_JemuranTeras", new Vector3(2.25f, 3.0f, -2.5f), new Vector3(1.9f, 0.6f, 0.24f)), // rumah_panggung.py veranda laundry
             ("PF_Env_PosMedisB3", "Pos Medis_Bollard", new Vector3(2.05f, 0.65f, -3.7f), new Vector3(0.26f, 0.9f, 0.26f)), // pos_medis_b3.py bollards
             ("PF_Env_PosMedisB3", "Pos Medis_Bollard2", new Vector3(2.05f, 0.65f, 0.3f), new Vector3(0.26f, 0.9f, 0.26f)),
+            // pos_ronda() footprint x -1..1, z -1.2..1.2 (posts at its corners): one solid box up to the rails, not four thin posts.
+            ("PF_Env_PosRonda", "Pos Ronda_Solid", new Vector3(0f, 0.5f, 0f), new Vector3(2.0f, 1.0f, 2.4f)),
         };
 
         // Stations whose display trash (bags, syringe boxes, jerrycans, sacks) sits loose on the floor.

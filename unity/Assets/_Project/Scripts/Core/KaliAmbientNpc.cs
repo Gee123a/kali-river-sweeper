@@ -128,6 +128,9 @@ namespace KaliRiverSweeper.Core
         private const float EveningLeave = 18.6f;    // first villagers head home (plus up to 0.5 h stagger)
         private const float NightDeadline = 20.15f;  // everybody inside
         private const float MorningStart = 5.6f;     // first villagers come out (plus up to 0.5 h stagger)
+        private const float FlinchSeconds = 0.6f;
+        private const float FlinchTiltDeg = 25f;
+        private const float FlinchPush = 0.15f;      // m
 
         private float awayProgress;                  // 0 at the spot .. 1 inside the house
         private bool walkingHomeward = true;
@@ -139,6 +142,11 @@ namespace KaliRiverSweeper.Core
         private Vector3 homeDoor;
         private Quaternion rodBaseLocalRot = Quaternion.identity;
         private bool hasRodBaseRot;
+        private float flinchT = FlinchSeconds;       // >= FlinchSeconds: no flinch running
+        private Vector3 flinchAway = Vector3.forward;
+        private bool flinchApplied;
+        private Vector3 flinchBasePos;
+        private Quaternion flinchBaseRot;
 
         private void Awake()
         {
@@ -241,6 +249,7 @@ namespace KaliRiverSweeper.Core
         {
             if (dt < 0f) dt = 0f;
             animTimer += dt;
+            flinchT = Mathf.Min(flinchT + dt, FlinchSeconds);
 
             // Evening and storm: walk home along anchor -> stair foot -> stair top, then go inside (hidden).
             // Morning: come out of the door and walk back. Never scaled down (playtest 30 Nov).
@@ -260,6 +269,8 @@ namespace KaliRiverSweeper.Core
             bool shouldShow = awayProgress < 0.999f;
             SetVisualsActive(shouldShow);
             if (!shouldShow) return;
+
+            if (role == AmbientNpcRole.Washer || role == AmbientNpcRole.Fisher) TickVillagerHelp(dt);
 
             transform.localScale = new Vector3(baseUniformScale, baseUniformScale, baseUniformScale);
             SetPropsShown(!IsWalking);
@@ -356,7 +367,7 @@ namespace KaliRiverSweeper.Core
             }
 
             // Nearest house on the same bank that can be reached straight or with one detour point without
-            // walking through another building; if none, the nearest one straight.
+            // walking through another building; if none, no home path at all.
             var near = new System.Collections.Generic.List<(float d, Transform house, Vector3 foot, Vector3 top)>();
             foreach (var kv in stairs)
             {
@@ -381,9 +392,8 @@ namespace KaliRiverSweeper.Core
                     return SetHomePath(anchorWorldPos, via, foot, top);
                 }
             }
-            homeFoot = near[0].foot + Vector3.up * 0.05f;
-            homeDoor = near[0].top + Vector3.up * 0.05f;
-            return SetHomePath(anchorWorldPos, homeFoot, homeDoor);
+            // No clear route: no path, so the villager goes inside at once instead of walking through geometry.
+            return false;
         }
 
         private bool SetHomePath(params Vector3[] pts)
@@ -430,21 +440,28 @@ namespace KaliRiverSweeper.Core
             return SideOf(a) == SideOf(b);
         }
 
-        // Body-height sweep along the straight walk. Ground, terrain and the bank (any collider wider than 25 m),
-        // villagers and the target house itself do not count.
+        // Knee, body and head sweeps along the straight walk. Ground, terrain and the bank (any collider wider than 25 m),
+        // up-facing tops (ground, steps, roof tops), stair boxes, villagers and the target house itself do not count.
+        private static readonly float[] WalkSweepHeights = { 0.35f, 1.0f, 1.6f };
+
         private bool WalkBlocked(Vector3 from, Vector3 to, Transform house)
         {
-            Vector3 a = from + Vector3.up * 1.0f, b = to + Vector3.up * 1.0f;
-            Vector3 dir = b - a;
-            float len = dir.magnitude;
-            if (len < 0.1f) return false;
-            foreach (RaycastHit h in Physics.SphereCastAll(a, 0.3f, dir / len, len, ~0, QueryTriggerInteraction.Ignore))
+            foreach (float height in WalkSweepHeights)
             {
-                Bounds hb = h.collider.bounds;
-                if (hb.size.x > 25f || hb.size.z > 25f) continue;
-                if (h.distance < 0.8f) continue;   // props right at the villager's own spot
-                if (h.collider.transform.IsChildOf(house) || h.collider.GetComponentInParent<KaliAmbientNpc>() != null) continue;
-                return true;
+                Vector3 a = from + Vector3.up * height, b = to + Vector3.up * height;
+                Vector3 dir = b - a;
+                float len = dir.magnitude;
+                if (len < 0.1f) return false;
+                foreach (RaycastHit h in Physics.SphereCastAll(a, 0.3f, dir / len, len, ~0, QueryTriggerInteraction.Ignore))
+                {
+                    Bounds hb = h.collider.bounds;
+                    if (hb.size.x > 25f || hb.size.z > 25f) continue;
+                    if (h.distance < 0.8f) continue;   // props right at the villager's own spot
+                    if (h.normal.y > 0.5f) continue;   // walkable tops: ground, steps, roofs seen from above
+                    if (h.collider.name.StartsWith("Rumah_Tangga", StringComparison.Ordinal)) continue; // stairs
+                    if (h.collider.transform.IsChildOf(house) || h.collider.GetComponentInParent<KaliAmbientNpc>() != null) continue;
+                    return true;
+                }
             }
             return false;
         }
@@ -508,6 +525,7 @@ namespace KaliRiverSweeper.Core
         private void Update()
         {
             if (!Application.isPlaying) return;
+            ClearFlinch(); // walk and anchor code below read the true base pose, never last frame's flinch
             StepSimulation(Time.deltaTime);
         }
 
@@ -515,6 +533,7 @@ namespace KaliRiverSweeper.Core
         {
             if (!Application.isPlaying || !visualsActive) return;
             ApplyBonePostureOffsets(forceApply: false);
+            ApplyFlinch();
         }
 
         private void CacheComponents()
@@ -924,5 +943,47 @@ namespace KaliRiverSweeper.Core
 
         // Evakuasi: a child pulled out of the water walks home (WantsHome, storm hurry) until the storm ends.
         public void WalkHomeAfterRescue() => rescued = true;
+
+        // Washers and fishers help clean the river once trust is high enough; every third help they say so.
+        private int helpCount;
+
+        private void TickVillagerHelp(float dt)
+        {
+            RiverGameManager gm = RiverGameManager.Instance;
+            if (gm == null || !gm.TryVillagerHelp(dt, transform.position)) return;
+            if (helpCount++ % 3 == 0) GetComponent<KaliNpcInteractable>()?.Speak("Aku bantu angkat, Nak!");
+        }
+
+        /// <summary>
+        /// Hit stagger: tilts away from the player with a damped wobble and a short push, then the root is back on its
+        /// exact base pose. Root-only and re-applied from the base each frame (ClearFlinch), so it never stacks.
+        /// </summary>
+        public void Flinch(Vector3 fromWorldPos)
+        {
+            Vector3 away = transform.position - fromWorldPos;
+            away.y = 0f;
+            flinchAway = away.sqrMagnitude > 0.0001f ? away.normalized : Vector3.forward;
+            flinchT = 0f;
+        }
+
+        private void ApplyFlinch()
+        {
+            if (flinchT >= FlinchSeconds) return;
+            float p = flinchT / FlinchSeconds;
+            float fade = 1f - p;
+            float tilt = FlinchTiltDeg * fade * Mathf.Cos(p * 2.5f * Mathf.PI); // +25 deg at the hit, swings back, 0 at the end
+            flinchBasePos = transform.position;
+            flinchBaseRot = transform.rotation;
+            flinchApplied = true;
+            Vector3 axis = Vector3.Cross(Vector3.up, flinchAway); // positive tilt leans the head toward flinchAway
+            transform.SetPositionAndRotation(flinchBasePos + flinchAway * (FlinchPush * fade), Quaternion.AngleAxis(tilt, axis) * flinchBaseRot);
+        }
+
+        private void ClearFlinch()
+        {
+            if (!flinchApplied) return;
+            transform.SetPositionAndRotation(flinchBasePos, flinchBaseRot);
+            flinchApplied = false;
+        }
     }
 }

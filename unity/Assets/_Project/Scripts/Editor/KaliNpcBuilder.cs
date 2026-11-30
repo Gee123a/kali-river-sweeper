@@ -274,6 +274,13 @@ namespace KaliRiverSweeper.Editor
                             : 0f;
                         // A lone warung seller stands in front of the counter, facing the riverside lane.
                         if (targetCount == 1) yawDeg = ComputeRiverFacingYawZ(new Vector2(pos.x, pos.z));
+                        // Es teh sellers stand behind the warung counter (inland of the river), still facing the lane.
+                        if (targetCount == 1 && NamedVillagerByGroup.TryGetValue(spec.id, out NamedVillager sellerLook) && sellerLook.isEsTehSeller)
+                        {
+                            float sellerRad = yawDeg * Mathf.Deg2Rad; // assumed counter depth 0.9 m: verify in Unity
+                            pos.x -= Mathf.Sin(sellerRad) * 0.9f;
+                            pos.z -= Mathf.Cos(sellerRad) * 0.9f;
+                        }
 
                         bool carryLaundry = string.Equals(spec.id, "npc_chatter_east_warung", StringComparison.Ordinal) && i == 1;
                         subBehavior = carryLaundry ? AmbientNpcSubBehavior.ChatterBinCarrier : AmbientNpcSubBehavior.Standard;
