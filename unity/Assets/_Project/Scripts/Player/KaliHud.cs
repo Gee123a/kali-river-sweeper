@@ -85,8 +85,8 @@ namespace KaliRiverSweeper.Player
         private Text modalLabel, modalSeal, modalTitle, modalLine, modalNote, modalPickup, modalKey, modalAction;
         private Image modalHold, modalButtonFill;
         // alerts, toasts, speech
-        private readonly Alert[] alerts = new Alert[2];
-        private readonly Toast[] toasts = new Toast[3];
+        private Alert alert;
+        private Toast toast;
         private readonly List<(Vector3 at, string words)> speech = new List<(Vector3, string)>();
         private readonly List<(RectTransform root, Text text)> bubbles = new List<(RectTransform, Text)>();
         private RectTransform bubbleLayer;
@@ -354,80 +354,69 @@ namespace KaliRiverSweeper.Player
 
         private void BuildMessages(Transform root, Transform over)
         {
-            for (int i = 0; i < alerts.Length; i++)
-            {
-                var alert = alerts[i] = new Alert();
-                alert.root = Kalkir.TL(Kalkir.Sheet("Alert" + i, root, 0.97f), 656f, NoticeTop + i * 104f, 608f, 96f);
-                Kalkir.Tint((RectTransform)alert.root.Find("Border"), Kalkir.Alarm);
-                RawImage strip = Kalkir.TL(Kalkir.Raw("Hatch", alert.root, Kalkir.Hatch, Kalkir.Fade(Kalkir.Alarm, 0.45f)), 1f, 1f, 8f, 94f);
-                strip.uvRect = new Rect(0f, 0f, 8f / 6f, 94f / 6f);
-                alert.title = Head(alert.root, 28, Kalkir.Alarm, 18f, 9f, 570f);
-                alert.line = Mono(alert.root, 16, Kalkir.Ink, 18f, 46f, 575f);
-                alert.note = Mono(alert.root, 14, Kalkir.Dim, 18f, 69f, 575f);
-                alert.root.gameObject.SetActive(false);
-            }
-            for (int i = 0; i < toasts.Length; i++)
-            {
-                var toast = toasts[i] = new Toast();
-                toast.root = Kalkir.TL(Kalkir.Sheet("Toast" + i, over, 0.95f), 656f, NoticeTop, 608f, 44f);
-                toast.group = toast.root.gameObject.AddComponent<CanvasGroup>();
-                toast.edge = Bar(toast.root, 0f, 0f, 4f, 44f, Kalkir.Teal);
-                toast.text = Kalkir.TL(Kalkir.Text("Message", toast.root, monoFont, 14, Kalkir.Ink, TextAnchor.MiddleLeft, true), 16f, 2f, 580f, 40f);
-                toast.root.gameObject.SetActive(false);
-            }
+            alert = new Alert();
+            alert.root = Kalkir.TL(Kalkir.Sheet("Alert0", root, 0.97f), 656f, NoticeTop, 608f, 96f);
+            Kalkir.Tint((RectTransform)alert.root.Find("Border"), Kalkir.Alarm);
+            RawImage strip = Kalkir.TL(Kalkir.Raw("Hatch", alert.root, Kalkir.Hatch, Kalkir.Fade(Kalkir.Alarm, 0.45f)), 1f, 1f, 8f, 94f);
+            strip.uvRect = new Rect(0f, 0f, 8f / 6f, 94f / 6f);
+            alert.title = Head(alert.root, 28, Kalkir.Alarm, 18f, 9f, 570f);
+            alert.line = Mono(alert.root, 16, Kalkir.Ink, 18f, 46f, 575f);
+            alert.note = Mono(alert.root, 14, Kalkir.Dim, 18f, 69f, 575f);
+            alert.root.gameObject.SetActive(false);
+
+            // Single off-center toast tucked under the top-right minimap (minimap ends at y = 272).
+            toast = new Toast();
+            toast.root = Kalkir.At(Kalkir.Sheet("Toast0", over, 0.95f), 1f, 1f, -36f, -284f, 360f, 48f);
+            toast.group = toast.root.gameObject.AddComponent<CanvasGroup>();
+            toast.edge = Bar(toast.root, 0f, 0f, 4f, 48f, Kalkir.Teal);
+            toast.text = Kalkir.TL(Kalkir.Text("Message", toast.root, monoFont, 14, Kalkir.Ink, TextAnchor.MiddleLeft, true), 14f, 2f, 336f, 44f);
+            toast.root.gameObject.SetActive(false);
         }
 
         // ---------------------------------------------------------------- messages
 
-        private void PushToast(string message, bool danger)
+        private static bool IsRedundantToast(string message)
         {
-            if (string.IsNullOrEmpty(message) || canvas == null) return;
-            int slot = -1;
-            for (int i = 0; i < toasts.Length; i++)
-                if (toasts[i].left > 0f && toasts[i].message == message) slot = i;
-            if (slot < 0)
-            {
-                // Newest on top: shift the others down, dropping the oldest.
-                for (int i = toasts.Length - 1; i > 0; i--) CopyToast(toasts[i - 1], toasts[i]);
-                slot = 0;
-                toasts[0].group.alpha = 0f;
-            }
-            Toast t = toasts[slot];
-            t.message = message;
-            t.text.text = message;
-            t.edge.color = danger ? Kalkir.Alarm : Kalkir.Teal;
-            t.left = danger ? 5.5f : 4f;
-            t.root.gameObject.SetActive(true);
+            return message.StartsWith("Setor ")
+                || message.StartsWith("Kotak titip diangkut")
+                || message.StartsWith("Pengepul borong")
+                || message.StartsWith("Jual ")
+                || message.StartsWith("Ganti ke ")
+                || message.StartsWith("Butuh ")
+                || message.StartsWith("Slot ")
+                || message.StartsWith("Kargo penuh!")
+                || message.StartsWith("Stamina renang menipis")
+                || message.StartsWith("Stamina renang habis")
+                || message.StartsWith("TENGGELAM!")
+                || message.StartsWith("Biohazard Radioaktif di kargo");
         }
 
-        private static void CopyToast(Toast from, Toast to)
+        private void PushToast(string message, bool danger)
         {
-            to.message = from.message;
-            to.text.text = from.text.text;
-            to.edge.color = from.edge.color;
-            to.left = from.left;
-            to.group.alpha = from.group.alpha;
-            to.root.gameObject.SetActive(from.left > 0f);
+            if (string.IsNullOrEmpty(message) || canvas == null || toast == null) return;
+            if (IsRedundantToast(message)) return;
+            if (toast.left <= 0f || toast.message != message) toast.group.alpha = 0f;
+            toast.message = message;
+            toast.text.text = message;
+            toast.edge.color = danger ? Kalkir.Alarm : Kalkir.Teal;
+            toast.left = danger ? 5.5f : 4f;
+            toast.root.gameObject.SetActive(true);
         }
 
         private void ClearToasts()
         {
-            foreach (Toast t in toasts)
-                if (t != null) t.left = 0f;
+            if (toast != null) toast.left = 0f;
         }
 
         private void RefreshToasts(float top, float dt)
         {
-            foreach (Toast t in toasts)
-            {
-                if (t.left <= 0f) { t.root.gameObject.SetActive(false); continue; }
-                t.left -= dt;
-                float target = Mathf.Clamp01(t.left / 0.4f);
-                t.group.alpha = Mathf.MoveTowards(t.group.alpha, target, dt * 6f);
-                t.root.localScale = Vector3.one * Mathf.Lerp(0.97f, 1f, t.group.alpha);
-                t.root.anchoredPosition = new Vector2(656f, -top);
-                top += 52f;
-            }
+            if (toast == null) return;
+            if (toast.left <= 0f) { toast.root.gameObject.SetActive(false); return; }
+            toast.left -= dt;
+            float target = Mathf.Clamp01(toast.left / 0.4f);
+            toast.group.alpha = Mathf.MoveTowards(toast.group.alpha, target, dt * 6f);
+            toast.root.localScale = Vector3.one * Mathf.Lerp(0.97f, 1f, toast.group.alpha);
+            toast.root.anchoredPosition = new Vector2(-36f, -top);
         }
 
         // ---------------------------------------------------------------- refresh
@@ -444,7 +433,7 @@ namespace KaliRiverSweeper.Player
             if (!visible)
             {
                 // The shop covers the HUD, but its messages (why a purchase failed) still have to be read.
-                RefreshToasts(who != null && who.IsShopOpen ? 16f : NoticeTop, dt);
+                RefreshToasts(who != null && who.IsShopOpen ? 28f : 284f, dt);
                 return;
             }
 
@@ -454,7 +443,8 @@ namespace KaliRiverSweeper.Player
             aimAge += dt;
             AimAdvice advice = RefreshCentre(gm, who);
             RefreshRack(gm, who, advice);
-            RefreshToasts(RefreshAlerts(gm, who), dt);
+            RefreshAlerts(gm, who);
+            RefreshToasts(284f, dt);
             RefreshSpeech(who);
         }
 
@@ -785,43 +775,38 @@ namespace KaliRiverSweeper.Player
 
         // ---------------------------------------------------------------- alerts and speech
 
-        private float RefreshAlerts(RiverGameManager gm, KaliPlayerController who)
+        private void RefreshAlerts(RiverGameManager gm, KaliPlayerController who)
         {
-            int used = 0;
             void Show(string title, string line, string note)
             {
-                if (used >= alerts.Length) return;
-                Alert a = alerts[used];
-                a.title.text = title;
-                a.line.text = line;
-                a.note.text = note ?? string.Empty;
-                a.root.sizeDelta = new Vector2(608f, string.IsNullOrEmpty(note) ? 76f : 96f);
-                a.root.anchoredPosition = new Vector2(656f, -(NoticeTop + used * 104f));
-                a.root.gameObject.SetActive(true);
-                used++;
+                alert.title.text = title;
+                alert.line.text = line;
+                alert.note.text = note ?? string.Empty;
+                alert.root.sizeDelta = new Vector2(608f, string.IsNullOrEmpty(note) ? 76f : 96f);
+                alert.root.anchoredPosition = new Vector2(656f, -NoticeTop);
+                alert.root.gameObject.SetActive(true);
             }
 
-            bool lockedShown = false;
             if (gm.IsDrowning || (gm.IsSwimming && gm.SwimStaminaNormalized <= LowStamina))
             {
                 Show(gm.IsDrowning ? "Tenggelam! — naik ke darat" : "Stamina menipis — naik ke darat", "Berenang ke tepi terdekat.",
                     gm.IsSellLocked ? "Jual ditutup: Gudang Pengepul tetap buka." : null);
-                lockedShown = gm.IsSellLocked;
             }
-            if (gm.biohazardCargo > 0 && !who.IsInBoat)
+            else if (gm.biohazardCargo > 0 && !who.IsInBoat)
             {
                 if (gm.IsBiohazardDotActive)
                     Show("Paparan biohazard!", $"-{Kalkir.Metres(RiverGameManager.BiohazardDotPerSecond(gm.biohazardCargo), "0.0")} HP per detik", "Setor drum ke Karantina (K).");
                 else
                     Show("Membawa drum biohazard", $"Aman selama {Kalkir.Clock(gm.BiohazardGraceRemaining)}", "Setor ke Karantina (K) sebelum waktu habis.");
             }
-            if (gm.IsSellLocked && !lockedShown)
+            else if (gm.IsSellLocked)
+            {
                 Show("Jual ditutup — air di atas 1,85 m", "Gudang Pengepul tetap buka.", "Tahan Q di daratan tinggi untuk membuang muatan.");
-            for (int i = used; i < alerts.Length; i++) alerts[i].root.gameObject.SetActive(false);
-
-            float top = NoticeTop;
-            for (int i = 0; i < used; i++) top += alerts[i].root.sizeDelta.y + 8f;
-            return top;
+            }
+            else
+            {
+                alert.root.gameObject.SetActive(false);
+            }
         }
 
         private void RefreshSpeech(KaliPlayerController who)
