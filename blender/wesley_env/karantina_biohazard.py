@@ -151,6 +151,26 @@ def _extras(k):
             k.beam((FX, 2.3 + 0.18 * (i % 2), z0), (FX, 2.3 + 0.18 * ((i + 1) % 2), z1), 0.02, ZINC)
 
 
+# Tall marker (playtest 30 Nov "Karantina kurang jelas tempatnya"): a 7 m pylon beside the bunker,
+# KARANTINA BIOHAZARD board readable from both sides above the roof line, purple lamp box on top.
+PYLON_X, PYLON_Z, PYLON_TOP = -1.5, -6.4, 7.2     # beside the bunker; the board faces the river and the lane
+
+
+def _pylon(k):
+    for dz in (-1.35, 1.35):
+        k.box(PYLON_X - 0.09, PYLON_X + 0.09, -0.3, PYLON_TOP - 0.55, PYLON_Z + dz - 0.09, PYLON_Z + dz + 0.09, BESI)
+    for y in (2.4, 4.4):                                                                # cross braces
+        k.box(PYLON_X - 0.05, PYLON_X + 0.05, y, y + 0.08, PYLON_Z - 1.35, PYLON_Z + 1.35, BESI)
+    s0 = len(k.faces)
+    pm.board(k, PYLON_X - 0.06, PYLON_X + 0.06, PYLON_TOP - 1.25, PYLON_TOP - 0.55, PYLON_Z - 1.75, PYLON_Z + 1.75,
+             PAPAN, "+x", UV_MAIN, UV_DARK)
+    u0, v0, u1, v1 = UV_MAIN                                                          # same text on the back face
+    k.uvs[s0 + pm.FACE["-x"]] = [(u0, v0), (u1, v0), (u1, v1), (u0, v1)]
+    s = len(k.faces)
+    k.box(PYLON_X - 0.22, PYLON_X + 0.22, PYLON_TOP - 0.55, PYLON_TOP, PYLON_Z - 0.22, PYLON_Z + 0.22, PALET)
+    pm.flat(k, s, UV_PURPLE)
+
+
 def build():
     k = MeshKit(uv_tile=2.0)
     k.box(-4.8, 5.6, -0.5, Y0, -5.8, 5.8, BETON)                                      # slab
@@ -159,6 +179,7 @@ def build():
     _dropoff(k)
     _fence(k)
     _extras(k)
+    _pylon(k)
     if TURN_180:                                                                       # face the river (-X)
         k.verts = [(-x, y, -z) for x, y, z in k.verts]
     return k.build(NAME, MATERIALS)

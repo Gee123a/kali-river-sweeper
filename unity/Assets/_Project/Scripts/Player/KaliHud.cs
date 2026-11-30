@@ -80,6 +80,8 @@ namespace KaliRiverSweeper.Player
         private RectTransform crosshair, aim, aimEdge, aimKey, holdTrack;
         private RawImage aimIcon;
         private Text aimTitle, aimKeyText, aimAction, aimDetail;
+        private RectTransform aimKey2;            // second key row, same style as the first (warung: [E] es teh / [R] Extra Joss)
+        private Text aimKeyText2, aimAction2;
         private Image holdFill;
         private RectTransform modal, modalRule, modalButton;
         private Text modalLabel, modalSeal, modalTitle, modalLine, modalNote, modalPickup, modalKey, modalAction;
@@ -324,6 +326,12 @@ namespace KaliRiverSweeper.Player
             Kalkir.Stretch(aimKeyText);
             aimAction = Mono(aim, 16, Kalkir.Ink, 13f, 45f, 400f);
             aimDetail = Mono(aim, 14, Kalkir.Dim, 13f, 72f, 460f);
+            aimKey2 = Kalkir.TL(Kalkir.Node("Key2", aim), 13f, 74f, 25f, 25f);
+            Kalkir.Stretch(Kalkir.Box("Fill", aimKey2, Kalkir.Ink));
+            aimKeyText2 = Kalkir.Text("K", aimKey2, monoFont, 16, Kalkir.Paper, TextAnchor.MiddleCenter);
+            Kalkir.Stretch(aimKeyText2);
+            aimAction2 = Mono(aim, 16, Kalkir.Ink, 45f, 76f, 400f);
+            aimKey2.gameObject.SetActive(false);
             holdTrack = Kalkir.TL(Kalkir.Node("Hold", aim), 13f, 74f, 224f, 7f);
             Kalkir.Stretch(Kalkir.Box("Track", holdTrack, Kalkir.Track));
             holdFill = Kalkir.TL(Kalkir.Box("Fill", holdTrack, Kalkir.Teal), 0f, 0f, 0f, 7f);
@@ -459,12 +467,13 @@ namespace KaliRiverSweeper.Player
                 Width(hpCells[i], 23.4f * Mathf.Clamp01(health * 10f - i));
             }
 
-            bool swimming = gm.IsSwimming || gm.swimStamina < gm.maxSwimStamina - 0.5f;
+            bool swimming = gm.IsSwimming || gm.swimStamina < gm.SwimStaminaMax - 0.5f || gm.ExtraJossActive;
             swim.gameObject.SetActive(swimming);
             if (swimming)
             {
                 bool low = gm.SwimStaminaNormalized <= LowStamina;
-                swimValue.text = $"{Mathf.RoundToInt(gm.swimStamina)} / {Mathf.RoundToInt(gm.maxSwimStamina)}";
+                swimValue.text = $"{Mathf.RoundToInt(gm.swimStamina)} / {Mathf.RoundToInt(gm.SwimStaminaMax)}"
+                    + (gm.ExtraJossActive ? $" · Extra Joss {Mathf.FloorToInt(gm.ExtraJossSecondsLeft / 60f)}:{Mathf.FloorToInt(gm.ExtraJossSecondsLeft % 60f):00}" : string.Empty);
                 Width(swimFill, 345f * gm.SwimStaminaNormalized);
                 swimFill.color = low ? Kalkir.Alarm : Kalkir.Ink;
             }
@@ -629,9 +638,19 @@ namespace KaliRiverSweeper.Player
 
         private void ShowPrompt(string prompt)
         {
+            // "Title\n[E] first action\n[R] second action": two key rows of equal weight under one title (warung seller).
+            string[] lines = prompt.Split('\n');
+            if (lines.Length == 3 && KeyOf(lines[1]) != null && KeyOf(lines[2]) != null)
+            {
+                ShowCard(null, lines[0], KeyOf(lines[1]), lines[1].Substring(4), null, false, -1f, KeyOf(lines[2]), lines[2].Substring(4));
+                return;
+            }
             bool keyed = prompt.StartsWith("[E] ");
             ShowCard(null, keyed ? prompt.Substring(4) : prompt, keyed ? "E" : null, keyed ? "Tekan E" : null, null, false, -1f);
         }
+
+        // "[E] text" -> "E"
+        private static string KeyOf(string line) => line.Length > 4 && line[0] == '[' && line[2] == ']' && line[3] == ' ' ? line.Substring(1, 1) : null;
 
         private string PromptFor(RiverGameManager gm, KaliPlayerController who)
         {
@@ -652,8 +671,13 @@ namespace KaliRiverSweeper.Player
                 : "Trash Boom otomatis: beli di Kopdes";
         }
 
-        private void ShowCard(Texture icon, string title, string key, string action, string detail, bool blocked, float hold)
+        private void ShowCard(Texture icon, string title, string key, string action, string detail, bool blocked, float hold,
+            string key2 = null, string action2 = null)
         {
+            bool second = key2 != null;
+            aimKey2.gameObject.SetActive(second);
+            aimKeyText2.text = key2 ?? string.Empty;
+            aimAction2.text = action2 ?? string.Empty;
             aim.gameObject.SetActive(true);
             aimEdge.gameObject.SetActive(blocked);
             aimIcon.texture = icon;
@@ -672,9 +696,11 @@ namespace KaliRiverSweeper.Player
             holdTrack.gameObject.SetActive(hold >= 0f);
             if (hold >= 0f) Width(holdFill, 224f * hold);
 
-            float width = Mathf.Max(titleX + aimTitle.preferredWidth, actionX + aimAction.preferredWidth, 13f + aimDetail.preferredWidth) + 13f;
+            float width = Mathf.Max(titleX + aimTitle.preferredWidth, actionX + aimAction.preferredWidth, 13f + aimDetail.preferredWidth,
+                second ? 45f + aimAction2.preferredWidth : 0f) + 13f;
             float height = 45f;
             if (!string.IsNullOrEmpty(action)) height = 74f;
+            if (second) height = 106f;
             if (!string.IsNullOrEmpty(detail)) height = 96f;
             if (hold >= 0f) height = 91f;
             aim.sizeDelta = new Vector2(Mathf.Clamp(width, 250f, 620f), height);
