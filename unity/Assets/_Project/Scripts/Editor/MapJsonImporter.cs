@@ -935,11 +935,11 @@ namespace KaliRiverSweeper.Editor
             GameObject west = AttachPrefabIfPresent(infra, "Assets/_Project/Environment/Prefabs/PF_Env_DropOffB3.prefab", null, "Kios B3 Tengah");
             if (west == null) west = CreateGroup("Kios B3 Tengah", infra);
             west.transform.SetPositionAndRotation(new Vector3(-16.8f, BankTopY, -4.4f), Quaternion.Euler(0f, 180f, 0f));
-            AddKioskDropPoints(west.transform, "Tengah");
+            AddKioskDropPoints(west.transform, "Tengah", 0.85f, -0.85f);
 
             // Wesley's east kiosk by Dermaga Tengah (renamed Kios_B3_Timur, playtest 2026-11-30).
             GameObject east = FindDescendantByName(world, "Kios_B3_Timur");
-            if (east != null) AddKioskDropPoints(east.transform, "Timur");
+            if (east != null) AddKioskDropPoints(east.transform, "Timur", 1.88f, 0.18f); // both z offsets keep clear of the dressing lamp
 
             // Trash: Wesley's drop-off kiosk (R2-W1), turned like the B3 kiosk so its front faces the river (+X).
             const string trashName = "Kotak Bank Sampah Tengah";
@@ -947,15 +947,15 @@ namespace KaliRiverSweeper.Editor
             holder.position = new Vector3(-16.8f, BankTopY, -8.4f);
             GameObject kiosk = AttachPrefabIfPresent(holder, "Assets/_Project/Environment/Prefabs/PF_Env_DropOffSampah.prefab", holder.position);
             if (kiosk != null) kiosk.transform.rotation = Quaternion.Euler(0f, 180f, 0f);
-            AddServicePoint(holder, trashName, holder.position + new Vector3(2.9f, 0f, 0f)); // dropoff_sampah DROP_SPOT: 2.4 m out from the bin face
+            AddServicePoint(holder, trashName, holder.position + new Vector3(3.3f, 0f, 0f)); // 2.4 m out from the bin face
         }
 
-        // Kiosk local space: front is -X. Stood at the front (facing the kiosk) MEDIS is on the left, BIOHAZARD on the right.
-        // Medical bin z +0.72, biohazard locker z -0.72; each trigger stands 1.6 m in front of its bin (dropoff.py DROP_SPOTS).
-        private static void AddKioskDropPoints(Transform kiosk, string side)
+        // Kiosk local space: front is -X. Stood at the front (facing the kiosk) MEDIS is on the left, BIOHAZARD on the right:
+        // medical bin z +0.72, biohazard locker z -0.72.
+        private static void AddKioskDropPoints(Transform kiosk, string side, float medicalPointZ, float biohazardPointZ)
         {
-            AddDropPoint(kiosk, $"Kotak Pos Medis {side}", new Vector3(0f, 0f, 0.72f), new Vector3(-1.6f, 0f, 0.72f));
-            AddDropPoint(kiosk, $"Kotak Karantina Biohazard {side}", new Vector3(0f, 0f, -0.72f), new Vector3(-1.6f, 0f, -0.72f));
+            AddDropPoint(kiosk, $"Kotak Pos Medis {side}", new Vector3(0f, 0f, 0.72f), new Vector3(-2.9f, 0f, medicalPointZ));
+            AddDropPoint(kiosk, $"Kotak Karantina Biohazard {side}", new Vector3(0f, 0f, -0.72f), new Vector3(-2.9f, 0f, biohazardPointZ));
         }
 
         private static void AddDropPoint(Transform kiosk, string name, Vector3 binLocal, Vector3 pointLocal)
@@ -1138,14 +1138,14 @@ namespace KaliRiverSweeper.Editor
             ("Koperasi Desa (Kopdes)", new Vector3(1.03f, 0f, -3.36f), 6.86f),
             ("Karantina Biohazard", new Vector3(2.95f, 0f, 0f), 6.32f),
             ("Pos Medis B3", new Vector3(3.72f, 0f, -0.6f), 5.32f),
-            ("Kotak Bank Sampah Tengah", new Vector3(2.9f, 0f, 0f), 2.18f),
-            ("Kotak Pos Medis Tengah", new Vector3(-1.6f, 0f, 0f), 2f),
-            ("Kotak Karantina Biohazard Tengah", new Vector3(-1.6f, 0f, 0f), 2f),
-            ("Kotak Pos Medis Timur", new Vector3(-1.6f, 0f, 0f), 2.72f),
+            ("Kotak Bank Sampah Tengah", new Vector3(0.71f, 0f, 0f), 2.18f),
+            ("Kotak Pos Medis Tengah", new Vector3(1.6f, 0f, 0f), 2f),
+            ("Kotak Karantina Biohazard Tengah", new Vector3(1.6f, 0f, 0f), 2f),
+            ("Kotak Pos Medis Timur", new Vector3(-1.6f, 0f, 0f), 2f),
             ("Kotak Karantina Biohazard Timur", new Vector3(-1.6f, 0f, 0f), 2f),
-            ("Kotak Bank Sampah Utara Timur", new Vector3(-2.2f, 0f, 0f), 1.74f),
-            ("Kotak Pos Medis Utara Timur", new Vector3(-2.2f, 0f, 0f), 1.34f),
-            ("Kotak Karantina Biohazard Utara Timur", new Vector3(-2.2f, 0f, 0f), 2f)
+            ("Kotak Bank Sampah Utara Timur", new Vector3(-0.33f, 0f, 0.82f), 1.74f),
+            ("Kotak Pos Medis Utara Timur", new Vector3(-0.53f, 0f, 0f), 1.34f),
+            ("Kotak Karantina Biohazard Utara Timur", new Vector3(-0.15f, 0f, -0.51f), 2f)
         };
 
         private static void ApplyServiceZones(Transform root)

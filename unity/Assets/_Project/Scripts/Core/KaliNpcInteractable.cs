@@ -110,7 +110,7 @@ namespace KaliRiverSweeper.Core
                 d.y = 0f;
                 if (d.sqrMagnitude > TalkRange * TalkRange) continue;
                 float facing = Facing(from, npc.transform.position);
-                if (facing < 0f || facing <= bestFacing) continue;
+                if (facing < -0.01f || facing <= bestFacing) continue; // side-on still counts
                 bestFacing = facing;
                 best = npc;
             }
