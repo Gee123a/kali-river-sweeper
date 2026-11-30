@@ -10,6 +10,15 @@ namespace KaliRiverSweeper.Editor
         // Playtest 2026-11-29: crosshair advice matches the pickup rules, and box pickup timing shows only at the box.
         private static void VerifyHudAdviceAndStationSheet()
         {
+            // Tap once or hold to keep scooping.
+            bool holding = false;
+            bool Wants(bool pressed, bool held, bool blocked = false, bool full = false) =>
+                KaliPlayerController.ScoopWanted(ref holding, pressed, held, blocked, full);
+            Assert(Wants(true, true) && Wants(false, true) && !Wants(false, false) && !Wants(false, true), "A press scoops, holding repeats, release ends it");
+            Assert(Wants(true, false), "A tap shorter than a frame still scoops");
+            Assert(!Wants(true, true, blocked: true) && !Wants(false, true), "A press on a button never turns into scooping");
+            Assert(Wants(true, true, full: true) && !Wants(false, true, full: true) && Wants(false, true), "A full bag warns on the press only and resumes once there is room");
+
             KaliHud baked = UnityEngine.Object.FindObjectOfType<KaliHud>();
             Assert(baked != null && baked.headingFont != null && baked.monoFont != null, "Baked scene has the KaliHud with its fonts");
             Assert(baked.toolIcons.Length == ToolCatalog.AllTools.Count && System.Array.TrueForAll(baked.toolIcons, t => t != null), "Every tool has an ink icon");

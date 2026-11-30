@@ -92,6 +92,7 @@ namespace KaliRiverSweeper.Player
         private float pitch;
         private float verticalVel;
         private float nextScoopTime;
+        private bool scoopHolding; // the left button went down in the game and is still down
         private float nextPaddleSplashTime;
         private float nextHubPollTime;
         private float climbOutAssistTimer;
@@ -538,10 +539,22 @@ namespace KaliRiverSweeper.Player
             }
 
             bool pointerOverUi = EventSystem.current != null && EventSystem.current.IsPointerOverGameObject();
-            if (WasLeftMousePressed() && !isFreeCam && !pointerOverUi)
+            bool bagFull = gm != null && gm.cargoCount >= gm.cargoCapacity;
+            if (ScoopWanted(ref scoopHolding, WasLeftMousePressed(), IsLeftMouseHeld(), isFreeCam || pointerOverUi, bagFull))
             {
-                TryScoop();
+                TryScoop(); // paced by the tool's cooldown
             }
+        }
+
+        /// <summary>
+        /// A tap scoops once; holding keeps scooping. A hold only counts if the press began in the game (not on a
+        /// button), and it pauses on a full bag so the warning is not repeated every swing.
+        /// </summary>
+        public static bool ScoopWanted(ref bool holding, bool pressed, bool held, bool blocked, bool bagFull)
+        {
+            if (pressed) holding = !blocked;
+            else if (!held) holding = false;
+            return holding && !blocked && (pressed || !bagFull);
         }
 
         /// <summary>
@@ -698,6 +711,7 @@ namespace KaliRiverSweeper.Player
         {
             if (!IsShopOpen) return;
             IsShopOpen = false;
+            scoopHolding = false;
             RiverGameManager gm = RiverGameManager.Instance;
             if (gm == null || gm.State == KaliGameState.Playing)
             {
@@ -1177,6 +1191,17 @@ namespace KaliRiverSweeper.Player
 #endif
 #if ENABLE_LEGACY_INPUT_MANAGER
             if (Input.GetMouseButtonDown(0)) return true;
+#endif
+            return false;
+        }
+
+        private static bool IsLeftMouseHeld()
+        {
+#if ENABLE_INPUT_SYSTEM
+            if (Mouse.current != null && Mouse.current.leftButton.isPressed) return true;
+#endif
+#if ENABLE_LEGACY_INPUT_MANAGER
+            if (Input.GetMouseButton(0)) return true;
 #endif
             return false;
         }
