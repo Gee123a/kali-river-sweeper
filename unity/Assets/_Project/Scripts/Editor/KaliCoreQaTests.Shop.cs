@@ -60,7 +60,7 @@ namespace KaliRiverSweeper.Editor
                 Assert(!gm.lastStatusMessage.Contains("Ember"), "Clicking it does not name it: " + gm.lastStatusMessage);
                 Assert(gm.GrantTool(5), "Found egg tool #05");
                 shop.Refresh(gm);
-                Assert(Said(5, "Name") == "Ember Cat 5L" && Said(5, "Lift").Contains("16") && !Card(5).Find("Mystery").GetComponent<Text>().enabled,
+                Assert(Said(5, "Name") == "Serok Ember Kecil" && Said(5, "Lift").Contains("16") && !Card(5).Find("Mystery").GetComponent<Text>().enabled,
                     "A found egg tool shows its details");
                 shop.Choose(2);
                 Assert(gm.IsToolOwned(2) && gm.equippedToolIndex == 2 && gm.rupiah == 2000, "Clicking an affordable card buys and equips it");

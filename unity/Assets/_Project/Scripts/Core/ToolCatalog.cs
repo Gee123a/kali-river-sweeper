@@ -99,26 +99,26 @@ namespace KaliRiverSweeper.Core
         // 30 Nov: slot 4 (Garuk) removed; its five tools joined Capit and Ganco, which now lift more.
         private static readonly ToolDefinition[] Tools = new[]
         {
-            new ToolDefinition(1,  ToolRole.Serok, "SM_Tool_SendokMakanBengkok",    "Sendok Makan Bengkok",     0, 0,      4.2f, 1, 0.45f, 0.00f, 0.00f, "+Z", "Starter improvised spoon: one bundle at a time."),
-            new ToolDefinition(2,  ToolRole.Serok, "SM_Tool_GayungMandi",           "Gayung Mandi",             0, 3000,   4.5f, 6, 0.42f, 0.00f, 0.00f, "+Z", "Bath dipper for small bottles and cups."),
-            new ToolDefinition(3,  ToolRole.Capit, "SM_Tool_CentongNasi",           "Centong Nasi",             0, 5000,   4.8f, 4, 0.39f, 0.50f, 0.00f, "+Z", "Rice paddle pinch for medical waste (high prick risk)."),
-            new ToolDefinition(4,  ToolRole.Capit, "SM_Tool_GarpuTaman",            "Garpu Taman",              1, 81000,  5.0f, 8, 0.38f, 0.24f, 0.00f, "+Z", "Three-prong hand fork, safer medical pickup."),
-            new ToolDefinition(5,  ToolRole.Serok, "SM_Tool_EmberCat5L",            "Ember Cat 5L",             0, 17000,   5.2f, 16, 0.36f, 0.00f, 0.00f, "-Z", "Wire-bailed 5L paint pail for shallow clusters."),
-            new ToolDefinition(6,  ToolRole.Serok, "SM_Tool_GayungSaringanBambu",  "Gayung Saringan Bambu",    1, 57000,  6.2f, 24, 0.34f, 0.00f, 0.00f, "+Z", "Perforated dipper on 3m bamboo pole."),
-            new ToolDefinition(7,  ToolRole.Serok, "SM_Tool_SerokanWaring3m",       "Serokan Waring 3m",        1, 140000,  6.8f, 40, 0.32f, 0.00f, 0.00f, "+Z", "Woven nylon hand net for bottle clusters."),
-            new ToolDefinition(8,  ToolRole.Ganco, "SM_Tool_GancoBesi1Mata",        "Ganco Besi 1-Mata",        0, 6000,   7.0f, 4, 0.34f, 0.00f, 0.00f, "+Z", "Forged single-spike hook for biohazard drums."),
-            new ToolDefinition(9,  ToolRole.Serok, "SM_Tool_EmberCat20L",           "Ember Cat 20L",            1, 286000,  7.4f, 60, 0.32f, 0.00f, 0.00f, "-Z", "Weighted 20L bucket on rope for eddy pockets."),
-            new ToolDefinition(10, ToolRole.Capit, "SM_Tool_CapitanUlar",           "Capitan Ular",             1, 406000,  7.8f, 16, 0.28f, 0.00f, 0.00f, "+Z", "Long B3 snake grabber (0% medical prick risk!)."),
-            new ToolDefinition(11, ToolRole.Ganco, "SM_Tool_AritSabitPanjang",      "Arit Sabit Panjang",       1, 60000,   8.0f, 10, 0.32f, 0.00f, 0.00f, "+Z", "Long sickle hooking several drums at once."),
-            new ToolDefinition(12, ToolRole.Serok, "SM_Tool_SerokanJumbo4_5m",      "Serokan Jumbo 4.5m",       2, 699000,  8.8f, 120, 0.26f, 0.00f, 0.00f, "+Z", "4.5m Petung bamboo jumbo net for dense drift."),
-            new ToolDefinition(13, ToolRole.Ganco, "SM_Tool_GancoGandaWinch",       "Ganco Ganda Winch",        2, 543000,  9.0f, 20, 0.30f, 0.00f, 0.06f, "+Z", "Twin grappling hook + winch for Biohazard drums."),
-            new ToolDefinition(14, ToolRole.Serok, "SM_Tool_JalaCincinLempar",      "Jala Cincin Lempar",       2, 1589000, 9.6f, 300, 0.25f, 0.00f, 0.00f, "-Z", "Weighted cast ring net sweeping wide trash zones."),
-            new ToolDefinition(15, ToolRole.Capit, "SM_Tool_PompaSiphonManual",     "Pompa Siphon Manual",      2, 900000,  9.8f, 30, 0.24f, 0.00f, 0.00f, "-Z", "Manual PVC siphon drawing up medical waste, no contact."),
-            new ToolDefinition(16, ToolRole.Ganco, "SM_Tool_BlokMagnet50kg",        "Blok Magnet 50kg",         3, 2348000, 10.4f, 32, 0.24f, 0.00f, 0.08f, "-Z", "50kg salvage magnet hauling drums."),
-            new ToolDefinition(17, ToolRole.Ganco, "SM_Tool_SenapanPanahTali",      "Senapan Panah Tali",       3, 4231000, 12.6f, 80, 0.17f, 0.00f, 0.10f, "+Z", "Pneumatic tethered harpoon snaring fast drums."),
-            new ToolDefinition(18, ToolRole.Capit, "SM_Tool_PompaMesinRumput49cc",  "Pompa Mesin Rumput 49cc",  2, 2000000, 11.6f, 60, 0.20f, 0.00f, 0.00f, "-Z", "49cc vacuum pump gulping medical waste, no contact."),
-            new ToolDefinition(19, ToolRole.Ganco, "SM_Tool_PenebasGergajiGanda",   "Penebas Gergaji Ganda",    3, 3230000, 12.2f, 48, 0.18f, 0.00f, 0.09f, "+Z", "Twin reciprocating hooks hauling drum clusters."),
-            new ToolDefinition(20, ToolRole.Capit, "SM_Tool_GarukSkimmerHidrolik",  "Skimmer Hidrolik",   3, 4500000, 13.0f, 120, 0.16f, 0.00f, 0.00f, "+Z", "Hydraulic bow skimmer for mass medical cleanup.")
+            new ToolDefinition(1,  ToolRole.Serok, "SM_Tool_SendokMakanBengkok",    "Serok Sendok",     0, 0,      4.2f, 1, 0.45f, 0.00f, 0.00f, "+Z", "Starter improvised spoon: one bundle at a time."),
+            new ToolDefinition(2,  ToolRole.Serok, "SM_Tool_GayungMandi",           "Serok Gayung",             0, 3000,   4.5f, 6, 0.42f, 0.00f, 0.00f, "+Z", "Bath dipper for small bottles and cups."),
+            new ToolDefinition(3,  ToolRole.Capit, "SM_Tool_CentongNasi",           "Capit Centong",             0, 5000,   4.8f, 4, 0.39f, 0.50f, 0.00f, "+Z", "Rice paddle pinch for medical waste (high prick risk)."),
+            new ToolDefinition(4,  ToolRole.Capit, "SM_Tool_GarpuTaman",            "Capit Garpu",              1, 81000,  5.0f, 8, 0.38f, 0.24f, 0.00f, "+Z", "Three-prong hand fork, safer medical pickup."),
+            new ToolDefinition(5,  ToolRole.Serok, "SM_Tool_EmberCat5L",            "Serok Ember Kecil",             0, 17000,   5.2f, 16, 0.36f, 0.00f, 0.00f, "-Z", "Wire-bailed 5L paint pail for shallow clusters."),
+            new ToolDefinition(6,  ToolRole.Serok, "SM_Tool_GayungSaringanBambu",  "Serok Saringan",    1, 57000,  6.2f, 24, 0.34f, 0.00f, 0.00f, "+Z", "Perforated dipper on 3m bamboo pole."),
+            new ToolDefinition(7,  ToolRole.Serok, "SM_Tool_SerokanWaring3m",       "Serok Jaring",        1, 140000,  6.8f, 40, 0.32f, 0.00f, 0.00f, "+Z", "Woven nylon hand net for bottle clusters."),
+            new ToolDefinition(8,  ToolRole.Ganco, "SM_Tool_GancoBesi1Mata",        "Ganco Kecil",        0, 6000,   7.0f, 4, 0.34f, 0.00f, 0.00f, "+Z", "Forged single-spike hook for biohazard drums."),
+            new ToolDefinition(9,  ToolRole.Serok, "SM_Tool_EmberCat20L",           "Serok Ember Besar",            1, 286000,  7.4f, 60, 0.32f, 0.00f, 0.00f, "-Z", "Weighted 20L bucket on rope for eddy pockets."),
+            new ToolDefinition(10, ToolRole.Capit, "SM_Tool_CapitanUlar",           "Capit Ular",             1, 406000,  7.8f, 16, 0.28f, 0.00f, 0.00f, "+Z", "Long B3 snake grabber (0% medical prick risk!)."),
+            new ToolDefinition(11, ToolRole.Ganco, "SM_Tool_AritSabitPanjang",      "Ganco Arit",       1, 60000,   8.0f, 10, 0.32f, 0.00f, 0.00f, "+Z", "Long sickle hooking several drums at once."),
+            new ToolDefinition(12, ToolRole.Serok, "SM_Tool_SerokanJumbo4_5m",      "Serok Jumbo",       2, 699000,  8.8f, 120, 0.26f, 0.00f, 0.00f, "+Z", "4.5m Petung bamboo jumbo net for dense drift."),
+            new ToolDefinition(13, ToolRole.Ganco, "SM_Tool_GancoGandaWinch",       "Ganco Derek",        2, 543000,  9.0f, 20, 0.30f, 0.00f, 0.06f, "+Z", "Twin grappling hook + winch for Biohazard drums."),
+            new ToolDefinition(14, ToolRole.Serok, "SM_Tool_JalaCincinLempar",      "Serok Jala",       2, 1589000, 9.6f, 300, 0.25f, 0.00f, 0.00f, "-Z", "Weighted cast ring net sweeping wide trash zones."),
+            new ToolDefinition(15, ToolRole.Capit, "SM_Tool_PompaSiphonManual",     "Pompa Sedot",      2, 900000,  9.8f, 30, 0.24f, 0.00f, 0.00f, "-Z", "Manual PVC siphon drawing up medical waste, no contact."),
+            new ToolDefinition(16, ToolRole.Ganco, "SM_Tool_BlokMagnet50kg",        "Ganco Magnet",         3, 2348000, 10.4f, 32, 0.24f, 0.00f, 0.08f, "-Z", "50kg salvage magnet hauling drums."),
+            new ToolDefinition(17, ToolRole.Ganco, "SM_Tool_SenapanPanahTali",      "Ganco Tombak",       3, 4231000, 12.6f, 80, 0.17f, 0.00f, 0.10f, "+Z", "Pneumatic tethered harpoon snaring fast drums."),
+            new ToolDefinition(18, ToolRole.Capit, "SM_Tool_PompaMesinRumput49cc",  "Pompa Mesin",  2, 2000000, 11.6f, 60, 0.20f, 0.00f, 0.00f, "-Z", "49cc vacuum pump gulping medical waste, no contact."),
+            new ToolDefinition(19, ToolRole.Ganco, "SM_Tool_PenebasGergajiGanda",   "Ganco Gergaji",    3, 3230000, 12.2f, 48, 0.18f, 0.00f, 0.09f, "+Z", "Twin reciprocating hooks hauling drum clusters."),
+            new ToolDefinition(20, ToolRole.Capit, "SM_Tool_GarukSkimmerHidrolik",  "Pompa Skimmer",   3, 4500000, 13.0f, 120, 0.16f, 0.00f, 0.00f, "+Z", "Hydraulic bow skimmer for mass medical cleanup.")
         };
 
         public static IReadOnlyList<ToolDefinition> AllTools => Tools;

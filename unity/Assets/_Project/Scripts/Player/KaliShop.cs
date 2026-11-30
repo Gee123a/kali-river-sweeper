@@ -33,13 +33,6 @@ namespace KaliRiverSweeper.Player
             new Item { bins = true, name = "Tempat Sampah Kampung", effect = "Sampah dari hulu turun 20%. Warga +25." }
         };
 
-        // Card labels by tool index - 1: the catalog names are too long for a card.
-        private static readonly string[] ShortName =
-        {
-            "Sendok Bengkok", "Gayung Mandi", "Centong Nasi", "Garpu Taman", "Ember Cat 5L", "Gayung Saringan", "Serokan Waring",
-            "Ganco Besi", "Ember Cat 20L", "Capitan Ular", "Arit Panjang", "Serokan Jumbo", "Ganco Winch", "Jala Cincin",
-            "Pompa Siphon", "Blok Magnet", "Panah Tali", "Pompa Mesin", "Gergaji Ganda", "Skimmer Hidrolik"
-        };
         private static readonly Color Greyed = new Color32(0xEC, 0xEA, 0xE2, 0xFF);
 
         private static readonly string[] WasteLabel = { "sampah normal", "limbah medis", "drum biohazard" };
@@ -234,7 +227,7 @@ namespace KaliRiverSweeper.Player
             card.name.resizeTextMinSize = 14;
             card.name.resizeTextMaxSize = 22;
             card.name.verticalOverflow = VerticalWrapMode.Truncate;
-            card.shownName = ShortName[tool.Index - 1];
+            card.shownName = tool.DisplayName;
             card.mystery = Kalkir.TL(Kalkir.Text("Mystery", card.root, hud.headingFont, 54, Kalkir.Dim, TextAnchor.MiddleCenter), 55f, 5f, 70f, 68f);
             card.mystery.text = "?";
             card.lift = Kalkir.TL(Kalkir.Text("Lift", card.root, hud.monoFont, 13, Kalkir.Ink, TextAnchor.MiddleCenter), 0f, 98f, CardW, 40f);
