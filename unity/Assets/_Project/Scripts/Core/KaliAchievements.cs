@@ -107,15 +107,17 @@ namespace KaliRiverSweeper.Core
             if (ending == GameEnding.TrueSdgVictory) Unlock("clean_victory");
         }
 
-        private static void Unlock(string id)
+        // Returns true only for the first unlock; repeats are no-ops.
+        public static bool Unlock(string id)
         {
-            if (IsUnlocked(id)) return;
+            if (IsUnlocked(id)) return false;
             PlayerPrefs.SetInt("kali_ach_" + id, 1);
             PlayerPrefs.Save();
             foreach (var a in All)
             {
                 if (a.Id == id && bound != null) bound.NotifyInfo("Pencapaian terbuka: " + a.Title);
             }
+            return true;
         }
     }
 }
