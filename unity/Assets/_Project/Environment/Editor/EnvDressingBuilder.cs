@@ -494,7 +494,7 @@ namespace KaliRiverSweeper.EnvEditor
             foreach (var pz in new[] { -1.48f, 1.48f })
                 foreach (var px in new[] { -1.15f, 1.15f })
                     Box(root, "DropOff_Post", new Vector3(px, 1.3f, pz), new Vector3(0.1f, 2.4f, 0.1f));
-            foreach (var t in new[] { ("DropOff_Medis_Trigger", -0.72f), ("DropOff_Biohazard_Trigger", 0.72f) })
+            foreach (var t in new[] { ("DropOff_Medis_Trigger", 0.72f), ("DropOff_Biohazard_Trigger", -0.72f) })
             {
                 var trig = new GameObject(t.Item1);
                 trig.transform.SetParent(root.transform, false);

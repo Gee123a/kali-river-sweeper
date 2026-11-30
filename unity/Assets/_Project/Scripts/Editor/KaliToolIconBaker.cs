@@ -26,7 +26,8 @@ namespace KaliRiverSweeper.Editor
             "Assets/_Project/Props/Equipment/Prefabs/PF_Prop_PerahuSampan.prefab",
             "Assets/_Project/Rigging/PF_ExcavatorAmfibi.prefab",
             "Assets/_Project/Props/Equipment/Prefabs/PF_Prop_TrashBoomSegment.prefab",
-            "Assets/_Project/Props/Equipment/Prefabs/PF_Prop_TongSampahKampung.prefab"
+            "Assets/_Project/Props/Equipment/Prefabs/PF_Prop_TongSampahKampung.prefab",
+            "Assets/_Project/Props/Equipment/Prefabs/PF_Prop_Gerobak.prefab"
         };
 
         [MenuItem("KALI/HUD/Bake Shop Item Icons")]
