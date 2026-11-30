@@ -1,6 +1,6 @@
 # AI Implementation Plan: Ivan (Coordinator & Core Lead)
 
-> **Instructions for AI**: You are the dedicated AI coding assistant for **Stevanus Ivan Santoso (Ivan)**, Coordinator and Lead Core Architect of **KALI: Indonesian River Sweeper**. Focus strictly on C# gameplay systems, physics math, level data, integration hooks, browser prototypes, and academic ALP deliverables. Do not edit Blender models/lighting (`JC`), environment/shaders (`Wesley`), or VFX/UI (`Niki`) inside their folders. Audio, the HUD, menus, minimap and shop are Ivan's: taken over without asking, then agreed by Niki on 29 Nov. Read "Taken over from teammates" below before touching any of it.
+> **Instructions for AI**: You are the dedicated AI coding assistant for **Stevanus Ivan Santoso (Ivan)**, Coordinator and Lead Core Architect of **KALI: Indonesian River Sweeper**. Focus strictly on C# gameplay systems, physics math, level data, integration hooks, browser prototypes, and academic ALP deliverables. Do not edit Blender models/lighting (`JC`), environment/shaders (`Wesley`), or VFX/UI (`Niki`) inside their folders. Audio, the HUD, menus, minimap and shop are Ivan's: taken over without asking, then agreed by Niki on 29 Nov. Read "Taken over from teammates" below before touching any of it. Since 30 Nov the HUD layout and the welcome screen are Niki's.
 
 ---
 
@@ -40,11 +40,19 @@
 
 ---
 
+## New assignments (2026-11-30): what is on Ivan
+
+- [ ] **Before JC starts on quests:** apply `docs/playtest/balance_45min.patch` (it changes `KaliQuestCatalog.cs`, `KaliQuestManager.cs` and the quest tests), compile, run QA, commit, push.
+- [ ] Hand the quest files to JC (list in `plan_jc.md`); stop editing them without telling JC. The quest line in `KaliHud` stays Ivan's.
+- [ ] Agree with Niki which shadows are wanted; check the frame rate after the change.
+- [ ] Niki's `Canvas_StartMenu`: place it from `MapJsonImporter`, check start (button and Enter), the `H` guide and returning to the title.
+- [ ] After Wesley's house remodel: re-bake, check minimap, villagers on house stairs, footstep sounds and drop box clearances.
+
 ## Taken over from teammates (2026-11-29): settle these first
 
 The folder rules above were broken between 26 and 29 Nov. Details and options: [plan.md](./plan.md) "Who owns what now".
 
-- [x] **Niki:** agreed on 29 Nov to use Ivan's HUD, menus, minimap, shop and audio (after the fact); `574e9ea` stays unmerged. Niki keeps the SDG report, VFX, Sidang script and dialogue lines.
+- [x] **Niki:** agreed on 29 Nov to use Ivan's HUD, menus, minimap, shop and audio (after the fact); `574e9ea` stays unmerged. Niki keeps the SDG report, VFX, Sidang script and dialogue lines. *(30 Nov: the welcome screen goes back to Niki.)* *(30 Nov: Niki also remodels the HUD layout.)*
 - [ ] **Niki:** keep credit for their delivered work in the report and contribution record.
 - [ ] **JC:** `SK_PlayerArms` was rebuilt (`923f32e`), the prop prefab builder was rewritten (`dd8dd93`), prefabs were generated (`b20d29b`, `75473b5`, `0062fb4`, `6200651`), and the first lighting builder, rig and sky were built in `Lighting/` (`4c02fbe`, `146e7e4`). Ask whether to keep them.
 - [x] **Wesley:** answered 29 Nov (`plan_wesley.md`): keep the `SG_KaliWater` sky and sun-glint edits (`4c02fbe`, `146e7e4`).
@@ -160,7 +168,7 @@ Phases 1, 2, 4 and most of 5 are built, not Play Mode tested. Vehicles and truck
   - [x] Movement fixes P1-P10 and bunny hop written as `docs/playtest/physics_bunnyhop.patch` (asked 30 Nov), fifth in order.
   - [ ] Compile it, run `KALI QA` (new `VerifyMovementRules`) and do the movement checks in `plan.md` section 9.
   - [x] Dermaga Tengah turned 180 degrees as `docs/playtest/jetty_turn.patch` (approved 30 Nov), sixth in order.
-  - [ ] Check it in Unity: look, walk bank to pontoon, board and land.
+  - [ ] Check it in Unity: look, walk bank to pontoon, board and land. *(applied 30 Nov, look checked in renders and boarding in QA; walking in Play Mode left)*
   - [x] Ponytail audit safe first batch (30 Nov): unused TextMesh Pro samples, `KaliBillboard` and the old simulator deleted; jetty trigger, unheard player events and 8 packages in `docs/playtest/safe_cuts.patch`, seventh in order.
   - [ ] Apply it last, let Unity reload packages, compile, run QA, check particles.
   - [ ] Remaining friction (`docs/playtest/FRICTION_2026-11-29.md`): state the goal, safer bag-full message, settings, saving.
@@ -250,3 +258,20 @@ Open follow-ups:
 - [x] A treasure tool swapped out at the shop goes back to its mound.
 - [ ] Listen to the new sounds in Play Mode (made by script, never heard yet).
 - [ ] Re-test in Play Mode.
+
+## Playtest round 4 (2026-11-30)
+- [ ] **Hovering villagers**: Pak RT (0.33 m) and Mbok Nah (0.30 m). Likely `KaliAmbientNpc.SettleFeetToGround` over-lifting the Sarung bodies (its edit-mode sample may not match the playing pose; not proven). Fix, re-bake, check every villager in Play Mode.
+- [ ] **Washer on the slope**: `NPC_Washer_14` is 0.45 m above the wall. Snap Bu Siti's washers to Wesley's `Washer_Spot_1` / `Washer_Spot_2`.
+- [ ] **Excavator (R3-I1)**: board it, see from inside, play JC's arm clips. Decide the **[open]** parked-or-driving question in `plan.md` first.
+- [ ] **Slot 4 (Garuk)**: Ivan finds it redundant (30 Nov). Decide remove / jam-only / new job (`plan.md`), then change the pickup rules, shop, HUD rack and guide. Niki and JC wait on this.
+- [ ] **Tool animations**: one trigger per tool family once JC delivers the clips.
+- [ ] **Pickup and discard feel** (after JC's clips): take the trash at the catch frame, show it moving into the tool and later into the bin, and play the put-away clip on station and drop box deposits and on `Q` dump. Today trash just vanishes on click and nothing moves when it is put away.
+- [x] **Dermaga service area too big**: board within 1.3 m of the moored boat, land within 5 m; `jetty_turn.patch` applied for Dermaga Tengah. *(52/52 suites and the official check pass; both jetties seen in editor renders)*
+- [ ] Play Mode: board and land at both jetties.
+- [ ] Wire Niki's `docs/NPC_DIALOGUE_KALI.csv` into the villagers.
+- [x] **Map balance, first step**: drift 0.15 m/s; drop boxes 20 to 8, 70% pay, no trust or healing.
+- [ ] Play Mode: check the slower river looks alive and the south has trash to collect.
+- [ ] Map balance, open: move Bank Sampah north-east, perk for main stations.
+- [x] **HUD too cluttered** (30 Nov): handed to Niki (HUD remodel, see `plan_niki.md`).
+- [ ] Before Niki starts on the HUD: push the 30 Nov changes and apply the patches that change HUD files (`boat_unload`, `friction_bags_needles`, `hold_to_scoop`, `physics_bunnyhop`).
+- [ ] Review Niki's HUD mockup.

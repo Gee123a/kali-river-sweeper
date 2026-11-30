@@ -2,12 +2,13 @@
 
 ## Read this first (2026-11-29)
 
-**Ivan took over parts of your plan without asking you first**: the in-game HUD, menus, minimap, Kopdes shop and audio. **You then agreed (29 Nov) to use Ivan's versions.** No file of yours was deleted, but your audio package was changed in place, including five overwritten clips (`AMB_RiverCalm`, `BGM_KalimasTheme`, `SFX_EquipClick`, `SFX_StationFineBuzzer`, `SFX_StationPass`; your originals are in git history). What follows is the agreed state.
+**Ivan took over parts of your plan without asking you first**: the in-game HUD, menus, minimap, Kopdes shop and audio. **You then agreed (29 Nov) to use Ivan's versions.** No file of yours was deleted, but your audio package was changed in place, including five overwritten clips (`AMB_RiverCalm`, `BGM_KalimasTheme`, `SFX_EquipClick`, `SFX_StationFineBuzzer`, `SFX_StationPass`; your originals are in git history). What follows is the agreed state. *(30 Nov: the HUD layout and the welcome screen are yours again.)*
 
 | Your item | In the game now | Your files |
 |---|---|---|
 | `Canvas_HUD`, `KaliHudController` | Ivan's `KaliHud` (shows the clock), `KaliMinimap` | kept, switched off |
-| Start / pause / end menus (planned, not built by you) | Ivan's `KaliHud.Menus` | none |
+| HUD layout (since 30 Nov) | `KaliHud`; **its layout is yours** | edit in `Scripts/Player/KaliHud.cs` |
+| Start / pause / end menus (planned, not built by you) | Ivan's `KaliHud.Menus`; **the welcome screen is yours since 30 Nov** | none |
 | `Canvas_ShopBankSampah`, `KaliShopController` | Ivan's `KaliShop` | kept, switched off |
 | Audio package and `KaliAudioDirector` | Ivan's version, built on yours | moved to Ivan |
 | Your restyle on `niki-shop` (`574e9ea`) | not merged, not shown | on your branch |
@@ -18,7 +19,31 @@
 
 **Still yours, no change:** the SDG report (Task 4A leftovers: word wrap, `Row_6` overlap, old "sampai monsun selesai" copy; Task 6E "Misi Warga"), the 4 VFX, the Sidang script (Task 5) and the villager dialogue lines (Task 6C).
 
-**Agreed split:** the HUD, menus, minimap, shop and audio are Ivan's. Do not build the items below tagged **[now Ivan's]**, and ask Ivan before changing those screens. Do not merge the `niki-shop` restyle; if you merge `main` into that branch, take `main`'s `KaliShopController.cs`.
+### New assignment (2026-11-30): shadows
+
+- [ ] **Add shadows.** First agree with Ivan which ones look wrong or missing.
+- Today: only the sun casts shadows (2048 map, 50 m range, 1 cascade, soft shadows off, no shadows from lamps). The river trash casts none.
+- You may change the shadow settings in `Settings/URP_KaliPipeline.asset` and the lights in `Lighting/` (JC's folder, tell JC first). Game scripts stay Ivan's; ask Ivan if the river trash should cast shadows.
+- Check the frame rate before and after: 60 FPS is the target and the river holds thousands of pieces.
+
+### New assignment (2026-11-30): welcome screen
+
+- [ ] **Build the welcome screen** in `UI/` as a prefab named `Canvas_StartMenu`, with an overview of the map: a live camera fly-over (recommended: Wesley's six points, table in `plan_wesley.md` Step 7C) or a pre-rendered image / video.
+- Content: JC's logo (use plain text until it arrives), Mulai, Panduan, Keluar (Kredit if wanted), following `docs/DESIGN.md`.
+- Hook-up, no change to Ivan's scripts: Ivan's title menu steps aside while an **active** object named `Canvas_StartMenu` exists. Keep that object active and hide its contents (CanvasGroup) outside `KaliGameState.Title`. Listen to `RiverGameManager.OnGameStateChanged`.
+- Mulai and the Enter key must call `RiverGameManager.Instance.StartRun()` (Ivan's Enter shortcut stops working while your screen exists). The `H` guide stays Ivan's: use canvas sorting order `14` so the guide draws above your screen.
+- Animate with unscaled time, use your own camera for the fly-over and switch it off when the run starts. Do not edit `Main.unity`; tell Ivan to place the prefab.
+
+### New assignment (2026-11-30): HUD remodel, less clutter
+
+- [ ] **Slim down the in-game HUD.** Move money, the cargo bar and the waste-type counts (today the top-right ledger) to the bottom left, joined with the tool rack, with less detail in both. Ask Ivan whether the community-trust line stays.
+- [ ] **Reduce pop-ups**: up to two red alert cards and three toasts stack under the Gunung Sampah panel. One alert (the most urgent) and one toast off the centre; no toast for what a card, the rack or the money already shows. Hide panels with nothing to say.
+- Show Ivan a mockup and get a yes before building.
+- You may edit the layout in `Scripts/Player/KaliHud.cs` (Ivan's folder). Keep its public fields and the element names the tests use (`Pickup`, `Clock`), and run the `KALI QA` HUD suite. Game rules, menus, minimap and shop stay as they are.
+- **Start after** Ivan has pushed the 30 Nov changes and applied the patches that also change HUD files (`boat_unload`, `friction_bags_needles`, `hold_to_scoop`, `physics_bunnyhop`).
+- Wait for Ivan's decision on the 4th tool slot: the rack may have 3 slots instead of 4.
+
+**Agreed split:** the pause and end menus, minimap, shop and audio are Ivan's; the HUD layout is yours again (30 Nov), its game logic stays Ivan's. Do not build the items below tagged **[now Ivan's]**, and ask Ivan before changing those screens. Do not merge the `niki-shop` restyle; if you merge `main` into that branch, take `main`'s `KaliShopController.cs`.
 
 > **Instructions for AI**: You are the dedicated AI Unity VFX & UI assistant for **Nicholas Gerwin Mawardji (Niki)** on **KALI: Indonesian River Sweeper** (`Unity 2022.3.46f1 LTS URP`). Work strictly inside `VFX/` and `UI/`. Read Ivan's C# event signatures in `RiverGameManager.cs` before wiring any Canvas or Particle script so UI and VFX subscribe cleanly with zero merge conflicts.
 
@@ -129,7 +154,7 @@ Phases 1 and 2 are built in code. Numbers are in [plan.md](./plan.md).
 ### Priority 0-A: Core Mechanics v2 UI ([docs/MECHANICS_SPEC.md](./docs/MECHANICS_SPEC.md) §B, C, F)
 - [ ] **Task 7A: Restyle what Ivan ships functional-first**: Accepts card replacing the `[1][2][3]`/DENDA dock sheet (station name, accepted class icon + price, cargo preview from `GetDepositPreview`; pink only for real harm like Pengepul hazards); 4-slot hotbar HUD bound to `OnHotbarChanged` (icon, name, reach/batch, prick %); shop trade-in slot picker + upgrades tab polish; objective pill bound to `OnObjectiveChanged`. Ivan made minimal edits in `KaliHudController.cs` / `KaliShopController.cs` marked `TODO(Niki)` — pull first to avoid conflicts. **[now Ivan's]** station sheet and tool rack are in `KaliHud`, trade-in in `KaliShop`.
 
-- [ ] **Task 7B: Start, Pause & End menus + one visual system ([MECHANICS_SPEC.md](./docs/MECHANICS_SPEC.md) §I)**: `Canvas_StartMenu` (Mulai/Kontrol/Kredit/Keluar over a river fly-over), `Canvas_PauseMenu` (Lanjut/Kontrol/Pengaturan volume+sensitivity/Ulang/Keluar ke Menu), extend `Canvas_SDGImpactReport` (all 5 endings, rank, quests, Main Lagi/Menu). All bound to Ivan's `RiverGameManager.State` / `OnGameStateChanged` (replace his IMGUI fallback). Restyle the shop + Accepts card + role hotbar (role icon per slot, greyed "Beli di Kopdes" when empty) so every screen uses the same `docs/DESIGN.md` fonts, panels, colors and buttons. **[now Ivan's]** basic menus are in `KaliHud.Menus`; volume and sensitivity settings and the title fly-over are not built. Extending the SDG report stays yours.
+- [ ] **Task 7B: Start, Pause & End menus + one visual system ([MECHANICS_SPEC.md](./docs/MECHANICS_SPEC.md) §I)**: `Canvas_StartMenu` (Mulai/Kontrol/Kredit/Keluar over a river fly-over), `Canvas_PauseMenu` (Lanjut/Kontrol/Pengaturan volume+sensitivity/Ulang/Keluar ke Menu), extend `Canvas_SDGImpactReport` (all 5 endings, rank, quests, Main Lagi/Menu). All bound to Ivan's `RiverGameManager.State` / `OnGameStateChanged` (replace his IMGUI fallback). Restyle the shop + Accepts card + role hotbar (role icon per slot, greyed "Beli di Kopdes" when empty) so every screen uses the same `docs/DESIGN.md` fonts, panels, colors and buttons. **[now Ivan's]** basic menus are in `KaliHud.Menus`; volume and sensitivity settings and the title fly-over are not built. Extending the SDG report stays yours. *(2026-11-30: the start / welcome screen is yours again, see the new assignment; pause and end menus stay Ivan's.)*
 
 ### Priority 0: Progression & Village Life — Dialogue, Quest HUD & Audio
 Spec: [docs/PROGRESSION_REDESIGN.md](./docs/PROGRESSION_REDESIGN.md). Goal: rewards are EARNED (trust tiers + quests), the village reacts and talks, and the SDG win is reachable for good play.

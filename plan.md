@@ -13,7 +13,7 @@ Markers: **[agreed]** said by Ivan (it does not mean the owner of a task agreed 
 | Area | Planned owner | What happened | In the game now | Owner now | Niki's agreement |
 |---|---|---|---|---|---|
 | In-game HUD, toasts, speech bubbles, quest line, station sheet (4B, 6A, 6B, 7A, R2-N1, R4-N1) | Niki | edited by Ivan (`75f4d42`, `4c02fbe`, `146e7e4`, `d5e4a09`, `2a74e45`, `52ca6df`), then replaced (`0a725d4`) | Ivan's `KaliHud`; `Canvas_HUD` switched off | Ivan | after the fact |
-| Title, pause and end menus (7B) | Niki | built by Ivan (`0a725d4`) | `KaliHud.Menus` | Ivan | after the fact |
+| Title, pause and end menus (7B) | Niki | built by Ivan (`0a725d4`); the welcome screen went back to Niki on 30 Nov | `KaliHud.Menus` (title until Niki's screen lands) | Niki: welcome screen; Ivan: pause and end | after the fact |
 | HUD minimap | Niki | replaced (`923f32e`, `053a324`) | Ivan's `KaliMinimap` | Ivan | after the fact |
 | Kopdes shop (Task 2, R2-N2) | Niki | edited by Ivan (`d5e4a09` to `663c72d`), then replaced (`9f702aa`) | Ivan's `KaliShop`; `Canvas_ShopBankSampah` switched off | Ivan | after the fact |
 | Audio (Task 3, 6D, R5-N1) | Niki | moved to Ivan (`fb72f69`, `cfcccef`, `9f702aa`), built on Niki's package | Ivan, `Audio/` | Ivan | after the fact |
@@ -24,9 +24,24 @@ Markers: **[agreed]** said by Ivan (it does not mean the owner of a task agreed 
 - **Smaller edits in JC's and Wesley's folders** are listed in their plans.
 
 **[agreed] Split from now on:**
-- **Ivan:** in-game HUD, menus, minimap, Kopdes shop and audio.
-- **Niki:** SDG report, VFX, Sidang script and villager dialogue lines.
+- **Ivan:** pause and end menus, minimap, Kopdes shop and audio; HUD game logic (its layout is Niki's since 30 Nov).
+- **Niki:** welcome screen and HUD layout (since 30 Nov), SDG report, VFX, Sidang script and villager dialogue lines.
 - The `niki-shop` restyle (`574e9ea`) is not merged. Ask the owner before changing their screen.
+
+## New assignments (2026-11-30)
+
+Assigned by Ivan. Details, files and limits are in each person's plan.
+
+**Not on GitHub yet:** the 30 Nov game changes (dermaga boarding area, Dermaga Tengah turn, slower river, weaker drop boxes). Plan items about them describe Ivan's machine until the code is pushed.
+
+| Work | Who | Touches someone else's area | Wait for |
+|---|---|---|---|
+| Quests | JC | Quest scripts in Ivan's `Scripts/` | Ivan applying `balance_45min.patch`, which rewrites quest prizes and goals |
+| Shadows | Niki | Sun light in JC's `Lighting/`, render settings in `Settings/` | nothing; tell JC and Ivan before changing settings |
+| Village house remodel | Wesley | none (`Environment/`); Ivan places the houses | nothing; Ivan re-bakes the map afterwards |
+| Welcome screen with a map overview (animated or rendered) | Niki | replaces the title screen in Ivan's `KaliHud`; Wesley's six camera points | JC's logo (placeholder until then) |
+| Logo | JC | used on Niki's welcome screen | nothing |
+| HUD remodel: less clutter, money / cargo / waste types to the bottom left with the tools, slimmer | Niki | `KaliHud` layout in Ivan's `Scripts/` | Ivan pushing today's changes and the HUD patches; the slot 4 decision |
 
 ## 1. Core loop
 
@@ -111,7 +126,7 @@ Markers: **[agreed]** said by Ivan (it does not mean the owner of a task agreed 
 - **[default]** The boat stays on water: dock, then carry.
 - **[agreed, idea stage]** A pickup truck takes the excavator's load. `[E]` calls it; it drives up, loads, leaves; payment about 40 s later at about 70% of station price. Never crosses the bridge. One truck at a time.
 - **[default]** Stations accept only their own class. During high water Gudang Pengepul stays open, so a full load can never trap the player.
-- **[agreed]** **Drop boxes near the river:** one each for trash, medical and biohazard, near the middle of the map, about 8-10 m walk from the water. The main stations stay where they are. **[default]** Boxes pay station price. Wesley's B3 kiosk by Dermaga Tengah covers medical and biohazard on the east bank.
+- **[agreed]** **Drop boxes near the river:** one each for trash, medical and biohazard, near the middle of the map, about 8-10 m walk from the water. The main stations stay where they are. **[agreed 2026-11-30]** Boxes pay 70% of the station price, with no trust, healing or biohazard reset; there are 8 of them. Wesley's B3 kiosk by Dermaga Tengah covers medical and biohazard on the east bank.
 
 ## 6. Money and hazards
 
@@ -178,6 +193,22 @@ Art never blocks code: Ivan ships placeholder shapes first.
 - **Shop and sound (2026-11-29, Niki agreed afterwards):** new Kopdes shop (`KaliShop`) replaces `Canvas_ShopBankSampah`; paper-style UI sounds, swimming, trash put-away and surface footsteps added.
 
 - **Quests (playtest 2026-11-29):** harder goals, cash + trust prizes only (table in `docs/PRD.md`). Tools #10, #12, #13, #18, the sampan and the Trash Boom are bought at Kopdes. 20 drop points pay on petugas pickup after 15 s. Es Teh stays a paid purchase; trust tiers and combo are cancelled.
+
+### Playtest round 4 (2026-11-30)
+
+| Reported | What was found | Owner |
+|---|---|---|
+| Villagers hover (e.g. Pak RT) | Measured in Play Mode: Pak RT 0.33 m and Mbok Nah 0.30 m above the ground; one washer 0.45 m above the sloped wall by Tangga Cuci | Ivan (code); JC checks the villager body |
+| Excavator never moves, cannot be entered | Boarding (R3-I1) is not built; owning it only raises capacity and boat reach. The model has no animation clips | Ivan (boarding), JC (clips) |
+| Slot 4 (Garuk) has no clear purpose | The Serok also takes jammed trash, and a jam has no penalty (it only changes the gate art) | Ivan (rules and HUD) |
+| Tool animations unfinished | Two swings (`SerokanScoop`, `GancoHookSwing`) are shared by all 20 tools | JC (clips), Ivan (wiring) |
+| Picking up and putting away trash look bad | One swing on click, trash vanishes at once, no put-away animation | JC (rig and clips), Ivan (timing and moving the trash) |
+| Too many pop-ups around the Gunung Sampah panel; HUD too cluttered | Up to two red alert cards and three toasts stack under the top-centre panel; some repeat each other | Niki (HUD remodel) |
+
+- Map balance (30 Nov, applied): drift 0.75 to 0.15 m/s so trash spreads along the river; drop boxes 20 to 8, paying 70% without trust or healing. Simulator (`built` preset, 40 seeds): idle flood unchanged at 1301 s; a player who only uses boxes wins about 40-60 s later.
+- **[open]** Map balance, not applied: move Bank Sampah to the north-east; a bulk bonus at main stations; the south and east are still thin.
+- **[open]** Excavator: section 5 says it stays parked. The playtest expected to see it move and to sit inside it. Keep it parked with a moving arm, or let it drive?
+- **[open]** Slot 4 (Garuk). Ivan, 30 Nov: it looks redundant, with no purpose of its own. In the code it takes only Normal waste (jammed first, otherwise one piece), which the Serok already does; it never takes medical or biohazard. Options: (1) remove the slot, (2) make jammed trash Garuk-only with a visible cost, (3) give it another job. Removing it touches five tools (#11, #15, #18, #19, #20), the #19 easter egg, the shop ladder, the HUD rack and the guide text.
 
 ## 10. Phase 0 findings (2026-11-29)
 
