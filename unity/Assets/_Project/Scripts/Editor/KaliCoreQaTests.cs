@@ -1999,7 +1999,7 @@ namespace KaliRiverSweeper.Editor
             }
         }
 
-        // Monsoon: storms start at 180 s, last 45 s, repeat every 180 s start to start. Only flood, health, mountain HP 0 or flush end a run.
+        // Monsoon: storms start at 180 s, last 45 s, repeat every 300 s start to start. Only flood, health, mountain HP 0 or flush end a run.
         private static void VerifyMonsoonStormCycle()
         {
             using (QaContext ctx = new QaContext())
@@ -2015,10 +2015,10 @@ namespace KaliRiverSweeper.Editor
                 Assert(!gm.isMonsoonStorm && gm.stormsSurvived == 1 && gm.lastStatusMessage == "Badai reda - air surut.", "First storm ends at 225 s with the end alert");
                 RunSeconds(gm, 25);
                 AssertApprox(0f, gm.rainRiseY, 0.001f, "Rain drained to 0 by ~250 s");
-                RunSeconds(gm, 110);
-                Assert(gm.isMonsoonStorm, "Second storm starts at 360 s (180 s start to start)");
+                RunSeconds(gm, 230);
+                Assert(gm.isMonsoonStorm, "Second storm starts at 480 s (300 s start to start)");
                 RunSeconds(gm, 45);
-                Assert(!gm.isMonsoonStorm && gm.stormsSurvived == 2 && gm.activeEnding == GameEnding.None, "Second storm ends at 405 s and the run continues");
+                Assert(!gm.isMonsoonStorm && gm.stormsSurvived == 2 && gm.activeEnding == GameEnding.None, "Second storm ends at 525 s and the run continues");
                 Assert(gm.currentWaterLevelY < gm.fatalFloodWaterY, "Idle low-water run survives two storms");
             }
 

@@ -174,7 +174,7 @@ namespace KaliRiverSweeper.Core
         [Header("Monsoon Storms (repeat forever)")]
         public float monsoonFirstStormDelay = 180f; // play seconds before the first storm starts
         public float monsoonStormDuration = 45f;
-        public float monsoonStormPeriod = 180f;     // start to start (calm gap = period - duration)
+        public float monsoonStormPeriod = 300f;     // start to start (calm gap = period - duration)
         public int stormsSurvived;
         public float monsoonCountdownRemaining = 180f; // calm: seconds to next storm; storm: seconds left in storm
 
