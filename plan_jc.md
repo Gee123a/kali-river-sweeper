@@ -7,10 +7,11 @@
 ## New assignment (2026-11-30): quests
 
 - [ ] **Quests are yours.** You may edit these files in `Scripts/`: `Core/KaliQuestCatalog.cs`, `Core/KaliQuestManager.cs`, `Editor/KaliQuestSetup.cs`, `Editor/KaliCoreQaTests.Quests.cs`. Everything else in `Scripts/` is still Ivan's.
-- **Start after** Ivan has applied and pushed `docs/playtest/balance_45min.patch`; it changes the same quest files.
+- **Start after** Ivan has pushed `balance_45min` (applied and tested on Ivan's machine on 30 Nov, not on GitHub yet); it changes the same quest files.
 - Built today: six quests (Belajar Memilah, Jarum di Tangga Cuci, Kail Nyangkut, Bola Hanyut, Gotong Royong, Evakuasi) with cash and trust prizes only. Quest tools are bought at Kopdes.
 - Playtest so far: quests felt too easy with prizes too good (fixed once). Keep prizes modest and re-check with `docs/playtest/river_loop_sim.py`.
-- Villager lines: Niki's `docs/NPC_DIALOGUE_KALI.csv` (not wired in yet). The quest line on screen is drawn by Ivan's `KaliHud`; ask Ivan for UI changes.
+- Villager lines: Niki's `docs/NPC_DIALOGUE_KALI.csv` is wired in (30 Nov, not pushed yet), including quest offer, progress and done lines. The quest line on screen is drawn by Ivan's `KaliHud`; ask Ivan for UI changes.
+- Check **Kail Nyangkut**: the river now drifts at 0.15 m/s (was 0.75), so its trash stays near the giver.
 - Run the `KALI QA` quest suite before pushing.
 
 ## New assignment (2026-11-30): logo
@@ -129,7 +130,7 @@ Spec: [docs/PROGRESSION_REDESIGN.md](./docs/PROGRESSION_REDESIGN.md). Goal: rewa
 ### Open Follow-ups (playtest-2, not Play Mode tested)
 - Do not regenerate the `jc-props-v2` / `jc-npc-v2` prefabs: they are on `origin/main`; pull.
 - Old 2.2× trash props look ~3× smaller than new bundles (JC/Ivan decision).
-- `Anim_Washer_CrouchedScrub` does not read as a squat on the Bare body.
+- `Anim_Washer_CrouchedScrub` on the Bare body: it looks like a crouch since the 30 Nov avatar fix (editor render only).
 - `Head_Look` clip delivered (`8d4693f`) and wired.
 - Task 5C: `AC_PlayerToolSwing.controller` and `PF_ToolHolderRig` are in `Rigging/`; arm poses still need a Play Mode check.
 
@@ -146,4 +147,4 @@ Spec: [docs/PROGRESSION_REDESIGN.md](./docs/PROGRESSION_REDESIGN.md). Goal: rewa
 - [ ] **Picking up trash** (arm rig quality, reported bad 30 Nov): each swing needs a clear dip into the water, a catch moment and a lift back with the load, with the hand gripping the tool properly. Give Ivan the time of the catch frame in every clip.
 - [ ] **Putting trash away**: no animation exists. Make clips for emptying into a station or drop box and for dumping on high ground (`Q`), with the release time of each.
 - [ ] **Excavator animation**: `SK_ExcavatorAmfibi.fbx` has no clips. Make an arm idle and a dig / scoop clip from the IK rig. Driving clips only if the team decides it moves (`plan.md`, Playtest round 4).
-- [ ] **Villager bodies**: check the Sarung and Bare hips and foot height against the base rig under the talk and wash clips; Ivan's code lifts them and some now float.
+- [x] **Villager bodies**: solved on Ivan's side (30 Nov). The Bare and Sarung FBX are imported as Humanoid while the clips are plain bone animations, so the knees folded in Play Mode. The villager builder now removes the avatar. Nothing to change unless you re-rig; if you re-export, keep the same bone names.

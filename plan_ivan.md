@@ -40,9 +40,32 @@
 
 ---
 
+## Fix plan (2026-11-30)
+
+**Approach:** finish every Ivan fix that needs no new decision; Haiku workers in separate copies, one person (coordinator) driving Unity.
+**Not in scope:** slot 4, excavator, moving stations, tool animations (waiting on decisions or JC).
+
+1. [x] Verify today's changes (official check, independent review) and commit.
+2. [x] Apply the patches in order: `balance_45min`, `boat_unload`, `friction_bags_needles`, `hold_to_scoop`, `physics_bunnyhop`, `safe_cuts`; compile and test.
+3. [x] Worker A: stop villagers hovering; snap Bu Siti's washers to `Washer_Spot_1/2`.
+4. [x] Worker B: villagers speak Niki's dialogue CSV.
+5. [x] Worker C: `AGENTS.md` and `CLAUDE.md` show the 30 Nov assignments.
+6. [x] Integrate, re-bake, run all suites and the official check, independent review.
+7. [ ] Play Mode checks by Ivan, then push after Ivan's OK.
+
+**Result (30 Nov):** all patches applied, scene re-baked, 55/55 test groups and the official check pass. Not played, not pushed.
+- Villagers hovered because the Bare and Sarung bodies carried a humanoid avatar that folds the knees on the plain bone clips. The builder now removes it; checked in editor renders.
+- Review fixes: a box deposit no longer resets the biohazard clock, pause forgets a held scoop, free cam forgets the pontoon, finished quest lines play once, the death text shows the real Capitan Ular price, two old test numbers updated.
+
+**Left open from the reviews**
+- [ ] Play Mode: board at a dock with a pier close by (the boat's wider collision shape is not overlap-checked).
+- [ ] Villagers who give quests say only quest lines while the quest is offered or running. Keep, or mix with the water and trust lines?
+- [ ] "Air surut" message can appear for a boat that left the channel without a flood.
+- [ ] `docs/PRD.md` and `docs/MECHANICS_SPEC.md` still show old tool prices and the 10 HP prick (update with the Play Mode timing).
+
 ## New assignments (2026-11-30): what is on Ivan
 
-- [ ] **Before JC starts on quests:** apply `docs/playtest/balance_45min.patch` (it changes `KaliQuestCatalog.cs`, `KaliQuestManager.cs` and the quest tests), compile, run QA, commit, push.
+- [ ] **Before JC starts on quests:** push `balance_45min` (applied, tested and committed on 30 Nov; it changes `KaliQuestCatalog.cs`, `KaliQuestManager.cs` and the quest tests).
 - [ ] Hand the quest files to JC (list in `plan_jc.md`); stop editing them without telling JC. The quest line in `KaliHud` stays Ivan's.
 - [ ] Agree with Niki which shadows are wanted; check the frame rate after the change.
 - [ ] Niki's `Canvas_StartMenu`: place it from `MapJsonImporter`, check start (button and Enter), the `H` guide and returning to the title.
@@ -57,7 +80,7 @@ The folder rules above were broken between 26 and 29 Nov. Details and options: [
 - [ ] **JC:** `SK_PlayerArms` was rebuilt (`923f32e`), the prop prefab builder was rewritten (`dd8dd93`), prefabs were generated (`b20d29b`, `75473b5`, `0062fb4`, `6200651`), and the first lighting builder, rig and sky were built in `Lighting/` (`4c02fbe`, `146e7e4`). Ask whether to keep them.
 - [x] **Wesley:** answered 29 Nov (`plan_wesley.md`): keep the `SG_KaliWater` sky and sun-glint edits (`4c02fbe`, `146e7e4`).
 - [ ] **Wesley:** confirm whether to keep the `Environment/` prefabs you changed and added (`a63234c`); his note does not say.
-- [ ] When Unity is back: snap Bu Siti's two washers to `Washer_Spot_1` / `Washer_Spot_2` on `PF_Env_TanggaCuci` (`KaliNpcBuilder`, asked by Wesley).
+- [x] Bu Siti's two washers sit on `Washer_Spot_1` / `Washer_Spot_2` (asked by Wesley, 30 Nov).
 - [x] Push (after Ivan's OK) so teammates can see the current game. *(on GitHub up to `ad1ebc0`)*
 - [x] `CLAUDE.md` and `AGENTS.md` updated to the agreed split (`ad1ebc0`).
 
@@ -156,21 +179,27 @@ Phases 1, 2, 4 and most of 5 are built, not Play Mode tested. Vehicles and truck
 - [ ] **R6-I1 Balance** with the simulator and QA (folds in 6E).
   - [x] Pick the game length: 30-45 minutes (29 Nov).
   - [x] Approve the 30-45 minute numbers (29 Nov).
-  - [ ] When Unity is back: apply `docs/playtest/balance_45min.patch`, compile, run QA, time one real run (see the balance note).
+  - [x] `balance_45min.patch` applied, compiled, QA passes (30 Nov).
+  - [ ] Time one real run (see the balance note).
   - [x] Quest prizes and goals for the new numbers (approved 29 Nov, in the same patch).
   - [ ] Decide whether the game needs saving.
   - [x] Boat load could not be sold: unload by hand at a jetty chosen (29 Nov).
-  - [ ] When Unity is back: apply `docs/playtest/boat_unload.patch` after the balance patch, compile, run QA, play the unload loop.
+  - [x] `boat_unload.patch` applied, compiled, QA passes (30 Nov).
+  - [ ] Play the unload loop.
   - [x] Friction fix for bag walking and needle deaths written as `docs/playtest/friction_bags_needles.patch` (approved 29 Nov).
-  - [ ] Apply it third, compile, run QA, check walking and needle damage in Play Mode.
+  - [x] Applied, QA passes (30 Nov).
+  - [ ] Check walking and needle damage in Play Mode.
   - [x] Hold to keep scooping, tap kept (`docs/playtest/hold_to_scoop.patch`, asked 30 Nov).
-  - [ ] Apply it fourth, compile, run QA, try tap and hold in Play Mode.
+  - [x] Applied, QA passes (30 Nov).
+  - [ ] Try tap and hold in Play Mode.
   - [x] Movement fixes P1-P10 and bunny hop written as `docs/playtest/physics_bunnyhop.patch` (asked 30 Nov), fifth in order.
-  - [ ] Compile it, run `KALI QA` (new `VerifyMovementRules`) and do the movement checks in `plan.md` section 9.
+  - [x] Applied, `KALI QA` passes with `VerifyMovementRules` (30 Nov).
+  - [ ] Do the movement checks in `plan.md` section 9.
   - [x] Dermaga Tengah turned 180 degrees as `docs/playtest/jetty_turn.patch` (approved 30 Nov), sixth in order.
   - [ ] Check it in Unity: look, walk bank to pontoon, board and land. *(applied 30 Nov, look checked in renders and boarding in QA; walking in Play Mode left)*
   - [x] Ponytail audit safe first batch (30 Nov): unused TextMesh Pro samples, `KaliBillboard` and the old simulator deleted; jetty trigger, unheard player events and 8 packages in `docs/playtest/safe_cuts.patch`, seventh in order.
-  - [ ] Apply it last, let Unity reload packages, compile, run QA, check particles.
+  - [x] Applied, packages reloaded, compiled, QA passes, scene re-baked (30 Nov).
+  - [ ] Check the particles in Play Mode.
   - [ ] Remaining friction (`docs/playtest/FRICTION_2026-11-29.md`): state the goal, safer bag-full message, settings, saving.
 - [x] **R6-I2 Docs**: update PRD, MECHANICS_SPEC, PROGRESSION_REDESIGN to match. *(done for PRD, MECHANICS_SPEC, PROGRESSION_REDESIGN)*
 
@@ -260,18 +289,19 @@ Open follow-ups:
 - [ ] Re-test in Play Mode.
 
 ## Playtest round 4 (2026-11-30)
-- [ ] **Hovering villagers**: Pak RT (0.33 m) and Mbok Nah (0.30 m). Likely `KaliAmbientNpc.SettleFeetToGround` over-lifting the Sarung bodies (its edit-mode sample may not match the playing pose; not proven). Fix, re-bake, check every villager in Play Mode.
-- [ ] **Washer on the slope**: `NPC_Washer_14` is 0.45 m above the wall. Snap Bu Siti's washers to Wesley's `Washer_Spot_1` / `Washer_Spot_2`.
+- [x] **Hovering villagers**: cause was the humanoid avatar on the Bare and Sarung bodies (knees folded 147 degrees in Play Mode). Removed by the builder; every washer and talking chatter re-baked on the ground.
+- [ ] Play Mode: look at every villager.
+- [x] **Washer on the slope**: Bu Siti's washers sit on Wesley's `Washer_Spot_1` / `Washer_Spot_2`.
 - [ ] **Excavator (R3-I1)**: board it, see from inside, play JC's arm clips. Decide the **[open]** parked-or-driving question in `plan.md` first.
 - [ ] **Slot 4 (Garuk)**: Ivan finds it redundant (30 Nov). Decide remove / jam-only / new job (`plan.md`), then change the pickup rules, shop, HUD rack and guide. Niki and JC wait on this.
 - [ ] **Tool animations**: one trigger per tool family once JC delivers the clips.
 - [ ] **Pickup and discard feel** (after JC's clips): take the trash at the catch frame, show it moving into the tool and later into the bin, and play the put-away clip on station and drop box deposits and on `Q` dump. Today trash just vanishes on click and nothing moves when it is put away.
 - [x] **Dermaga service area too big**: board within 1.3 m of the moored boat, land within 5 m; `jetty_turn.patch` applied for Dermaga Tengah. *(52/52 suites and the official check pass; both jetties seen in editor renders)*
 - [ ] Play Mode: board and land at both jetties.
-- [ ] Wire Niki's `docs/NPC_DIALOGUE_KALI.csv` into the villagers.
+- [x] Niki's `docs/NPC_DIALOGUE_KALI.csv` is wired into the villagers (the game reads a copy in `Data/Resources/`; a test fails if the two differ). Fail, gossip and evacuation rows are not used yet.
 - [x] **Map balance, first step**: drift 0.15 m/s; drop boxes 20 to 8, 70% pay, no trust or healing.
 - [ ] Play Mode: check the slower river looks alive and the south has trash to collect.
 - [ ] Map balance, open: move Bank Sampah north-east, perk for main stations.
 - [x] **HUD too cluttered** (30 Nov): handed to Niki (HUD remodel, see `plan_niki.md`).
-- [ ] Before Niki starts on the HUD: push the 30 Nov changes and apply the patches that change HUD files (`boat_unload`, `friction_bags_needles`, `hold_to_scoop`, `physics_bunnyhop`).
+- [ ] Before Niki starts on the HUD: push the 30 Nov changes (the HUD patches are applied).
 - [ ] Review Niki's HUD mockup.
