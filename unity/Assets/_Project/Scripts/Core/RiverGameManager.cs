@@ -1330,7 +1330,7 @@ namespace KaliRiverSweeper.Core
             kampungBinsInstalled = true;
             communityTrust = Mathf.Min(100, communityTrust + 25);
             UpdateTrustAuditState();
-            RaiseAlert("Tempat Sampah Kampung terpasang! Sampah dari hulu turun 20%.", false);
+            RaiseAlert("Tempat Sampah Kampung terpasang! Sampah masuk sungai 20% lebih pelan, selamanya. Kepercayaan warga +25.", false);
             NotifyState();
             OnPurchase?.Invoke("Tempat Sampah Kampung");
             return true;
@@ -1704,7 +1704,7 @@ namespace KaliRiverSweeper.Core
             GameEnding.FloodFail => "Tinggi air sungai melampaui +2.45m karena penumpukan sampah. Pasang Trash Boom / Kampung Bins dan tahan [Q] saat Sell-Lock!",
             GameEnding.HealthFail => lastDamageWasDrowning
                 ? "HP habis karena tenggelam setelah kehabisan stamina renang! Naik ke Dermaga, daratan, atau gunakan perahu untuk beristirahat."
-                : $"HP habis akibat tusukan limbah medis atau paparan Biohazard >30 detik. Beli CAPIT #10 Capitan Ular ({Rp(ToolCatalog.GetTool(10).UnlockRupiah)}) & segera setor ke Pos Medis B3 / Karantina!",
+                : $"HP habis akibat tusukan limbah medis atau paparan Biohazard >30 detik. Beli CAPIT #10 Capit Ular ({Rp(ToolCatalog.GetTool(10).UnlockRupiah)}) & segera setor ke Pos Medis B3 / Karantina!",
             _ => string.Empty
         };
 

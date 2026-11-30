@@ -29,10 +29,10 @@ RELEASE_FRAME = 16          # ThrowTrash: let go of the bag here (0.53 s)
 CARRY_SPEED = 0.75          # m/s the CarryBin cycle is paced for (stride 0.37 m, 2 steps / s)
 
 PALETTE = rc.Palette([
-    ("skin", "#C98B5F"), ("hair", "#231C18"), ("shirt", "#B8483C"), ("shirt_trim", "#8C3229"),
+    ("skin", "#8D5A3B"), ("hair", "#231C18"), ("shirt", "#B8483C"), ("shirt_trim", "#8C3229"),
     ("shorts", "#2F3B55"), ("sole", "#E6E1D5"), ("strap", "#2F6DB5"), ("straw", "#D2AE6C"),
     ("straw_dark", "#9C7742"), ("eye", "#17120F"), ("mouth", "#7A3A2C"), ("bin", "#3E8A4C"),
-    ("bin_dark", "#2B6436"), ("bag", "#2A2A2E"), ("bag_knot", "#4A4A52"), ("skin_dark", "#A86F49"),
+    ("bin_dark", "#2B6436"), ("bag", "#2A2A2E"), ("bag_knot", "#4A4A52"), ("skin_dark", "#6E4329"),
 ])
 
 SIDES = (("Left", 1.0), ("Right", -1.0))
