@@ -248,6 +248,8 @@ namespace KaliRiverSweeper.Player
         private void AddDot(Vector3 p, Vector3 dir)
         {
             p.y = GroundY(p) + DotLift;
+            RiverGameManager gm = RiverGameManager.Instance;
+            if (gm != null && RiverMath.IsInRiver(p)) p.y = Mathf.Max(p.y, gm.currentWaterLevelY + DotLift);
             Vector3 along = dir * DotHalfLength;
             Vector3 across = new Vector3(-dir.z, 0f, dir.x) * DotHalfWidth;
             int i = dotVerts.Count;
