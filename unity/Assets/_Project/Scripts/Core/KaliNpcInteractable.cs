@@ -83,14 +83,38 @@ namespace KaliRiverSweeper.Core
         }
 
         // Back turned or side-on villagers are not talkable, so [E] falls through to the Dermaga boat.
-        private static bool IsFacing(Transform from, Vector3 target)
+        private static bool IsFacing(Transform from, Vector3 target) => Facing(from, target) >= FacingDot;
+
+        private static float Facing(Transform from, Vector3 target)
         {
             Vector3 fwd = from.forward;
             fwd.y = 0f;
             Vector3 to = target - from.position;
             to.y = 0f;
-            if (to.sqrMagnitude < 0.0001f) return true;
-            return Vector3.Dot(fwd.normalized, to.normalized) >= FacingDot;
+            if (to.sqrMagnitude < 0.0001f) return 1f;
+            return Vector3.Dot(fwd.normalized, to.normalized);
+        }
+
+        // Hits reach any visible villager in front (dot >= 0) within TalkRange; the one most in the view direction wins.
+        private static KaliNpcInteractable FindForHit(Transform from)
+        {
+            KaliNpcInteractable best = null;
+            float bestFacing = -1f;
+            for (int i = 0; i < Registry.Count; i++)
+            {
+                KaliNpcInteractable npc = Registry[i];
+                KaliAmbientNpc body = npc.GetComponent<KaliAmbientNpc>();
+                if (body != null && !body.IsShown) continue;
+                Vector3 d = npc.transform.position - from.position;
+                if (Mathf.Abs(d.y) > MaxVerticalGap) continue;
+                d.y = 0f;
+                if (d.sqrMagnitude > TalkRange * TalkRange) continue;
+                float facing = Facing(from, npc.transform.position);
+                if (facing < 0f || facing <= bestFacing) continue;
+                bestFacing = facing;
+                best = npc;
+            }
+            return best;
         }
 
         // Said when the player swings a tool at a villager. Picked at random, never the same line twice in a row.
@@ -119,11 +143,15 @@ namespace KaliRiverSweeper.Core
         {
             RiverGameManager gm = RiverGameManager.Instance;
             if (gm == null || gm.State != KaliGameState.Playing || playerTf == null) return false;
-            KaliNpcInteractable npc = FindNearest(playerTf);
+            KaliNpcInteractable npc = FindForHit(playerTf);
             if (npc == null) return false;
             npc.Say(PickHitLine(npc.isEsTehSeller), notify: false); // not a talk: no quest start
+            npc.GetComponent<KaliAmbientNpc>()?.Flinch(playerTf.position);
             return true;
         }
+
+        /// <summary>Speech bubble from outside the talk flow (e.g. a quest reaction). Does not fire OnSpoke.</summary>
+        public void Speak(string line) => Say(line, notify: false);
 
         public static string PickHitLine(bool seller)
         {
@@ -154,7 +182,7 @@ namespace KaliRiverSweeper.Core
             }
             else if (isEsTehSeller)
             {
-                line = KaliNpcDialogue.Pick(npcName, "service", "es_teh_storm") ?? PickLine(gm, npcName);
+                line = WarungClosedLine;
             }
             else
             {
@@ -164,6 +192,25 @@ namespace KaliRiverSweeper.Core
             Say(line);
         }
 
+        // [F] at a warung seller: Extra Joss. Nothing is sold during the storm.
+        public static bool TryDrinkNearest(Transform playerTf)
+        {
+            RiverGameManager gm = RiverGameManager.Instance;
+            if (gm == null || gm.State != KaliGameState.Playing || playerTf == null) return false;
+            KaliNpcInteractable npc = FindNearest(playerTf);
+            if (npc == null || !npc.isEsTehSeller) return false;
+
+            string line;
+            if (gm.isMonsoonStorm) line = WarungClosedLine;
+            else if (gm.TryBuyExtraJoss()) line = "Ini Extra Joss, Nak! (-Rp 8.000, stamina penuh, +10 HP)";
+            else if (gm.playerHealth >= gm.maxPlayerHealth && gm.swimStamina >= gm.maxSwimStamina) line = "Kamu masih kuat, Nak. Simpan uangmu.";
+            else line = "Uangmu kurang, Extra Joss Rp 8.000.";
+            npc.Say(line);
+            return true;
+        }
+
+        private const string WarungClosedLine = "Warung tutup, lagi badai.";
+
         /// <summary>HUD query: the "[E] ..." line for the villager the player is facing, if any.</summary>
         public static bool TryGetPrompt(Transform playerTf, out string prompt)
         {
@@ -172,8 +219,10 @@ namespace KaliRiverSweeper.Core
             if (npc == null) return false;
             KaliAmbientNpc ambient = npc.GetComponent<KaliAmbientNpc>();
             KaliQuestManager quests = KaliQuestManager.Instance;
+            RiverGameManager gm = RiverGameManager.Instance;
+            bool sellerOpen = npc.isEsTehSeller && gm != null && !gm.isMonsoonStorm;
             string quest = !npc.isEsTehSeller && ambient != null && quests != null ? quests.OfferTitle(ambient.groupId) : null;
-            prompt = npc.isEsTehSeller ? "[E] Beli es teh · Rp 5.000"
+            prompt = sellerOpen ? "[E] Es Teh Rp 5.000 · [F] Extra Joss Rp 8.000"
                 : quest != null ? "[E] Terima tugas: " + quest
                 : "[E] Bicara dengan " + npc.npcName;
             return true;
