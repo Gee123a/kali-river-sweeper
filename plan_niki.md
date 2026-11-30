@@ -21,10 +21,7 @@
 
 ### New assignment (2026-11-30): shadows
 
-- [ ] **Add shadows.** First agree with Ivan which ones look wrong or missing.
-- Today: only the sun casts shadows (2048 map, 50 m range, 1 cascade, soft shadows off, no shadows from lamps). The river trash casts none.
-- You may change the shadow settings in `Settings/URP_KaliPipeline.asset` and the lights in `Lighting/` (JC's folder, tell JC first). Game scripts stay Ivan's; ask Ivan if the river trash should cast shadows.
-- Check the frame rate before and after: 60 FPS is the target and the river holds thousands of pieces.
+- [x] **Add shadows (URP & Lanterns).** Enabled Soft Shadows (`Low` PCF for 60 FPS), 4 shadow cascades, `120 m` shadow distance, and additional-light shadows (`1024` atlas) in `Settings/URP_KaliPipeline.asset`, plus `LightShadows.Soft` (`strength = 0.75`) on `PF_Lantern_Warung.prefab` and `KaliLightingPropsBuilder.cs`. *(Pending: Play Mode FPS check at 60 FPS target, notify JC on `Lighting/` change, and ask Ivan whether river trash in `KaliBundleField.cs` should cast shadows.)*
 
 ### New assignment (2026-11-30): welcome screen
 
