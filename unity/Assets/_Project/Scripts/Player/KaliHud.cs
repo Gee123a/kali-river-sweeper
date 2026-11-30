@@ -738,8 +738,12 @@ namespace KaliRiverSweeper.Player
                 label = "DERMAGA";
                 letter = "D";
                 title = who.NearbyDermagaName;
-                line = who.NearbyDermagaIsInBoat ? "Merapat untuk naik ke darat." : "Turun ke sungai dan naik perahu.";
-                action = who.NearbyDermagaIsInBoat ? "Naik ke darat" : "Naik perahu";
+                bool aboard = who.NearbyDermagaIsInBoat;
+                int stored = aboard ? 0 : gm.BoatLoad;
+                bool unload = stored > 0 && gm.cargoCount < gm.cargoCapacity;
+                line = aboard ? "Merapat untuk naik ke darat." : stored > 0 ? $"Sampan masih memuat {stored} sampah." : "Turun ke sungai dan naik perahu.";
+                if (stored > 0 && !unload) note = "Muatanmu penuh. Setor dulu, lalu ambil sisanya.";
+                action = aboard ? "Naik ke darat" : unload ? "Ambil muatan sampan" : "Naik perahu";
             }
             else if (who.NearbyIsKopdes)
             {

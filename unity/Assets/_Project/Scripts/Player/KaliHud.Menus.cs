@@ -82,7 +82,7 @@ namespace KaliRiverSweeper.Player
             Bar(help, 32f, 82f, 916f, 1f, Kalkir.Ink);
             HelpColumn(help, 32f, "GERAK DAN ALAT",
                 "WASD  jalan\nShift  lari\nSpace  lompat / berenang\nKlik kanan  kunci kamera\nKlik kiri  pakai alat\n1-4 / roda / [ ]  ganti alat\n" +
-                "E  setor, bicara, naik perahu\nTahan E  jual semua di Pengepul\nTahan Q  buang muatan\nTahan Shift+X  buka pintu air\n\nM  peta besar    N  zoom peta\nEsc  jeda");
+                "E  setor, bicara, perahu (ambil muatan)\nTahan E  jual semua di Pengepul\nTahan Q  buang muatan\nTahan Shift+X  buka pintu air\n\nM  peta besar    N  zoom peta\nEsc  jeda");
             HelpColumn(help, 506f, "MEMILAH SAMPAH",
                 "Normal  →  Bank Sampah (B)\nMedis   →  Pos Medis (M)\nBio     →  Karantina (K)\n\nSerok  Normal, angkat banyak\nCapit  satu-satunya untuk medis\n" +
                 "Ganco  satu-satunya untuk drum\nGaruk  Normal tersangkut di Pintu Air\n\nKotak titip: bayar 70% saat diangkut,\ntanpa kepercayaan warga dan obat.\nGudang Pengepul beli semua, murah.");

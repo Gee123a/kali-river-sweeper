@@ -1667,6 +1667,35 @@ namespace KaliRiverSweeper.Core
             }
         }
 
+        /// <summary>Waste waiting in the sampan hold.</summary>
+        public int BoatLoad
+        {
+            get
+            {
+                if (CargoHolder == KaliStorage.Holder.Sampan) return cargoCount;
+                int total = 0;
+                for (int c = 0; c < 3; c++) total += storage.CountOf(KaliStorage.Holder.Sampan, (WasteClass)c);
+                return total;
+            }
+        }
+
+        // R3-I1: [E] at a jetty carries the sampan load ashore, as much as the foot holder has room for.
+        // ponytail: any jetty works; the sampan has no moored spot to walk back to.
+        public int UnloadBoat()
+        {
+            if (isPlayerInBoat || activeEnding != GameEnding.None) return 0;
+            StashCargo();
+            int before = cargoCount;
+            MoveLoad(KaliStorage.Holder.Sampan, CargoHolder);
+            LoadHolder();
+            int moved = cargoCount - before;
+            if (moved <= 0) return 0;
+            int left = BoatLoad;
+            RaiseAlert($"Muatan sampan diambil: {moved}" + (left > 0 ? $" (masih {left} di sampan)." : "."), false);
+            NotifyState();
+            return moved;
+        }
+
         private string BuildEndingDiagnosis(GameEnding ending) => ending switch
         {
             GameEnding.TrueSdgVictory => "Semua target SDG tercapai: Gunung Sampah berhasil dikeruk bersih tanpa membuang limbah ke laut. Pertahankan pemilahan di 3 stasiun!",
