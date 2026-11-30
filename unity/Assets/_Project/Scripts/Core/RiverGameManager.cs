@@ -10,7 +10,8 @@ namespace KaliRiverSweeper.Core
         WoodenSampan = 2,
         TrashBoom = 3,
         AmphibiousExcavator = 4,
-        Sack = 5
+        Sack = 5,
+        Gerobak = 6
     }
 
     // Spec I: Title -> Playing <-> Paused -> Ended. Gameplay Tick and player input run only in Playing.
@@ -181,6 +182,7 @@ namespace KaliRiverSweeper.Core
         [Header("Unlocks, Vessels & Choices")]
         public bool galahUnlocked;
         public bool sackOwned;
+        public bool gerobakOwned;
         public bool sampanUnlocked;
         public bool trashBoomActive;
         public bool excavatorUnlocked;
@@ -1245,6 +1247,7 @@ namespace KaliRiverSweeper.Core
             {
                 UpgradeTier.Galah4m => 20000,
                 UpgradeTier.Sack => KaliStorage.PurchasePrice(KaliStorage.Holder.Sack),
+                UpgradeTier.Gerobak => KaliStorage.PurchasePrice(KaliStorage.Holder.Gerobak),
                 UpgradeTier.WoodenSampan => KaliStorage.PurchasePrice(KaliStorage.Holder.Sampan),
                 UpgradeTier.TrashBoom => 499000,
                 UpgradeTier.AmphibiousExcavator => KaliStorage.PurchasePrice(KaliStorage.Holder.Excavator),
@@ -1323,6 +1326,7 @@ namespace KaliRiverSweeper.Core
         {
             UpgradeTier.Galah4m => galahUnlocked,
             UpgradeTier.Sack => sackOwned,
+            UpgradeTier.Gerobak => gerobakOwned,
             UpgradeTier.WoodenSampan => sampanUnlocked,
             UpgradeTier.TrashBoom => trashBoomActive,
             UpgradeTier.AmphibiousExcavator => excavatorUnlocked,
@@ -1345,11 +1349,8 @@ namespace KaliRiverSweeper.Core
         public bool BuyUpgrade(UpgradeTier tier)
         {
             if (IsUpgradeOwned(tier)) return false;
-            if (tier == UpgradeTier.Sack && excavatorUnlocked)
-            {
-                RaiseAlert("Excavator sudah menampung muatan, karung tidak akan terpakai.", false);
-                return false;
-            }
+            // The gerobak comes after the sack in the shop, so the sack has to be owned first.
+            if (tier == UpgradeTier.Gerobak && !sackOwned) return false;
             int cost = GetUpgradeCost(tier);
             if (rupiah < cost) return false;
             rupiah -= cost;
@@ -1630,6 +1631,8 @@ namespace KaliRiverSweeper.Core
                 case UpgradeTier.Galah4m: galahUnlocked = true; break;
                 // A new on-foot holder replaces the old one and takes its load, so nothing is stranded.
                 case UpgradeTier.Sack: sackOwned = true; MoveLoad(KaliStorage.Holder.Hands, KaliStorage.Holder.Sack); break;
+                // The gerobak replaces the sack and hands, so both loads move in.
+                case UpgradeTier.Gerobak: gerobakOwned = true; MoveLoad(KaliStorage.Holder.Hands, KaliStorage.Holder.Gerobak); MoveLoad(KaliStorage.Holder.Sack, KaliStorage.Holder.Gerobak); break;
                 case UpgradeTier.WoodenSampan: sampanUnlocked = true; break;
                 case UpgradeTier.TrashBoom: trashBoomActive = true; break;
                 case UpgradeTier.AmphibiousExcavator:
@@ -1656,7 +1659,7 @@ namespace KaliRiverSweeper.Core
 
         private void LoadHolder()
         {
-            CargoHolder = KaliStorage.ActiveHolder(sackOwned, sampanUnlocked, excavatorUnlocked, inBoat, false);
+            CargoHolder = KaliStorage.ActiveHolder(gerobakOwned, sackOwned, sampanUnlocked, excavatorUnlocked, inBoat, false);
             normalCargo = storage.CountOf(CargoHolder, WasteClass.Normal);
             medicalCargo = storage.CountOf(CargoHolder, WasteClass.Medical);
             biohazardCargo = storage.CountOf(CargoHolder, WasteClass.Biohazard);
@@ -1845,6 +1848,7 @@ namespace KaliRiverSweeper.Core
             kampungBinsInstalled = bins;
             excavatorUnlocked = excavator;
             sackOwned = false;
+            gerobakOwned = false;
             inBoat = false;
             storage = new KaliStorage(); // every holder empties
             LoadHolder();
