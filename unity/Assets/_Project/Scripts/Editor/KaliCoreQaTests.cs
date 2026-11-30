@@ -1823,6 +1823,13 @@ namespace KaliRiverSweeper.Editor
                 InvokeNonPublic(gm, "Tick", 31f);
                 Assert(gm.CurrentObjective == RiverGameManager.ObjectiveSteps[3], "Chain reaches objective step 3 (Kopdes)");
                 Assert(KaliWaypointChevrons.PickTargetToken(gm) == "Kopdes", "Objective step 3 -> Kopdes token");
+                Assert(KaliWaypointChevrons.StationTokenFor(gm) == null, "Kopdes step leads to no station path (quest objective only)");
+            }
+            using (QaContext ctx = new QaContext())
+            {
+                ctx.Manager.medicalCargo = 1;
+                Assert(KaliWaypointChevrons.StationTokenFor(ctx.Manager) == "Pos Medis", "Carrying medis -> path to Pos Medis station");
+                Assert(KaliWaypointChevrons.StationTokenFor(ctx.Manager) != "Trash", "Trash step never leads to a station");
             }
 
             // Importer output: the loaded Main scene carries one chevron component with both materials assigned.

@@ -6,29 +6,43 @@ using UnityEngine.Rendering;
 namespace KaliRiverSweeper.Player
 {
     /// <summary>
-    /// Floating down-pointing chevrons: every station, dock and the Pintu Air pile gets a small one, the current
-    /// objective's target a big one. One more chevron tracks the nearest trash during the Trash step (any class) and
-    /// the medical/biohazard step (non-Normal only). Built at Start; the importer assigns the materials.
+    /// One dotted ground path from the player to one target: the running quest objective, else the matching station
+    /// while carrying waste. The path follows the ground, crosses the bridge when the target is on the other bank
+    /// (walking only), and ends in one marker with a "name · distance" label. Built at Start; the importer assigns
+    /// the materials (idle = path dots, active = marker).
     /// </summary>
     public sealed class KaliWaypointChevrons : MonoBehaviour
     {
         public Material idleMaterial;
         public Material activeMaterial;
 
-        private const float HoverHeight = 3.2f;
-        private const float TrashHoverHeight = 1.6f;
-        private const float ActiveScale = 1.8f;
-        private const float IdleScale = 0.8f;
-        private const float TrashSearchInterval = 0.5f;
+        private const float MarkerHeight = 3.2f;
+        private const float MarkerScale = 1.8f;
+        private const float LabelOffset = 1.1f;
+        private const float DotSpacing = 1.5f;
+        private const float DotLift = 0.15f;
+        private const float DotHalfLength = 0.35f;
+        private const float DotHalfWidth = 0.18f;
+        private const float ProbeHeight = 8f;
+        private const float ProbeLength = 40f;
+        private const float PathInterval = 0.2f;   // path rebuilt about 5 times a second
+        private const float BridgeMapY = 740f;
 
         private static Mesh chevronMesh;
         private readonly List<Transform> targets = new List<Transform>();
-        private readonly List<MeshRenderer> chevrons = new List<MeshRenderer>();
-        private MeshRenderer trashChevron;
-        private Vector3 nearestTrashPos;
-        private bool hasNearestTrash;
-        private float nextTrashSearch;
+        private readonly List<Vector3> path = new List<Vector3>();
+        private readonly List<Vector3> dotVerts = new List<Vector3>();
+        private readonly List<int> dotTris = new List<int>();
+        private readonly RaycastHit[] groundHits = new RaycastHit[8];
+        private MeshRenderer marker;
+        private TextMesh label;
+        private Mesh dotMesh;
+        private Transform bridgeDeck;
         private KaliPlayerController player;
+        private Vector3 targetPos;
+        private bool hasTarget;
+        private float nextPathUpdate;
+        private float nextPlayerSearch;
 
         public static string PickTargetToken(RiverGameManager gm)
         {
@@ -43,31 +57,61 @@ namespace KaliRiverSweeper.Player
             return null;
         }
 
+        // Station the path leads to when no quest objective is running: only while carrying waste (Trash and Kopdes have no station here).
+        public static string StationTokenFor(RiverGameManager gm)
+        {
+            string token = PickTargetToken(gm);
+            return token == "Trash" || token == "Kopdes" ? null : token;
+        }
+
         private void Start()
         {
             if (chevronMesh == null) chevronMesh = BuildChevronMesh();
 
             foreach (Transform t in FindObjectsOfType<Transform>())
             {
-                if (t.name.EndsWith("_ServicePoint")) AddTarget(t);
+                if (t.name.EndsWith("_ServicePoint")) targets.Add(t);
+                else if (t.name == "Bridge_Deck" && (bridgeDeck == null || Mathf.Abs(MapYOf(t.position.z) - BridgeMapY) < Mathf.Abs(MapYOf(bridgeDeck.position.z) - BridgeMapY))) bridgeDeck = t;
             }
-            foreach (string name in new[] { "Dermaga Awal", "Dermaga Tengah", "PintuAirPile_Zone" })
-            {
-                GameObject go = GameObject.Find(name);
-                if (go != null) AddTarget(go.transform);
-            }
-            trashChevron = CreateChevron("TrashChevron");
+            GameObject pile = GameObject.Find("PintuAirPile_Zone");
+            if (pile != null) targets.Add(pile.transform);
+
+            dotMesh = new Mesh { name = "KaliWaypointPath" };
+            dotMesh.MarkDynamic();
+            GameObject pathGo = new GameObject("PathDots");
+            pathGo.transform.SetParent(transform, false);
+            pathGo.AddComponent<MeshFilter>().sharedMesh = dotMesh;
+            MeshRenderer pathRenderer = pathGo.AddComponent<MeshRenderer>();
+            pathRenderer.shadowCastingMode = ShadowCastingMode.Off;
+            pathRenderer.receiveShadows = false;
+            pathRenderer.sharedMaterial = idleMaterial;
+
+            marker = CreateChevron("TargetMarker");
+            marker.sharedMaterial = activeMaterial;
+            marker.transform.localScale = Vector3.one * MarkerScale;
+            marker.enabled = false;
+
+            GameObject labelGo = new GameObject("TargetLabel");
+            labelGo.transform.SetParent(transform, false);
+            label = labelGo.AddComponent<TextMesh>();
+            label.font = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
+            labelGo.GetComponent<MeshRenderer>().sharedMaterial = label.font.material;
+            label.fontSize = 48;
+            label.characterSize = 0.3f;
+            label.anchor = TextAnchor.LowerCenter;
+            label.alignment = TextAlignment.Center;
+            label.color = Color.white;
+            labelGo.SetActive(false);
         }
 
-        private void AddTarget(Transform target)
+        private void OnDestroy()
         {
-            targets.Add(target);
-            chevrons.Add(CreateChevron("Chevron_" + target.name));
+            if (dotMesh != null) Destroy(dotMesh);
         }
 
-        private MeshRenderer CreateChevron(string label)
+        private MeshRenderer CreateChevron(string name)
         {
-            GameObject go = new GameObject(label);
+            GameObject go = new GameObject(name);
             go.transform.SetParent(transform, false);
             go.AddComponent<MeshFilter>().sharedMesh = chevronMesh;
             MeshRenderer mr = go.AddComponent<MeshRenderer>();
@@ -80,73 +124,173 @@ namespace KaliRiverSweeper.Player
         private void LateUpdate()
         {
             RiverGameManager gm = RiverGameManager.Instance;
-            bool show = gm != null && gm.State == KaliGameState.Playing;
-            string token = show ? PickTargetToken(gm) : null;
+            bool playing = gm != null && gm.State == KaliGameState.Playing;
+            if (playing && player == null && Time.time >= nextPlayerSearch)
+            {
+                nextPlayerSearch = Time.time + 1f;
+                player = FindObjectOfType<KaliPlayerController>();
+            }
+            if (!playing || player == null)
+            {
+                Hide();
+                return;
+            }
+            if (!TryFindTarget(gm, out targetPos, out string name))
+            {
+                Hide();
+                return;
+            }
+
+            if (!hasTarget)
+            {
+                hasTarget = true;
+                marker.enabled = true;
+                label.gameObject.SetActive(true);
+            }
+            if (Time.time >= nextPathUpdate)
+            {
+                nextPathUpdate = Time.time + PathInterval;
+                Vector3 from = player.transform.position;
+                BuildPath(from, targetPos);
+                BuildDots();
+                Vector3 flat = targetPos - from;
+                flat.y = 0f;
+                label.text = $"{name} · {Mathf.RoundToInt(flat.magnitude)} m";
+            }
+
+            Vector3 lift = Vector3.up * (MarkerHeight + Mathf.Sin(Time.time * 3f) * 0.25f);
+            marker.transform.position = targetPos + lift;
+            label.transform.position = targetPos + lift + Vector3.up * LabelOffset;
             Camera cam = Camera.main;
-            float bob = Mathf.Sin(Time.time * 3f) * 0.25f;
-
-            for (int i = 0; i < targets.Count; i++)
-            {
-                Transform target = targets[i];
-                bool exists = target != null;
-                bool active = exists && token != null && target.name.Contains(token);
-                Vector3 pos = exists ? KaliPlayerController.ZoneCentre(target) + Vector3.up * (HoverHeight + bob) : chevrons[i].transform.position;
-                Place(chevrons[i], pos, active, show && exists, cam);
-            }
-
-            bool trashStep = show && token == "Trash";
-            bool hazardStep = show && token == null && gm.CurrentObjective == RiverGameManager.ObjectiveSteps[2];
-            if ((trashStep || hazardStep) && Time.time >= nextTrashSearch)
-            {
-                nextTrashSearch = Time.time + TrashSearchInterval;
-                hasNearestTrash = FindNearestTrash(hazardStep, out nearestTrashPos);
-            }
-            if ((trashStep || hazardStep) && hasNearestTrash)
-            {
-                Place(trashChevron, nearestTrashPos + Vector3.up * TrashHoverHeight, true, true, cam);
-            }
-            else
-            {
-                trashChevron.enabled = false;
-            }
-        }
-
-        private void Place(MeshRenderer mr, Vector3 pos, bool active, bool visible, Camera cam)
-        {
-            Transform chevron = mr.transform;
-            chevron.position = pos;
-            chevron.localScale = Vector3.one * (active ? ActiveScale : IdleScale);
             if (cam != null)
             {
-                Vector3 toCam = cam.transform.position - pos;
+                Vector3 toCam = cam.transform.position - marker.transform.position;
                 toCam.y = 0f;
-                if (toCam.sqrMagnitude > 0.0001f) chevron.rotation = Quaternion.LookRotation(toCam);
+                if (toCam.sqrMagnitude > 0.0001f) marker.transform.rotation = Quaternion.LookRotation(toCam);
+                label.transform.rotation = cam.transform.rotation;
             }
-            mr.enabled = visible;
-            mr.sharedMaterial = active ? activeMaterial : idleMaterial;
         }
 
-        private bool FindNearestTrash(bool nonNormalOnly, out Vector3 pos)
+        private void Hide()
+        {
+            nextPathUpdate = 0f;
+            if (!hasTarget) return;
+            hasTarget = false;
+            dotMesh.Clear();
+            marker.enabled = false;
+            label.gameObject.SetActive(false);
+        }
+
+        private bool TryFindTarget(RiverGameManager gm, out Vector3 pos, out string name)
         {
             pos = Vector3.zero;
-            KaliBundleField field = KaliBundleField.Instance;
-            if (field == null) return false;
-            if (player == null) player = FindObjectOfType<KaliPlayerController>();
-            if (player == null) return false;
+            name = null;
+            if (KaliQuestManager.Instance != null && KaliQuestManager.Instance.TryGetObjective(out pos, out name)) return true;
 
-            Vector3 from = player.transform.position;
-            if (!nonNormalOnly) return field.TryFindNearest(from, out pos, out _);
-
-            // Medical/biohazard step: nearest of the two non-normal classes.
-            bool hasMed = field.TryFindNearest(from, out Vector3 medPos, out _, WasteClass.Medical);
-            bool hasBio = field.TryFindNearest(from, out Vector3 bioPos, out _, WasteClass.Biohazard);
-            if (hasMed && (!hasBio || (medPos - from).sqrMagnitude <= (bioPos - from).sqrMagnitude))
+            string token = StationTokenFor(gm);
+            if (token == null) return false;
+            foreach (Transform t in targets)
             {
-                pos = medPos;
+                if (t == null || !t.name.Contains(token)) continue;
+                pos = KaliPlayerController.ZoneCentre(t);
+                name = token == "PintuAir" ? "Pintu Air" : token;
                 return true;
             }
-            if (hasBio) pos = bioPos;
-            return hasBio;
+            return false;
+        }
+
+        // Ground route: straight, or over the bridge deck when the ends are on opposite banks and the player is walking.
+        private void BuildPath(Vector3 from, Vector3 to)
+        {
+            path.Clear();
+            path.Add(from);
+            if (!player.IsInBoat && bridgeDeck != null && BankSide(from) != BankSide(to))
+            {
+                GetDeckEnds(out Vector3 endA, out Vector3 endB);
+                bool aNear = FlatSqrDistance(endA, from) <= FlatSqrDistance(endB, from);
+                path.Add(aNear ? endA : endB);
+                path.Add(aNear ? endB : endA);
+            }
+            path.Add(to);
+        }
+
+        private void BuildDots()
+        {
+            dotVerts.Clear();
+            dotTris.Clear();
+            float next = 0f, along = 0f; // next dot's distance from the start; distance of the current segment's start
+            for (int i = 0; i + 1 < path.Count; i++)
+            {
+                Vector3 a = path[i];
+                Vector3 d = path[i + 1] - a;
+                d.y = 0f;
+                float len = d.magnitude;
+                if (len < 0.01f) continue;
+                Vector3 dir = d / len;
+                for (; next <= along + len; next += DotSpacing) AddDot(a + dir * (next - along), dir);
+                along += len;
+            }
+            dotMesh.Clear();
+            dotMesh.SetVertices(dotVerts);
+            dotMesh.SetTriangles(dotTris, 0);
+            dotMesh.RecalculateBounds();
+        }
+
+        // A flat dot lying on the ground, both windings so it shows from above whatever the culling.
+        private void AddDot(Vector3 p, Vector3 dir)
+        {
+            p.y = GroundY(p) + DotLift;
+            Vector3 along = dir * DotHalfLength;
+            Vector3 across = new Vector3(-dir.z, 0f, dir.x) * DotHalfWidth;
+            int i = dotVerts.Count;
+            dotVerts.Add(p - along - across);
+            dotVerts.Add(p + along - across);
+            dotVerts.Add(p + along + across);
+            dotVerts.Add(p - along + across);
+            dotTris.AddRange(new[] { i, i + 1, i + 2, i, i + 2, i + 3, i, i + 2, i + 1, i, i + 3, i + 2 });
+        }
+
+        // Highest collider below the probe height at this spot, ignoring the player's own colliders.
+        private float GroundY(Vector3 p)
+        {
+            int n = Physics.RaycastNonAlloc(new Vector3(p.x, ProbeHeight, p.z), Vector3.down, groundHits, ProbeLength, ~0, QueryTriggerInteraction.Ignore);
+            float best = 0f;
+            bool found = false;
+            for (int i = 0; i < n; i++)
+            {
+                RaycastHit hit = groundHits[i];
+                if (hit.collider == null || hit.transform.IsChildOf(player.transform)) continue;
+                if (!found || hit.point.y > best)
+                {
+                    best = hit.point.y;
+                    found = true;
+                }
+            }
+            return best;
+        }
+
+        private void GetDeckEnds(out Vector3 a, out Vector3 b)
+        {
+            Vector3 s = bridgeDeck.lossyScale;
+            Vector3 axis = s.x >= s.z ? bridgeDeck.right : bridgeDeck.forward;
+            float half = Mathf.Max(s.x, s.z) * 0.5f;
+            a = bridgeDeck.position + axis * half;
+            b = bridgeDeck.position - axis * half;
+        }
+
+        // -1 or +1: which bank of the river channel (RiverMath centre line) a point is on.
+        private static int BankSide(Vector3 p)
+        {
+            float mapX = p.x / RiverMath.MapScale + RiverMath.WorldW * 0.5f;
+            return mapX < RiverMath.RiverCenterMapX(MapYOf(p.z)) ? -1 : 1;
+        }
+
+        private static float MapYOf(float worldZ) => worldZ / RiverMath.MapScale + RiverMath.WorldH * 0.5f;
+
+        private static float FlatSqrDistance(Vector3 a, Vector3 b)
+        {
+            float dx = a.x - b.x, dz = a.z - b.z;
+            return dx * dx + dz * dz;
         }
 
         // Down-pointing V, 1.2 m wide, 0.8 m tall, 0.22 m arm thickness, centred on its origin. Both faces.
