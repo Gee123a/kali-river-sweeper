@@ -198,7 +198,8 @@ namespace KaliRiverSweeper.Core
         public bool IsSwimming => isPlayerSwimming;
         public bool IsDrowning => isPlayerSwimming && swimStamina <= 0f && activeEnding == GameEnding.None;
         public ToolDefinition EquippedTool => ToolCatalog.GetTool(equippedToolIndex);
-        public int SiagaLevel => floodPressure >= 0.85f ? 1 : floodPressure >= 0.60f ? 2 : floodPressure >= 0.35f ? 3 : 4;
+        // Siaga follows real water metres: 1 = at the sell lock, 2 = over the bank, 3 = above 0.70 m, 4 = calm.
+        public int SiagaLevel => currentWaterLevelY >= sellLockWaterY ? 1 : currentWaterLevelY >= bankOverflowWaterY ? 2 : currentWaterLevelY >= 0.70f ? 3 : 4;
         public bool IsTrustAuditPenaltyActive => isTrustAuditPenaltyActive;
         public bool IsTrustTrustedBonusActive => communityTrust >= 70;
 
@@ -243,7 +244,7 @@ namespace KaliRiverSweeper.Core
             "Bawa ke Bank Sampah — berdiri di depan loket, tekan [E]",
             "Sampah medis → Pos Medis, biohazard → Karantina (ikuti papan arah)",
             "Beli alat lebih baik di Kopdes [E] — pilih slot 1–3",
-            "Badai datang! Bersihkan tumpukan di Pintu Air agar air turun"
+            "Badai datang! Serok sampah di Pintu Air agar air turun"
         };
         // ponytail: one static filler between "tool bought" and the storm, until Pak RT quests take over.
         public const string ObjectiveBeforeStorm = "Terus bersihkan sungai — jaga air tetap rendah sebelum badai berikutnya";
@@ -259,6 +260,7 @@ namespace KaliRiverSweeper.Core
         private float boomTimer;
         public float BoomSecondsLeft => Mathf.Max(0f, BoomIntervalSeconds - boomTimer); // Trash Boom machine countdown
         private bool stormWarned;
+        private bool overflowAlerted;
         private bool stateDirty;
         private float notifyThrottleTimer;
         private bool isTrustAuditPenaltyActive;
@@ -348,7 +350,7 @@ namespace KaliRiverSweeper.Core
             if (!stormWarned && !isMonsoonStorm && monsoonCountdownRemaining <= StormWarningLeadSeconds)
             {
                 stormWarned = true;
-                RaiseAlert("Awan monsun mendekat! Badai dalam 30 detik — turunkan level air sekarang.", true);
+                RaiseAlert("Awan monsun mendekat! Badai dalam 30 detik — serok sampah supaya air tidak naik.", true);
             }
             if (!isMonsoonStorm && monsoonCountdownRemaining <= 0f) StartStorm();
             if (isMonsoonStorm)
@@ -364,6 +366,13 @@ namespace KaliRiverSweeper.Core
                 rainRiseY = Mathf.Max(0f, rainRiseY - RainDecayPerSecond * dt);
                 RecalculateWaterMetrics();
             }
+            // One alert per crossing of the bank; re-arms when the water falls back below it.
+            if (IsBankOverflowing && !overflowAlerted)
+            {
+                overflowAlerted = true;
+                RaiseAlert("Air meluap! Darah tidak pulih. Serok sampah supaya air turun.", true);
+            }
+            else if (!IsBankOverflowing) overflowAlerted = false;
             TickRiver(dt);
             MarkStateDirty();
 
@@ -1487,7 +1496,7 @@ namespace KaliRiverSweeper.Core
         {
             monsoonCountdownRemaining = monsoonStormDuration;
             SetWeather(true);
-            RaiseAlert("Badai monsun datang! Air naik — bersihkan tumpukan di Pintu Air.", true);
+            RaiseAlert("Badai monsun datang! Air naik — serok sampah di Pintu Air sekarang.", true);
         }
 
         private void EndStorm()
