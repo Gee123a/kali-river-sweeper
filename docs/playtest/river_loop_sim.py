@@ -6,6 +6,8 @@ DT slices; player actions run at their exact end times, so clicks and walks are 
 Plan values are the defaults. PRESETS holds named override sets.
 
   python3 docs/playtest/river_loop_sim.py                      # plan values, 20 seeds
+  python3 docs/playtest/river_loop_sim.py --preset built       # the game as built (use this for balance)
+  python3 docs/playtest/river_loop_sim.py --preset proposed    # as built plus the 2026-11-29 proposals
   python3 docs/playtest/river_loop_sim.py --seeds 100          # flagged 100-seed run
   python3 docs/playtest/river_loop_sim.py --preset recommended --seeds 100
   python3 docs/playtest/river_loop_sim.py --set POUR_BASE=20 --set STORM_RISE=1000
@@ -70,6 +72,27 @@ PRICK_DMG = 10.0           # old sim
 MEDIS_HEAL = 10.0          # old sim: +10 per medical sale
 REGEN = 0.8                # old sim: 0.8 HP/s regen
 REGEN_BELOW = 0.61         # derived: old 1.40 m water line = 61% of the 2.70 m span
+# ---------------- the game as built (preset "built"; BUILT = 0 keeps the older plan model) ----------------
+BUILT = 0                   # 1 = rules of RiverGameManager / KaliStorage / KaliBundleField on 2026-11-29
+JAM_DENSITY = 3.0           # bundles/m2 where the player scoops: 125 per 2 m slice over ~21 m of jammed river
+RADIUS_MIN = 2.0                   # smallest scoop circle
+RADIUS_K, RADIUS_MAX = 0.25, 5.0   # RiverGameManager.ScoopRadiusFor: 1.5 + sqrt(lift) * k, clamped
+JAM_FULL_AT = 1000          # ASSUMPTION: below this many bundles the jam thins out in proportion
+SELL_LOCK_AT = 6776         # water 1.85 m: (river + rain) at or above this, only Gudang Pengepul buys
+OVERFLOW_AT = 5857          # water 1.40 m: no health regen at or above this
+DROP_PAY_DELAY = 15.0       # drop boxes pay when the petugas collects
+TRUST_START, TRUST_BONUS_AT, TRUST_AUDIT_BELOW, TRUST_AUDIT_OFF = 40, 70, 25, 30
+PAY_BONUS, PAY_AUDIT = 1.15, 0.75
+BINS_SLOW_REFILL = 1        # as built the bins also slow the refill below the floor (0 = flood relief only)
+BOOM_PRICE, BOOM_PAY, BOOM_EVERY, BOOM_GRAB = 75000, 1500, 5.0, 5
+BINS_PRICE, BINS_POUR, BINS_TRUST = 30000, 0.8, 25
+IDLE_NOT_BEFORE = 1250.0    # an idle river must not flood sooner than today (about 21.7 minutes)
+QUESTS_ON = 1               # Careful and Optimizer do the six quests
+QUEST_CASH = {"belajar": 2000, "jarum": 6000, "kail": 5000, "bola": 4000, "gotong": 15000, "evakuasi": 3000}
+QUEST_TIMES = {"jarum": 300.0, "kail": 240.0, "bola": 360.0, "evakuasi": 420.0}   # ASSUMPTION: when they finish
+# Sampan is left out of the buy lists: its hold only works while aboard and no sale point is in reach of the water.
+BUILT_CAREFUL_BUY = [2, 11, "sack", 4, 10, 6, 8, 9, 12, 13, 14, "excavator", 18, 17, 7, 15, 20]
+BUILT_OPTIMIZER_BUY = [2, 11, "sack", 10, 6, "excavator", 8, 9, 14, 13, 17, 7]   # needle-proof #10 early
 GRANTS = {5: 150.0, 16: 360.0, 19: 600.0}  # ASSUMPTION: egg tool times (s); quests pay cash since the 2026-11-29 playtest
 RUN_CAP = 1800.0           # plan: hard cap
 DT = 0.25                  # world step (s)
@@ -104,7 +127,7 @@ KOPDES = [i for i, v in TOOLS.items() if v[2] == "Kopdes"]
 STORAGE = ("sack", "sampan", "excavator")
 STATION_FOR = {"B": "karantina", "M": "medis", "N": "bank"}
 
-# z along river (m), lateral walk (m), accepted classes. Geometry from progression_sim.py ST.
+# z along river (m), lateral walk (m), accepted classes. Geometry from the old simulator (removed).
 # ASSUMPTION: player collects at the river point z=0; lateral offset counted once per leg.
 STATIONS = {
     "river": (0.0, 0.0, ""),
@@ -122,18 +145,42 @@ CAREFUL_BUY = [2, 11, "sack", "sampan", 4, 10, 6, 8, 9, 12, 13, 14, 18, 17, 7, 1
 # Policy: cheap N lift, sack, sampan, Capit 4 + Serok 12, excavator once the N lift is in place.
 OPTIMIZER_BUY = [2, 11, "sack", "sampan", 4, 6, "excavator", 8, 9, 14, 15, 17, 7, 20]
 DROP_NEAR = {"STATION.bank.z": 6, "STATION.bank.l": 10, "STATION.medis.z": 0, "STATION.medis.l": 8, "STATION.karantina.z": -6, "STATION.karantina.l": 8}   # OPTION B: bank, medis and karantina clustered at the river edge (mobile drop point)
+def stretched(price):
+    return int(round(6000 * (price / 6000) ** 1.75, -3)) if price > 6000 else price
+
+
+def dearer(price):
+    """Second step (friction fix): bigger bags earn faster, so later tools and the excavator cost 40% more."""
+    return int(round(price * 1.4, -3)) if price > 6000 else price
+
+
 PRESETS = {
     "plan": {},
     "min": {**DROP_NEAR, "STORM_RISE": 1100, "EXC_ALL": 1, "SAMPAN_PRICE": 25000},          # fewest changes
     "adopted": {**DROP_NEAR, "STORM_RISE": 1100, "EXC_ALL": 1}, "rec": {**DROP_NEAR, "STORM_RISE": 1100, "EXC_ALL": 1, "SAMPAN_PRICE": 25000, "SAMPAN_CAP": 1000},
+    "built": {**DROP_NEAR, "BUILT": 1, "STORM_RISE": 1122, "POUR_ABOVE": 0.5, "STATION.kopdes.z": 5, "STATION.kopdes.l": 25},
+    # 2026-11-29 proposal for a 30-45 minute game: 40,000 bundles (25 HP each), tools lift twice as much, 30/s refill,
+    # and prices above Rp 6,000 stretched to 6000 * (price / 6000) ** 1.75 so upgrades last the whole run.
+    # POUR_START / POUR_ABOVE keep the pour at the floor (and so the flood speed) as it is today.
+    "proposed": {**DROP_NEAR, "BUILT": 1, "STORM_RISE": 1122, "STATION.kopdes.z": 5, "STATION.kopdes.l": 25, "RUN_CAP": 5400,
+                 "TOTAL_BUNDLES": 50000, "POUR_BASE": 30, "PRICK_DMG": 4,
+                 "HANDS_CAP": 100, "SACK_CAP": 500, "SAMPAN_CAP": 1200, "EXC_CAP": 3000, "POUR_START": 0.102, "POUR_ABOVE": 0.28333, "POUR_FULL_LIFT": 120,
+                 **{f"TOOL.{i}.lift": v[1] * 2 for i, v in TOOLS.items() if i != 1},
+                 **{f"TOOL.{i}.price": dearer(stretched(v[6])) for i, v in TOOLS.items() if v[6]},
+                 "SAMPAN_PRICE": stretched(40000), "EXC_PRICE": dearer(stretched(120000)),
+                 "BOOM_PRICE": stretched(75000), "BINS_PRICE": stretched(30000),
+                 **{f"QUEST_CASH.{k}": v for k, v in (("belajar", 10000), ("jarum", 35000), ("kail", 30000),
+                                                      ("bola", 25000), ("gotong", 80000), ("evakuasi", 20000))}},
     "alt": {**DROP_NEAR, "STORM_RISE": 1000, "EXC_ALL": 1, "SAMPAN_PRICE": 25000, "SAMPAN_CAP": 1000, "HANDS_CAP": 60},
 }
 _SNAP = {k: v for k, v in globals().items() if k.isupper()}
 _SNAP_TABLES = (dict(TOOLS), dict(GRANTS), dict(STATIONS))
+_SNAP_QUESTS = dict(QUEST_CASH)
 
 
 def reset_defaults():
     globals().update(_SNAP)
+    QUEST_CASH.clear(); QUEST_CASH.update(_SNAP_QUESTS)
     TOOLS.clear(); TOOLS.update(_SNAP_TABLES[0])
     GRANTS.clear(); GRANTS.update(_SNAP_TABLES[1])
     STATIONS.clear(); STATIONS.update(_SNAP_TABLES[2])
@@ -158,6 +205,10 @@ def target_done(s, tgt):
         return s.sampan
     if tgt == "excavator":
         return s.exc
+    if tgt == "boom":
+        return s.boom
+    if tgt == "bins":
+        return s.bins
     held = s.slots[TOOLS[tgt][0]]
     return held is not None and TOOLS[held][1] >= TOOLS[tgt][1]
 
@@ -169,6 +220,10 @@ def price_of(s, tgt):
         return SAMPAN_PRICE
     if tgt == "excavator":
         return EXC_PRICE
+    if tgt == "boom":
+        return BOOM_PRICE
+    if tgt == "bins":
+        return BINS_PRICE
     role = TOOLS[tgt][0]
     held = s.slots[role]
     trade = TOOLS[held][6] // 2 if held and held != tgt else 0   # plan 3: 50% trade-in
@@ -183,6 +238,11 @@ def buy(s, tgt):
         s.sampan = True
     elif tgt == "excavator":
         s.exc = True
+    elif tgt == "boom":
+        s.boom = True
+    elif tgt == "bins":
+        s.bins = True
+        s.trust = min(100, s.trust + BINS_TRUST)
     else:
         s.slots[TOOLS[tgt][0]] = tgt
     if isinstance(tgt, str):
@@ -220,6 +280,14 @@ class Sim:
         self.pos = "river"
         self.granted = set()
         self.next_decide = 0.0
+        self.trust, self.audit = TRUST_START, False
+        self.pending = []                      # (pay time, rupiah) waiting in drop boxes
+        self.boom = self.bins = False
+        self.boom_t = 0.0
+        self.quests_on = False
+        self.quests = set()
+        self.delivered = {c: 0 for c in "NMB"}
+        self.gotong = 0
         self.acct = {"walk": 0.0, "click": 0.0, "wait": 0.0}
         self.storage_t = {}
         self.sold = 0
@@ -249,6 +317,8 @@ class Sim:
         return sum(self.exc_load.values())
 
     def hold_cap(self):
+        if BUILT:                              # on foot: excavator hold once owned, else sack, else hands
+            return EXC_CAP if self.exc else (SACK_CAP if self.sack else HANDS_CAP)
         return SAMPAN_CAP if self.sampan else (SACK_CAP if self.sack else HANDS_CAP)   # boat replaces hands/sack (plan 4)
 
     def above_scale(self):
@@ -278,7 +348,13 @@ class Sim:
         if tool is None or self.river[c] == 0:
             return None, 0
         lift, reach = TOOLS[tool][1], TOOLS[tool][3]
-        in_reach = min(self.river[c], math.ceil(self.river[c] * area_frac(reach)))   # ASSUMPTION: uniform density
+        if BUILT:                              # one click only sweeps a circle of this radius around the aim
+            radius = min(RADIUS_MAX, max(RADIUS_MIN, 1.5 + math.sqrt(lift) * RADIUS_K))
+            n = max(1, self.river_n())
+            density = JAM_DENSITY * min(1.0, n / JAM_FULL_AT)
+            in_reach = min(self.river[c], math.ceil(density * math.pi * radius * radius * self.river[c] / n))
+        else:
+            in_reach = min(self.river[c], math.ceil(self.river[c] * area_frac(reach)))   # ASSUMPTION: uniform density
         return tool, max(0, min(lift, self.hold_cap() - self.carried_n(), in_reach))
 
     # --- conservation-checked moves ---
@@ -321,7 +397,10 @@ class Sim:
                     self.refused += n          # careless: stays aboard, then Q-dumped
                 continue
             mult = PENGEPUL_FRAC if where == "pengepul" else 1.0
-            self.rp += int(n * PAY[c] * mult)
+            if BUILT:
+                self.pay_built(where, c, n)
+            else:
+                self.rp += int(n * PAY[c] * mult)
             self.sold += n
             self.paid_units += n
             self.carried[c] = 0
@@ -329,6 +408,35 @@ class Sim:
                 self.health = min(PLAYER_HP, self.health + MEDIS_HEAL)
             if c == "B" and where == "karantina":
                 self.bio_t = 0.0
+
+    def sell_locked(self):
+        return BUILT and self.river_n() + self.rain >= SELL_LOCK_AT
+
+    def trust_add(self, d):
+        self.trust = max(0, min(100, self.trust + d))
+        if self.trust < TRUST_AUDIT_BELOW:
+            self.audit = True
+        elif self.trust >= TRUST_AUDIT_OFF:
+            self.audit = False
+
+    def pay_built(self, where, c, n):
+        step = min(10, max(1, n // 5))
+        if where == "pengepul":
+            self.rp += n * (PAY[c] // 2)
+            if c != "N":
+                self.trust_add(-step)
+            return
+        mult = PAY_BONUS if self.trust >= TRUST_BONUS_AT else (PAY_AUDIT if self.audit else 1.0)
+        self.pending.append((self.t + DROP_PAY_DELAY, round(n * PAY[c] * mult)))
+        self.trust_add(step)
+        self.delivered[c] += n
+        if "belajar" in self.quests:
+            self.gotong += n
+
+    def quest(self, name, done):
+        if done and name not in self.quests:
+            self.quests.add(name)
+            self.rp += QUEST_CASH[name]
 
     def dump(self):
         for c in "NMB":
@@ -376,11 +484,31 @@ class Sim:
             self.rain = max(0.0, self.rain - STORM_RISE / STORM_DRAIN_S * dt)
         if self.truck and self.t >= self.truck[0]:
             self.pay_truck()
+        if self.pending:
+            self.rp += sum(v for when, v in self.pending if when <= self.t)
+            self.pending = [x for x in self.pending if x[0] > self.t]
+        if self.quests_on:
+            self.quest("belajar", min(self.delivered.values()) >= 5)
+            self.quest("gotong", self.gotong >= 60)
+            for name, when in QUEST_TIMES.items():
+                self.quest(name, self.t >= when)
+        if self.boom:
+            self.boom_t += dt
+            if self.boom_t >= BOOM_EVERY:
+                self.boom_t = 0.0
+                self.rp += BOOM_PAY
+                k = min(BOOM_GRAB, self.river["N"])
+                if k:
+                    self.river["N"] -= k           # the boom lifts jammed trash: the mountain loses its HP
+                    self.hp_units -= k
         if self.stock() > 0:
             frac = self.hp_units / TOTAL_BUNDLES
             rate = self.pour_rate()
-            if self.river_n() >= POUR_FLOOR:
+            above = self.river_n() >= POUR_FLOOR
+            if above:
                 rate *= self.above_scale() * (POUR_SLOW_MIN + (1 - POUR_SLOW_MIN) * frac)
+            if self.bins and (above or BINS_SLOW_REFILL):
+                rate *= BINS_POUR
             self.pour_acc += rate * dt
             n = min(int(self.pour_acc), self.stock())
             self.pour_acc -= n
@@ -398,12 +526,13 @@ class Sim:
                 self.dot += d
         else:
             self.bio_t = max(0.0, self.bio_t - 3 * dt)
-            if self.river_n() + self.rain < REGEN_BELOW * RIVER_CAP:
+            if self.river_n() + self.rain < (OVERFLOW_AT if BUILT else REGEN_BELOW * RIVER_CAP):
                 self.health = min(PLAYER_HP, self.health + REGEN * dt)
         if self.end is None and self.health <= 0:
             self.end = "HealthFail"
         # win: all HP picked up AND every bundle sold (excavator load and truck in transit count)
-        if self.end is None and self.hp_units == 0 and self.carried_n() == 0 and self.exc_n() == 0 and self.truck is None:
+        # (as built the run is won the moment the last bundle is picked up, sold or not)
+        if self.end is None and self.hp_units == 0 and (BUILT or (self.carried_n() == 0 and self.exc_n() == 0 and self.truck is None)):
             self.end = "Win"
         if self.t - self.last_sample >= 60.0:
             self.last_sample = self.t
@@ -414,7 +543,7 @@ class Sim:
 # ---------------- players ----------------
 def careless_options(s):
     opts = [i for i in KOPDES if not target_done(s, i)]
-    opts += [x for x in ("sack", "sampan", "excavator") if not target_done(s, x)]
+    opts += [x for x in ("sack", "sampan", "excavator") + (("boom", "bins") if BUILT else ()) if not target_done(s, x)]
     return opts
 
 
@@ -425,8 +554,9 @@ class Player:
 
     def __init__(self, kind):
         self.kind = kind
-        self.uses_exc = kind == "optimizer" or (kind == "careful" and CAREFUL_USES_EXC)
-        self.buy_list = {"careful": CAREFUL_BUY, "optimizer": OPTIMIZER_BUY}.get(kind, [])
+        self.uses_exc = not BUILT and (kind == "optimizer" or (kind == "careful" and CAREFUL_USES_EXC))   # no scoop or truck in game
+        lists = (BUILT_CAREFUL_BUY, BUILT_OPTIMIZER_BUY) if BUILT else (CAREFUL_BUY, OPTIMIZER_BUY)
+        self.buy_list = {"careful": lists[0], "optimizer": lists[1]}.get(kind, [])
 
     def go(self, s, dest):
         if s.pos == dest:
@@ -459,6 +589,8 @@ class Player:
     def deliver(self, s):
         if self.kind in ("careless",):
             route = ["bank"]
+        elif s.sell_locked():
+            route = ["pengepul"]
         else:
             route = [STATION_FOR[c] for c in "BMN" if s.carried[c]]
         d = 0.0
@@ -526,6 +658,13 @@ class Player:
                 if d > 0:
                     return d, "walk"
 
+        # with a big hold, go and sell as soon as the load pays for the next item
+        tgt = self.next_buy(s)
+        if BUILT and tgt is not None and s.carried_n() >= 40:
+            short = price_of(s, tgt) - s.rp - sum(v for _, v in s.pending)
+            if 0 < short <= sum(s.carried[c] * PAY[c] for c in "NMB"):
+                return self.deliver(s)
+
         # deliver when full, or biohazard has been carried too long
         if s.carried_n() >= s.hold_cap() or (s.carried["B"] > 0 and s.bio_t >= BIO_PATIENCE):
             return self.deliver(s)
@@ -567,9 +706,14 @@ class Player:
 
 
 # ---------------- run loop ----------------
-def run(kind, seed, flood_on=True, bench=None, cap=RUN_CAP):
+def run(kind, seed, flood_on=True, bench=None, cap=None):
+    cap = RUN_CAP if cap is None else cap     # a preset may raise the cap
     s = Sim(seed, flood_on, bench)
     p = Player(kind)
+    if BUILT:
+        if kind not in ("careful", "optimizer"):
+            s.grants_on = False                # easter eggs and quests need a player who goes and gets them
+        s.quests_on = bool(QUESTS_ON) and kind in ("careful", "optimizer")
     while s.end is None:
         if s.t >= cap:
             s.end = "Cap"
@@ -686,6 +830,11 @@ def apply_overrides(d):
                 GRANTS.pop(i, None)
             else:
                 GRANTS[i] = float(v)
+        elif k.startswith("QUEST_CASH."):
+            name = k.split(".")[1]
+            if name not in QUEST_CASH:
+                raise SystemExit(f"unknown quest {name}")
+            QUEST_CASH[name] = int(v)
         elif k.startswith("STATION."):
             _, name, field = k.split(".")
             z, l, acc = STATIONS[name]
@@ -724,6 +873,8 @@ def main():
     apply_overrides(overrides)
     print(f"preset={args.preset} overrides={overrides or '{}'} seeds={args.seeds}")
     if args.sanity:
+        if BUILT:
+            raise SystemExit("--sanity hand-checks the plan model only; run it without a built or proposed preset")
         sanity(args.seeds)
         return
     results = {}
@@ -739,6 +890,10 @@ def collect(seeds):
     return {kind: [run(kind, i) for i in range(seeds)] for kind in ("idle", "careless", "careful", "optimizer")}
 
 
+def target_window():
+    return (1680, 2700) if BUILT else (720, 1200)    # as built: bots in 28-45 minutes (real players are slower)
+
+
 def verdict(res, seeds):
     """Target check, one dict per preset (used by the table and by the text report)."""
     def wins(kind):
@@ -751,10 +906,13 @@ def verdict(res, seeds):
     for kind in ("careful", "optimizer"):
         v[kind + "_win"] = len(wins(kind)) / seeds
         v[kind + "_med"] = med(wins(kind))
+    lo, hi = target_window()
+    if BUILT:       # a careless player may sit at the cap; only the thinking players must finish
+        v["capped"] = sum(1 for k in ("careful", "optimizer") for r in res[k] if r.end == "Cap")
     v["ok"] = {
-        "idle": v["idle"] is not None and 240 <= v["idle"] <= 330,
-        "careful": v["careful_win"] >= 0.5 and v["careful_med"] is not None and 720 <= v["careful_med"] <= 1200,
-        "optimizer": v["optimizer_win"] >= 0.5 and v["optimizer_med"] is not None and 720 <= v["optimizer_med"] <= 1200,
+        "idle": v["idle"] is not None and (v["idle"] >= IDLE_NOT_BEFORE if BUILT else 240 <= v["idle"] <= 330),
+        "careful": v["careful_win"] >= 0.5 and v["careful_med"] is not None and lo <= v["careful_med"] <= hi,
+        "optimizer": v["optimizer_win"] >= 0.5 and v["optimizer_med"] is not None and lo <= v["optimizer_med"] <= hi,
         "careless": v["careless_win"] < 0.5,
         "cap": v["capped"] == 0,
     }
@@ -766,10 +924,12 @@ def targets_text(results, seeds):
     v = verdict(results, seeds)
     ok = lambda b: "PASS" if b else "FAIL"
     f = lambda x: "never" if x is None else f"{x:.0f}"
+    lo, hi = target_window()
+    idle_goal = f"at least {IDLE_NOT_BEFORE:.0f} s" if BUILT else "in 240-330 s"
     return [
-        f"  idle flood median in 240-330 s: {f(v['idle'])} s  {ok(v['ok']['idle'])}",
-        f"  careful: win rate {v['careful_win']:.0%} (>=50%), median win {f(v['careful_med'])} s (720-1200)  {ok(v['ok']['careful'])}",
-        f"  optimizer: win rate {v['optimizer_win']:.0%} (>=50%), median win {f(v['optimizer_med'])} s (720-1200)  {ok(v['ok']['optimizer'])}",
+        f"  idle flood median {idle_goal}: {f(v['idle'])} s  {ok(v['ok']['idle'])}",
+        f"  careful: win rate {v['careful_win']:.0%} (>=50%), median win {f(v['careful_med'])} s ({lo}-{hi})  {ok(v['ok']['careful'])}",
+        f"  optimizer: win rate {v['optimizer_win']:.0%} (>=50%), median win {f(v['optimizer_med'])} s ({lo}-{hi})  {ok(v['ok']['optimizer'])}",
         f"  careless mostly loses: win rate {v['careless_win']:.0%}  {ok(v['ok']['careless'])}",
         f"  no run past {RUN_CAP:.0f} s cap: {v['capped']} capped  {ok(v['ok']['cap'])}",
     ]

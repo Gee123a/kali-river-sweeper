@@ -1,0 +1,48 @@
+diff --git a/unity/Assets/_Project/Data/kali-river-map.json b/unity/Assets/_Project/Data/kali-river-map.json
+--- a/unity/Assets/_Project/Data/kali-river-map.json
++++ b/unity/Assets/_Project/Data/kali-river-map.json
+@@ -188,7 +188,7 @@
+       "w": 64,
+       "h": 38,
+       "elev": 10,
+-      "rot": 0,
++      "rot": 180,
+       "color": "#a17a54",
+       "note": "Mid-river east bank port to embark/disembark boats near Jembatan Utama & Karantina Biohazard"
+     },
+diff --git a/unity/Assets/_Project/Scenes/Main.unity b/unity/Assets/_Project/Scenes/Main.unity
+--- a/unity/Assets/_Project/Scenes/Main.unity
++++ b/unity/Assets/_Project/Scenes/Main.unity
+@@ -31643,15 +31643,15 @@
+       objectReference: {fileID: 0}
+     - target: {fileID: 1245493565157625199, guid: 9935944438eca4784bc6aa39c9c49d09, type: 3}
+       propertyPath: m_LocalRotation.w
++      value: 0
++      objectReference: {fileID: 0}
++    - target: {fileID: 1245493565157625199, guid: 9935944438eca4784bc6aa39c9c49d09, type: 3}
++      propertyPath: m_LocalRotation.x
++      value: -0
++      objectReference: {fileID: 0}
++    - target: {fileID: 1245493565157625199, guid: 9935944438eca4784bc6aa39c9c49d09, type: 3}
++      propertyPath: m_LocalRotation.y
+       value: 1
+-      objectReference: {fileID: 0}
+-    - target: {fileID: 1245493565157625199, guid: 9935944438eca4784bc6aa39c9c49d09, type: 3}
+-      propertyPath: m_LocalRotation.x
+-      value: -0
+-      objectReference: {fileID: 0}
+-    - target: {fileID: 1245493565157625199, guid: 9935944438eca4784bc6aa39c9c49d09, type: 3}
+-      propertyPath: m_LocalRotation.y
+-      value: -0
+       objectReference: {fileID: 0}
+     - target: {fileID: 1245493565157625199, guid: 9935944438eca4784bc6aa39c9c49d09, type: 3}
+       propertyPath: m_LocalRotation.z
+@@ -31663,7 +31663,7 @@
+       objectReference: {fileID: 0}
+     - target: {fileID: 1245493565157625199, guid: 9935944438eca4784bc6aa39c9c49d09, type: 3}
+       propertyPath: m_LocalEulerAnglesHint.y
+-      value: 0
++      value: 180
+       objectReference: {fileID: 0}
+     - target: {fileID: 1245493565157625199, guid: 9935944438eca4784bc6aa39c9c49d09, type: 3}
+       propertyPath: m_LocalEulerAnglesHint.z
