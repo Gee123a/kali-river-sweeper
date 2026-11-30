@@ -1125,7 +1125,7 @@ namespace KaliRiverSweeper.Editor
 
         /// <summary>
         /// Ivan's hand-set selling zones (30 Nov): centre (relative to the station or kiosk) and reach in metres.
-        /// Only the trigger sphere moves. The point itself stays where the player stands, so floor marks, map pins and
+        /// Only the trigger sphere moves (arrows and map pins follow it). The point itself stays, so floor marks and
         /// the petugas path are unchanged. Edit this table after moving zones in the scene, or a re-bake resets them.
         /// </summary>
         public static readonly (string station, Vector3 local, float reach)[] ServiceZones =
