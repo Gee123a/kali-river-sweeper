@@ -65,7 +65,7 @@ namespace KaliRiverSweeper.Core
 
             if (canGrab && grabbed == wc)
             {
-                advice.Action = $"Klik kiri · Angkat maks. {most}";
+                advice.Action = $"Klik kiri / tahan · Angkat maks. {most}";
                 if (wc == WasteClass.Medical)
                 {
                     int risk = Mathf.RoundToInt(gm.GetEffectiveMedicalPrickChance() * 100f);
