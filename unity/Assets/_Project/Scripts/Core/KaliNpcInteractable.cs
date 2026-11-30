@@ -150,6 +150,9 @@ namespace KaliRiverSweeper.Core
             return true;
         }
 
+        /// <summary>Speech bubble from outside the talk flow (e.g. a quest reaction). Does not fire OnSpoke.</summary>
+        public void Speak(string line) => Say(line, notify: false);
+
         public static string PickHitLine(bool seller)
         {
             string[] pool = seller ? SellerHitLines : HitLines;
