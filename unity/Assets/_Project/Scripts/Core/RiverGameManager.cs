@@ -140,12 +140,13 @@ namespace KaliRiverSweeper.Core
         public float sellLockWaterY = 1.85f;
         public float fatalFloodWaterY = 2.45f;
         // Phase 1: bundles live in KaliBundleField. Invariant: mountainHp / HpPerBundle == MountainStock + BundleField.Count.
-        public const int MountainHpStart = 1000000, HpPerBundle = 50, RiverCapacity = 8000, RiverStartBundles = 3000, PourFloor = 3000;
-        public const float PourPerSecond = 17f;
+        public const int MountainHpStart = 1000000, HpPerBundle = 25, RiverCapacity = 8000, RiverStartBundles = 3000, PourFloor = 3000;
+        public const float PourPerSecond = 30f; // balance 2026-11-29: refill below the floor
         // Playtest 2026-11-29: the water rose faster than the player could get better tools. Above the floor the pour
-        // now follows the scoop owned: gentle with the spoon, full pressure from a 60-lift Serok or the excavator.
-        public const float PourStartScale = 0.18f, PourFullScale = 0.5f;
-        public const int PourFullLift = 60;
+        // now follows the scoop owned: gentle with the spoon, full pressure from a 120-lift Serok or the excavator.
+        // The scales keep that pressure at 3.06/s (spoon) to 8.5/s (full) although the refill is faster.
+        public const float PourStartScale = 0.102f, PourFullScale = 0.2833f;
+        public const int PourFullLift = 120;
 
         public float PourAboveFloorScale
         {
@@ -492,9 +493,10 @@ namespace KaliRiverSweeper.Core
             if (field == null) return;
             field.Clear();
             mountainHp = MountainHpStart;
-            stockNormal = 16000;
-            stockMedical = 2800;
-            stockBiohazard = 1200;
+            // MountainHpStart / HpPerBundle = 40,000 bundles, mixed 80 / 14 / 6.
+            stockNormal = 32000;
+            stockMedical = 5600;
+            stockBiohazard = 2400;
             field.SeedRiver(2400, 420, 180);
             stockNormal -= 2400;
             stockMedical -= 420;
@@ -1229,7 +1231,7 @@ namespace KaliRiverSweeper.Core
             return DiscardAllAtStation(DiscardStationType.BankSampah);
         }
 
-        public const int KampungBinsCost = 30000;
+        public const int KampungBinsCost = 100000;
 
         public static int GetUpgradeCost(UpgradeTier tier)
         {
@@ -1238,7 +1240,7 @@ namespace KaliRiverSweeper.Core
                 UpgradeTier.Galah4m => 20000,
                 UpgradeTier.Sack => KaliStorage.PurchasePrice(KaliStorage.Holder.Sack),
                 UpgradeTier.WoodenSampan => KaliStorage.PurchasePrice(KaliStorage.Holder.Sampan),
-                UpgradeTier.TrashBoom => 75000,
+                UpgradeTier.TrashBoom => 499000,
                 UpgradeTier.AmphibiousExcavator => KaliStorage.PurchasePrice(KaliStorage.Holder.Excavator),
                 _ => 999999
             };
@@ -1668,7 +1670,7 @@ namespace KaliRiverSweeper.Core
         private string BuildEndingDiagnosis(GameEnding ending) => ending switch
         {
             GameEnding.TrueSdgVictory => "Semua target SDG tercapai: Gunung Sampah berhasil dikeruk bersih tanpa membuang limbah ke laut. Pertahankan pemilahan di 3 stasiun!",
-            GameEnding.PartialSurvival => "Badai Monsun berhasil dilewati, tetapi Gunung Sampah masih tersisa. Buka Pindad Excavator (Rp 120rb) atau alat #13+ untuk mengeruk Gunung Sampah hingga 0%!",
+            GameEnding.PartialSurvival => "Badai Monsun berhasil dilewati, tetapi Gunung Sampah masih tersisa. Buka Pindad Excavator (Rp 1.135.000) atau alat #13+ untuk mengeruk Gunung Sampah hingga 0%!",
             GameEnding.CompromisedOceanFlush => "Pintu Air dibuka paksa saat krisis: desa selamat dari banjir, tetapi ribuan kg sampah mengalir ke laut. Turunkan level air lebih awal dengan Trash Boom & setoran rutin!",
             GameEnding.FloodFail => "Tinggi air sungai melampaui +2.45m karena penumpukan sampah. Pasang Trash Boom / Kampung Bins dan tahan [Q] saat Sell-Lock!",
             GameEnding.HealthFail => lastDamageWasDrowning

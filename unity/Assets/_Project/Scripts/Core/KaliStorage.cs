@@ -38,8 +38,8 @@ namespace KaliRiverSweeper.Core
         {
             Holder.Hands => 0,
             Holder.Sack => 3000,
-            Holder.Sampan => 40000,
-            Holder.Excavator => 120000,
+            Holder.Sampan => 166000,
+            Holder.Excavator => 1135000,
             _ => throw new ArgumentOutOfRangeException(nameof(holder))
         };
 
