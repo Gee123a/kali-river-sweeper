@@ -93,7 +93,10 @@ namespace KaliRiverSweeper.Editor
                     shop.BuyItem(i);
                     Assert(gm.rupiah == after, "An owned item is not charged again");
                 }
-                shop.BuyItem(KaliShop.Items.Length - 1);
+                for (int i = 0; i < KaliShop.Items.Length; i++)
+                {
+                    if (KaliShop.Items[i].bins) shop.BuyItem(i);
+                }
                 Assert(gm.kampungBinsInstalled, "Village bins can be bought from the second page");
             }
         }

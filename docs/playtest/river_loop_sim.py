@@ -52,6 +52,7 @@ TRUCK_MIN_LOAD = 600       # ASSUMPTION: Optimizer calls the truck at 600 bundle
 SACK_PRICE = 3000          # ASSUMPTION
 SAMPAN_PRICE = 40000       # ASSUMPTION (old progression sim UPG)
 EXC_PRICE = 120000         # ASSUMPTION (old progression sim UPG)
+GEROBAK_CAP, GEROBAK_PRICE = 1000, 400000   # game 2026-11-30 (KaliStorage): replaces sack and hands, needs the sack
 EXC_CAP = 2000             # [default] plan 4
 EXC_SCOOP = 300            # [default] plan 4
 EXC_SCOOP_TIME = 2.0       # ASSUMPTION
@@ -215,6 +216,8 @@ def travel(s, a, b):
 def target_done(s, tgt):
     if tgt == "sack":
         return s.sack
+    if tgt == "gerobak":
+        return s.gerobak
     if tgt == "sampan":
         return s.sampan
     if tgt == "excavator":
@@ -230,6 +233,8 @@ def target_done(s, tgt):
 def price_of(s, tgt):
     if tgt == "sack":
         return SACK_PRICE
+    if tgt == "gerobak":
+        return GEROBAK_PRICE
     if tgt == "sampan":
         return SAMPAN_PRICE
     if tgt == "excavator":
@@ -248,6 +253,8 @@ def buy(s, tgt):
     s.rp -= price_of(s, tgt)
     if tgt == "sack":
         s.sack = True
+    elif tgt == "gerobak":
+        s.gerobak = True
     elif tgt == "sampan":
         s.sampan = True
     elif tgt == "excavator":
@@ -274,12 +281,13 @@ class Sim:
         self.river = {c: round(RIVER_START * MIX[c]) for c in "NMB"}
         self.stock_c = {c: round(TOTAL_BUNDLES * MIX[c]) - self.river[c] for c in "NMB"}
         self.slots = {"Serok": 1, "Capit": None, "Ganco": None, "Garuk": None}   # plan 3: one slot per role
-        self.sack = self.sampan = self.exc = False
+        self.sack = self.sampan = self.exc = self.gerobak = False
         if bench:
             self.river = dict(bench["river"])
             self.stock_c = {c: 0 for c in "NMB"}
             self.slots.update(bench.get("slots", {}))
             self.sack = bench.get("sack", False)
+            self.gerobak = bench.get("gerobak", False)
             self.sampan = bench.get("sampan", False)
             self.exc = bench.get("exc", False)
         self.hp_units = sum(self.river.values()) + sum(self.stock_c.values())   # HP / 50
@@ -331,8 +339,8 @@ class Sim:
         return sum(self.exc_load.values())
 
     def hold_cap(self):
-        if BUILT:                              # on foot: excavator hold once owned, else sack, else hands
-            return EXC_CAP if self.exc else (SACK_CAP if self.sack else HANDS_CAP)
+        if BUILT:                              # on foot: gerobak, else sack, else hands; the excavator hold is aboard only
+            return GEROBAK_CAP if self.gerobak else (SACK_CAP if self.sack else HANDS_CAP)
         return SAMPAN_CAP if self.sampan else (SACK_CAP if self.sack else HANDS_CAP)   # boat replaces hands/sack (plan 4)
 
     def above_scale(self):
@@ -345,7 +353,7 @@ class Sim:
 
     def pour_rate(self):
         rate = POUR_EARLY + (POUR_BASE - POUR_EARLY) * min(1.0, self.t / POUR_RAMP_T) if POUR_RAMP_T > 0 else POUR_BASE
-        return rate * (1 + POUR_STEP) ** (self.sack + self.sampan + self.exc)
+        return rate * (1 + POUR_STEP) ** (self.sack + self.sampan + self.exc + self.gerobak)
 
     def best_tool(self, c):
         roles = {"N": ("Serok", "Garuk"), "M": ("Capit",), "B": ("Ganco",)}[c]

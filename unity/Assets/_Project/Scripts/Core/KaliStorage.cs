@@ -10,18 +10,19 @@ namespace KaliRiverSweeper.Core
             Hands,
             Sack,
             Sampan,
-            Excavator
+            Excavator,
+            Gerobak
         }
 
-        private readonly int[,] counts = new int[4, 3];
+        private readonly int[,] counts = new int[5, 3];
 
-        public static Holder ActiveHolder(bool hasSack, bool hasSampan, bool hasExcavator,
-            bool inBoat, bool aboardExcavator, bool excavatorBoardingImplemented = false)
+        // The excavator hold is active only while aboard; on foot the gerobak, sack or hands carry the load.
+        public static Holder ActiveHolder(bool hasGerobak, bool hasSack, bool hasSampan, bool hasExcavator,
+            bool inBoat, bool aboardExcavator)
         {
             if (hasExcavator && aboardExcavator) return Holder.Excavator;
             if (hasSampan && inBoat) return Holder.Sampan;
-            // ponytail: Phase 2 uses the owned excavator hold until boarding is wired.
-            if (hasExcavator && !excavatorBoardingImplemented) return Holder.Excavator;
+            if (hasGerobak) return Holder.Gerobak;
             return hasSack ? Holder.Sack : Holder.Hands;
         }
 
@@ -31,6 +32,7 @@ namespace KaliRiverSweeper.Core
             Holder.Sack => 500,
             Holder.Sampan => 1200,
             Holder.Excavator => 3000,
+            Holder.Gerobak => 1000,
             _ => throw new ArgumentOutOfRangeException(nameof(holder))
         };
 
@@ -40,6 +42,7 @@ namespace KaliRiverSweeper.Core
             Holder.Sack => 3000,
             Holder.Sampan => 166000,
             Holder.Excavator => 1589000,
+            Holder.Gerobak => 400000,
             _ => throw new ArgumentOutOfRangeException(nameof(holder))
         };
 

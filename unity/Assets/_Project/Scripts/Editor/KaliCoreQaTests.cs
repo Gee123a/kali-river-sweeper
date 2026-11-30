@@ -293,7 +293,7 @@ namespace KaliRiverSweeper.Editor
 
                 gm.excavatorUnlocked = true;
                 gm.rupiah = 5000;
-                Assert(!gm.BuyUpgrade(UpgradeTier.Sack) && gm.rupiah == 5000, "No sack once the excavator holds the load");
+                Assert(!gm.BuyUpgrade(UpgradeTier.Gerobak) && gm.rupiah == 5000, "No gerobak before the sack, even with the excavator owned");
                 gm.excavatorUnlocked = false;
 
                 // Station deposit changes neither HP nor the river.
@@ -2106,8 +2106,10 @@ namespace KaliRiverSweeper.Editor
         private static void VerifyStorageLevelsAndHolders()
         {
             Assert(KaliStorage.Capacity(KaliStorage.Holder.Hands) == 100 && KaliStorage.Capacity(KaliStorage.Holder.Sack) == 500
-                && KaliStorage.Capacity(KaliStorage.Holder.Sampan) == 1200 && KaliStorage.Capacity(KaliStorage.Holder.Excavator) == 3000, "Capacity per level");
+                && KaliStorage.Capacity(KaliStorage.Holder.Sampan) == 1200 && KaliStorage.Capacity(KaliStorage.Holder.Excavator) == 3000
+                && KaliStorage.Capacity(KaliStorage.Holder.Gerobak) == 1000, "Capacity per level");
             Assert((int)UpgradeTier.Sack == 5 && RiverGameManager.GetUpgradeCost(UpgradeTier.Sack) == 3000, "Sack is tier 5 at Rp 3,000");
+            Assert((int)UpgradeTier.Gerobak == 6 && RiverGameManager.GetUpgradeCost(UpgradeTier.Gerobak) == 400000, "Gerobak is tier 6 at Rp 400,000");
 
             using (QaContext ctx = new QaContext(isolateSceneGunungNodes: true))
             {
@@ -2144,8 +2146,14 @@ namespace KaliRiverSweeper.Editor
                 Assert(gm.cargoCount == 300 && gm.normalCargo == 300, "The load stayed in the boat");
                 gm.isPlayerInBoat = false;
 
-                Assert(gm.BuyUpgrade(UpgradeTier.AmphibiousExcavator) && gm.CargoHolder == KaliStorage.Holder.Excavator
-                    && gm.cargoCapacity == 3000 && gm.cargoCount == 500, "Excavator hold counts once owned and takes the foot load");
+                Assert(gm.BuyUpgrade(UpgradeTier.AmphibiousExcavator) && gm.CargoHolder == KaliStorage.Holder.Sack
+                    && gm.cargoCapacity == 500 && gm.cargoCount == 500, "Owning the excavator leaves the foot load alone");
+                float footReach = gm.ScoopReach(false);
+                gm.isPlayerAboardExcavator = true;
+                Assert(gm.CargoHolder == KaliStorage.Holder.Excavator && gm.cargoCapacity == 3000 && gm.cargoCount == 0, "Aboard, the empty 3000 excavator hold is active");
+                Assert(gm.ScoopReach(false) == footReach + 3.5f, "Aboard the scoop reach gets the excavator boom");
+                gm.isPlayerAboardExcavator = false;
+                Assert(gm.CargoHolder == KaliStorage.Holder.Sack && gm.cargoCount == 500 && gm.ScoopReach(false) == footReach, "Stepping off restores the sack load and the normal reach");
                 gm.isPlayerInBoat = true;
                 Assert(gm.CargoHolder == KaliStorage.Holder.Sampan && gm.cargoCount == 300, "Sampan keeps its own load beside the excavator");
 
@@ -2179,6 +2187,49 @@ namespace KaliRiverSweeper.Editor
                 Assert(gm.UnloadBoat() == 0 && gm.BoatLoad == 300, "Full hands take nothing more");
                 gm.BuyUpgrade(UpgradeTier.Sack);
                 Assert(gm.UnloadBoat() == 300 && gm.normalCargo == 400 && gm.BoatLoad == 0, "The sack takes the rest");
+            }
+
+            // The gerobak comes after the sack, replaces both on-foot holders and takes their load.
+            using (QaContext ctx = new QaContext(isolateSceneGunungNodes: true))
+            {
+                RiverGameManager gm = ctx.Manager;
+                KaliBundleField field = QaField;
+                field.Clear();
+                Vector3 at = QaCenter(20f);
+                field.AddAt(WasteClass.Normal, at, 3000);
+                gm.hotbar[0] = 14; gm.SelectSlot(0); // lift 300
+                gm.rupiah = 2000000;
+                Assert(!gm.BuyUpgrade(UpgradeTier.Gerobak) && gm.rupiah == 2000000, "No gerobak before the sack");
+                Assert(gm.BuyUpgrade(UpgradeTier.Sack) && gm.GrabFromRiver(at, 20f, at) == 300 && gm.cargoCount == 300, "Sack takes the first 300");
+                Assert(gm.BuyUpgrade(UpgradeTier.Gerobak) && gm.rupiah == 1597000 && gm.gerobakOwned, "Gerobak bought for Rp 400,000");
+                Assert(gm.CargoHolder == KaliStorage.Holder.Gerobak && gm.cargoCapacity == 1000 && gm.cargoCount == 300, "Gerobak replaces the sack and takes its load");
+                Assert(!gm.BuyUpgrade(UpgradeTier.Sack) && gm.GrabFromRiver(at, 20f, at) == 300 && gm.cargoCount == 600, "No second sack; the gerobak holds up to 1000");
+                gm.RestartRun();
+                Assert(!gm.gerobakOwned && !gm.sackOwned && gm.CargoHolder == KaliStorage.Holder.Hands && gm.cargoCapacity == 100 && gm.cargoCount == 0, "RestartRun puts the gerobak away");
+            }
+
+            // Excavator: on foot, [E] empties its load into your holder first; once nothing more fits, it boards.
+            using (QaContext ctx = new QaContext(isolateSceneGunungNodes: true))
+            {
+                RiverGameManager gm = ctx.Manager;
+                KaliBundleField field = QaField;
+                field.Clear();
+                Vector3 at = QaCenter(20f);
+                field.AddAt(WasteClass.Normal, at, 400);
+                gm.hotbar[0] = 14; gm.SelectSlot(0); // lift 300
+                gm.rupiah = 2000000;
+                Assert(gm.BuyUpgrade(UpgradeTier.AmphibiousExcavator) && !gm.isPlayerAboardExcavator, "The excavator is owned but nobody is aboard");
+                gm.isPlayerAboardExcavator = true;
+                Assert(gm.GrabFromRiver(at, 20f, at) == 300 && gm.GrabFromRiver(at, 20f, at) == 100 && gm.cargoCount == 400, "The excavator holds the catch");
+                gm.isPlayerAboardExcavator = false;
+                Assert(gm.cargoCount == 0 && gm.CargoHolder == KaliStorage.Holder.Hands, "Ashore the load stays in the excavator");
+                Assert(gm.UnloadExcavator() == 100 && gm.cargoCount == 100, "Hands take 100, the rest stays in the excavator");
+                Assert(gm.UnloadExcavator() == 0 && gm.cargoCount == 100, "Full hands take nothing more, so [E] boards instead");
+                gm.BuyUpgrade(UpgradeTier.Sack);
+                Assert(gm.UnloadExcavator() == 300 && gm.cargoCount == 400, "The sack takes the rest");
+                gm.isPlayerAboardExcavator = true;
+                gm.RestartRun();
+                Assert(!gm.isPlayerAboardExcavator && gm.cargoCount == 0 && gm.cargoCapacity == 100, "RestartRun gets out of the excavator and empties every holder");
             }
         }
 

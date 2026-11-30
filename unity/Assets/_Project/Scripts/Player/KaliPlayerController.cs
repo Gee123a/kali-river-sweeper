@@ -36,6 +36,7 @@ namespace KaliRiverSweeper.Player
         public bool isInBoat;
         public bool isSwimming;
         public bool isFreeCam;
+        private bool isAboardExcavator;
 
         public event Action<bool, DiscardStationType, bool, string> OnNearbyHubChanged;
         public event Action<bool, bool, string> OnNearbyDermagaChanged;
@@ -44,6 +45,7 @@ namespace KaliRiverSweeper.Player
         public event Action<bool> OnSwimStateChanged;
 
         public bool IsInBoat => isInBoat;
+        public bool IsAboardExcavator => isAboardExcavator;
         public bool IsSwimming => isSwimming;
         public bool IsFreeCam => isFreeCam;
         public float NextScoopTime => nextScoopTime;
@@ -134,6 +136,7 @@ namespace KaliRiverSweeper.Player
         {
             CloseShop();
             isInBoat = false;
+            isAboardExcavator = false; // the manager's flag is cleared by RestartRun
             climbOutAssistTimer = 0f;
             SetSwimmingState(RiverGameManager.Instance, false, false, false);
             isFreeCam = false;
@@ -324,6 +327,11 @@ namespace KaliRiverSweeper.Player
 
             if (isFreeCam)
             {
+                if (isAboardExcavator) // free cam leaves the cab; the machine stays parked
+                {
+                    isAboardExcavator = false;
+                    if (gm != null) gm.isPlayerAboardExcavator = false;
+                }
                 SetSwimmingState(gm, false, false, false);
                 ResetJumpAndRide();
                 float up = (IsKeyHeld(KeyAction.E) ? 1f : 0f) - (IsKeyHeld(KeyAction.Q) ? 1f : 0f);
@@ -332,6 +340,16 @@ namespace KaliRiverSweeper.Player
                 nextFree.y = Mathf.Clamp(nextFree.y, 0.5f, 55f);
                 nextFree.z = Mathf.Clamp(nextFree.z, -88f, 88f);
                 transform.position = nextFree;
+                return;
+            }
+
+            if (isAboardExcavator)
+            {
+                // Locked in the cab: no walking, jumping or swimming. Looking and scooping still work from here.
+                SetSwimmingState(gm, false, false, false);
+                ResetJumpAndRide();
+                Transform parked = ParkedExcavator();
+                if (parked != null) transform.position = ExcavatorCab(parked);
                 return;
             }
 
@@ -656,7 +674,7 @@ namespace KaliRiverSweeper.Player
             {
                 if (!TryInteractWithNearbyHub() && !(gm != null && gm.State == KaliGameState.Playing && KaliEasterEgg.TryCollectNearest(transform.position, 2.5f)))
                 {
-                    if (isInBoat || !KaliRiverSweeper.Core.KaliNpcInteractable.TryTalkNearest(transform))
+                    if (!TryToggleExcavator(gm) && (isInBoat || !KaliRiverSweeper.Core.KaliNpcInteractable.TryTalkNearest(transform)))
                     {
                         TryToggleBoat(gm);
                     }
@@ -893,6 +911,61 @@ namespace KaliRiverSweeper.Player
 
         // Real Dermaga names stay; kampung objects read as "dermaga kampung" in player text.
         private static string DockLabel(Transform root) => root.name.Contains("Dermaga") ? root.name : "dermaga kampung";
+
+        // Parked excavator, found by its map name; the importer parks it on the Wesley landing. It never drives.
+        private const float ExcavatorReach = 5f;     // [E] within this many metres of the machine
+        private const float ExcavatorCabHeight = 1.2f;
+        private Transform parkedExcavator;
+
+        private Transform ParkedExcavator()
+        {
+            if (parkedExcavator == null)
+            {
+                GameObject found = GameObject.Find("Landasan Ekskavator");
+                parkedExcavator = found != null ? found.transform : null;
+            }
+            return parkedExcavator;
+        }
+
+        private static Vector3 ExcavatorCab(Transform parked) => parked.position + Vector3.up * ExcavatorCabHeight;
+
+        public bool CanBoardExcavator(RiverGameManager gm)
+        {
+            Transform parked = ParkedExcavator();
+            return gm != null && gm.excavatorUnlocked && !isAboardExcavator && !isInBoat && !isSwimming && !isFreeCam
+                && parked != null && Vector3.Distance(transform.position, parked.position) <= ExcavatorReach;
+        }
+
+        // Aboard: [E] steps off onto the landing. On foot: [E] empties the machine into your own holder first, then boards.
+        private bool TryToggleExcavator(RiverGameManager gm)
+        {
+            if (isAboardExcavator)
+            {
+                Transform parkedOut = ParkedExcavator();
+                Vector3 side = parkedOut.position + parkedOut.right * 2.5f;
+                if (RiverMath.IsInRiver(side)) side = parkedOut.position - parkedOut.right * 2.5f;
+                isAboardExcavator = false;
+                gm.isPlayerAboardExcavator = false;
+                verticalVel = 0f;
+                TeleportPlayer(side);
+                RefreshNearbyHub();
+                gm.NotifyInfo("Turun dari ekskavator.");
+                return true;
+            }
+
+            if (!CanBoardExcavator(gm)) return false;
+            if (gm.UnloadExcavator() > 0) return true; // the load comes off first; once nothing more fits, [E] boards
+
+            SetSwimmingState(gm, false, false, false);
+            climbOutAssistTimer = 0f;
+            isAboardExcavator = true;
+            gm.isPlayerAboardExcavator = true;
+            verticalVel = 0f;
+            TeleportPlayer(ExcavatorCab(ParkedExcavator()));
+            RefreshNearbyHub();
+            gm.NotifyInfo("Naik ekskavator. Serok bisa dipakai dari kabin.");
+            return true;
+        }
 
         private bool TryToggleBoat(RiverGameManager gm)
         {
