@@ -1235,13 +1235,14 @@ namespace KaliRiverSweeper.Editor
             var runA = MapJsonImporter.ExpandDefaultMapKampungRows();
             var runB = MapJsonImporter.ExpandDefaultMapKampungRows();
 
-            Assert(runA.Count >= 60, $"kampung_row expansion produces >= 60 buildings (got {runA.Count})");
+            // 2026-11-30 village bands: houses keep walk-through gaps and the hubs sit in the rows, so ~45 instead of 60+.
+            Assert(runA.Count >= 40, $"kampung expansion produces >= 40 buildings (got {runA.Count})");
             Assert(runA.Count == runB.Count, $"kampung_row expansion count is deterministic ({runA.Count} vs {runB.Count})");
 
             Vector2[] protectedMapPoints = new Vector2[]
             {
                 new Vector2(195f, 1185f), // Bank Sampah
-                new Vector2(195f, 1085f), // Koperasi Desa
+                new Vector2(315.3f, 1040f), // Koperasi Desa (riverside row since 2026-11-30)
                 new Vector2(285f, 1280f), // Gudang Pengepul
                 new Vector2(220f, 720f),  // Pos Medis B3
                 new Vector2(760f, 475f),  // Karantina Biohazard
@@ -1281,7 +1282,8 @@ namespace KaliRiverSweeper.Editor
                 float yawRad = a.yawDeg * Mathf.Deg2Rad;
                 Vector2 localPlusX = new Vector2(Mathf.Cos(yawRad), -Mathf.Sin(yawRad));
                 float dot = Vector2.Dot(localPlusX, toRiver);
-                Assert(dot > 0.70f, $"Building {i} ({a.rowId}) must face river (dot={dot:F3})");
+                if (a.facesRiver) Assert(dot > 0.70f, $"Building {i} ({a.rowId}) must face river (dot={dot:F3})");
+                else Assert(dot < -0.70f, $"Building {i} ({a.rowId}) must turn its back to the river (dot={dot:F3})");
 
                 Vector2 posXZ = new Vector2(a.worldPos.x, a.worldPos.z);
                 for (int p = 0; p < protectedWorldXZ.Length; p++)
@@ -1291,7 +1293,7 @@ namespace KaliRiverSweeper.Editor
                 }
             }
 
-            Assert(westCount >= 20 && eastCount >= 20, $"Both banks populated (west={westCount}, east={eastCount})");
+            Assert(westCount >= 15 && eastCount >= 20, $"Both banks populated (west={westCount}, east={eastCount})");
         }
 
         private static void VerifyAmbientRiverNpcs()
@@ -1310,7 +1312,7 @@ namespace KaliRiverSweeper.Editor
             Vector2[] protectedMapPoints = new Vector2[]
             {
                 new Vector2(195f, 1185f), // Bank Sampah
-                new Vector2(195f, 1085f), // Koperasi Desa
+                new Vector2(315.3f, 1040f), // Koperasi Desa (riverside row since 2026-11-30)
                 new Vector2(285f, 1280f), // Gudang Pengepul
                 new Vector2(220f, 720f),  // Pos Medis B3
                 new Vector2(760f, 475f),  // Karantina Biohazard
@@ -1393,7 +1395,8 @@ namespace KaliRiverSweeper.Editor
             Assert(kidsCount >= 6 && kidsCount <= 10, $"Kids count 6-10 (got {kidsCount})");
             Assert(fisherCount >= 4 && fisherCount <= 6, $"Fisher count 4-6 (got {fisherCount})");
             Assert(washerCount >= 4 && washerCount <= 6, $"Washer count 4-6 (got {washerCount})");
-            Assert(chatterCount >= 3 && chatterCount <= 5, $"Chatter count 3-5 (got {chatterCount})");
+            // 2026-11-30: + one es teh seller at each new riverside warung (3 more groups of one).
+            Assert(chatterCount >= 3 && chatterCount <= 9, $"Chatter count 3-9 (got {chatterCount})");
 
             // Scene validation when _KALI_World/NPCs is baked
             GameObject npcsRoot = GameObject.Find("_KALI_World/NPCs");
@@ -1888,15 +1891,17 @@ namespace KaliRiverSweeper.Editor
                 Assert(count == 1, $"Baked scene has exactly one villager named {name} (got {count})");
             }
 
+            // 2026-11-30: one es teh seller per riverside warung (4 warungs).
+            var esTehSellers = new HashSet<string>();
             int esTeh = 0;
-            string esTehName = string.Empty;
             foreach (KaliNpcInteractable npc in npcs)
             {
                 if (!npc.isEsTehSeller) continue;
                 esTeh++;
-                esTehName = npc.npcName;
+                esTehSellers.Add(npc.npcName);
             }
-            Assert(esTeh == 1 && esTehName == "Mbok Nah", $"Only Mbok Nah sells Es Teh (got {esTeh}: {esTehName})");
+            bool sellersOk = esTeh == 4 && esTehSellers.SetEquals(new[] { "Mbok Nah", "Bu Ijah", "Pak Udin", "Mak Ros" });
+            Assert(sellersOk, $"The four warung sellers sell Es Teh (got {esTeh}: {string.Join(", ", esTehSellers)})");
 
             KaliPlayerController player = UnityEngine.Object.FindObjectOfType<KaliPlayerController>(true);
             Assert(player != null && player.boatVisualPrefab != null, "Baked player has boatVisualPrefab");
