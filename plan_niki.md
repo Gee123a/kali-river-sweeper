@@ -27,7 +27,8 @@
 
 ### New assignment (2026-11-30): welcome screen
 
-- [ ] **Build the welcome screen** in `UI/` as a prefab named `Canvas_StartMenu`, with an overview of the map: a live camera fly-over (recommended: Wesley's six points, table in `plan_wesley.md` Step 7C) or a pre-rendered image / video.
+- [x] **Build the welcome screen** in `UI/` as a prefab named `Canvas_StartMenu`, with an overview of the map: a live camera fly-over (recommended: Wesley's six points, table in `plan_wesley.md` Step 7C) or a pre-rendered image / video.
+  - Delivered `UI/Scripts/KaliStartMenuController.cs`, `UI/Editor/KaliStartMenuPrefabBuilder.cs` (`KALI > UI > Build Canvas_StartMenu`), and `UI/Prefabs/Canvas_StartMenu.prefab` (`sortingOrder = 14`, URP depth/color + Skybox on `StartMenu_FlyoverCamera` looping Wesley's 6 Step 7C points while `Main Camera` is disabled, `CanvasGroup` toggled on `RiverGameManager.OnGameStateChanged` for `KaliGameState.Title`, `Mulai`/`Enter` calling `StartRun()`, `Panduan`, `Kredit`, `Keluar`). *(Verified in Play Mode; tell Ivan to place `Canvas_StartMenu.prefab` in `Main.unity`.)*
 - Content: JC's logo (use plain text until it arrives), Mulai, Panduan, Keluar (Kredit if wanted), following `docs/DESIGN.md`.
 - Hook-up, no change to Ivan's scripts: Ivan's title menu steps aside while an **active** object named `Canvas_StartMenu` exists. Keep that object active and hide its contents (CanvasGroup) outside `KaliGameState.Title`. Listen to `RiverGameManager.OnGameStateChanged`.
 - Mulai and the Enter key must call `RiverGameManager.Instance.StartRun()` (Ivan's Enter shortcut stops working while your screen exists). The `H` guide stays Ivan's: use canvas sorting order `14` so the guide draws above your screen.
