@@ -129,7 +129,8 @@ namespace KaliRiverSweeper.Editor
                 VerifyWesleyScenery,
                 VerifyDropBoxPickupAndMap,
                 VerifyHudAdviceAndStationSheet,
-                VerifyShop
+                VerifyShop,
+                VerifyMovementRules
             };
 
             assertCount = 0;
