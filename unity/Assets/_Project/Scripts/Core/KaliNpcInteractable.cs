@@ -83,14 +83,38 @@ namespace KaliRiverSweeper.Core
         }
 
         // Back turned or side-on villagers are not talkable, so [E] falls through to the Dermaga boat.
-        private static bool IsFacing(Transform from, Vector3 target)
+        private static bool IsFacing(Transform from, Vector3 target) => Facing(from, target) >= FacingDot;
+
+        private static float Facing(Transform from, Vector3 target)
         {
             Vector3 fwd = from.forward;
             fwd.y = 0f;
             Vector3 to = target - from.position;
             to.y = 0f;
-            if (to.sqrMagnitude < 0.0001f) return true;
-            return Vector3.Dot(fwd.normalized, to.normalized) >= FacingDot;
+            if (to.sqrMagnitude < 0.0001f) return 1f;
+            return Vector3.Dot(fwd.normalized, to.normalized);
+        }
+
+        // Hits reach any visible villager in front (dot >= 0) within TalkRange; the one most in the view direction wins.
+        private static KaliNpcInteractable FindForHit(Transform from)
+        {
+            KaliNpcInteractable best = null;
+            float bestFacing = -1f;
+            for (int i = 0; i < Registry.Count; i++)
+            {
+                KaliNpcInteractable npc = Registry[i];
+                KaliAmbientNpc body = npc.GetComponent<KaliAmbientNpc>();
+                if (body != null && !body.IsShown) continue;
+                Vector3 d = npc.transform.position - from.position;
+                if (Mathf.Abs(d.y) > MaxVerticalGap) continue;
+                d.y = 0f;
+                if (d.sqrMagnitude > TalkRange * TalkRange) continue;
+                float facing = Facing(from, npc.transform.position);
+                if (facing < 0f || facing <= bestFacing) continue;
+                bestFacing = facing;
+                best = npc;
+            }
+            return best;
         }
 
         // Said when the player swings a tool at a villager. Picked at random, never the same line twice in a row.
@@ -119,7 +143,7 @@ namespace KaliRiverSweeper.Core
         {
             RiverGameManager gm = RiverGameManager.Instance;
             if (gm == null || gm.State != KaliGameState.Playing || playerTf == null) return false;
-            KaliNpcInteractable npc = FindNearest(playerTf);
+            KaliNpcInteractable npc = FindForHit(playerTf);
             if (npc == null) return false;
             npc.Say(PickHitLine(npc.isEsTehSeller), notify: false); // not a talk: no quest start
             return true;
