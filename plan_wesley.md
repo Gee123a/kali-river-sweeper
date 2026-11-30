@@ -4,6 +4,26 @@
 
 ---
 
+## Fourth playtest list (30 Nov evening): Wesley's items
+
+- [x] **Pos Ronda remodel** (Wesley's reference): four dark wooden posts, a grey zinc gable roof whose gable carries the POS RONDA board, plank half walls on the back and both sides, a raised floor with a woven mat, an open front, and a kentongan hanging from the tie beam past the front-right post (`landmark.py`, 566 tris). It is solid: floor, walls, posts and kentongan (`EnvSolidColliders.PosRondaBoxes`, also used by `EnvDressingBuilder`). The RT notice board stays beside it.
+- [x] **Every character can be hit, with a stagger instead of a ragdoll** (Wesley chose the stagger). A left click aimed at anyone within the tool reach (4.2 m, about 45 degrees of aim) works from the bank or the boat. That covers villagers, the kids in the water and the drop-box petugas. The whole body tips 22 degrees away from the player and sways back upright within 0.5 s (`KaliHitStagger`, Hips bone over the animation). It shifts at most 12 cm, and the offset is undone before every animation frame, so nobody is thrown off their spot or stays face down. Kids in the water spin over two and a half turns in 0.7 s (Wesley: "lucu"), keep playing and circling upside down for 1 s, then roll back upright in 0.35 s. Each new hit starts it again. They say a line; kids and the petugas have their own lines.
+- [x] **Shop labels:** "DIPAKAI" is now "SEDANG DIPAKAI", and "PAKAI"/"PILIH" for an owned tool in another slot is now "GANTI KE INI" (`KaliShop.cs`, `KaliShopController.cs`, shop QA).
+- [x] **Bin order:** the drop-box trio reads Normal, Medis, Biohazard from left to right for a player facing it (`KaliDropBoxSetup.cs`). The B3 kiosks now have Medis on the left and Biohazard on the right (`dropoff.py`).
+- [x] **Warung, open 24 hours:** each es teh seller stands inside the warung, behind the etalase, instead of outside (`KaliNpcBuilder.cs`). They stay open day and night and only close up (step inside) during a flood (`KaliAmbientNpc.WantsHome`). The warung sells two things:
+  - [E] Es Teh: Rp 5.000, +30 HP (unchanged).
+  - [R] Extra Joss: Rp 4.000. The swim stamina ceiling jumps to 150 and you start full. The extra 50 fades linearly over 3 minutes, 10 every 36 s: 125 with 1:30 left, 100 at the end (ceiling = 100 + 50 × time left / 180 s). The HUD shows "x / ceiling · Extra Joss m:ss" (`RiverGameManager.SwimStaminaMax`, `TryBuyExtraJoss`).
+  - The seller prompt card has the warung name as its title and two equal rows below it: "[E] Es Teh · Rp 5.000 · +30 HP" and "[R] Extra Joss · Rp 4.000 · stamina 150 selama 3 menit" (`KaliHud` second key row).
+- [x] **Quest "!" readable from every side:** the flat marker turns its front (+Z, checked by render) to the player's camera each frame, yaw only (`KaliQuestManager.ShowMarker`, JC's script, a small edit). The first version turned its back to the player.
+- [x] **Karantina easier to find:** a 7 m pylon beside the bunker, with the KARANTINA BIOHAZARD board above the roof line and a purple lamp on top. It reads from the river and from the lane (`karantina_biohazard.py`).
+- [x] **B3 kiosk name and service area:**
+  - The sign "DROP-OFF B3" now says "SETOR LIMBAH B3, [E] MEDIS (KIRI), BIOHAZARD (KANAN)". The trash kiosk now says "SETOR BANK SAMPAH" (`papan.py`).
+  - The selling zones of both B3 kiosks sat off to the side of the bins. Each zone is now centred 2.7 m straight in front of its own bin, with a 1.3 m reach (`MapJsonImporter` `AddKioskDropPoints` and `ServiceZones`).
+- [x] **NPCs do not walk through buildings:** the new Pos Ronda colliders and the Karantina decon arch posts count in the route check. No villager stands inside a collider (26 checked), and all 26 routes home are clear.
+- Ivan's files edited with Wesley's permission: `KaliHud.cs` (second key row, stamina text), `KaliQuestManager.cs` (JC's, marker turn), `KaliNpcInteractable.cs`, `KaliPlayerController.cs`, `KaliDropBoxManager.cs`, `KaliDropBoxSetup.cs`, `KaliNpcBuilder.cs`, `RiverGameManager.cs`, `KaliShop.cs`, `KaliShopController.cs`, `MapJsonImporter.cs`, `KaliCoreQaTests.Shop.cs`, plus the new `Scripts/Core/KaliHitStagger.cs`. `Main.unity` was re-baked and saved.
+- Checked: QA 42/42 (4,913 asserts); the walk-in test is clean for all 48 buildings; all 8 kids can be hit from 3 m; the sellers' spots inside the warungs are free.
+- **For Ivan:** the drop-box petugas at Utara Timur walk in from 6 m out on the river side, which is over the water.
+
 ## Revisions from the 30 Nov team review (Wesley took items 2, 3 and 5)
 
 - [x] **2. Assets are solid.** Only grass, alang-alang and bushes can be walked through. Trees, houses, signposts and lamps already had solid colliders (checked in `Main.unity`). The open gap was under the rumah panggung: the new `Rumah_Kolong` box fills the space between the stilts, from the ground up to the floor, so nobody can walk or swim under a stilt house. It sits in `PF_Env_RumahPanggung`, `_B` and `_C`, so the 18 stilt houses in the scene got it straight away. To redo it, use **KALI > Environment > Make Kampung Solid**; `Build Kampung House Variants` also runs it.

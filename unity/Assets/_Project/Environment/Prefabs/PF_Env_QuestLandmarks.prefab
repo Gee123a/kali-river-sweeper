@@ -1015,7 +1015,7 @@ PrefabInstance:
     m_Modifications:
     - target: {fileID: 4720437470802010991, guid: 06ee8724c962e4e8d84ebacd2156682c, type: 3}
       propertyPath: m_Name
-      value: Kios_B3_Timur
+      value: DropOffB3_DermagaTengah
       objectReference: {fileID: 0}
     - target: {fileID: 8369119407957777425, guid: 06ee8724c962e4e8d84ebacd2156682c, type: 3}
       propertyPath: m_LocalPosition.x

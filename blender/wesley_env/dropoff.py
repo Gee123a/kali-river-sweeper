@@ -1,13 +1,12 @@
-"""SM_Env_DropOffB3 (Wesley, plan Step 6C / playtest P2-7) - B3 drop-off kiosk next to Dermaga Tengah (SETOR B3).
+"""SM_Env_DropOffB3 (Wesley, plan Step 6C / playtest P2-7) - B3 drop-off kiosk next to Dermaga Tengah.
 
 Playtest: the 60 s reward gaps come from long sorting trips to Pos Medis / Karantina. This small kiosk on
 the bank by the middle dock gives Medical and Biohazard waste a closer home (Ivan wires the gameplay).
 Unity coordinates, pivot = ground centre of the pad, FRONT = -X (the builder turns it to face the river):
-  concrete pad, galvanised seng canopy on 4 steel posts, "SETOR B3 [E]" hazard-striped header board,
-  a yellow "LIMBAH MEDIS B3" bin with a needle slot (z > 0) and a purple "BIOHAZARD" locker with hazard
-  band and padlock (z < 0). Standing from the front (-X, facing the kiosk), MEDIS is on the left, BIOHAZARD on
-  the right. Every label reads from the front; the header reads from both sides.
-DROP_SPOTS (local) are where the two triggers stand, 1.6 m in front of each bin (z = bin z).
+  concrete pad, galvanised seng canopy on 4 steel posts, "DROP-OFF B3 [E]" hazard-striped header board,
+  a yellow "LIMBAH MEDIS B3" bin with a needle slot (z < 0) and a purple "BIOHAZARD" locker with hazard
+  band and padlock (z > 0). Every label reads from the front; the header reads from both sides.
+DROP_SPOTS (local) are where Ivan's two triggers go (in front of each bin).
 """
 from wesley_env import papan_mesh as pm
 from wesley_env.meshkit import MeshKit
@@ -31,6 +30,7 @@ R = {k: pm.px(*v) for k, v in {
 }.items()}
 
 PAD_TOP = 0.12
+# Read left to right from the front (-X): Medis, then Biohazard, like every other bin trio (playtest 30 Nov).
 DROP_SPOTS = {"Medis": (-1.6, 0.0, 0.72), "Biohazard": (-1.6, 0.0, -0.72)}
 
 
@@ -57,7 +57,7 @@ def kiosk():
     u0, v0, u1, v1 = R["header"]
     k.uvs[s + pm.FACE["+x"]] = [(u1, v0), (u0, v0), (u0, v1), (u1, v1)]
     # yellow medical bin: feet, body with label, lid, needle slot
-    for z in (0.3, 1.15):
+    for z in (1.15, 0.3):
         solid(k, -0.35, 0.35, PAD_TOP, PAD_TOP + 0.08, z - 0.05, z + 0.05, "slot")
     pm.board(k, -0.4, 0.4, PAD_TOP + 0.08, 1.1, 0.2, 1.25, PAPAN, "-x", R["medis"], R["kuning"])
     solid(k, -0.45, 0.45, 1.1, 1.18, 0.15, 1.3, "kuning")
@@ -68,7 +68,7 @@ def kiosk():
     pm.stretch(k, s, R["hazard"])
     pm.board(k, -0.4, 0.4, PAD_TOP + 0.16, 1.26, -1.25, -0.2, PAPAN, "-x", R["bio"], R["ungu"])
     solid(k, -0.43, 0.43, 1.26, 1.32, -1.28, -0.17, "ungu")
-    k.box(-0.47, -0.41, 0.95, 1.07, -0.77, -0.67, BESI)                              # padlock hasp
+    k.box(-0.47, -0.41, 0.95, 1.07, -0.77, -0.67, BESI)                            # padlock hasp
     return k
 
 

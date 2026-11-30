@@ -11,7 +11,8 @@ One FBX, one object per piece (Unity coordinates, +X = toward the river / the re
   SM_Env_TiangNyangkut_Sampah  plastic caught on the snag (dirty river only)
   SM_Env_WarungStall_Barat/_Timur  lapak: counter, long bench, striped tarp on bamboo poles,
                                jars + thermos; pivot ground centre, customers stand on +X.
-  SM_Env_PosRonda              Pak RT's pos ronda (raised bale-bale, seng roof, kentongan) with
+  SM_Env_PosRonda              Pak RT's pos ronda (posts, zinc gable roof with the POS RONDA board,
+                               plank half walls, raised floor with a mat, kentongan on the tie beam) with
                                the RT notice board (sorting poster = tutorial); pivot ground centre.
   SM_Env_TiangPapanArah        wayfinding post (pivot ground centre)
   SM_Env_PanahMedis/_Karantina/_BankSampah  arrow boards pointing +X (pivot on the post axis,
@@ -28,7 +29,7 @@ FBX_NAME = "SM_Env_Landmark"
 NAME = "SM_Env_TanggaCuci"
 TRI_BUDGET = (12, 1600)
 
-BETON, KAYU, TIANG, BESI, SENG, BAMBU, PALET, PAPAN, JARING, BATU = range(10)
+BETON, KAYU, TIANG, BESI, SENG, BAMBU, PALET, PAPAN, JARING, BATU, ZINC = range(11)
 MATERIALS = (
     ("M_Env_TaludBeton", (0.62, 0.62, 0.60, 1.0)),
     ("M_Env_KayuPapan", (0.55, 0.40, 0.27, 1.0)),
@@ -40,6 +41,7 @@ MATERIALS = (
     ("M_Env_PapanLandmark", (0.93, 0.93, 0.93, 1.0)),
     ("M_Env_KawatJaring", (0.60, 0.60, 0.60, 1.0)),
     ("M_Env_BatuKali", (0.62, 0.60, 0.56, 1.0)),
+    ("M_Env_SengGalvanis", (0.66, 0.68, 0.69, 1.0)),
 )
 
 R = {k: pm.px(*v) for k, v in {
@@ -202,43 +204,65 @@ def warung_stall(rect):
 
 # ---------------- Pos Ronda + papan pengumuman ----------------
 
+# Pos Ronda geometry (Wesley's reference, 30 Nov): four dark posts, grey zinc gable roof with the gable and its
+# POS RONDA board facing +X, plank half walls on the back and both sides, raised floor with a woven mat,
+# open front, and the tie beam running past the front-right post with the kentongan hanging from it.
+RONDA = dict(x0=-1.1, x1=1.1, z0=-1.3, z1=1.3, floor=0.5, wall=1.35, eave=2.5, ridge=3.25)
+
+
 def pos_ronda():
-    """Pos ronda: raised bale-bale (top 0.6 m), four posts, pitched seng roof with eaves (underside 3.05 m at the
-    eaves: head clearance 2.45 m over the bale), low rails on the back and both sides, open front with the hanging
-    kentongan and the POS RONDA fascia, and the RT notice board beside the hut. Footprint x -1..1, z -1.2..1.2."""
     k = MeshKit(uv_tile=1.0)
-    x0, x1, z0, z1 = -1.0, 1.0, -1.2, 1.2
-    EAVE, RIDGE, T = 3.05, 3.95, 0.07                  # roof underside at the eave, ridge, slab thickness
-    ex0, ex1, ez = x0 - 0.35, x1 + 0.35, z1 + 0.35     # eaves overhang 0.35 m
-    for x in (x0, x1):                                  # four posts, sunk into the ground, up to the wall plates
+    x0, x1, z0, z1 = RONDA["x0"], RONDA["x1"], RONDA["z0"], RONDA["z1"]
+    fl, wall, eave, ridge = RONDA["floor"], RONDA["wall"], RONDA["eave"], RONDA["ridge"]
+    for x in (x0, x1):                                                                    # four dark posts
         for z in (z0, z1):
-            k.box(x - 0.06, x + 0.06, -0.2, 3.25, z - 0.06, z + 0.06, TIANG)
-    for z in (z0, z1):                                  # wall plates under the roof
-        k.box(x0 - 0.06, x1 + 0.06, 3.15, 3.25, z - 0.06, z + 0.06, KAYU)
-    for x in (-0.7, 0.7):                               # raised bale-bale: bearers, then bamboo slats
-        k.box(x - 0.06, x + 0.06, 0.25, 0.5, z0, z1, KAYU)
-    for i in range(10):
-        zc = z0 + 0.12 + i * 0.24
-        k.box(x0, x1, 0.5, 0.6, zc - 0.1, zc + 0.1, BAMBU)
-    for z in (z0, z1):                                  # low rails: both long sides
-        k.box(x0, x1, 0.85, 0.95, z - 0.03, z + 0.03, KAYU)
-    k.box(x0 - 0.03, x0 + 0.03, 0.85, 0.95, z0, z1, KAYU)  # and the back
-    L = math.hypot(ez, RIDGE - EAVE)                   # pitched roof: two slabs meeting at the ridge
-    for sgn in (1, -1):
-        nrm = (0.0, ez / L, sgn * (RIDGE - EAVE) / L)  # upward normal of this slope
-        off = [c * T for c in nrm]
-        bot = [(ex0, EAVE, sgn * ez), (ex1, EAVE, sgn * ez), (ex1, RIDGE, 0.0), (ex0, RIDGE, 0.0)]
+            k.box(x - 0.07, x + 0.07, -0.2, eave, z - 0.07, z + 0.07, TIANG)
+    for x in (x0, x1):                                                                    # tie beams under the eaves
+        k.box(x - 0.06, x + 0.06, eave - 0.14, eave, z0 - 0.07, z1 + (0.75 if x == x1 else 0.07), TIANG)
+    for z in (z0, z1):
+        k.box(x0, x1, eave - 0.14, eave, z - 0.06, z + 0.06, TIANG)
+    # raised floor: frame, plank deck, woven mat
+    k.box(x0, x1, fl - 0.18, fl - 0.06, z0, z1, TIANG)
+    k.box(x0 + 0.02, x1 - 0.02, fl - 0.06, fl, z0 + 0.02, z1 - 0.02, KAYU)
+    k.box(x0 + 0.15, x1 - 0.12, fl, fl + 0.015, z0 + 0.15, z1 - 0.15, BAMBU)
+    for x in (x0 + 0.6, x1 - 0.6):                                                       # short legs under the deck
+        for z in (z0 + 0.6, z1 - 0.6):
+            k.box(x - 0.05, x + 0.05, -0.2, fl - 0.18, z - 0.05, z + 0.05, TIANG)
+    # plank half walls: vertical boards, alternating light / dark, back (-X) and both sides
+    def planks(a0, a1, along_x, at, n):
+        for i in range(n):
+            u0 = a0 + (a1 - a0) * i / n
+            u1 = a0 + (a1 - a0) * (i + 0.96) / n
+            mat = KAYU if i % 2 == 0 else TIANG
+            top = wall - (0.04 if i % 3 == 1 else 0.0)
+            if along_x:
+                k.box(u0, u1, fl, top, at - 0.03, at + 0.03, mat)
+            else:
+                k.box(at - 0.03, at + 0.03, fl, top, u0, u1, mat)
+    planks(z0 + 0.07, z1 - 0.07, False, x0 + 0.04, 8)
+    planks(x0 + 0.07, x1 - 0.07, True, z0 + 0.04, 6)
+    planks(x0 + 0.07, x1 - 0.07, True, z1 - 0.04, 6)
+    # zinc gable roof, ridge along X (gable faces the front), 0.3 m overhang all round
+    ov = 0.3
+    for zs in (-1, 1):
+        ze = zs * (z1 + ov)
+        y_e = eave - ov * (ridge - eave) / z1
+        pts = [(x0 - ov, y_e, ze), (x1 + ov, y_e, ze), (x1 + ov, ridge, 0.0), (x0 - ov, ridge, 0.0)]
         s = len(k.faces)
-        k.hexa(bot + [(x + off[0], y + off[1], z + off[2]) for x, y, z in bot], SENG)
+        k.hexa(pts + [(x, y + 0.04, z) for x, y, z in pts], ZINC)
         pm.swap_uv(k, s)
-    k.box(ex0, ex1, RIDGE - 0.02, RIDGE + 0.1, -0.1, 0.1, SENG)                            # ridge cap
-    for sgn in (1, -1):                                 # eave fascia, so the slab edge shows its thickness
-        k.box(ex0, ex1, EAVE - 0.12, EAVE + 0.02, sgn * ez - 0.03, sgn * ez + 0.01, KAYU)
-    k.beam((1.3, 3.3, 1.0), (1.3, 2.15, 1.0), 0.012, BESI)                                 # kentongan rope
-    k.cylinder(1.3, 1.0, 0.085, 1.15, 2.15, BAMBU, seg=8)                                  # kentongan, hangs at the open front
-    k.box(1.37, 1.4, 1.45, 1.85, 0.98, 1.02, TIANG)                                        # its slit
-    sign(k, x1 + 0.06, x1 + 0.12, 2.5, 2.9, z0, z1, "+x", R["ronda"])                     # POS RONDA fascia on the front posts
-    nz = z1 + 0.9                                       # notice board beside the hut
+    k.box(x0 - ov, x1 + ov, ridge + 0.02, ridge + 0.08, -0.08, 0.08, TIANG)               # ridge cap
+    # plank gable triangles front and back, the POS RONDA board on the front one
+    for xa, xb in ((x1 - 0.02, x1 + 0.02), (x0 - 0.02, x0 + 0.02)):
+        pm.tri_prism_x(k, xa, xb, ((z0, eave), (z1, eave), (0.0, ridge - 0.03)), KAYU)
+    sign(k, x1 + 0.02, x1 + 0.07, eave + 0.08, eave + 0.36, -0.62, 0.62, "+x", R["ronda"])
+    # kentongan on a hook at the end of the front tie beam (past the front-right post)
+    kz = z1 + 0.55
+    k.beam((x1, eave - 0.14, kz), (x1, eave - 0.45, kz), 0.012, BESI)
+    k.box(x1 - 0.09, x1 + 0.09, eave - 1.05, eave - 0.45, kz - 0.09, kz + 0.09, KAYU)
+    k.box(x1 + 0.085, x1 + 0.1, eave - 0.95, eave - 0.55, kz - 0.03, kz + 0.03, BESI)    # the slit
+    # RT notice board beside the hut (sorting poster = tutorial), unchanged
+    nz = z1 + 1.1
     for z in (nz, nz + 1.5):
         k.box(0.2, 0.3, -0.2, 2.15, z - 0.05, z + 0.05, TIANG)
     sign(k, 0.3, 0.36, 1.0, 1.95, nz - 0.02, nz + 1.52, "+x", R["pengumuman"], R["edge_dark"])
