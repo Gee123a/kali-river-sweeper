@@ -344,4 +344,4 @@ SM_Trash_InstBundle_BrandSprit,Props - Equipment,SM Trash InstBundle BrandSprit,
 KaliStartMenuPrefabBuilder.cs,UI & Audio,KaliStartMenuPrefabBuilder,Niki,Assets/_Project/UI/Editor/,CS,Auto,DONE (In main),Auto-Discovered,Detected at unity/Assets/_Project/UI/Editor/KaliStartMenuPrefabBuilder.cs
 Canvas_StartMenu,UI & Audio,Canvas StartMenu,Niki,Assets/_Project/UI/Prefabs/,PREFAB,Auto,DONE (Prefab + .meta in main),Auto-Discovered,Detected at unity/Assets/_Project/UI/Prefabs/Canvas_StartMenu.prefab
 KaliStartMenuController.cs,UI & Audio,KaliStartMenuController,Niki,Assets/_Project/UI/Scripts/,CS,Auto,DONE (In main),Auto-Discovered,Detected at unity/Assets/_Project/UI/Scripts/KaliStartMenuController.cs
-EnvSolidColliders.cs,Environment,EnvSolidColliders,Wesley,Assets/_Project/Environment/Editor/,CS,Auto,In Branch (wesley-env-shaders) - Scripted Ready,Auto-Discovered,Detected at unity/Assets/_Project/Environment/Editor/EnvSolidColliders.cs
+EnvSolidColliders.cs,Environment,EnvSolidColliders,Wesley,Assets/_Project/Environment/Editor/,CS,Auto,DONE (In main),Auto-Discovered,Detected at unity/Assets/_Project/Environment/Editor/EnvSolidColliders.cs
