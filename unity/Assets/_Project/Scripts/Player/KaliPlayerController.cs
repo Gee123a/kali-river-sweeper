@@ -175,6 +175,7 @@ namespace KaliRiverSweeper.Player
                 // Spec I: input frozen outside Playing. Title is driven by the menu; Esc resumes from Paused; [R] restarts at the end.
                 if (gm.State == KaliGameState.Paused && WasKeyPressed(KeyAction.Escape)) gm.TogglePause();
                 else if (gm.activeEnding != GameEnding.None && WasKeyPressed(KeyAction.R)) gm.RestartRun();
+                scoopHolding = false;
                 return;
             }
 
@@ -321,6 +322,7 @@ namespace KaliRiverSweeper.Player
             if (isFreeCam)
             {
                 SetSwimmingState(gm, false, false, false);
+                ResetJumpAndRide();
                 float up = (IsKeyHeld(KeyAction.E) ? 1f : 0f) - (IsKeyHeld(KeyAction.Q) ? 1f : 0f);
                 Vector3 nextFree = transform.position + (dir * freeCamSpeed + Vector3.up * (up * freeCamSpeed)) * dt;
                 nextFree.x = Mathf.Clamp(nextFree.x, -64f, 64f);

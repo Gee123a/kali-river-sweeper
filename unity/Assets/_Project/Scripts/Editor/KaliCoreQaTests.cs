@@ -125,6 +125,8 @@ namespace KaliRiverSweeper.Editor
                 VerifyAudio,
                 VerifyQuests,
                 VerifyEasterEggs,
+                VerifyVillagerFeet,
+                VerifyVillagerDialogue,
                 VerifyToolSwingAndHeadLook,
                 VerifyWesleyScenery,
                 VerifyDropBoxPickupAndMap,
@@ -496,7 +498,7 @@ namespace KaliRiverSweeper.Editor
             Assert(ToolCatalog.GetHighestUnlockedIndex(0) == 1, "Threshold 0 -> #01");
             Assert(ToolCatalog.GetHighestUnlockedIndex(2999) == 1, "Threshold 2,999 -> #01");
             Assert(ToolCatalog.GetHighestUnlockedIndex(6000) == 11, "Threshold 6,000 -> #11 (all four starters open)");
-            Assert(ToolCatalog.GetHighestUnlockedIndex(280000) == 20, "Threshold 280,000 -> #20");
+            Assert(ToolCatalog.GetHighestUnlockedIndex(6999000) == 20, "Threshold 6,999,000 -> #20");
 
             using (QaContext ctx = new QaContext())
             {
@@ -606,7 +608,7 @@ namespace KaliRiverSweeper.Editor
                 int tierBreaches = 0;
                 Vector3 lastBreachPos = Vector3.zero;
                 gm.OnGunungTierBreached += p => { tierBreaches++; lastBreachPos = p; };
-                gm.mountainHp = 750050; // 75.005%: one bundle drops it under 75% (tier 4 -> 3)
+                gm.mountainHp = 750010; // one bundle (20 HP) drops it under 75% (tier 4 -> 3)
                 gm.SelectSlot(0);
                 Vector3 aim = QaNearest(QaCenter(20f), WasteClass.Normal);
                 Assert(gm.GrabFromRiver(aim, 0.01f, aim) == 1, "Serok grabs the bundle under the aim point");
@@ -1375,7 +1377,7 @@ namespace KaliRiverSweeper.Editor
                         break;
                 }
 
-                if (!a.onJetty)
+                if (!a.onJetty && !a.onWasherSpot) // washer spots are fixed on Wesley's steps
                 {
                     Assert(!KaliNpcBuilder.IsInBoatLane(a.worldPos), $"NPC {i} ({a.groupId}) must not sit inside boat lane");
                 }
