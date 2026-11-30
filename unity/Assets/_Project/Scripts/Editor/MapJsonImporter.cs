@@ -63,6 +63,17 @@ namespace KaliRiverSweeper.Editor
             public string role;
             public int count;
             public float radius;
+            // kampung_band / kampung_lane (village rows along the river, 2026-11-30)
+            public string bank;
+            public string face;
+            public float near;
+            public float width;
+            public float zFrom;
+            public float zTo;
+            public float stilt;
+            public float gapMin;
+            public float gapMax;
+            public float[] warungZ;
         }
 
         private static KaliMapBackdropBuilder.SceneAssetCache activeAssetCache;
@@ -232,11 +243,11 @@ namespace KaliRiverSweeper.Editor
                 return new List<KaliKampungBuilder.ExpandedBuilding>();
             }
 
-            CollectRowsAndAvoidance(data, rawJson, out var rowSpecs, out var avoidZones, out var footpaths);
+            CollectRowsAndAvoidance(data, rawJson, out var rowSpecs, out var avoidZones, out var footpaths, out var bands, out _);
             // Same real-footprint refinement as the bake, when the built world is in the scene.
             GameObject built = GameObject.Find("_KALI_World");
             if (built != null) RefineAvoidZonesToRealFootprints(built.transform, avoidZones);
-            return KaliKampungBuilder.ExpandKampungRows(rowSpecs, avoidZones, footpaths);
+            return KaliKampungBuilder.ExpandKampungRows(rowSpecs, avoidZones, footpaths, bands);
         }
 
         public static List<KaliNpcBuilder.ExpandedNpc> ExpandDefaultMapNpcGroups()
@@ -255,10 +266,10 @@ namespace KaliRiverSweeper.Editor
                 return new List<KaliNpcBuilder.ExpandedNpc>();
             }
 
-            CollectRowsAndAvoidance(data, rawJson, out var rowSpecs, out var avoidZones, out var footpaths);
+            CollectRowsAndAvoidance(data, rawJson, out var rowSpecs, out var avoidZones, out var footpaths, out var bands, out _);
             GameObject built = GameObject.Find("_KALI_World");
             if (built != null) RefineAvoidZonesToRealFootprints(built.transform, avoidZones);
-            var expandedBuildings = KaliKampungBuilder.ExpandKampungRows(rowSpecs, avoidZones, footpaths);
+            var expandedBuildings = KaliKampungBuilder.ExpandKampungRows(rowSpecs, avoidZones, footpaths, bands);
             var npcGroups = CollectNpcGroups(data);
             return KaliNpcBuilder.ExpandNpcGroups(npcGroups, expandedBuildings, avoidZones, footpaths);
         }
@@ -289,17 +300,72 @@ namespace KaliRiverSweeper.Editor
             string rawJson,
             out List<KaliKampungBuilder.KampungRowSpec> rowSpecs,
             out List<KaliKampungBuilder.AvoidanceZone> avoidZones,
-            out List<KaliKampungBuilder.PathSegment> footpaths)
+            out List<KaliKampungBuilder.PathSegment> footpaths,
+            out List<KaliKampungBuilder.KampungBandSpec> bands,
+            out List<KaliKampungBuilder.KampungLaneSpec> lanes)
         {
             rowSpecs = new List<KaliKampungBuilder.KampungRowSpec>();
             avoidZones = new List<KaliKampungBuilder.AvoidanceZone>();
             footpaths = KaliKampungBuilder.ParseFootpathsFromJson(rawJson);
+            bands = new List<KaliKampungBuilder.KampungBandSpec>();
+            lanes = new List<KaliKampungBuilder.KampungLaneSpec>();
+
+            // Fixed things the importer or Wesley's prefabs place after the kampung: houses keep off them too.
+            foreach (var (name, x, z, hx, hz) in new[]
+            {
+                ("Kios B3 Tengah", -16.8f, -4.4f, 1.6f, 1.9f),
+                ("Kotak Bank Sampah Tengah", -16.8f, -8.4f, 1.6f, 1.9f),
+                ("DropOffB3_DermagaTengah", 25.94f, -13.13f, 1.9f, 1.9f),
+                ("Landasan Ekskavator & Halte Truk", -13.0f, -53.5f, 7.0f, 5.0f)
+            })
+            {
+                avoidZones.Add(new KaliKampungBuilder.AvoidanceZone
+                {
+                    name = name, worldCenter = new Vector3(x, 0f, z), halfExtentsXZ = new Vector2(hx, hz), minClearanceM = 2.0f
+                });
+            }
+
+            // The scattered drop sites (KaliDropBoxSetup) stand in gaps of the rows.
+            foreach (var site in KaliDropBoxSetup.Sites)
+            {
+                avoidZones.Add(new KaliKampungBuilder.AvoidanceZone
+                {
+                    name = "Kotak " + site.site,
+                    worldCenter = new Vector3((site.pointX + site.binX) * 0.5f, 0f, site.z),
+                    halfExtentsXZ = new Vector2(2.2f, 3.0f),
+                    minClearanceM = 1.0f
+                });
+            }
 
             if (data?.items == null) return;
 
             foreach (MapItem item in data.items)
             {
-                if (item.type == "kampung_row")
+                if (item.type == "kampung_band")
+                {
+                    bands.Add(new KaliKampungBuilder.KampungBandSpec
+                    {
+                        id = item.id,
+                        east = item.bank == "east",
+                        facesRiver = item.face != "away",
+                        near = item.near,
+                        zFrom = item.zFrom,
+                        zTo = item.zTo,
+                        stiltShare = item.stilt,
+                        gapMin = item.gapMin > 0f ? item.gapMin : 2.5f,
+                        gapMax = item.gapMax > 0f ? item.gapMax : 4f,
+                        warungZ = item.warungZ,
+                        seed = item.seed
+                    });
+                }
+                else if (item.type == "kampung_lane")
+                {
+                    lanes.Add(new KaliKampungBuilder.KampungLaneSpec
+                    {
+                        id = item.id, east = item.bank == "east", near = item.near, width = item.width, zFrom = item.zFrom, zTo = item.zTo
+                    });
+                }
+                else if (item.type == "kampung_row")
                 {
                     float rumahW = item.mix != null ? item.mix.rumah : 0f;
                     float warungW = item.mix != null
@@ -489,9 +555,9 @@ namespace KaliRiverSweeper.Editor
                         assetCache);
                 }
 
-                CollectRowsAndAvoidance(data, rawJson, out var rowSpecs, out var avoidZones, out var footpaths);
+                CollectRowsAndAvoidance(data, rawJson, out var rowSpecs, out var avoidZones, out var footpaths, out var bands, out var lanes);
                 RefineAvoidZonesToRealFootprints(root.transform, avoidZones);
-                var expanded =KaliKampungBuilder.ExpandKampungRows(rowSpecs, avoidZones, footpaths);
+                var expanded = KaliKampungBuilder.ExpandKampungRows(rowSpecs, avoidZones, footpaths, bands);
                 var stats = KaliKampungBuilder.SpawnKampungAndClutter(
                     expanded,
                     buildingsGroup.transform,
@@ -499,7 +565,8 @@ namespace KaliRiverSweeper.Editor
                     treesGroup.transform,
                     assetCache,
                     avoidZones,
-                    footpaths);
+                    footpaths,
+                    lanes: lanes.Count > 0 ? lanes : null);
 
                 AttachPrefabIfPresent(root.transform, "Assets/_Project/Environment/Prefabs/PF_Env_KampungDressing.prefab", Vector3.zero);
                 AttachPrefabIfPresent(root.transform, "Assets/_Project/Environment/Prefabs/PF_Env_QuestLandmarks.prefab", Vector3.zero);

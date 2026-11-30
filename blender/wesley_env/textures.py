@@ -258,6 +258,30 @@ def tanah_rumput(seed=131):
     return np.clip(out, 0, 1)
 
 
+def jalan_tanah(seed=133):
+    """Village lanes (Wesley 2026-11-30, from a kampung footpath photo): bare packed dirt, no grass.
+    Same soil colour and noise as T_Env_TanahRumput so the lane reads as worn-through bank ground:
+    a slightly drier, paler packed surface, darker damp ruts along the walking direction (V), footprint
+    scuffs, a little gravel and dry leaf litter. Tiles every 2 m along the lane."""
+    rng = np.random.default_rng(seed)
+    soil_n = _fbm(rng, SIZE, 6, 6)
+    soil = np.stack([0.36, 0.27, 0.18], -1) * (0.82 + (soil_n[..., None] - 0.5) * 0.5)
+    dry = _fbm(rng, SIZE, 3, 4)[..., None]                               # packed, sun-dried crust
+    out = soil * (1.0 + (dry - 0.4) * 0.35)
+    u = np.linspace(0, 1, SIZE, endpoint=False)[None, :]
+    wob = (_value_noise(rng, SIZE, 8) - 0.5) * 0.06                     # ruts wander a little
+    rut = np.exp(-((((u + wob) * 2.0) % 1.0) - 0.5) ** 2 / 0.012)       # two worn tracks across U
+    rut = rut * (0.6 + _fbm(rng, SIZE, 8, 4) * 0.6)
+    out = out * (1.0 - rut[..., None] * 0.22)
+    scuff = np.clip((_value_noise(rng, SIZE, 48) - 0.7) * 5, 0, 1)[..., None]
+    out = out * (1 - scuff * 0.12)
+    peb = np.clip((_value_noise(rng, SIZE, 96) - 0.88) * 12, 0, 1)[..., None]
+    out = out * (1 - peb) + np.array([0.46, 0.42, 0.36]) * (0.8 + soil_n[..., None] * 0.3) * peb
+    leaf = np.clip((_value_noise(rng, SIZE, 64) - 0.93) * 20, 0, 1)[..., None]
+    out = out * (1 - leaf) + np.array([0.33, 0.20, 0.10]) * leaf
+    return np.clip(out, 0, 1)
+
+
 def talud_beton(seed=141):
     """River revetment (talud): 1 m x 0.5 m precast concrete blocks laid in running bond,
     dark joints, damp algae/silt stains rising from the waterline. Grey, full colour."""
@@ -444,6 +468,7 @@ GENERATORS = {
     "T_Env_KawatJaring": kawat_jaring,
     "T_Env_PontonHDPE": ponton_hdpe,
     "T_Env_TanahRumput": tanah_rumput,
+    "T_Env_JalanTanah": jalan_tanah,
     "T_Env_TaludBeton": talud_beton,
     "T_Env_LumpurDasar": lumpur_dasar,
     "T_Env_DaunPisang": daun_pisang,
@@ -469,6 +494,7 @@ def normal_from_albedo(rgb, strength):
 
 NORMALS = {   # normal map name: (albedo generator, height strength)
     "T_Env_TanahRumput_N": ("T_Env_TanahRumput", 9.0),
+    "T_Env_JalanTanah_N": ("T_Env_JalanTanah", 10.0),
     "T_Env_TaludBeton_N": ("T_Env_TaludBeton", 14.0),
     "T_Env_LumpurDasar_N": ("T_Env_LumpurDasar", 22.0),
 }

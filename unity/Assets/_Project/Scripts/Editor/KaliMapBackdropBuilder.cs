@@ -419,10 +419,12 @@ namespace KaliRiverSweeper.Editor
                 playBoundary.transform.SetParent(worldRoot, false);
             }
 
-            CreateBoundaryWall(playBoundary.transform, "PlayBoundary_West", new Vector3(-54f, 10f, 0f), new Vector3(4f, 30f, 176f));
-            CreateBoundaryWall(playBoundary.transform, "PlayBoundary_East", new Vector3(50f, 10f, 0f), new Vector3(4f, 30f, 176f));
-            CreateBoundaryWall(playBoundary.transform, "PlayBoundary_North", new Vector3(0f, 10f, -86f), new Vector3(108f, 30f, 4f));
-            CreateBoundaryWall(playBoundary.transform, "PlayBoundary_South", new Vector3(0f, 10f, 86f), new Vector3(108f, 30f, 4f));
+            // 2026-11-30: walls moved out to x = +-64 (inner face +-62) so the village bands and the forest
+            // behind them fit on both banks; the bank top stays flat to the map edge (+-65).
+            CreateBoundaryWall(playBoundary.transform, "PlayBoundary_West", new Vector3(-64f, 10f, 0f), new Vector3(4f, 30f, 176f));
+            CreateBoundaryWall(playBoundary.transform, "PlayBoundary_East", new Vector3(64f, 10f, 0f), new Vector3(4f, 30f, 176f));
+            CreateBoundaryWall(playBoundary.transform, "PlayBoundary_North", new Vector3(0f, 10f, -86f), new Vector3(132f, 30f, 4f));
+            CreateBoundaryWall(playBoundary.transform, "PlayBoundary_South", new Vector3(0f, 10f, 86f), new Vector3(132f, 30f, 4f));
 
             MarkStaticDecor(playBoundary);
             boundaryWallCount = 4;
