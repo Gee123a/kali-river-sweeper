@@ -1920,6 +1920,8 @@ namespace KaliRiverSweeper.Core
             boomTimer = 0f;
             stormWarned = false;
             stormsSurvived = 0;
+            villagerHelpAnnounced = false;
+            villagerHelpTimer = 0f;
             nextEmergencyTriageTime = 0f;
 
             cumulativeEarnings = targetCumulativeRupiah;
