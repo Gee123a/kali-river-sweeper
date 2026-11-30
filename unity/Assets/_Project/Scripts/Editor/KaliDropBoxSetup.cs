@@ -53,7 +53,9 @@ namespace KaliRiverSweeper.Editor
                 for (int c = 0; c < Classes.Length; c++)
                 {
                     string name = $"Kotak {Classes[c].token} {site.site}";
-                    if (holder.Find(name) == null) BuildBox(holder, binPrefab, name, c, site.pointX, site.binX, site.z + (c - 1) * BinSpacing);
+                    // Read left to right by a player facing the bins from the river side: Normal, Medis, Biohazard
+                    // (facing +X, left is +Z). Playtest 30 Nov: it was the other way round.
+                    if (holder.Find(name) == null) BuildBox(holder, binPrefab, name, c, site.pointX, site.binX, site.z + (1 - c) * BinSpacing);
                 }
             }
 

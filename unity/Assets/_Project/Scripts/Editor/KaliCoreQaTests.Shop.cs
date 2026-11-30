@@ -45,7 +45,7 @@ namespace KaliRiverSweeper.Editor
 
                 gm.rupiah = 5000;
                 shop.Refresh(gm);
-                Assert(Said(1, "Status") == "DIPAKAI", "The starter spoon is in hand");
+                Assert(Said(1, "Status") == "SEDANG DIPAKAI", "The starter spoon is in hand");
                 Assert(Said(2, "Status").StartsWith("BELI ") && Card(2).Find("Badge").gameObject.activeSelf, "An affordable next step says BELI and BERIKUTNYA");
                 Assert(Said(14, "Note").StartsWith("kurang ") && Card(14).Find("Progress").gameObject.activeSelf, "A dear tool shows what is missing");
                 Assert(Said(5, "Status") == "HARTA KARUN", "An egg tool says it is treasure");
@@ -64,7 +64,7 @@ namespace KaliRiverSweeper.Editor
                     "A found egg tool shows its details");
                 shop.Choose(2);
                 Assert(gm.IsToolOwned(2) && gm.equippedToolIndex == 2 && gm.rupiah == 2000, "Clicking an affordable card buys and equips it");
-                Assert(Said(2, "Status") == "DIPAKAI", "The card turns to in hand");
+                Assert(Said(2, "Status") == "SEDANG DIPAKAI", "The card turns to in hand");
 
                 // Best tool from the start, if the money is there.
                 gm.rupiah = 2000000;
@@ -74,7 +74,7 @@ namespace KaliRiverSweeper.Editor
                 // Owned but not in hand: a second slot.
                 shop.Choose(3);
                 shop.Choose(14);
-                Assert(gm.equippedToolIndex == 14 && Said(3, "Status") == "PAKAI", "An owned tool in another slot says PAKAI");
+                Assert(gm.equippedToolIndex == 14 && Said(3, "Status") == "GANTI KE INI", "An owned tool in another slot says GANTI KE INI");
                 shop.Choose(3);
                 Assert(gm.equippedToolIndex == 3, "Clicking it takes it in hand");
 

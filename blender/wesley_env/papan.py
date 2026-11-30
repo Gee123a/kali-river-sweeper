@@ -935,8 +935,9 @@ def dropoff():
     _icon_cross(img, (x0 + 40, y0 + 34, x0 + 172, y0 + 166))
     _icon_bio(img, (x1 - 172, y0 + 34, x1 - 40, y0 + 166))
     d = ImageDraw.Draw(img)
-    text_center(d, (x0 + 190, y0 + 22, x1 - 190, y0 + 122), "DROP-OFF B3", fit_font(d, "DROP-OFF B3", "BarlowCondensed-Bold.ttf", 620, 96), HAZ_YELLOW)
-    text_center(d, (x0 + 190, y0 + 118, x1 - 190, y1 - 24), "[E]  SETOR DI SINI  \u2022  DEKAT DERMAGA", font("BarlowCondensed-SemiBold.ttf", 40), (250, 250, 246))
+    t = "SETOR LIMBAH B3"   # was "DROP-OFF B3", read as odd in the playtest (30 Nov)
+    text_center(d, (x0 + 190, y0 + 22, x1 - 190, y0 + 122), t, fit_font(d, t, "BarlowCondensed-Bold.ttf", 620, 96), HAZ_YELLOW)
+    text_center(d, (x0 + 190, y0 + 118, x1 - 190, y1 - 24), "[E]  MEDIS (KIRI)  \u2022  BIOHAZARD (KANAN)", font("BarlowCondensed-SemiBold.ttf", 40), (250, 250, 246))
     dropoff_label(img, R["medis"], BIN_YELLOW, "LIMBAH MEDIS B3", "JARUM \u2022 KASA \u2022 OBAT", _icon_cross, CROSS_RED)
     dropoff_label(img, R["bio"], BIN_PURPLE, "BIOHAZARD", "JANGAN DIBUKA!", _icon_bio, BIO_PURPLE)
     d = ImageDraw.Draw(img)
@@ -971,7 +972,7 @@ def dropoff_sampah():
     _icon_leaf(img, (x0 + 40, y0 + 34, x0 + 172, y0 + 166))
     _icon_leaf(img, (x1 - 172, y0 + 34, x1 - 40, y0 + 166))
     d = ImageDraw.Draw(img)
-    t = "DROP-OFF BANK SAMPAH"
+    t = "SETOR BANK SAMPAH"
     text_center(d, (x0 + 190, y0 + 22, x1 - 190, y0 + 122), t, fit_font(d, t, "BarlowCondensed-Bold.ttf", 620, 96), (250, 250, 246), shadow=(12, 70, 36))
     text_center(d, (x0 + 190, y0 + 118, x1 - 190, y1 - 24), "[E]  SETOR SAMPAH BIASA  \u2022  DEKAT SUNGAI", font("BarlowCondensed-SemiBold.ttf", 40), HAZ_YELLOW)
     x0, y0, x1, y1 = R["label"]
