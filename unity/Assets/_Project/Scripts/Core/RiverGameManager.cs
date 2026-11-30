@@ -113,6 +113,19 @@ namespace KaliRiverSweeper.Core
                 NotifyState();
             }
         }
+        private bool aboardExcavator;
+        // Set by KaliPlayerController. Switches to / from the excavator hold.
+        public bool isPlayerAboardExcavator
+        {
+            get => aboardExcavator;
+            set
+            {
+                if (aboardExcavator == value) return;
+                aboardExcavator = value;
+                SyncHolder();
+                NotifyState();
+            }
+        }
         private KaliStorage storage = new KaliStorage(); // loads of the holders that are not active
         public KaliStorage.Holder CargoHolder { get; private set; }
 
@@ -548,7 +561,7 @@ namespace KaliRiverSweeper.Core
             RecalculateWaterMetrics();
         }
 
-        public float ScoopReach(bool inBoat) => EquippedTool.Reach + (excavatorUnlocked && inBoat ? 3.5f : 0f);
+        public float ScoopReach(bool inBoat) => EquippedTool.Reach + (excavatorUnlocked && (inBoat || aboardExcavator) ? 3.5f : 0f);
 
         // A bigger lift sweeps a wider patch so one click can actually fill it. Aim preview and grab share it.
         public static float ScoopRadiusFor(int lift) => Mathf.Clamp(1.5f + Mathf.Sqrt(lift) * 0.25f, 2f, 5f);
@@ -1635,11 +1648,8 @@ namespace KaliRiverSweeper.Core
                 case UpgradeTier.Gerobak: gerobakOwned = true; MoveLoad(KaliStorage.Holder.Hands, KaliStorage.Holder.Gerobak); MoveLoad(KaliStorage.Holder.Sack, KaliStorage.Holder.Gerobak); break;
                 case UpgradeTier.WoodenSampan: sampanUnlocked = true; break;
                 case UpgradeTier.TrashBoom: trashBoomActive = true; break;
-                case UpgradeTier.AmphibiousExcavator:
-                    excavatorUnlocked = true; // ponytail: counts once owned until Phase 3 boarding
-                    MoveLoad(KaliStorage.Holder.Hands, KaliStorage.Holder.Excavator);
-                    MoveLoad(KaliStorage.Holder.Sack, KaliStorage.Holder.Excavator);
-                    break;
+                // Owning the excavator does not touch the foot load; its hold starts empty and works only aboard.
+                case UpgradeTier.AmphibiousExcavator: excavatorUnlocked = true; break;
             }
             LoadHolder();
         }
@@ -1659,7 +1669,7 @@ namespace KaliRiverSweeper.Core
 
         private void LoadHolder()
         {
-            CargoHolder = KaliStorage.ActiveHolder(gerobakOwned, sackOwned, sampanUnlocked, excavatorUnlocked, inBoat, false);
+            CargoHolder = KaliStorage.ActiveHolder(gerobakOwned, sackOwned, sampanUnlocked, excavatorUnlocked, inBoat, aboardExcavator);
             normalCargo = storage.CountOf(CargoHolder, WasteClass.Normal);
             medicalCargo = storage.CountOf(CargoHolder, WasteClass.Medical);
             biohazardCargo = storage.CountOf(CargoHolder, WasteClass.Biohazard);
@@ -1686,6 +1696,19 @@ namespace KaliRiverSweeper.Core
                 for (int c = 0; c < 3; c++) total += storage.CountOf(KaliStorage.Holder.Sampan, (WasteClass)c);
                 return total;
             }
+        }
+
+        // [E] on foot at the excavator takes its load into the foot holder, as much as fits. Returns 0 when nothing moved.
+        public int UnloadExcavator()
+        {
+            if (aboardExcavator || activeEnding != GameEnding.None) return 0;
+            StashCargo();
+            int before = cargoCount;
+            MoveLoad(KaliStorage.Holder.Excavator, CargoHolder);
+            LoadHolder();
+            int moved = cargoCount - before;
+            if (moved > 0) RaiseAlert($"Muatan ekskavator diambil: {moved}.", false);
+            return moved;
         }
 
         // R3-I1: [E] at a jetty carries the sampan load ashore, as much as the foot holder has room for.
@@ -1850,6 +1873,7 @@ namespace KaliRiverSweeper.Core
             sackOwned = false;
             gerobakOwned = false;
             inBoat = false;
+            aboardExcavator = false;
             storage = new KaliStorage(); // every holder empties
             LoadHolder();
             OnEquippedToolChanged?.Invoke(EquippedTool);

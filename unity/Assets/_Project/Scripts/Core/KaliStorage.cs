@@ -16,13 +16,12 @@ namespace KaliRiverSweeper.Core
 
         private readonly int[,] counts = new int[5, 3];
 
+        // The excavator hold is active only while aboard; on foot the gerobak, sack or hands carry the load.
         public static Holder ActiveHolder(bool hasGerobak, bool hasSack, bool hasSampan, bool hasExcavator,
-            bool inBoat, bool aboardExcavator, bool excavatorBoardingImplemented = false)
+            bool inBoat, bool aboardExcavator)
         {
             if (hasExcavator && aboardExcavator) return Holder.Excavator;
             if (hasSampan && inBoat) return Holder.Sampan;
-            // ponytail: Phase 2 uses the owned excavator hold until boarding is wired.
-            if (hasExcavator && !excavatorBoardingImplemented) return Holder.Excavator;
             if (hasGerobak) return Holder.Gerobak;
             return hasSack ? Holder.Sack : Holder.Hands;
         }
