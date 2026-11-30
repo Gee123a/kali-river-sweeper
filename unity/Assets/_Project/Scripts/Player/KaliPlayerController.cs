@@ -91,6 +91,10 @@ namespace KaliRiverSweeper.Player
         private float yaw;
         private float pitch;
         private float verticalVel;
+        private JumpState jump;
+        private bool stuckToGround, wading, hopAnnounced;
+        private Transform ride;
+        private float rideY, footRadius;
         private float nextScoopTime;
         private bool scoopHolding; // the left button went down in the game and is still down
         private float nextPaddleSplashTime;
@@ -120,6 +124,8 @@ namespace KaliRiverSweeper.Player
         private void Awake()
         {
             controller = GetComponent<CharacterController>();
+            controller.minMoveDistance = 0f; // Unity's recommendation
+            footRadius = controller.radius;
             cam = GetComponentInChildren<Camera>();
             initialSpawnPos = transform.position;
             yaw = transform.eulerAngles.y;
@@ -234,7 +240,87 @@ namespace KaliRiverSweeper.Player
 
         private void HandleMove()
         {
-            StepMovement(GetMoveAxis(), IsShiftHeld(), WasKeyPressed(KeyAction.Space), Time.deltaTime);
+            // Capped so a hitch cannot make one huge step (or overshoot the swim float).
+            StepMovement(GetMoveAxis(), IsShiftHeld(), WasKeyPressed(KeyAction.Space), Mathf.Min(Time.deltaTime, 0.05f));
+        }
+
+        public const float Gravity = 18f, JumpSpeed = 6.5f;
+        public const float CoyoteTime = 0.1f;   // still allowed to jump this long after leaving the ground
+        public const float JumpBuffer = 0.15f;  // a press this long before landing still jumps
+        public const float HopWindow = 0.15f;   // jump again this soon after landing to chain a bunny hop
+        public const float HopStep = 0.08f, HopMax = 1.4f;
+        private const float BoatRadius = 0.9f;  // the hull is far wider than the walking capsule
+
+        public struct JumpState
+        {
+            public float Coyote, Buffer, Landed, Boost;
+            public bool Hopping; // the current air time started with a jump
+            public float Speed => Mathf.Max(1f, Boost);
+        }
+
+        /// <summary>
+        /// One movement step of the jump rules; true means jump now. Chaining jumps within HopWindow of each landing
+        /// (bunny hop) adds HopStep to the speed up to HopMax; standing still or staying grounded drops it.
+        /// </summary>
+        public static bool StepJump(ref JumpState j, bool grounded, bool pressed, bool moving, float dt)
+        {
+            if (grounded) { j.Coyote = CoyoteTime; j.Landed += dt; }
+            else { j.Coyote -= dt; j.Landed = 0f; }
+            j.Buffer = pressed ? JumpBuffer : j.Buffer - dt;
+            if (!moving || (grounded && j.Landed > HopWindow)) { j.Boost = 1f; j.Hopping = false; }
+            if (j.Buffer <= 0f || j.Coyote <= 0f) return false;
+            bool chained = j.Hopping && grounded && moving;
+            j.Boost = chained ? Mathf.Min(HopMax, j.Speed + HopStep) : 1f;
+            j.Hopping = true;
+            j.Buffer = j.Coyote = j.Landed = 0f;
+            return true;
+        }
+
+        /// <summary>Vertical distance for one airborne step, then updates the speed. Same arc at any frame rate.</summary>
+        public static float FallStep(ref float velocity, float dt)
+        {
+            float step = (velocity - Gravity * 0.5f * dt) * dt;
+            velocity -= Gravity * dt;
+            return step;
+        }
+
+        /// <summary>Nearest point inside the river channel, for a boat left outside it when the flood drains.</summary>
+        public static Vector3 ChannelPointNear(Vector3 pos)
+        {
+            float z = Mathf.Clamp(pos.z, RiverMath.MinWorldZ + 2f, RiverMath.MaxWorldZ - 2f);
+            float mapY = Mathf.Clamp(z / RiverMath.MapScale + RiverMath.WorldH * 0.5f, 112f, RiverMath.WorldH - 2f);
+            z = (mapY - RiverMath.WorldH * 0.5f) * RiverMath.MapScale; // the channel starts north of the map edge
+            float centre = (RiverMath.RiverCenterMapX(mapY) - RiverMath.WorldW * 0.5f) * RiverMath.MapScale;
+            float half = Mathf.Max(0f, RiverMath.RiverHalfWidthMap(mapY) * RiverMath.MapScale - 1f);
+            return new Vector3(Mathf.Clamp(pos.x, centre - half, centre + half), pos.y, z);
+        }
+
+        // Floating floors (pontoons) move under a CharacterController without carrying it: add their movement.
+        private float RideDelta(bool standing)
+        {
+            if (!standing) ride = null;
+            if (ride == null) return 0f;
+            float y = ride.position.y, delta = y - rideY;
+            rideY = y;
+            return delta;
+        }
+
+        private void OnControllerColliderHit(ControllerColliderHit hit)
+        {
+            if (hit.normal.y < 0.7f) return; // only what is underfoot
+            RiverWaterSurfaceFollower floating = hit.collider.GetComponentInParent<RiverWaterSurfaceFollower>();
+            Transform next = floating != null ? floating.transform : null;
+            if (next == ride) return;
+            ride = next;
+            if (ride != null) rideY = ride.position.y;
+        }
+
+        private void ResetJumpAndRide()
+        {
+            jump = default;
+            stuckToGround = false;
+            wading = false;
+            ride = null;
         }
 
         private void StepMovement(Vector2 moveAxis, bool sprintHeld, bool jumpPressed, float dt)
@@ -260,15 +346,23 @@ namespace KaliRiverSweeper.Player
             float waterY = gm != null ? gm.currentWaterLevelY : 0f;
             float stormMult = gm != null && gm.isMonsoonStorm ? 2.2f : 1f;
             if (gm != null) gm.isPlayerInBoat = isInBoat; // ponytail: mirrored per frame, like the swim state
+            float radius = isInBoat ? BoatRadius : footRadius;
+            if (controller != null && footRadius > 0f && controller.radius != radius) controller.radius = radius;
 
             if (isInBoat)
             {
                 climbOutAssistTimer = 0f;
                 SetSwimmingState(gm, false, false, false);
+                ResetJumpAndRide();
                 float targetBoatY = waterY + boatRideHeight;
+                if (gm != null && !gm.IsBankOverflowing && !RiverMath.IsInRiver(transform.position))
+                {
+                    TeleportPlayer(ChannelPointNear(new Vector3(transform.position.x, targetBoatY, transform.position.z)));
+                    gm.NotifyInfo("Air surut: perahu kembali ke alur sungai.");
+                }
                 verticalVel = (targetBoatY - transform.position.y) * 5.0f;
                 Vector3 rawStep = (dir * boatSpeed + Vector3.forward * (0.45f * stormMult)) * dt;
-                Vector3 horizMove = ResolvePermittedMoveInBoat(transform.position, rawStep, gm);
+                Vector3 horizMove = ResolvePermittedMoveInBoat(transform.position, ClampStepToWorldBounds(transform.position, rawStep), gm);
                 MoveController(horizMove + Vector3.up * (verticalVel * dt));
 
                 if (gm != null && dir.sqrMagnitude > 0.05f && Time.time >= nextPaddleSplashTime)
@@ -319,6 +413,7 @@ namespace KaliRiverSweeper.Player
 
             if (isSwimming)
             {
+                ResetJumpAndRide();
                 float speed = (wantsMove && sprintHeld && !exhausted) ? swimSprintSpeed : swimSpeed;
                 if (exhausted) speed *= exhaustedSwimSpeedMultiplier;
 
@@ -339,13 +434,21 @@ namespace KaliRiverSweeper.Player
             }
             else
             {
-                float speed = sprintHeld ? sprintSpeed : walkSpeed;
-                if (transform.position.y < waterY + 0.55f)
+                bool grounded = controller != null && controller.isGrounded;
+                // Flood wading is not re-judged in the air, so a jump no longer shakes off the slowdown.
+                if (grounded || climbOutAssistTimer > 0f) wading = transform.position.y < waterY + 0.55f;
+                bool jumped = climbOutAssistTimer <= 0f && StepJump(ref jump, grounded, jumpPressed, wantsMove, dt);
+                if (wading) jump.Boost = 1f; // no bunny hop in flood water
+                else if (jumped && jump.Speed >= HopMax && !hopAnnounced)
                 {
-                    // Shallow bank-overflow wading slow-down without entering deep swim
-                    speed *= 0.68f;
+                    hopAnnounced = true;
+                    if (gm != null) gm.NotifyInfo("Bunny hop! Kecepatan penuh.");
                 }
+                if (jump.Speed <= 1f) hopAnnounced = false;
+                float speed = (sprintHeld ? sprintSpeed : walkSpeed) * (wading ? 0.68f : jump.Speed);
 
+                float rise;
+                bool stick = false;
                 if (climbOutAssistTimer > 0f)
                 {
                     float maxClimbCenterY = Mathf.Max(2.40f, waterY + 1.15f);
@@ -354,19 +457,38 @@ namespace KaliRiverSweeper.Player
                     {
                         climbOutAssistTimer = 0f;
                     }
+                    rise = verticalVel * dt;
                 }
-                else if (controller != null && controller.isGrounded)
+                else if (jumped)
                 {
-                    verticalVel = jumpPressed ? 6.5f : -1f;
+                    verticalVel = JumpSpeed;
+                    rise = FallStep(ref verticalVel, dt);
+                }
+                else if (grounded)
+                {
+                    // Pressed down as fast as you move (speed x tan 45, the slope limit), so ramps, jetty stairs
+                    // and river banks do not lift you off the ground.
+                    verticalVel = -Mathf.Max(2f, speed);
+                    rise = verticalVel * dt;
+                    stick = true;
                 }
                 else
                 {
-                    verticalVel -= 18f * dt;
+                    if (stuckToGround) verticalVel = 0f; // walked off an edge: start falling from rest
+                    rise = FallStep(ref verticalVel, dt);
                 }
+                stuckToGround = stick;
+                float lift = RideDelta(stick);
+                if (lift != 0f) MoveController(Vector3.up * lift); // separate move: a rising floor must not be cancelled out
 
                 Vector3 rawStep = dir * (speed * dt);
                 Vector3 horizMove = ResolvePermittedMoveOnFoot(transform.position, rawStep, gm);
-                MoveController(horizMove + Vector3.up * (verticalVel * dt));
+                MoveController(horizMove + Vector3.up * rise);
+                if (controller != null)
+                {
+                    if (verticalVel > 0f && (controller.collisionFlags & CollisionFlags.Above) != 0) verticalVel = 0f; // bumped the head
+                    if ((controller.collisionFlags & CollisionFlags.Sides) != 0) jump.Boost = 1f; // a wall ends the hop chain
+                }
 
                 // Catch on water surface immediately if fall crosses below water surface over the river channel
                 if (climbOutAssistTimer <= 0f &&
@@ -856,14 +978,26 @@ namespace KaliRiverSweeper.Player
             return resolved;
         }
 
+        // Reused by the per-frame dock and bridge probes so they allocate nothing.
+        private static Collider[] probeHits = new Collider[128];
+
+        private static int Probe(Vector3 from, Vector3 to, float radius)
+        {
+            int count;
+            while ((count = Physics.OverlapCapsuleNonAlloc(from, to, radius, probeHits)) == probeHits.Length)
+                probeHits = new Collider[count * 2];
+            return count;
+        }
+
         private static bool IsPointOnBridge(Vector3 pos)
         {
             if (pos.y < 1.8f) return false;
-            Collider[] hits = Physics.OverlapCapsule(
+            int count = Probe(
                 new Vector3(pos.x, pos.y - 3.0f, pos.z),
                 new Vector3(pos.x, pos.y + 1.5f, pos.z),
                 0.6f);
-            for (int i = 0; i < hits.Length; i++)
+            Collider[] hits = probeHits;
+            for (int i = 0; i < count; i++)
             {
                 if (hits[i] != null && (HasHierarchyName(hits[i].transform, "Jembatan") || HasHierarchyName(hits[i].transform, "Bridge")))
                 {
@@ -875,11 +1009,12 @@ namespace KaliRiverSweeper.Player
 
         private static bool IsPointOnDermaga(Vector3 pos)
         {
-            Collider[] hits = Physics.OverlapCapsule(
+            int count = Probe(
                 new Vector3(pos.x, -2.0f, pos.z),
                 new Vector3(pos.x, 5.0f, pos.z),
                 0.45f);
-            for (int i = 0; i < hits.Length; i++)
+            Collider[] hits = probeHits;
+            for (int i = 0; i < count; i++)
             {
                 if (hits[i] != null && HasHierarchyName(hits[i].transform, "Dermaga") && pos.y >= hits[i].bounds.max.y - 0.35f)
                 {
@@ -905,13 +1040,14 @@ namespace KaliRiverSweeper.Player
             bestCol = null;
             bestRoot = null;
 
-            Collider[] hits = Physics.OverlapCapsule(
+            int count = Probe(
                 new Vector3(pos.x, -2.5f, pos.z),
                 new Vector3(pos.x, 6.0f, pos.z),
                 range);
+            Collider[] hits = probeHits;
 
             float bestDistSq = float.MaxValue;
-            for (int i = 0; i < hits.Length; i++)
+            for (int i = 0; i < count; i++)
             {
                 Collider col = hits[i];
                 if (col == null) continue;
@@ -960,6 +1096,7 @@ namespace KaliRiverSweeper.Player
         private void TeleportPlayer(Vector3 worldPos)
         {
             climbOutAssistTimer = 0f;
+            ResetJumpAndRide();
             if (controller != null) controller.enabled = false;
             transform.position = worldPos;
             if (controller != null) controller.enabled = true;
