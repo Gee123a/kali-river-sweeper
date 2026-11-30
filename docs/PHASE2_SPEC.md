@@ -3,6 +3,7 @@
 Builds on Phase 1 (`KaliBundleField`, mountain HP). Parent: [plan.md](../plan.md). Numbers match the simulator preset `adopted` unless marked **new**. R2-I1 to R2-I3 are built (not Play Mode tested).
 
 ## R2-I1 Lift table (`ToolCatalog`)
+*Superseded: lifts changed on 29 and 30 November and the Garuk slot was removed. `ToolCatalog.cs` has the current values.*
 Lift (`BatchCount`) per click:
 
 | Role | #: lift |

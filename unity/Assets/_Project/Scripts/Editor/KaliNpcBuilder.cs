@@ -18,6 +18,8 @@ namespace KaliRiverSweeper.Editor
         private const string SarungFbxPath = RiggingDir + "SK_VillagerNPC_Sarung.fbx";
         private const float RodTipLocalZ = 1.75f; // tip of SM_Villager_FishingRod.fbx (grip at origin)
         private const string PakRtGroupId = "npc_pak_rt_spawn";
+        // Bu Siti's washers sit on PF_Env_TanggaCuci landing spots (Wesley).
+        private const string WasherSpotGroupId = "npc_washer_west_mid";
         // Map points from kali-river-map.json: item_32 Player Spawn, item_33 Dermaga Awal, item_36 Bank Sampah.
         private static readonly Vector2 PlayerSpawnMap = new Vector2(310f, 1210f);
         private static readonly Vector2[] PakRtKeepClearMap = { new Vector2(378f, 1210f), new Vector2(195f, 1185f) };
@@ -48,6 +50,7 @@ namespace KaliRiverSweeper.Editor
             public Vector3 chaseAxisWorld;
             public float chaseRadius;
             public Vector3 jumpWaterPos;
+            public bool onWasherSpot;
         }
 
         private struct JettyInfo
@@ -83,6 +86,10 @@ namespace KaliRiverSweeper.Editor
             { "npc_fisher_jetty2", new NamedVillager { name = "Pak Darto", body = VillagerFbxPath, accessory = null, palette = "T_Villager_Palette_PakDarto.png", scale = 1.0f } },
             { "npc_kids_west_jetty3", new NamedVillager { name = "Raka", body = BareFbxPath, accessory = "SM_Villager_Hat_Topi.fbx", palette = "T_Villager_Palette_Raka.png", scale = 0.64f } },
             { "npc_chatter_west_warung", new NamedVillager { name = "Mbok Nah", isEsTehSeller = true, body = SarungFbxPath, accessory = "SM_Villager_Hair_Konde.fbx", palette = "T_Villager_Palette_MbokNah.png", scale = 0.97f } },
+            // 2026-11-30: one es teh seller in front of each of the four riverside warungs (Wesley's village layout).
+            { "npc_warung_seller_west_south", new NamedVillager { name = "Bu Ijah", isEsTehSeller = true, body = BareFbxPath, accessory = "SM_Villager_Hat_Kerudung.fbx", palette = "T_Villager_Palette.png", scale = 0.98f } },
+            { "npc_warung_seller_east_mid", new NamedVillager { name = "Pak Udin", isEsTehSeller = true, body = SarungFbxPath, accessory = "SM_Villager_Hat_Peci.fbx", palette = "T_Villager_Palette.png", scale = 1.0f } },
+            { "npc_warung_seller_east_north", new NamedVillager { name = "Mak Ros", isEsTehSeller = true, body = SarungFbxPath, accessory = "SM_Villager_Hair_Konde.fbx", palette = "T_Villager_Palette.png", scale = 0.96f } },
             { PakRtGroupId, new NamedVillager { name = "Pak RT", body = SarungFbxPath, accessory = "SM_Villager_Hat_Peci.fbx", palette = "T_Villager_Palette_PakRT.png", scale = 1.0f } }
         };
 
@@ -106,6 +113,7 @@ namespace KaliRiverSweeper.Editor
             var result = new List<ExpandedNpc>();
             if (groups == null || groups.Count == 0) return result;
 
+            Transform[] washerSpots = FindWasherSpots();
             var jetties = new List<JettyInfo>();
             if (expandedBuildings != null)
             {
@@ -148,6 +156,7 @@ namespace KaliRiverSweeper.Editor
                     float yawDeg;
                     AmbientNpcSubBehavior subBehavior = AmbientNpcSubBehavior.Standard;
                     bool onJetty = false;
+                    bool onWasherSpot = false;
                     bool hasLaundryProp = false;
                     Vector3 chaseAxis = Vector3.forward;
                     float chaseRad = 0.65f;
@@ -234,11 +243,20 @@ namespace KaliRiverSweeper.Editor
                     }
                     else if (role == AmbientNpcRole.Washer)
                     {
-                        pos = ComputeShorelineSpreadPoint(spec.x, spec.y, i, targetCount, spec.radius, shallowMapOffset: -1.2f, jitterA);
-                        pos.y = 0.15f;
-                        yawDeg = ComputeRiverFacingYawZ(new Vector2(pos.x, pos.z)) + (jitterB - 0.5f) * 14f;
                         subBehavior = AmbientNpcSubBehavior.CrouchedWasher;
                         hasLaundryProp = (i == 0);
+                        if (washerSpots != null && spec.id == WasherSpotGroupId && i < washerSpots.Length)
+                        {
+                            onWasherSpot = true;
+                            pos = washerSpots[i].position;
+                            yawDeg = washerSpots[i].eulerAngles.y;
+                        }
+                        else
+                        {
+                            pos = ComputeShorelineSpreadPoint(spec.x, spec.y, i, targetCount, spec.radius, shallowMapOffset: -1.2f, jitterA);
+                            pos.y = 0.15f;
+                            yawDeg = ComputeRiverFacingYawZ(new Vector2(pos.x, pos.z)) + (jitterB - 0.5f) * 14f;
+                        }
                     }
                     else
                     {
@@ -254,15 +272,17 @@ namespace KaliRiverSweeper.Editor
                         yawDeg = toCenter.sqrMagnitude > 0.0001f
                             ? Mathf.Atan2(toCenter.x, toCenter.z) * Mathf.Rad2Deg
                             : 0f;
+                        // A lone warung seller stands in front of the counter, facing the riverside lane.
+                        if (targetCount == 1) yawDeg = ComputeRiverFacingYawZ(new Vector2(pos.x, pos.z));
 
                         bool carryLaundry = string.Equals(spec.id, "npc_chatter_east_warung", StringComparison.Ordinal) && i == 1;
                         subBehavior = carryLaundry ? AmbientNpcSubBehavior.ChatterBinCarrier : AmbientNpcSubBehavior.Standard;
                     }
 
                     Vector2 finalXZ = new Vector2(pos.x, pos.z);
-                    if (!IsClearOfAvoidZones(finalXZ, avoidZones, 2.0f) ||
+                    if (!onWasherSpot && (!IsClearOfAvoidZones(finalXZ, avoidZones, 2.0f) ||
                         !IsClearOfFootpaths(finalXZ, footpaths, 0.8f) ||
-                        (!onJetty && IsInBoatLane(pos)))
+                        (!onJetty && IsInBoatLane(pos))))
                     {
                         continue;
                     }
@@ -293,7 +313,8 @@ namespace KaliRiverSweeper.Editor
                         hasLaundryProp = hasLaundryProp,
                         chaseAxisWorld = chaseAxis,
                         chaseRadius = chaseRad,
-                        jumpWaterPos = jumpTarget
+                        jumpWaterPos = jumpTarget,
+                        onWasherSpot = onWasherSpot
                     });
                 }
             }
@@ -357,8 +378,6 @@ namespace KaliRiverSweeper.Editor
         {
             if (npcs == null || parent == null) return 0;
 
-            EnsureHumanoid(BareFbxPath);
-            EnsureHumanoid(SarungFbxPath);
             GameObject villagerPrefab = AssetDatabase.LoadAssetAtPath<GameObject>(VillagerFbxPath);
             GameObject binPrefab = AssetDatabase.LoadAssetAtPath<GameObject>(VillagerBinFbxPath);
             GameObject rodPrefab = AssetDatabase.LoadAssetAtPath<GameObject>(RodFbxPath);
@@ -397,7 +416,7 @@ namespace KaliRiverSweeper.Editor
                 }
                 StripAllColliders(npcGo);
 
-                Vector3 groundedPos = ResolveGroundedPosition(spec);
+                Vector3 groundedPos = spec.onWasherSpot ? spec.worldPos : ResolveGroundedPosition(spec);
                 Quaternion baseRot = Quaternion.Euler(0f, spec.yawDeg, 0f);
                 npcGo.transform.SetPositionAndRotation(groundedPos, baseRot);
                 npcGo.transform.localScale = new Vector3(spec.uniformScale, spec.uniformScale, spec.uniformScale);
@@ -411,6 +430,8 @@ namespace KaliRiverSweeper.Editor
                 {
                     anim.cullingMode = AnimatorCullingMode.CullUpdateTransforms;
                     anim.applyRootMotion = false;
+                    // SK_VillagerNPC clips are plain bone curves on a shared skeleton: a humanoid avatar folds the knees in Play Mode.
+                    anim.avatar = null;
                 }
 
                 Transform propRoot = null;
@@ -472,9 +493,10 @@ namespace KaliRiverSweeper.Editor
                 npc.chaseRadius = spec.chaseRadius;
                 npc.jumpWaterPos = resolvedJumpWater;
                 // Bare/Sarung bodies sink under base-rig clips: lift washers and standing chatter so soles meet the ground.
+                // Spot washers may also move down: each body needs its own height on the landing.
                 if (spec.subBehavior == AmbientNpcSubBehavior.CrouchedWasher || spec.subBehavior == AmbientNpcSubBehavior.Standard)
                 {
-                    npc.SettleFeetToGround(npc.poseClip);
+                    npc.SettleFeetToGround(npc.poseClip, alsoLower: spec.onWasherSpot);
                 }
                 npc.ApplyEditorPreviewPose();
                 // Head look on humanoid villagers; the jetty jumper is mid-air in its own pose, so it keeps its clip.
@@ -486,6 +508,8 @@ namespace KaliRiverSweeper.Editor
                     talk.npcName = look.name;
                     talk.isEsTehSeller = look.isEsTehSeller;
                 }
+                // Niki's dialogue CSV has lines for the east warung quest giver.
+                else if (spec.groupId == "npc_chatter_east_warung") talk.npcName = "Warga Warung Timur";
 
                 if (spec.role == AmbientNpcRole.Fisher && rodPrefab != null)
                 {
@@ -513,6 +537,18 @@ namespace KaliRiverSweeper.Editor
             }
 
             return spawned;
+        }
+
+        // Washer_Spot_1/2 live in PF_Env_QuestLandmarks, which MapJsonImporter places before NPC spawn. Null when either is missing.
+        private static Transform[] FindWasherSpots()
+        {
+            var spots = new Transform[2];
+            foreach (Transform t in UnityEngine.Object.FindObjectsOfType<Transform>())
+            {
+                if (t.name == "Washer_Spot_1") spots[0] = t;
+                else if (t.name == "Washer_Spot_2") spots[1] = t;
+            }
+            return spots[0] != null && spots[1] != null ? spots : null;
         }
 
         private static Vector3 ResolveGroundedPosition(ExpandedNpc spec)
@@ -619,16 +655,6 @@ namespace KaliRiverSweeper.Editor
             float safeOffset = Mathf.Max(2f, hw - ShallowEdgeMarginMapUnits + 2.5f);
             float clampedMapX = mapX >= cx ? (cx + safeOffset) : (cx - safeOffset);
             return RiverMath.ToWorld3D(clampedMapX, mapY, worldPos.y);
-        }
-
-        // Variant bodies carry no animation takes, so they must be Humanoid to retarget the SK_VillagerNPC clips.
-        private static void EnsureHumanoid(string path)
-        {
-            ModelImporter importer = AssetImporter.GetAtPath(path) as ModelImporter;
-            if (importer == null || importer.animationType == ModelImporterAnimationType.Human) return;
-            importer.animationType = ModelImporterAnimationType.Human;
-            importer.avatarSetup = ModelImporterAvatarSetup.CreateFromThisModel;
-            importer.SaveAndReimport();
         }
 
         // Accessory spawn only; the palette is applied per renderer by KaliAmbientNpc (MaterialPropertyBlock).

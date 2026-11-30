@@ -125,11 +125,14 @@ namespace KaliRiverSweeper.Editor
                 VerifyAudio,
                 VerifyQuests,
                 VerifyEasterEggs,
+                VerifyVillagerFeet,
+                VerifyVillagerDialogue,
                 VerifyToolSwingAndHeadLook,
                 VerifyWesleyScenery,
                 VerifyDropBoxPickupAndMap,
                 VerifyHudAdviceAndStationSheet,
-                VerifyShop
+                VerifyShop,
+                VerifyMovementRules
             };
 
             assertCount = 0;
@@ -175,7 +178,7 @@ namespace KaliRiverSweeper.Editor
             }
         }
 
-        // Spec a: ResetRiver seeds 3000 bundles across the whole river from a full mountain (HP = 50 x (stock + river)).
+        // Spec a: ResetRiver seeds 3000 bundles across the whole river from a full mountain (HP = 20 x (stock + river)).
         // Spec b: pouring moves stock into the river, leaves HP alone and stops at zero stock.
         private static void VerifyRiverSeedSpanAndPourConservation()
         {
@@ -185,7 +188,7 @@ namespace KaliRiverSweeper.Editor
                 KaliBundleField field = QaField;
                 Assert(gm.mountainHp == RiverGameManager.MountainHpStart, "ResetRiver: mountain HP 1,000,000");
                 Assert(field.Count == RiverGameManager.RiverStartBundles && gm.TotalTrashInRiver == 3000, "ResetRiver: 3000 bundles in the river");
-                Assert(gm.MountainStock == 17000 && gm.mountainHp / RiverGameManager.HpPerBundle == gm.MountainStock + field.Count, "stock + river == HP / 50 at start");
+                Assert(gm.MountainStock == 47000 && gm.mountainHp / RiverGameManager.HpPerBundle == gm.MountainStock + field.Count, "stock + river == HP / 20 at start");
                 foreach (float z in new[] { KaliBundleField.SourceZ, 12f, KaliBundleField.BarrierZ })
                 {
                     Vector3 near = QaNearest(QaCenter(z));
@@ -196,17 +199,17 @@ namespace KaliRiverSweeper.Editor
                 Assert(gm.GrabFromRiver(aim, 0.01f, aim) == 1, "One grab drops the river below the floor");
                 int stockBefore = gm.MountainStock, hpBefore = gm.mountainHp, countBefore = field.Count;
                 InvokeNonPublic(gm, "TickRiver", 1f);
-                Assert(field.Count == countBefore + 17 && gm.MountainStock == stockBefore - 17, "Below the floor the mountain pours at the base 17 bundles/s");
+                Assert(field.Count == countBefore + 30 && gm.MountainStock == stockBefore - 30, "Below the floor the mountain pours at the base 30 bundles/s");
                 Assert(gm.mountainHp == hpBefore && gm.MountainStock + field.Count == hpBefore / RiverGameManager.HpPerBundle,
-                    "Pouring conserves stock + river == HP / 50");
+                    "Pouring conserves stock + river == HP / 20");
                 gm.ResetRiver();
                 gm.kampungBinsInstalled = false;
 
                 int hp0 = gm.mountainHp, river0 = field.Count;
                 InvokeNonPublic(gm, "Tick", 1f);
-                // At or above the floor the pour follows the best tool: spoon 17 * 0.18 = 3.06/s (whole bundles only).
+                // At or above the floor the pour follows the best tool: spoon 30 * 0.102 = 3.06/s (whole bundles only).
                 Assert(field.Count == river0 + 3 && gm.mountainHp == hp0, "At the floor with only the spoon the pour is gentle (3 bundles in 1 s) without changing HP");
-                Assert(gm.MountainStock + field.Count == gm.mountainHp / RiverGameManager.HpPerBundle, "Pour conserves stock + river == HP / 50");
+                Assert(gm.MountainStock + field.Count == gm.mountainHp / RiverGameManager.HpPerBundle, "Pour conserves stock + river == HP / 20");
 
                 gm.stockNormal = 5; gm.stockMedical = 0; gm.stockBiohazard = 0;
                 InvokeNonPublic(gm, "Tick", 10f);
@@ -214,7 +217,7 @@ namespace KaliRiverSweeper.Editor
             }
         }
 
-        // Spec c: a grab costs 50 HP per bundle and respects role and cargo. Spec d: dump restores HP; station deposit touches neither.
+        // Spec c: a grab costs 20 HP per bundle and respects role and cargo. Spec d: dump restores HP; station deposit touches neither.
         private static void VerifyGrabFromRiverRolesAndDump()
         {
             using (QaContext ctx = new QaContext())
@@ -228,13 +231,13 @@ namespace KaliRiverSweeper.Editor
                 int serokBatch = ToolCatalog.GetTool(1).BatchCount;
                 Vector3 aim = QaNearest(anywhere, WasteClass.Normal);
                 Vector3 beyondReach = aim + Vector3.right * (gm.ScoopReach(false) + 1f);
-                Assert(!gm.TryGetScoopTarget(aim, 0.01f, beyondReach, false, out _, out _)
+                Assert(!gm.TryGetScoopTarget(aim, 0.01f, beyondReach, false, out _)
                     && gm.GrabFromRiver(aim, 0.01f, beyondReach) == 0, "Preview and grab both reject bundles outside player reach");
-                Assert(gm.TryGetScoopTarget(aim, 0.01f, aim, false, out WasteClass previewClass, out _)
+                Assert(gm.TryGetScoopTarget(aim, 0.01f, aim, false, out WasteClass previewClass)
                     && previewClass == WasteClass.Normal, "Preview selects the in-reach Normal bundle");
                 int taken = gm.GrabFromRiver(aim, 1000f, aim);
                 Assert(taken == Mathf.Min(serokBatch, 30) && gm.normalCargo == taken && gm.cargoCount == taken, $"Serok grabs its batch of Normal ({taken}/{serokBatch})");
-                Assert(gm.mountainHp == hp0 - taken * RiverGameManager.HpPerBundle, "Each grabbed bundle costs 50 HP");
+                Assert(gm.mountainHp == hp0 - taken * RiverGameManager.HpPerBundle, "Each grabbed bundle costs 20 HP");
 
                 gm.hotbar[1] = 3; gm.SelectSlot(1); // #03 Capit: Medical only
                 int space = gm.cargoCapacity - gm.cargoCount;
@@ -271,7 +274,7 @@ namespace KaliRiverSweeper.Editor
                 gm.OnStateChanged += () => notifiedWithUpdatedWater = gm.waterClarity < clarityBefore;
                 int dropped = gm.DumpCargoOnHighGround();
                 Assert(dropped == cargo && gm.cargoCount == 0 && gm.TotalTrashInRiver == riverBefore + cargo && gm.mountainHp == hpBefore + cargo * RiverGameManager.HpPerBundle, "Dump returns cargo to the river and restores HP");
-                Assert(gm.MountainStock + gm.TotalTrashInRiver == gm.mountainHp / RiverGameManager.HpPerBundle, "stock + river == HP / 50 after grabs and dump");
+                Assert(gm.MountainStock + gm.TotalTrashInRiver == gm.mountainHp / RiverGameManager.HpPerBundle, "stock + river == HP / 20 after grabs and dump");
                 Assert(notifiedWithUpdatedWater && gm.communityTrust == expectedTrust,
                     "Dump notifies with updated water and clarity and takes the capped trust penalty");
 
@@ -302,7 +305,7 @@ namespace KaliRiverSweeper.Editor
             }
         }
 
-        // Spec g: the river jams from the full gate slice upstream; Garuk takes jammed bundles first; flow resumes after the gate drains.
+        // Spec g: the river jams from the full gate slice upstream; the scoop takes jammed bundles; flow resumes after the gate drains.
         private static void VerifyBundleJamAndFlowResume()
         {
             using (QaContext ctx = new QaContext())
@@ -312,22 +315,23 @@ namespace KaliRiverSweeper.Editor
                 field.Clear();
                 field.AddAt(WasteClass.Biohazard, QaCenter(75.5f), 200); // fills the last 2 m slice past its 125 cap
                 field.AddAt(WasteClass.Normal, QaCenter(68f), 1);      // several slices upstream of the gate
-                field.Step(15f, 0f, 1f);
+                field.Step(75f, 0f, 1f); // 11 m at 0.15 m/s
                 Vector3 blocked = QaNearest(QaCenter(74f), WasteClass.Normal);
                 Assert(field.JamCount == 201 && blocked.z >= 72f && blocked.z < 74f,
                     "A large step stops the upstream bundle before the full gate slice");
 
                 int drained = field.Grab(QaCenter(75.5f), 1000f, WasteClass.Biohazard, 100);
                 Assert(drained == 100, "Grab removes 100 gate bundles");
-                field.Step(10f, 0f, 1f);
+                field.Step(50f, 0f, 1f);
                 Vector3 resumed = QaNearest(QaCenter(76f), WasteClass.Normal);
                 Assert(resumed.z >= 74f && resumed.z > blocked.z, "The blocked bundle advances into the drained gate slice");
 
-                gm.hotbar[3] = 11; gm.SelectSlot(3); // #11 Garuk
-                Assert(gm.TryGetScoopTarget(resumed, 0.01f, resumed, false, out _, out bool jammedOnly) && jammedOnly,
-                    "Garuk previews the jammed bundle at the gate");
-                int garuk = gm.GrabFromRiver(resumed, 0.01f, resumed);
-                Assert(garuk == 1 && gm.normalCargo == 1, "Garuk takes a jammed Normal");
+                gm.SelectSlot(0);
+                Assert(field.TryFindNearest(resumed, out _, out _, WasteClass.Normal, 0.01f, true), "The bundle at the gate is jammed");
+                Assert(gm.TryGetScoopTarget(resumed, 0.01f, resumed, false, out WasteClass gate) && gate == WasteClass.Normal,
+                    "The scoop previews the bundle at the gate");
+                Assert(gm.GrabFromRiver(resumed, 0.01f, resumed) == 1 && gm.normalCargo == 1, "The scoop takes a Normal from the gate");
+                Assert(!field.TryFindNearest(resumed, out _, out _, WasteClass.Normal, 0.01f, true), "The jammed bundle is gone");
             }
         }
 
@@ -357,9 +361,9 @@ namespace KaliRiverSweeper.Editor
                 Assert(gm.activeEnding == GameEnding.FloodFail, "Flood ends the run before restart");
                 gm.RestartRun();
                 Assert(gm.activeEnding == GameEnding.None && gm.State == KaliGameState.Playing, "RestartRun clears the ending");
-                Assert(gm.mountainHp == RiverGameManager.MountainHpStart && gm.MountainStock == 17000 && gm.TotalTrashInRiver == 3000, "RestartRun resets HP, stock and the 3000-bundle river");
+                Assert(gm.mountainHp == RiverGameManager.MountainHpStart && gm.MountainStock == 47000 && gm.TotalTrashInRiver == 3000, "RestartRun resets HP, stock and the 3000-bundle river");
                 AssertApprox(0f, gm.currentWaterLevelY, 0.0001f, "RestartRun resets the water to 0");
-                Assert(gm.cargoCount == 0 && gm.mountainHp / RiverGameManager.HpPerBundle == gm.MountainStock + gm.TotalTrashInRiver, "RestartRun clears cargo and keeps stock + river == HP / 50");
+                Assert(gm.cargoCount == 0 && gm.mountainHp / RiverGameManager.HpPerBundle == gm.MountainStock + gm.TotalTrashInRiver, "RestartRun clears cargo and keeps stock + river == HP / 20");
             }
         }
 
@@ -449,8 +453,8 @@ namespace KaliRiverSweeper.Editor
                 Assert(gm.SecureMedicalWaste(true) && gm.medicalWasteSecured == 1 && gm.communityTrust == trustBefore + 12, "SecureMedicalWaste(true)");
                 Assert(!gm.SecureMedicalWaste(false) && gm.infectionIncidents == 1, "SecureMedicalWaste(false) causes prick");
 
-                // Spec E: prick 10 HP; biohazard 30 s grace, DoT 1.5 + 0.5 per extra drum (cap 4), paused in the boat.
-                AssertApprox(10f, gm.medicalPrickDamage, 0.001f, "medicalPrickDamage = 10");
+                // Spec E: prick 4 HP; biohazard 30 s grace, DoT 1.5 + 0.5 per extra drum (cap 4), paused in the boat.
+                AssertApprox(4f, gm.medicalPrickDamage, 0.001f, "medicalPrickDamage = 4");
                 AssertApprox(30f, gm.biohazardGraceSeconds, 0.001f, "biohazardGraceSeconds = 30");
                 AssertApprox(1.5f, RiverGameManager.BiohazardDotPerSecond(1), 0.001f, "DoT 1 drum = 1.5 HP/s");
                 AssertApprox(2.5f, RiverGameManager.BiohazardDotPerSecond(3), 0.001f, "DoT 3 drums = 2.5 HP/s");
@@ -494,8 +498,8 @@ namespace KaliRiverSweeper.Editor
 
             Assert(ToolCatalog.GetHighestUnlockedIndex(0) == 1, "Threshold 0 -> #01");
             Assert(ToolCatalog.GetHighestUnlockedIndex(2999) == 1, "Threshold 2,999 -> #01");
-            Assert(ToolCatalog.GetHighestUnlockedIndex(6000) == 11, "Threshold 6,000 -> #11 (all four starters open)");
-            Assert(ToolCatalog.GetHighestUnlockedIndex(280000) == 20, "Threshold 280,000 -> #20");
+            Assert(ToolCatalog.GetHighestUnlockedIndex(6000) == 8, "Threshold 6,000 -> #08 (all three starters open)");
+            Assert(ToolCatalog.GetHighestUnlockedIndex(6999000) == 20, "Threshold 6,999,000 -> #20");
 
             using (QaContext ctx = new QaContext())
             {
@@ -505,16 +509,16 @@ namespace KaliRiverSweeper.Editor
                 gm.OnToolUnlocked += _ => unlockedCount++;
                 gm.OnEquippedToolChanged += _ => equipChangedCount++;
 
-                InvokeNonPublic(gm, "AddEarnings", 30000);
-                Assert(gm.IsToolUnlocked(7) && !gm.IsToolUnlocked(9) && gm.equippedToolIndex == 1 && gm.galahUnlocked, "30k unlocks up to #07 + galah without auto-equip");
+                InvokeNonPublic(gm, "AddEarnings", 140000);
+                Assert(gm.IsToolUnlocked(7) && !gm.IsToolUnlocked(9) && gm.equippedToolIndex == 1 && gm.galahUnlocked, "140k unlocks up to #07 + galah without auto-equip");
                 Assert(unlockedCount == 8 && equipChangedCount == 0, $"OnToolUnlocked fires once per tool whose price was crossed (got {unlockedCount})");
 
                 Assert(gm.BuyTool(6) && gm.equippedToolIndex == 6 && gm.hotbar[0] == 6 && gm.activeSlot == 0, "BuyTool #06 (Serok) replaces #01 in slot 1");
-                Assert(gm.rupiah == 30000 - 18000, "Trading in #01 (Rp 0) credits nothing");
+                Assert(gm.rupiah == 140000 - 57000, "Trading in #01 (Rp 0) credits nothing");
                 Assert(!gm.BuyTool(6), "BuyTool blocks duplicate purchase");
                 Assert(!gm.BuyTool(20), "BuyTool blocks a tool the player cannot pay for");
                 Assert(gm.BuyTool(3) && gm.hotbar[1] == 3 && gm.activeSlot == 1, "BuyTool #03 Capit goes into slot 2");
-                Assert(gm.rupiah == 7000 && gm.cumulativeEarnings == 30000, "Buying tools spends rupiah only");
+                Assert(gm.rupiah == 78000 && gm.cumulativeEarnings == 140000, "Buying tools spends rupiah only");
 
                 Assert(gm.SelectTool(6) && gm.equippedToolIndex == 6, "SelectTool #06");
                 Assert(!gm.SelectTool(20) && gm.equippedToolIndex == 6, "SelectTool rejects unowned tool #20");
@@ -528,14 +532,14 @@ namespace KaliRiverSweeper.Editor
                 Assert(!gm.SelectSlot(2) && !gm.SelectSlot(4) && gm.equippedToolIndex == 3, "SelectSlot rejects empty / out-of-range slots");
                 Assert(gm.lastStatusMessage.Contains("GANCO") && gm.lastStatusMessage.Contains("Kopdes"), "Empty role slot says buy at Kopdes");
 
-                InvokeNonPublic(gm, "AddEarnings", 30000);
-                Assert(gm.BuyKampungBins() && gm.kampungBinsInstalled, "Spend 30k on Kampung Bins");
+                InvokeNonPublic(gm, "AddEarnings", 100000);
+                Assert(gm.BuyKampungBins() && gm.kampungBinsInstalled, "Spend 100k on Kampung Bins");
             }
 
             using (QaContext ctx = new QaContext())
             {
                 RiverGameManager gm = ctx.Manager;
-                // Task 4L: Trash Boom pays rupiah only (no milestone progress); its pull costs 50 HP per bundle
+                // Task 4L: Trash Boom pays rupiah only (no milestone progress); its pull costs 20 HP per bundle
                 gm.stockNormal = gm.stockMedical = gm.stockBiohazard = 0; // no pour: only the boom moves the river
                 int cumBefore = gm.cumulativeEarnings;
                 int hpBefore = gm.mountainHp, riverBefore = gm.TotalTrashInRiver;
@@ -548,11 +552,11 @@ namespace KaliRiverSweeper.Editor
             }
 
             // Shop / economy API
-            Assert(RiverGameManager.KampungBinsCost == 30000, "Kampung Bins cost is 30,000");
+            Assert(RiverGameManager.KampungBinsCost == 100000, "Kampung Bins cost is 100,000");
             Assert(RiverGameManager.GetUpgradeCost(UpgradeTier.Galah4m) == 20000, "Galah 4m upgrade cost 20,000");
-            Assert(RiverGameManager.GetUpgradeCost(UpgradeTier.WoodenSampan) == 40000, "Wooden Sampan upgrade cost 40,000");
-            Assert(RiverGameManager.GetUpgradeCost(UpgradeTier.TrashBoom) == 75000, "Trash Boom upgrade cost 75,000");
-            Assert(RiverGameManager.GetUpgradeCost(UpgradeTier.AmphibiousExcavator) == 120000, "Amphibious Excavator upgrade cost 120,000");
+            Assert(RiverGameManager.GetUpgradeCost(UpgradeTier.WoodenSampan) == 166000, "Wooden Sampan upgrade cost 166,000");
+            Assert(RiverGameManager.GetUpgradeCost(UpgradeTier.TrashBoom) == 499000, "Trash Boom upgrade cost 499,000");
+            Assert(RiverGameManager.GetUpgradeCost(UpgradeTier.AmphibiousExcavator) == 1589000, "Amphibious Excavator upgrade cost 1,589,000");
 
             using (QaContext shopCtx = new QaContext())
             {
@@ -605,7 +609,7 @@ namespace KaliRiverSweeper.Editor
                 int tierBreaches = 0;
                 Vector3 lastBreachPos = Vector3.zero;
                 gm.OnGunungTierBreached += p => { tierBreaches++; lastBreachPos = p; };
-                gm.mountainHp = 750050; // 75.005%: one bundle drops it under 75% (tier 4 -> 3)
+                gm.mountainHp = 750010; // one bundle (20 HP) drops it under 75% (tier 4 -> 3)
                 gm.SelectSlot(0);
                 Vector3 aim = QaNearest(QaCenter(20f), WasteClass.Normal);
                 Assert(gm.GrabFromRiver(aim, 0.01f, aim) == 1, "Serok grabs the bundle under the aim point");
@@ -677,14 +681,6 @@ namespace KaliRiverSweeper.Editor
                 hubChild.transform.SetParent(hubRoot.transform, false);
                 hubChild.transform.localScale = new Vector3(6f, 4f, 6f);
                 hubChild.AddComponent<BoxCollider>();
-                // The old river dock box must never enable selling.
-                GameObject dockBox = ctx.Track(new GameObject("Bank Sampah Berkah_RiverDockTrigger"));
-                dockBox.transform.SetParent(hubRoot.transform, false);
-                dockBox.transform.localPosition = new Vector3(12f, 0f, 0f);
-                BoxCollider dockCol = dockBox.AddComponent<BoxCollider>();
-                dockCol.isTrigger = true;
-                dockCol.size = new Vector3(20f, 4.5f, 8f);
-
                 GameObject playerGo = ctx.Track(new GameObject("QA_Player"));
                 playerGo.transform.position = isolatedPos;
                 playerGo.AddComponent<CharacterController>();
@@ -704,10 +700,6 @@ namespace KaliRiverSweeper.Editor
                 if (findHub == null) throw new InvalidOperationException("Missing KaliPlayerController.TryFindNearestHub");
                 object[] hubArgs = new object[] { DiscardStationType.GudangPengepul, false };
                 Assert(!(bool)findHub.Invoke(player, hubArgs), "Touching the building (outside its service point) does not enable the station");
-                playerGo.transform.position = isolatedPos + new Vector3(14f, 0f, 0f);
-                playerGo.transform.rotation = Quaternion.LookRotation(Vector3.left);
-                Physics.SyncTransforms();
-                Assert(!(bool)findHub.Invoke(player, hubArgs), "Standing in the river dock trigger does not enable selling");
                 PlaceAtServicePoint(playerGo, isolatedPos);
                 bool foundHub = (bool)findHub.Invoke(player, hubArgs);
                 Assert(foundHub && (DiscardStationType)hubArgs[0] == DiscardStationType.BankSampah, "Service point resolves to Bank Sampah");
@@ -955,6 +947,7 @@ namespace KaliRiverSweeper.Editor
                 Assert(onDockDisembark && !player.isInBoat && !RiverMath.IsInRiver(playerGo.transform.position) && playerGo.transform.position.y >= 1.40f,
                     "Disembarking at Dermaga lifts player onto dry land above BankTopY");
             }
+            VerifyBakedBoardingSpots();
         }
 
         private static void VerifyTask4dAnd4fUxContracts()
@@ -971,12 +964,9 @@ namespace KaliRiverSweeper.Editor
                     QaPickup(gm, WasteClass.Normal, 1);
                     gm.DiscardLegalAtStation(DiscardStationType.BankSampah);
                 }
-                // Bring cumulative earnings past 140k (#13 Ganco Ganda Winch)
-                while (!gm.IsToolUnlocked(13))
-                {
-                    QaPickup(gm, WasteClass.Normal, 4);
-                    gm.DiscardLegalAtStation(DiscardStationType.BankSampah);
-                }
+                // Bring cumulative earnings past #13 Ganco Ganda Winch (Rp 543,000)
+                InvokeNonPublic(gm, "AddEarnings", 600000);
+                Assert(gm.IsToolUnlocked(13), "Earnings reach the #13 milestone");
                 AssertApprox(0f, gm.GetEffectiveMedicalPrickChance(), 0.0001f, "Non-Capit roles carry no medical prick risk");
 
                 // 2. Duplicate BuyUpgrade guard
@@ -1246,13 +1236,14 @@ namespace KaliRiverSweeper.Editor
             var runA = MapJsonImporter.ExpandDefaultMapKampungRows();
             var runB = MapJsonImporter.ExpandDefaultMapKampungRows();
 
-            Assert(runA.Count >= 60, $"kampung_row expansion produces >= 60 buildings (got {runA.Count})");
+            // 2026-11-30 village bands: houses keep walk-through gaps and the hubs sit in the rows, so ~45 instead of 60+.
+            Assert(runA.Count >= 40, $"kampung expansion produces >= 40 buildings (got {runA.Count})");
             Assert(runA.Count == runB.Count, $"kampung_row expansion count is deterministic ({runA.Count} vs {runB.Count})");
 
             Vector2[] protectedMapPoints = new Vector2[]
             {
                 new Vector2(195f, 1185f), // Bank Sampah
-                new Vector2(195f, 1085f), // Koperasi Desa
+                new Vector2(315.3f, 1040f), // Koperasi Desa (riverside row since 2026-11-30)
                 new Vector2(285f, 1280f), // Gudang Pengepul
                 new Vector2(220f, 720f),  // Pos Medis B3
                 new Vector2(760f, 475f),  // Karantina Biohazard
@@ -1292,7 +1283,8 @@ namespace KaliRiverSweeper.Editor
                 float yawRad = a.yawDeg * Mathf.Deg2Rad;
                 Vector2 localPlusX = new Vector2(Mathf.Cos(yawRad), -Mathf.Sin(yawRad));
                 float dot = Vector2.Dot(localPlusX, toRiver);
-                Assert(dot > 0.70f, $"Building {i} ({a.rowId}) must face river (dot={dot:F3})");
+                if (a.facesRiver) Assert(dot > 0.70f, $"Building {i} ({a.rowId}) must face river (dot={dot:F3})");
+                else Assert(dot < -0.70f, $"Building {i} ({a.rowId}) must turn its back to the river (dot={dot:F3})");
 
                 Vector2 posXZ = new Vector2(a.worldPos.x, a.worldPos.z);
                 for (int p = 0; p < protectedWorldXZ.Length; p++)
@@ -1302,7 +1294,7 @@ namespace KaliRiverSweeper.Editor
                 }
             }
 
-            Assert(westCount >= 20 && eastCount >= 20, $"Both banks populated (west={westCount}, east={eastCount})");
+            Assert(westCount >= 15 && eastCount >= 20, $"Both banks populated (west={westCount}, east={eastCount})");
         }
 
         private static void VerifyAmbientRiverNpcs()
@@ -1321,7 +1313,7 @@ namespace KaliRiverSweeper.Editor
             Vector2[] protectedMapPoints = new Vector2[]
             {
                 new Vector2(195f, 1185f), // Bank Sampah
-                new Vector2(195f, 1085f), // Koperasi Desa
+                new Vector2(315.3f, 1040f), // Koperasi Desa (riverside row since 2026-11-30)
                 new Vector2(285f, 1280f), // Gudang Pengepul
                 new Vector2(220f, 720f),  // Pos Medis B3
                 new Vector2(760f, 475f),  // Karantina Biohazard
@@ -1388,7 +1380,7 @@ namespace KaliRiverSweeper.Editor
                         break;
                 }
 
-                if (!a.onJetty)
+                if (!a.onJetty && !a.onWasherSpot) // washer spots are fixed on Wesley's steps
                 {
                     Assert(!KaliNpcBuilder.IsInBoatLane(a.worldPos), $"NPC {i} ({a.groupId}) must not sit inside boat lane");
                 }
@@ -1404,7 +1396,8 @@ namespace KaliRiverSweeper.Editor
             Assert(kidsCount >= 6 && kidsCount <= 10, $"Kids count 6-10 (got {kidsCount})");
             Assert(fisherCount >= 4 && fisherCount <= 6, $"Fisher count 4-6 (got {fisherCount})");
             Assert(washerCount >= 4 && washerCount <= 6, $"Washer count 4-6 (got {washerCount})");
-            Assert(chatterCount >= 3 && chatterCount <= 5, $"Chatter count 3-5 (got {chatterCount})");
+            // 2026-11-30: + one es teh seller at each new riverside warung (3 more groups of one).
+            Assert(chatterCount >= 3 && chatterCount <= 9, $"Chatter count 3-9 (got {chatterCount})");
 
             // Scene validation when _KALI_World/NPCs is baked
             GameObject npcsRoot = GameObject.Find("_KALI_World/NPCs");
@@ -1578,7 +1571,8 @@ namespace KaliRiverSweeper.Editor
             }
         }
 
-        private static KaliBundleField QaField => KaliBundleField.Instance ?? UnityEngine.Object.FindObjectOfType<KaliBundleField>();
+        // Unity null check, not ??: after Play Mode the static Instance can be a destroyed field.
+        private static KaliBundleField QaField => KaliBundleField.Instance != null ? KaliBundleField.Instance : UnityEngine.Object.FindObjectOfType<KaliBundleField>();
 
         // Channel centre-line point at world z (same mapping as RiverGameManager.GateCenter).
         private static Vector3 QaCenter(float z)
@@ -1626,20 +1620,19 @@ namespace KaliRiverSweeper.Editor
         private static void VerifyToolRolesAndPickupRules()
         {
             // Spec C2: role ladders, cheap starters, slot = role, auto trade-in, role-gated pickups.
-            int[] starters = new int[4];
+            int[] starters = new int[3];
             foreach (ToolDefinition t in ToolCatalog.AllTools)
             {
                 int r = (int)t.Role;
                 if (t.Tier == 0 && t.UnlockRupiah <= 6000 && (starters[r] == 0 || t.UnlockRupiah < ToolCatalog.GetTool(starters[r]).UnlockRupiah)) starters[r] = t.Index;
             }
-            Assert(starters[0] == 1 && starters[1] == 3 && starters[2] == 8 && starters[3] == 11, "Tier-0 starter <= Rp 6.000 per role: #01 Serok, #03 Capit, #08 Ganco, #11 Garuk");
+            Assert(starters[0] == 1 && starters[1] == 3 && starters[2] == 8, "Tier-0 starter <= Rp 6.000 per role: #01 Serok, #03 Capit, #08 Ganco");
             Assert(ToolCatalog.GetTool(10).Role == ToolRole.Capit && ToolCatalog.GetTool(10).MedicalPrickChance == 0f, "#10 Capitan Ular is Capit with 0% prick");
             Assert(ToolCatalog.GetTool(13).Role == ToolRole.Ganco, "#13 is a Ganco");
             foreach (int i in new[] { 2, 5, 6, 7, 9, 12, 14 }) Assert(ToolCatalog.GetTool(i).Role == ToolRole.Serok, $"#{i} is Serok");
-            foreach (int i in new[] { 4 }) Assert(ToolCatalog.GetTool(i).Role == ToolRole.Capit, $"#{i} is Capit");
-            foreach (int i in new[] { 16, 17 }) Assert(ToolCatalog.GetTool(i).Role == ToolRole.Ganco, $"#{i} is Ganco");
-            foreach (int i in new[] { 15, 18, 19, 20 }) Assert(ToolCatalog.GetTool(i).Role == ToolRole.Garuk, $"#{i} is Garuk");
-            for (int r = 0; r < 4; r++)
+            foreach (int i in new[] { 4, 15, 18, 20 }) Assert(ToolCatalog.GetTool(i).Role == ToolRole.Capit, $"#{i} is Capit");
+            foreach (int i in new[] { 11, 16, 17, 19 }) Assert(ToolCatalog.GetTool(i).Role == ToolRole.Ganco, $"#{i} is Ganco");
+            for (int r = 0; r < RiverGameManager.HotbarSize; r++)
             {
                 int prevPrice = -1, prevBatch = 0;
                 List<ToolDefinition> ladder = new List<ToolDefinition>();
@@ -1656,7 +1649,7 @@ namespace KaliRiverSweeper.Editor
             using (QaContext ctx = new QaContext())
             {
                 RiverGameManager gm = ctx.Manager;
-                Assert(gm.hotbar[0] == 1 && gm.hotbar[1] == 0 && gm.hotbar[2] == 0 && gm.hotbar[3] == 0, "Run starts with only the Serok starter in slot 1");
+                Assert(gm.hotbar[0] == 1 && gm.hotbar[1] == 0 && gm.hotbar[2] == 0, "Run starts with only the Serok starter in slot 1");
                 gm.cargoCapacity = 30;
 
                 // Medical needs Capit, Biohazard needs Ganco: blocked with a clear hint, nothing taken.
@@ -1668,7 +1661,7 @@ namespace KaliRiverSweeper.Editor
                 Assert(gm.lastStatusMessage.Contains("GANCO (slot 3)"), "Biohazard hint names GANCO slot 3: " + gm.lastStatusMessage);
 
                 // Buy Capit: a Normal grab takes one at most; Medical is picked up.
-                InvokeNonPublic(gm, "AddEarnings", 100000);
+                InvokeNonPublic(gm, "AddEarnings", 200000);
                 Assert(gm.BuyTool(3) && gm.hotbar[1] == 3 && gm.equippedToolIndex == 3, "#03 Capit -> slot 2");
                 Vector3 normalAt = QaNearest(QaCenter(30f), WasteClass.Normal);
                 Assert(gm.GrabFromRiver(normalAt, 0.01f, normalAt) == 1 && gm.normalCargo == 1, "Non-Serok takes one Normal per scoop");
@@ -1677,7 +1670,7 @@ namespace KaliRiverSweeper.Editor
                 Assert(gm.BuyTool(8) && gm.hotbar[2] == 8, "#08 Ganco -> slot 3");
                 Assert(QaPickup(gm, WasteClass.Biohazard, 1) && gm.biohazardCargo == 1, "Ganco hauls Biohazard");
                 AssertApprox(0f, gm.GetEffectiveMedicalPrickChance(), 0.0001f, "Ganco has no prick risk");
-                Assert(gm.BuyTool(11) && gm.hotbar[3] == 11, "#11 Garuk -> slot 4");
+                Assert(gm.BuyTool(11) && gm.hotbar[2] == 11, "#11 Arit upgrades the Ganco in slot 3");
                 Assert(gm.RoleBlockReason(ToolRole.Capit, "limbah medis").Contains("Ganti ke CAPIT [2]"), "Owned role hint says switch to [2]");
 
                 // Auto trade-in: buying shop #04 replaces #03 in slot 2 for 50% credit of #03's catalog price.
@@ -1701,13 +1694,13 @@ namespace KaliRiverSweeper.Editor
                 // Playtest 2026-11-29: money alone decides, and the water presses harder only as the scoop improves.
                 for (int slot = 0; slot < RiverGameManager.HotbarSize; slot++) gm.hotbar[slot] = slot == 0 ? 1 : 0;
                 Assert(Mathf.Approximately(gm.PourAboveFloorScale, RiverGameManager.PourStartScale), "Spoon only: the gentlest pour");
-                gm.rupiah = 500000;
+                gm.rupiah = 10000000;
                 int earned = gm.cumulativeEarnings;
                 Assert(!gm.IsToolUnlocked(20) && gm.BuyTool(20) && gm.cumulativeEarnings == earned, "Cash buys the best tool without any earnings lock");
-                Assert(Mathf.Approximately(gm.PourAboveFloorScale, RiverGameManager.PourStartScale), "A rake alone does not speed the river up");
+                Assert(Mathf.Approximately(gm.PourAboveFloorScale, RiverGameManager.PourStartScale), "A bigger grabber alone does not speed the river up");
                 Assert(gm.BuyTool(2) && gm.PourAboveFloorScale > RiverGameManager.PourStartScale
                     && gm.PourAboveFloorScale < RiverGameManager.PourFullScale, "A better scoop raises the pour a little");
-                Assert(gm.BuyTool(14) && Mathf.Approximately(gm.PourAboveFloorScale, RiverGameManager.PourFullScale), "A 150-lift scoop brings full pour pressure");
+                Assert(gm.BuyTool(14) && Mathf.Approximately(gm.PourAboveFloorScale, RiverGameManager.PourFullScale), "A 300-lift scoop brings full pour pressure");
             }
         }
 
@@ -1898,15 +1891,17 @@ namespace KaliRiverSweeper.Editor
                 Assert(count == 1, $"Baked scene has exactly one villager named {name} (got {count})");
             }
 
+            // 2026-11-30: one es teh seller per riverside warung (4 warungs).
+            var esTehSellers = new HashSet<string>();
             int esTeh = 0;
-            string esTehName = string.Empty;
             foreach (KaliNpcInteractable npc in npcs)
             {
                 if (!npc.isEsTehSeller) continue;
                 esTeh++;
-                esTehName = npc.npcName;
+                esTehSellers.Add(npc.npcName);
             }
-            Assert(esTeh == 1 && esTehName == "Mbok Nah", $"Only Mbok Nah sells Es Teh (got {esTeh}: {esTehName})");
+            bool sellersOk = esTeh == 4 && esTehSellers.SetEquals(new[] { "Mbok Nah", "Bu Ijah", "Pak Udin", "Mak Ros" });
+            Assert(sellersOk, $"The four warung sellers sell Es Teh (got {esTeh}: {string.Join(", ", esTehSellers)})");
 
             KaliPlayerController player = UnityEngine.Object.FindObjectOfType<KaliPlayerController>(true);
             Assert(player != null && player.boatVisualPrefab != null, "Baked player has boatVisualPrefab");
@@ -2030,10 +2025,9 @@ namespace KaliRiverSweeper.Editor
         {
             int[,] table =
             {
-                { 1, 1 }, { 2, 3 }, { 5, 8 }, { 6, 12 }, { 7, 20 }, { 9, 30 }, { 12, 60 }, { 14, 150 },
-                { 3, 1 }, { 4, 2 }, { 10, 4 },
-                { 8, 1 }, { 13, 5 }, { 16, 12 }, { 17, 16 },
-                { 11, 8 }, { 15, 25 }, { 18, 60 }, { 19, 80 }, { 20, 200 }
+                { 1, 1 }, { 2, 6 }, { 5, 16 }, { 6, 24 }, { 7, 40 }, { 9, 60 }, { 12, 120 }, { 14, 300 },
+                { 3, 4 }, { 4, 8 }, { 10, 16 }, { 15, 30 }, { 18, 60 }, { 20, 120 },
+                { 8, 4 }, { 11, 10 }, { 13, 20 }, { 16, 32 }, { 19, 48 }, { 17, 80 }
             };
             for (int i = 0; i < table.GetLength(0); i++)
                 Assert(ToolCatalog.GetTool(table[i, 0]).BatchCount == table[i, 1], $"#{table[i, 0]} lifts {table[i, 1]}");
@@ -2047,7 +2041,7 @@ namespace KaliRiverSweeper.Editor
             {
                 RiverGameManager gm = ctx.Manager;
                 KaliBundleField field = QaField;
-                gm.hotbar[3] = 20; gm.SelectSlot(3);
+                gm.hotbar[0] = 14; gm.SelectSlot(0);
                 AssertApprox(5f, gm.ScoopRadius, 0.001f, "ScoopRadius follows the equipped tool");
 
                 // One grab takes the nearest first and keeps the river bookkeeping straight.
@@ -2062,11 +2056,11 @@ namespace KaliRiverSweeper.Editor
             }
         }
 
-        // R2-I2: 40 / 150 / 600 / 2000, each holder keeps its own load, grab = min(lift, free, reach).
+        // R2-I2: 100 / 500 / 1200 / 3000, each holder keeps its own load, grab = min(lift, free, reach).
         private static void VerifyStorageLevelsAndHolders()
         {
-            Assert(KaliStorage.Capacity(KaliStorage.Holder.Hands) == 40 && KaliStorage.Capacity(KaliStorage.Holder.Sack) == 150
-                && KaliStorage.Capacity(KaliStorage.Holder.Sampan) == 600 && KaliStorage.Capacity(KaliStorage.Holder.Excavator) == 2000, "Capacity per level");
+            Assert(KaliStorage.Capacity(KaliStorage.Holder.Hands) == 100 && KaliStorage.Capacity(KaliStorage.Holder.Sack) == 500
+                && KaliStorage.Capacity(KaliStorage.Holder.Sampan) == 1200 && KaliStorage.Capacity(KaliStorage.Holder.Excavator) == 3000, "Capacity per level");
             Assert((int)UpgradeTier.Sack == 5 && RiverGameManager.GetUpgradeCost(UpgradeTier.Sack) == 3000, "Sack is tier 5 at Rp 3,000");
 
             using (QaContext ctx = new QaContext(isolateSceneGunungNodes: true))
@@ -2076,36 +2070,36 @@ namespace KaliRiverSweeper.Editor
                 field.Clear();
                 Vector3 at = QaCenter(20f);
                 field.AddAt(WasteClass.Normal, at, 3000);
-                gm.hotbar[0] = 14; gm.SelectSlot(0); // lift 150
-                Assert(gm.CargoHolder == KaliStorage.Holder.Hands && gm.cargoCapacity == 40, "A run starts with hands (40)");
+                gm.hotbar[0] = 14; gm.SelectSlot(0); // lift 300
+                Assert(gm.CargoHolder == KaliStorage.Holder.Hands && gm.cargoCapacity == 100, "A run starts with hands (100)");
                 int hp = gm.mountainHp;
-                Assert(gm.GrabFromRiver(at, 20f, at) == 40 && gm.cargoCount == 40 && gm.mountainHp == hp - 40 * RiverGameManager.HpPerBundle, "Grab clamps to free hand space");
-                Assert(gm.GrabFromRiver(at, 20f, at) == 0 && field.Count == 2960, "Full hands take nothing");
+                Assert(gm.GrabFromRiver(at, 20f, at) == 100 && gm.cargoCount == 100 && gm.mountainHp == hp - 100 * RiverGameManager.HpPerBundle, "Grab clamps to free hand space");
+                Assert(gm.GrabFromRiver(at, 20f, at) == 0 && field.Count == 2900, "Full hands take nothing");
 
                 gm.rupiah = 2999;
-                Assert(!gm.BuyUpgrade(UpgradeTier.Sack) && gm.cargoCapacity == 40, "Sack refused when short");
-                gm.rupiah = 200000;
-                Assert(gm.BuyUpgrade(UpgradeTier.Sack) && gm.rupiah == 197000 && gm.sackOwned, "Sack bought for Rp 3,000");
-                Assert(gm.CargoHolder == KaliStorage.Holder.Sack && gm.cargoCapacity == 150 && gm.normalCargo == 40, "The sack replaces hands and takes the load");
-                Assert(!gm.BuyUpgrade(UpgradeTier.Sack) && gm.rupiah == 197000, "No second sack");
-                Assert(gm.GrabFromRiver(at, 20f, at) == 110 && gm.cargoCount == 150, "Grab fills the sack to 150");
+                Assert(!gm.BuyUpgrade(UpgradeTier.Sack) && gm.cargoCapacity == 100, "Sack refused when short");
+                gm.rupiah = 2000000;
+                Assert(gm.BuyUpgrade(UpgradeTier.Sack) && gm.rupiah == 1997000 && gm.sackOwned, "Sack bought for Rp 3,000");
+                Assert(gm.CargoHolder == KaliStorage.Holder.Sack && gm.cargoCapacity == 500 && gm.normalCargo == 100, "The sack replaces hands and takes the load");
+                Assert(!gm.BuyUpgrade(UpgradeTier.Sack) && gm.rupiah == 1997000, "No second sack");
+                Assert(gm.GrabFromRiver(at, 20f, at) == 300 && gm.cargoCount == 400, "A grab takes the whole lift into the sack");
+                Assert(gm.GrabFromRiver(at, 20f, at) == 100 && gm.cargoCount == 500, "Grab fills the sack to 500");
 
                 gm.isPlayerInBoat = true;
                 Assert(gm.CargoHolder == KaliStorage.Holder.Sack, "Without a sampan the boat hold is the sack");
                 gm.isPlayerInBoat = false;
-                Assert(gm.BuyUpgrade(UpgradeTier.WoodenSampan) && gm.CargoHolder == KaliStorage.Holder.Sack && gm.cargoCount == 150, "Sampan hold is not used on foot");
+                Assert(gm.BuyUpgrade(UpgradeTier.WoodenSampan) && gm.CargoHolder == KaliStorage.Holder.Sack && gm.cargoCount == 500, "Sampan hold is not used on foot");
                 gm.isPlayerInBoat = true;
-                Assert(gm.CargoHolder == KaliStorage.Holder.Sampan && gm.cargoCapacity == 600 && gm.cargoCount == 0, "In the boat the empty 600 sampan hold is active");
-                Assert(gm.GrabFromRiver(at, 20f, at) == 150 && gm.cargoCount == 150, "Grab clamps to the lift");
-                gm.GrabFromRiver(at, 20f, at);
+                Assert(gm.CargoHolder == KaliStorage.Holder.Sampan && gm.cargoCapacity == 1200 && gm.cargoCount == 0, "In the boat the empty 1200 sampan hold is active");
+                Assert(gm.GrabFromRiver(at, 20f, at) == 300 && gm.cargoCount == 300, "Grab clamps to the lift");
                 gm.isPlayerInBoat = false;
-                Assert(gm.CargoHolder == KaliStorage.Holder.Sack && gm.cargoCount == 150, "Leaving the boat restores the sack load");
+                Assert(gm.CargoHolder == KaliStorage.Holder.Sack && gm.cargoCount == 500, "Leaving the boat restores the sack load");
                 gm.isPlayerInBoat = true;
                 Assert(gm.cargoCount == 300 && gm.normalCargo == 300, "The load stayed in the boat");
                 gm.isPlayerInBoat = false;
 
                 Assert(gm.BuyUpgrade(UpgradeTier.AmphibiousExcavator) && gm.CargoHolder == KaliStorage.Holder.Excavator
-                    && gm.cargoCapacity == 2000 && gm.cargoCount == 150, "Excavator hold counts once owned and takes the foot load");
+                    && gm.cargoCapacity == 3000 && gm.cargoCount == 500, "Excavator hold counts once owned and takes the foot load");
                 gm.isPlayerInBoat = true;
                 Assert(gm.CargoHolder == KaliStorage.Holder.Sampan && gm.cargoCount == 300, "Sampan keeps its own load beside the excavator");
 
@@ -2114,14 +2108,31 @@ namespace KaliRiverSweeper.Editor
                 Assert(gm.GrabFromRiver(at, 20f, at) == 7 && gm.cargoCount == 307, "Grab clamps to the bundles in reach");
 
                 gm.RestartRun();
-                Assert(!gm.sackOwned && !gm.isPlayerInBoat && gm.CargoHolder == KaliStorage.Holder.Hands && gm.cargoCapacity == 40 && gm.cargoCount == 0, "RestartRun returns to empty hands");
-                gm.rupiah = 200000;
+                Assert(!gm.sackOwned && !gm.isPlayerInBoat && gm.CargoHolder == KaliStorage.Holder.Hands && gm.cargoCapacity == 100 && gm.cargoCount == 0, "RestartRun returns to empty hands");
+                gm.rupiah = 2000000;
                 gm.BuyUpgrade(UpgradeTier.WoodenSampan);
                 gm.isPlayerInBoat = true;
                 Assert(gm.cargoCount == 0, "RestartRun empties the boat hold");
                 gm.isPlayerInBoat = false;
                 gm.BuyUpgrade(UpgradeTier.AmphibiousExcavator);
                 Assert(gm.cargoCount == 0, "RestartRun empties every foot and excavator hold");
+
+                // R3-I1: [E] at a jetty carries the sampan load ashore, as much as fits.
+                gm.RestartRun();
+                gm.rupiah = 2000000;
+                gm.BuyUpgrade(UpgradeTier.WoodenSampan);
+                gm.hotbar[0] = 14; gm.SelectSlot(0);
+                field.Clear();
+                field.AddAt(WasteClass.Normal, at, 400);
+                gm.isPlayerInBoat = true;
+                Assert(gm.GrabFromRiver(at, 20f, at) == 300 && gm.GrabFromRiver(at, 20f, at) == 100 && gm.BoatLoad == 400, "The sampan holds the catch");
+                Assert(gm.UnloadBoat() == 0 && gm.cargoCount == 400, "No unloading while aboard");
+                gm.isPlayerInBoat = false;
+                Assert(gm.cargoCount == 0 && gm.BoatLoad == 400, "Ashore the load is still in the sampan");
+                Assert(gm.UnloadBoat() == 100 && gm.cargoCount == 100 && gm.BoatLoad == 300, "Hands take 100, the rest waits in the sampan");
+                Assert(gm.UnloadBoat() == 0 && gm.BoatLoad == 300, "Full hands take nothing more");
+                gm.BuyUpgrade(UpgradeTier.Sack);
+                Assert(gm.UnloadBoat() == 300 && gm.normalCargo == 400 && gm.BoatLoad == 0, "The sack takes the rest");
             }
         }
 
@@ -2183,7 +2194,7 @@ namespace KaliRiverSweeper.Editor
                     QaField.Clear();
                     Vector3 at = QaCenter(20f);
                     QaField.AddAt(WasteClass.Medical, at, 10);
-                    Assert(gm.GrabFromRiver(at, 20f, at) == 2, "Capit #4 takes 2 in one click");
+                    Assert(gm.GrabFromRiver(at, 20f, at) == fork.BatchCount, "Capit #4 takes its whole batch in one click");
                     Assert(gm.infectionIncidents == 1 && gm.playerHealth == gm.maxPlayerHealth - gm.medicalPrickDamage, "Prick is rolled once per click, not per bundle");
                 }
                 finally
@@ -2196,6 +2207,10 @@ namespace KaliRiverSweeper.Editor
         // R2-I3: the baked scene has five drop points that act as their station.
         private static void VerifyBakedDropBoxes()
         {
+            // Village band and lane items describe rows of houses; they must not spawn placeholder blocks of their own.
+            foreach (string row in new[] { "Baris Tepi Sungai Timur", "Baris Dalam Barat", "Jalan Tepi Sungai Barat" })
+                Assert(GameObject.Find(row) == null, "No placeholder block for the village row " + row);
+
             (string name, DiscardStationType station, bool west)[] boxes =
             {
                 ("Kotak Bank Sampah Tengah", DiscardStationType.BankSampah, true),
@@ -2228,7 +2243,8 @@ namespace KaliRiverSweeper.Editor
                     }
                     Assert(count == 1, $"Baked scene has exactly one service point for {box.name} (got {count})");
                     SphereCollider sphere = point.GetComponent<SphereCollider>();
-                    Assert(sphere != null && sphere.isTrigger && Mathf.Abs(sphere.radius * point.lossyScale.x - 2f) < 0.01f, $"{box.name}: 2 m trigger sphere");
+                    float want = Array.Find(MapJsonImporter.ServiceZones, z => z.station == box.name).reach;
+                    Assert(sphere != null && sphere.isTrigger && want > 0f && Mathf.Abs(sphere.radius * point.lossyScale.x - want) < 0.01f, $"{box.name}: {want} m trigger sphere");
                     Vector3 p = point.position;
                     Assert(!RiverMath.IsInRiver(p), $"{box.name} is on land");
                     bool ground = false;
@@ -2238,10 +2254,24 @@ namespace KaliRiverSweeper.Editor
                     foreach (Collider c in Physics.OverlapCapsule(p + Vector3.up * 0.6f, p + Vector3.up * 1.6f, 0.45f, ~0, QueryTriggerInteraction.Ignore))
                         Assert(c.name.Contains("Terrain") || c.name.Contains("Ground") || c.GetComponentInParent<KaliPlayerController>() != null, $"{box.name}: {c.name} blocks the service point");
 
-                    playerGo.transform.SetPositionAndRotation(p + Vector3.up, Quaternion.LookRotation(Vector3.ProjectOnPlane(point.parent.position - p, Vector3.up)));
-                    Physics.SyncTransforms();
-                    object[] args = { DiscardStationType.GudangPengepul, true };
-                    Assert((bool)findHub.Invoke(player, args) && (DiscardStationType)args[0] == box.station && !(bool)args[1], $"{box.name} is usable as {box.station}");
+                    // Ivan's zones (30 Nov) may sit against the bin, so look for any clear spot inside the circle to use it from.
+                    Vector3 centre = point.TransformPoint(sphere.center);
+                    bool usable = false;
+                    for (float r = 0f; r <= want && !usable; r += 0.3f)
+                        for (int turn = 0; turn < 24 && !usable; turn++)
+                        {
+                            Vector3 q = centre + Quaternion.Euler(0f, turn * 15f, 0f) * Vector3.forward * r;
+                            Vector3 face = Vector3.ProjectOnPlane(point.parent.position - q, Vector3.up);
+                            if (face.sqrMagnitude < 0.01f || Array.Exists(
+                                    Physics.OverlapCapsule(q + Vector3.up * 0.6f, q + Vector3.up * 1.6f, 0.45f, ~0, QueryTriggerInteraction.Ignore),
+                                    c => !c.name.Contains("Terrain") && !c.name.Contains("Ground") && c.GetComponentInParent<KaliPlayerController>() == null))
+                                continue;
+                            playerGo.transform.SetPositionAndRotation(q + Vector3.up, Quaternion.LookRotation(face));
+                            Physics.SyncTransforms();
+                            object[] args = { DiscardStationType.GudangPengepul, true };
+                            usable = (bool)findHub.Invoke(player, args) && (DiscardStationType)args[0] == box.station && !(bool)args[1];
+                        }
+                    Assert(usable, $"{box.name}: there is a clear spot to stand and use it as {box.station}");
 
                     if (!box.west) continue;
                     float mapY = p.z / RiverMath.MapScale + RiverMath.WorldH * 0.5f;
@@ -2270,6 +2300,16 @@ namespace KaliRiverSweeper.Editor
                     }
                 }
                 Assert(solid >= 3, $"West drop boxes are solid (got {solid} colliders)");
+            }
+
+            // Ivan's hand-set zones survive a re-bake.
+            foreach (var zone in MapJsonImporter.ServiceZones)
+            {
+                GameObject placed = GameObject.Find(zone.station + KaliPlayerController.ServicePointSuffix);
+                SphereCollider ring = placed != null ? placed.GetComponent<SphereCollider>() : null;
+                Assert(ring != null && Vector3.Distance(KaliPlayerController.ZoneCentre(placed.transform), placed.transform.parent.TransformPoint(zone.local)) < 0.01f
+                    && Mathf.Abs(ring.radius * placed.transform.lossyScale.x - zone.reach) < 0.01f,
+                    $"{zone.station}: zone sits where Ivan set it, reach {zone.reach} m");
             }
 
             // Wesley's floor marks must stay at the stations, not jump to a drop box.

@@ -35,8 +35,8 @@
 ```
 
 1. **Dynamic `+Z` Current & Water Level (`RiverFlowBuoyancy.cs`, `RiverGameManager.cs`)**: Floating waste sheds from upstream `Gunung Sampah` (`-Z`) and drifts **`+Z` downstream** toward `Pintu Air` (`1.5x` faster in storms). `waterLevelY = 2.45m * clamp01((TotalTrashInRiver - 3000) / 5000) + rainRiseY` (rain up to `0.55m`): overflow at `1.40m` (~5,860 bundles), Sell-Lock at `1.85m` (~6,780), fatal flood at `2.45m` (8,000 bundles). The mountain pours `17` bundles/s while the river is under 3,000. At or above that the rate follows the Serok owned (the other roles clear one loose bundle at a time): `17 x 0.18` (about `3`/s) with the spoon, rising on a log curve to `17 x 0.5` (`8.5`/s) with a Serok lift of 60 or the excavator, and slowing as mountain HP drops. A spoon-only idle run floods after about 22 minutes.
-2. **Tools From Three Sources, One Per Role (`ToolCatalog.cs`, `RiverGameManager.cs`)**: The 4 hotbar slots are roles: Serok (scoop), Capit (medical), Ganco (biohazard), Garuk (jam). Buying a tool puts it in its role slot and trades in the old one at 50% (shop tools only). Easter-egg tools are found, not sold (§3). Each Capit click rolls one medical prick (`-10 HP`) at `25%` (#3), `12%` (#4), or `0%` (#10 `Capitan Ular`). `Biohazard`: `30 s` safe carry, then `1.5 HP/s` + `0.5` per extra drum (cap `4 HP/s`); `0 HP` triggers `HealthFail`.
-3. **Stations, Drop Boxes & Pengepul (`RiverGameManager.cs`, `MapJsonImporter.cs`)**: `[E]` at a station deposits only the class it accepts: `Bank Sampah` (Normal), `Pos Medis B3` (Medical), `Karantina Biohazard` (Biohazard). Pay is `Rp 200 / 450 / 700` per bundle times the trust multiplier. 20 drop points along both banks (the mid-map box and kiosks plus five three-bin sites) hold the waste; a petugas collects it 15 s after the first bag and the player is paid then, at station rates. `Gudang Pengepul` (hold `[E]` 1 s) buys all classes at 50% and costs trust `-1` per 5 hazard bundles (max `-10`); it stays open in Sell-Lock. The wrong-station fine code path exists, but `[E]` does not reach it.
+2. **Tools From Three Sources, One Per Role (`ToolCatalog.cs`, `RiverGameManager.cs`)**: The 3 hotbar slots are roles: Serok (scoop, also takes jammed trash), Capit (medical), Ganco (biohazard). Buying a tool puts it in its role slot and trades in the old one at 50% (shop tools only). Easter-egg tools are found, not sold (§3). Each Capit click rolls one medical prick (`-10 HP`) at `25%` (#3), `12%` (#4), or `0%` (#10 `Capitan Ular`). `Biohazard`: `30 s` safe carry, then `1.5 HP/s` + `0.5` per extra drum (cap `4 HP/s`); `0 HP` triggers `HealthFail`.
+3. **Stations, Drop Boxes & Pengepul (`RiverGameManager.cs`, `MapJsonImporter.cs`)**: `[E]` at a station deposits only the class it accepts: `Bank Sampah` (Normal), `Pos Medis B3` (Medical), `Karantina Biohazard` (Biohazard). Pay is `Rp 200 / 450 / 700` per bundle times the trust multiplier. 8 drop points (the mid-map box and kiosks plus one three-bin site in the north-east) hold the waste; a petugas collects it 15 s after the first bag and the player is paid then, 70% of the station rate, with no trust, healing or biohazard reset. River trash drifts toward Pintu Air at `0.15 m/s`. `Gudang Pengepul` (hold `[E]` 1 s) buys all classes at 50% and costs trust `-1` per 5 hazard bundles (max `-10`); it stays open in Sell-Lock. The wrong-station fine code path exists, but `[E]` does not reach it.
 4. **Sell-Lock, High-Ground Dump (`Q`), Surface Swimming & `Dermaga` Boat Port**: Past `+1.85m`, stations flood (`Sell-Lock`) and reject sales (`Pos Medis B3` keeps emergency `+10 HP` triage accessible). Hold **`Q`** (`0.5s`) to dump cargo onto high ground: the river takes only what keeps water below Sell-Lock, the rest goes back to mountain stock, and the mountain regains HP. Dumping hazards outside Sell-Lock costs trust (max `-10`); during Sell-Lock it is free. Hold **`Shift+X`** (`1.5s`, Sell-Lock only) for Emergency Ocean Flush. On foot, players walk (`6.5 m/s`), sprint (`10.5 m/s`), or enter `RiverMath.IsInRiver` to **swim on the water surface** (`swimSpeed = 4.2`, `swimSprintSpeed = 6.2`, `swimStamina` `100` draining `8/16/4 s⁻¹` and recovering `18 s⁻¹` on dry land/`Jembatan`/`Dermaga`/boat; exhausting `swimStamina` to `0` triggers **drowning** at `14 HP/s` -> `HealthFail`). Boat boarding at `Dermaga` (`[E]`, `KaliPlayerController.TryToggleBoat`) is in code and is not gated by owning a sampan. Excavator boarding and truck service are **not built** (Phase 3).
 5. **Root-Cause Prevention & River Automation (`Koperasi Desa / Kopdes`)**: Buying **Kampung Trash Bins** (`30,000 IDR`) cuts the pour rate by 20% and gives `+25` trust. **Trash Boom** (`75,000 IDR`, the automatic machine) pays `Rp 1,500` every 5 s and pulls up to 5 jammed bundles at the gate, which lowers mountain HP.
 6. **12-Minute Procedural Sky, Day/Night Cycle & Water Sun Glint (`KaliSky.shader`, `KaliDayNightCycle.cs`, `SG_KaliWater.shadergraph`)**: An independent 720-second day/night clock (shown as `HH:MM` on `KaliHud`, not reset by `RestartRun()`) starts at evening Golden Hour (`17:30`) with the sun rising over `Pintu Air` (`+Z`) and setting behind `Gunung Sampah` (`-Z`). Atmosphere, trilight ambient, exponential fog, `SG_KaliWater` sun glint/sky tint, and URP Bloom/Tonemapping/ColorAdjustments respond dynamically to time of day (`T` cycles Golden Hour → Dusk → Night → Dawn → Noon), Monsoon overcast (`~6s` blend), and pollution smog (`waterClarity < 0.60`).
@@ -50,27 +50,27 @@ Shop tools cost Rupiah and can be bought whenever the player has the money (`Buy
 | # | Mesh (`SM_Tool_*`) | Name | Role | Price (Rp) | Source | Reach / Lift | Medical Prick |
 | :---: | :--- | :--- | :---: | :---: | :---: | :---: | :---: |
 | **01** | `SendokMakanBengkok` | *Sendok Makan Bengkok* | Serok | `0` (start) | Start | `4.2m / 1` | `0%` |
-| **02** | `GayungMandi` | *Gayung Mandi* | Serok | `3,000` | Shop | `4.5m / 3` | `0%` |
-| **03** | `CentongNasi` | *Centong Nasi* | Capit | `5,000` | Shop | `4.8m / 1` | `25%` |
-| **04** | `GarpuTaman` | *Garpu Taman* | Capit | `22,000` | Shop | `5.0m / 2` | `12%` |
-| **05** | `EmberCat5L` | *Ember Cat 5L* | Serok | `9,000` | Easter egg | `5.2m / 8` | `0%` |
-| **06** | `GayungSaringanBambu` | *Gayung Saringan Bambu* | Serok | `18,000` | Shop | `6.2m / 12` | `0%` |
-| **07** | `SerokanWaring3m` | *Serokan Waring 3m* | Serok | `30,000` | Shop | `6.8m / 20` | `0%` |
-| **08** | `GancoBesi1Mata` | *Ganco Besi 1-Mata* | Ganco | `6,000` | Shop | `7.0m / 1` | `0%` |
-| **09** | `EmberCat20L` | *Ember Cat 20L* | Serok | `45,000` | Shop | `7.4m / 30` | `0%` |
-| **10** | `CapitanUlar` | *Capitan Ular* | Capit | `55,000` | Kopdes | `7.8m / 4` | **`0%`** |
-| **11** | `AritSabitPanjang` | *Arit Sabit Panjang* | Garuk | `6,000` | Shop | `5.5m / 8` | `0%` |
-| **12** | `SerokanJumbo4_5m` | *Serokan Jumbo 4.5m* | Serok | `75,000` | Kopdes | `8.8m / 60` | `0%` |
-| **13** | `GancoGandaWinch` | *Ganco Ganda Winch* | Ganco | `65,000` | Kopdes | `9.0m / 5` | `0%` |
-| **14** | `JalaCincinLempar` | *Jala Cincin Lempar* | Serok | `120,000` | Shop | `9.6m / 150` | `0%` |
-| **15** | `PompaSiphonManual` | *Pompa Siphon Manual* | Garuk | `50,000` | Shop | `9.8m / 25` | `0%` |
-| **16** | `BlokMagnet50kg` | *Blok Magnet 50kg* | Ganco | `150,000` | Easter egg | `10.4m / 12` | `0%` |
-| **17** | `SenapanPanahTali` | *Senapan Panah Tali* | Ganco | `210,000` | Shop | `11.2m / 16` | `0%` |
-| **18** | `PompaMesinRumput49cc` | *Pompa Mesin Rumput 49cc* | Garuk | `110,000` | Kopdes | `11.6m / 60` | `0%` |
-| **19** | `PenebasGergajiGanda` | *Penebas Gergaji Ganda* | Garuk | `180,000` | Easter egg | `12.2m / 80` | `0%` |
-| **20** | `GarukSkimmerHidrolik` | *Garuk Skimmer Hidrolik* | Garuk | `280,000` | Shop | `13.0m / 200` | `0%` |
+| **02** | `GayungMandi` | *Gayung Mandi* | Serok | `3,000` | Shop | `4.5m / 6` | `0%` |
+| **03** | `CentongNasi` | *Centong Nasi* | Capit | `5,000` | Shop | `4.8m / 4` | `25%` |
+| **04** | `GarpuTaman` | *Garpu Taman* | Capit | `81,000` | Shop | `5.0m / 8` | `12%` |
+| **05** | `EmberCat5L` | *Ember Cat 5L* | Serok | `17,000` | Easter egg | `5.2m / 16` | `0%` |
+| **06** | `GayungSaringanBambu` | *Gayung Saringan Bambu* | Serok | `57,000` | Shop | `6.2m / 24` | `0%` |
+| **07** | `SerokanWaring3m` | *Serokan Waring 3m* | Serok | `140,000` | Shop | `6.8m / 40` | `0%` |
+| **08** | `GancoBesi1Mata` | *Ganco Besi 1-Mata* | Ganco | `6,000` | Shop | `7.0m / 4` | `0%` |
+| **09** | `EmberCat20L` | *Ember Cat 20L* | Serok | `286,000` | Shop | `7.4m / 60` | `0%` |
+| **10** | `CapitanUlar` | *Capitan Ular* | Capit | `406,000` | Kopdes | `7.8m / 16` | **`0%`** |
+| **11** | `AritSabitPanjang` | *Arit Sabit Panjang* | Ganco | `60,000` | Shop | `8.0m / 10` | `0%` |
+| **12** | `SerokanJumbo4_5m` | *Serokan Jumbo 4.5m* | Serok | `699,000` | Kopdes | `8.8m / 120` | `0%` |
+| **13** | `GancoGandaWinch` | *Ganco Ganda Winch* | Ganco | `543,000` | Kopdes | `9.0m / 20` | `0%` |
+| **14** | `JalaCincinLempar` | *Jala Cincin Lempar* | Serok | `1,589,000` | Shop | `9.6m / 300` | `0%` |
+| **15** | `PompaSiphonManual` | *Pompa Siphon Manual* | Capit | `900,000` | Shop | `9.8m / 30` | `0%` |
+| **16** | `BlokMagnet50kg` | *Blok Magnet 50kg* | Ganco | `2,348,000` | Easter egg | `10.4m / 32` | `0%` |
+| **17** | `SenapanPanahTali` | *Senapan Panah Tali* | Ganco | `4,231,000` | Shop | `12.6m / 80` | `0%` |
+| **18** | `PompaMesinRumput49cc` | *Pompa Mesin Rumput 49cc* | Capit | `2,000,000` | Kopdes | `11.6m / 60` | `0%` |
+| **19** | `PenebasGergajiGanda` | *Penebas Gergaji Ganda* | Ganco | `3,230,000` | Easter egg | `12.2m / 48` | `0%` |
+| **20** | `GarukSkimmerHidrolik` | *Skimmer Hidrolik* | Capit | `4,500,000` | Shop | `13.0m / 120` | `0%` |
 
-**Gunung dredging is removed.** `ToolDefinition.GunungDamagePerSwing` still exists for #13/#16/#17, but no gameplay path reads it. Only pickups (and the Trash Boom) lower Gunung HP.
+**Gunung dredging is removed.** `ToolDefinition.GunungDamagePerSwing` still exists for #13/#16/#17/#19, but no gameplay path reads it. Only pickups (and the Trash Boom) lower Gunung HP.
 
 **Vessel and storage (`KaliStorage.cs`, `Kopdes`)**: the load is held in one holder at a time:
 

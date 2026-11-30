@@ -1,10 +1,10 @@
 # KALI Master Plan: The Million-Piece River
 
-Status: **Phases 1, 2 and 4 built, Phase 5 audio mostly built (not Play Mode tested); Phase 3 vehicles not started. A 30-45 minute balance is agreed (29 Nov) but not in the game yet: it waits for Unity** (section 9). Phase 2 design: [docs/PHASE2_SPEC.md](./docs/PHASE2_SPEC.md). Per-member tasks live in [plan_ivan.md](./plan_ivan.md), [plan_jc.md](./plan_jc.md), [plan_wesley.md](./plan_wesley.md), [plan_niki.md](./plan_niki.md) under "New River Loop". Task IDs are `R<phase>-<member><n>` (I Ivan, J JC, W Wesley, N Niki).
+Status: **Phases 1, 2 and 4 built, Phase 5 audio mostly built (not Play Mode tested); Phase 3 vehicles not started. The 30-45 minute balance and the other agreed patches are in the game since 30 Nov (tests pass, not Play Mode tested)** (section 9). Phase 2 design: [docs/PHASE2_SPEC.md](./docs/PHASE2_SPEC.md). Per-member tasks live in [plan_ivan.md](./plan_ivan.md), [plan_jc.md](./plan_jc.md), [plan_wesley.md](./plan_wesley.md), [plan_niki.md](./plan_niki.md) under "New River Loop". Task IDs are `R<phase>-<member><n>` (I Ivan, J JC, W Wesley, N Niki).
 
 Where this plan conflicts with `docs/PRD.md`, `docs/MECHANICS_SPEC.md` or `docs/PROGRESSION_REDESIGN.md`, **this plan wins**. Those docs are updated in Phase 6.
 
-Markers: **[agreed]** said by Ivan (it does not mean the owner of a task agreed to it). **[default]** proposed, change if wrong. **[open]** needs a decision. All numbers are untested in play until a Play Mode run confirms them. Where a row shows **Game today** and **Agreed**, the game still runs the first until the patches in section 9 are applied.
+Markers: **[agreed]** said by Ivan (it does not mean the owner of a task agreed to it). **[default]** proposed, change if wrong. **[open]** needs a decision. All numbers are untested in play until a Play Mode run confirms them. Where a row shows **Game today** and **Agreed**, the game runs the **Agreed** value since 30 Nov.
 
 ## Who owns what now (2026-11-29)
 
@@ -32,16 +32,16 @@ Markers: **[agreed]** said by Ivan (it does not mean the owner of a task agreed 
 
 Assigned by Ivan. Details, files and limits are in each person's plan.
 
-**Not on GitHub yet:** the 30 Nov game changes (dermaga boarding area, Dermaga Tengah turn, slower river, weaker drop boxes). Plan items about them describe Ivan's machine until the code is pushed.
+**On GitHub since 30 Nov:** the 30 Nov game changes (balance, boat unload, hold to scoop, movement fixes, dermaga boarding area, Dermaga Tengah turn, slower river, weaker drop boxes, villager fix and dialogue). Pull `main` before starting; they are not Play Mode tested.
 
 | Work | Who | Touches someone else's area | Wait for |
 |---|---|---|---|
-| Quests | JC | Quest scripts in Ivan's `Scripts/` | Ivan applying `balance_45min.patch`, which rewrites quest prizes and goals |
+| Quests | JC | Quest scripts in Ivan's `Scripts/` | nothing; pull `main` first (`balance_45min` rewrote quest prizes and goals) |
 | Shadows | Niki | Sun light in JC's `Lighting/`, render settings in `Settings/` | nothing; tell JC and Ivan before changing settings |
 | Village house remodel | Wesley | none (`Environment/`); Ivan places the houses | nothing; Ivan re-bakes the map afterwards |
 | Welcome screen with a map overview (animated or rendered) | Niki | replaces the title screen in Ivan's `KaliHud`; Wesley's six camera points | JC's logo (placeholder until then) |
 | Logo | JC | used on Niki's welcome screen | nothing |
-| HUD remodel: less clutter, money / cargo / waste types to the bottom left with the tools, slimmer | Niki | `KaliHud` layout in Ivan's `Scripts/` | Ivan pushing today's changes and the HUD patches; the slot 4 decision |
+| HUD remodel: less clutter, money / cargo / waste types to the bottom left with the tools, slimmer | Niki | `KaliHud` layout in Ivan's `Scripts/` | slot 4 is removed (3 cards); pull `main` first |
 
 ## 1. Core loop
 
@@ -84,20 +84,21 @@ Assigned by Ivan. Details, files and limits are in each person's plan.
 | 9 | Ember 20L | Serok | Kopdes | 30 | **60** | 45,000 | **286,000** |
 | 12 | Serokan jumbo 4.5m | Serok | Kopdes | 60 | **120** | 75,000 | **699,000** |
 | 14 | Jala lempar | Serok | Kopdes | 150 | **300** | 120,000 | **1,589,000** |
-| 3 | Centong nasi | Capit (medical) | Kopdes | 1 | **2** | 5,000 | **5,000** |
-| 4 | Garpu taman | Capit | Kopdes | 2 | **4** | 22,000 | **81,000** |
-| 10 | Capitan ular | Capit | Kopdes | 4 | **8** | 55,000 | **406,000** |
-| 8 | Ganco 1 mata | Ganco (biohazard) | Kopdes | 1 | **2** | 6,000 | **6,000** |
-| 13 | Ganco ganda winch | Ganco | Kopdes | 5 | **10** | 65,000 | **543,000** |
-| 16 | Blok magnet 50kg | Ganco | easter egg | 12 | **24** | | |
-| 17 | Senapan panah tali | Ganco | Kopdes | 16 | **32** | 210,000 | **4,231,000** |
-| 11 | Arit panjang | Garuk (jam) | Kopdes | 8 | **16** | 6,000 | **6,000** |
-| 15 | Pompa siphon | Garuk | Kopdes | 25 | **50** | 50,000 | **343,000** |
-| 18 | Pompa mesin 49cc | Garuk | Kopdes | 60 | **120** | 110,000 | **1,365,000** |
-| 19 | Gergaji ganda | Garuk | easter egg | 80 | **160** | | |
-| 20 | Skimmer hidrolik | Garuk | Kopdes | 200 | **400** | 280,000 | **6,999,000** |
+| 3 | Centong nasi | Capit (medical) | Kopdes | 1 | **4** | 5,000 | **5,000** |
+| 4 | Garpu taman | Capit | Kopdes | 2 | **8** | 22,000 | **81,000** |
+| 10 | Capitan ular | Capit | Kopdes | 4 | **16** | 55,000 | **406,000** |
+| 15 | Pompa siphon | Capit | Kopdes | 25 | **30** | 50,000 | **900,000** |
+| 18 | Pompa mesin 49cc | Capit | Kopdes | 60 | **60** | 110,000 | **2,000,000** |
+| 20 | Skimmer hidrolik | Capit | Kopdes | 200 | **120** | 280,000 | **4,500,000** |
+| 8 | Ganco 1 mata | Ganco (biohazard) | Kopdes | 1 | **4** | 6,000 | **6,000** |
+| 11 | Arit panjang | Ganco | Kopdes | 8 | **10** | 6,000 | **60,000** |
+| 13 | Ganco ganda winch | Ganco | Kopdes | 5 | **20** | 65,000 | **543,000** |
+| 16 | Blok magnet 50kg | Ganco | easter egg | 12 | **32** | | |
+| 19 | Gergaji ganda | Ganco | easter egg | 80 | **48** | | |
+| 17 | Senapan panah tali | Ganco | Kopdes | 16 | **80** | 210,000 | **4,231,000** |
 
-- One slot per role and 50% trade-in stay. Egg tools cannot be bought.
+- One slot per role and 50% trade-in stay. Egg tools cannot be bought. **[agreed, 30 Nov]** The shop shows an unfound egg tool as "?" (no name, picture or numbers).
+- **[agreed, 30 Nov]** Three slots. Slot 4 (Garuk) is gone: #15, #18 and #20 are Capit, #11 and #19 are Ganco, and both ladders lift more. The Serok takes the jammed trash at the gate. Simulator (40 runs): careful 32 min, skilled 31 min; medical clicks -25%, biohazard -45%, normal-trash clicks +40% (the rake lifted normal trash).
 - One click only sweeps a circle of at most 5 m (about 230 bundles in the jam), so the lifts of 300 and 400 will not fill in one click.
 - **[agreed]** The excavator sweeps **all classes** (trash, medical, biohazard). Tool roles still apply to hand tools.
 
@@ -122,7 +123,7 @@ Assigned by Ivan. Details, files and limits are in each person's plan.
 ## 5. Vehicles and delivery
 
 - **[agreed]** The excavator does **not** move. It is boarded where it is parked, and must reach the river from there.
-- **[default]** Unload by hand: `[E]` on a vehicle moves a load into your own storage. **[agreed, 29 Nov, not in the game yet]** For the sampan: `[E]` at any jetty, on foot (`docs/playtest/boat_unload.patch`).
+- **[default]** Unload by hand: `[E]` on a vehicle moves a load into your own storage. **[agreed, 29 Nov, in the game since 30 Nov]** For the sampan: `[E]` at any jetty, on foot (`docs/playtest/boat_unload.patch`).
 - **[default]** The boat stays on water: dock, then carry.
 - **[agreed, idea stage]** A pickup truck takes the excavator's load. `[E]` calls it; it drives up, loads, leaves; payment about 40 s later at about 70% of station price. Never crosses the bridge. One truck at a time.
 - **[default]** Stations accept only their own class. During high water Gudang Pengepul stays open, so a full load can never trap the player.
@@ -169,20 +170,16 @@ Art never blocks code: Ivan ships placeholder shapes first.
 - Ivan's 6B (trust tiers) is **paused**: tool sources are now shop, quest and easter egg. 6C feeds R4-I1. 6E folds into R6-I1.
 - Kept: monsoon rework, tool roles, waypoints, boat model, NPC talk, Es Teh.
 
-## 9. When Unity is back
+## 9. Applied patches and what is left
 
-1. Apply the agreed balance, the boat unload, the friction fix, hold-to-scoop and the movement fixes with bunny hop, the turned middle jetty and the safe cuts, in this order (one command; they apply cleanly; **never compiled or run**; `git apply --check` rejects them together although applying them works):
+1. Done on 30 Nov: balance, boat unload, friction fix, hold-to-scoop, movement fixes with bunny hop, the turned middle jetty and the safe cuts are applied and pushed.
+2. Done: compiled, scene re-baked, 55/55 test groups and the official check pass.
 
-   ```bash
-   git apply docs/playtest/balance_45min.patch docs/playtest/boat_unload.patch docs/playtest/friction_bags_needles.patch docs/playtest/hold_to_scoop.patch docs/playtest/physics_bunnyhop.patch docs/playtest/jetty_turn.patch docs/playtest/safe_cuts.patch
-   ```
-
-2. Compile, run all `KALI QA` suites and fix what fails.
 3. Play Mode: time one full run (aim 30-45 min); tap and hold the left button to scoop (a hold must not start from a menu click, and a full bag warns once); board, collect, land, unload with `[E]`, deliver; finish Kail Nyangkut (without the sack it must be started empty-handed); check shop cards with prices up to Rp 6,999,000; listen to the new sounds. Movement ([PHYSICS note](./docs/playtest/PHYSICS_2026-11-30.md)): chain Space on landing (bunny hop), sprint down both bridge ramps, stand on every floating dock while the water rises, drive the boat past bridge posts and into jetties, take it out during a flood and let the water fall, jump under the bridge and stilt houses. At Dermaga Tengah walk bank, deck, stairs and pontoon, then board, unload and land. Safe cuts: let Unity reload the packages, check the Console is clean and the rain, splash and trash particles still play, then rebuild the map so the four old `_RiverDockTrigger` objects leave the scene.
 4. Then delete the **Game today** values here and update `docs/PRD.md`, and make the new values the simulator's `built` preset.
 
 - **[open]** No save system was found: a run must be finished in one sitting.
-- **[open]** Dermaga Tengah was placed backwards (pontoon inside the east bank). Turned 180 degrees in `jetty_turn.patch` (approved 30 Nov); not yet seen in Unity. Numbers in the [PHYSICS note](./docs/playtest/PHYSICS_2026-11-30.md).
+- **[open]** Dermaga Tengah was placed backwards (pontoon inside the east bank). Turned 180 degrees in `jetty_turn.patch` (approved 30 Nov); seen in editor renders, not walked in Play Mode. Numbers in the [PHYSICS note](./docs/playtest/PHYSICS_2026-11-30.md).
 - **[open]** Trash Boom: counts as picking up (lowers HP)? Built as yes.
 - Wesley's kiosk, hills, jetties, trash readability and floor marks are merged. The hills, jetties, trees, fences and paths are not placed in the map yet.
 
@@ -198,9 +195,9 @@ Art never blocks code: Ivan ships placeholder shapes first.
 
 | Reported | What was found | Owner |
 |---|---|---|
-| Villagers hover (e.g. Pak RT) | Measured in Play Mode: Pak RT 0.33 m and Mbok Nah 0.30 m above the ground; one washer 0.45 m above the sloped wall by Tangga Cuci | Ivan (code); JC checks the villager body |
+| Villagers hover (e.g. Pak RT) | Measured in Play Mode: Pak RT 0.33 m and Mbok Nah 0.30 m above the ground; one washer 0.45 m above the sloped wall by Tangga Cuci. **Fixed 30 Nov** (humanoid avatar folded the knees; washers moved to the steps); Play Mode check left | Ivan |
 | Excavator never moves, cannot be entered | Boarding (R3-I1) is not built; owning it only raises capacity and boat reach. The model has no animation clips | Ivan (boarding), JC (clips) |
-| Slot 4 (Garuk) has no clear purpose | The Serok also takes jammed trash, and a jam has no penalty (it only changes the gate art) | Ivan (rules and HUD) |
+| Slot 4 (Garuk) has no clear purpose | The Serok also takes jammed trash, and a jam has no penalty (it only changes the gate art) | Done 30 Nov: slot removed |
 | Tool animations unfinished | Two swings (`SerokanScoop`, `GancoHookSwing`) are shared by all 20 tools | JC (clips), Ivan (wiring) |
 | Picking up and putting away trash look bad | One swing on click, trash vanishes at once, no put-away animation | JC (rig and clips), Ivan (timing and moving the trash) |
 | Too many pop-ups around the Gunung Sampah panel; HUD too cluttered | Up to two red alert cards and three toasts stack under the top-centre panel; some repeat each other | Niki (HUD remodel) |
@@ -208,7 +205,8 @@ Art never blocks code: Ivan ships placeholder shapes first.
 - Map balance (30 Nov, applied): drift 0.75 to 0.15 m/s so trash spreads along the river; drop boxes 20 to 8, paying 70% without trust or healing. Simulator (`built` preset, 40 seeds): idle flood unchanged at 1301 s; a player who only uses boxes wins about 40-60 s later.
 - **[open]** Map balance, not applied: move Bank Sampah to the north-east; a bulk bonus at main stations; the south and east are still thin.
 - **[open]** Excavator: section 5 says it stays parked. The playtest expected to see it move and to sit inside it. Keep it parked with a moving arm, or let it drive?
-- **[open]** Slot 4 (Garuk). Ivan, 30 Nov: it looks redundant, with no purpose of its own. In the code it takes only Normal waste (jammed first, otherwise one piece), which the Serok already does; it never takes medical or biohazard. Options: (1) remove the slot, (2) make jammed trash Garuk-only with a visible cost, (3) give it another job. Removing it touches five tools (#11, #15, #18, #19, #20), the #19 easter egg, the shop ladder, the HUD rack and the guide text.
+- **[open]** Both found hooks (#16, #19) now share slot 3: after finding #19 (or buying #17) the magnet #16 can only be taken by first trading down.
+- **[agreed, 30 Nov]** Slot 4 (Garuk) removed and its five tools shared between Capit and Ganco (section 3).
 
 ## 10. Phase 0 findings (2026-11-29)
 

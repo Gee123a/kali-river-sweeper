@@ -11,7 +11,7 @@ namespace KaliRiverSweeper.Editor
         private static void VerifyDropBoxPickupAndMap()
         {
             KaliDropBoxManager baked = UnityEngine.Object.FindObjectOfType<KaliDropBoxManager>();
-            Assert(baked != null && baked.boxes.Count == 20, "Baked scene registers 20 drop points (5 kiosk/box + 5 sites x 3)");
+            Assert(baked != null && baked.boxes.Count == 8, "Baked scene registers 8 drop points (5 kiosk/box + the north-east trio)");
             Physics.SyncTransforms();
             var names = new HashSet<string>();
             foreach (KaliDropBoxManager.Box box in baked.boxes)
@@ -50,6 +50,19 @@ namespace KaliRiverSweeper.Editor
                 Assert(gm.rupiah > cash && gm.recycledKg == kg + held * 5 && manager.PendingAt("QA Kotak Bank") == 0, "Petugas pickup pays and empties the box");
                 Assert(gm.mountainHp == hp, "Pickup leaves mountain HP alone");
                 Assert(!gm.IsPayingDrop, "The drop payment flag is cleared after pickup");
+
+                // A box pays 70% of the station price and gives no trust, healing or biohazard reset.
+                gm.communityTrust = 50;
+                gm.playerHealth = 40f;
+                int rupiahWas = gm.rupiah;
+                int full = (int)System.Math.Round(10 * KaliStorage.PayPerBundle(WasteClass.Medical, 50, false));
+                int paid = gm.PayDropPickup(DiscardStationType.PosMedisB3, 10);
+                Assert(paid == Mathf.RoundToInt(full * RiverGameManager.DropBoxPayShare) && gm.rupiah == rupiahWas + paid, $"Box pays 70% ({paid} of {full})");
+                Assert(gm.communityTrust == 50 && Mathf.Approximately(gm.playerHealth, 40f), "A box pickup gives no trust and no healing");
+                gm.biohazardCargo = 2;
+                gm.biohazardExposureTimer = 5f;
+                Assert(gm.TakeCargoForDrop(DiscardStationType.KarantinaBiohazard) == 2 && Mathf.Approximately(gm.biohazardExposureTimer, 5f),
+                    "A box deposit keeps the biohazard carry clock");
 
                 Assert(QaPickup(gm, WasteClass.Normal, 1) && manager.TryDeposit("QA Kotak Bank", gm), "Box can be used again");
                 int cashBefore = gm.rupiah;

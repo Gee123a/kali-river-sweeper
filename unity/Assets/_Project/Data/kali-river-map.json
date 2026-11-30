@@ -105,8 +105,8 @@
       "id": "item_8",
       "type": "excavator",
       "name": "Landasan Ekskavator",
-      "x": 255,
-      "y": 345,
+      "x": 456,
+      "y": 292,
       "w": 66,
       "h": 48,
       "elev": 34,
@@ -188,7 +188,7 @@
       "w": 64,
       "h": 38,
       "elev": 10,
-      "rot": 0,
+      "rot": 180,
       "color": "#a17a54",
       "note": "Mid-river east bank port to embark/disembark boats near Jembatan Utama & Karantina Biohazard"
     },
@@ -235,7 +235,7 @@
       "id": "item_24",
       "type": "pohon",
       "name": "Pohon Kota Barat 1",
-      "x": 320,
+      "x": 60,
       "y": 605,
       "w": 40,
       "h": 40,
@@ -248,7 +248,7 @@
       "id": "item_25",
       "type": "pohon",
       "name": "Pohon Kota Barat 2",
-      "x": 335,
+      "x": 60,
       "y": 875,
       "w": 40,
       "h": 40,
@@ -261,7 +261,7 @@
       "id": "item_30",
       "type": "pohon",
       "name": "Pohon Kota Timur 1",
-      "x": 745,
+      "x": 980,
       "y": 815,
       "w": 40,
       "h": 40,
@@ -352,20 +352,20 @@
       "id": "item_37",
       "type": "kopdes",
       "name": "Koperasi Desa (Kopdes)",
-      "x": 195,
-      "y": 1085,
+      "x": 315.3,
+      "y": 1040.0,
       "w": 78,
       "h": 56,
       "elev": 36,
       "rot": 0,
       "color": "#f59e0b",
-      "note": "Koperasi Desa (Kopdes): upgrade kapal, tempat sampah kampung, Trash Boom & peralatan"
+      "note": "Koperasi Desa (Kopdes) in the riverside row (2026-11-30): upgrade kapal, tempat sampah kampung, Trash Boom & peralatan"
     },
     {
       "id": "item_42",
       "type": "pohon",
       "name": "Pohon Pisang Hulu 1",
-      "x": 288,
+      "x": 60,
       "y": 1030,
       "w": 40,
       "h": 40,
@@ -378,7 +378,7 @@
       "id": "item_43",
       "type": "pohon",
       "name": "Pohon Pisang Hulu 2",
-      "x": 245,
+      "x": 60,
       "y": 1345,
       "w": 40,
       "h": 40,
@@ -391,7 +391,7 @@
       "id": "item_49",
       "type": "pohon",
       "name": "Pohon Kelapa Timur 1",
-      "x": 660,
+      "x": 980,
       "y": 1105,
       "w": 40,
       "h": 40,
@@ -404,7 +404,7 @@
       "id": "item_50",
       "type": "pohon",
       "name": "Pohon Pisang Timur 2",
-      "x": 670,
+      "x": 980,
       "y": 1265,
       "w": 40,
       "h": 40,
@@ -466,180 +466,116 @@
       "note": "Dedicated Biohazard/Radioactive quarantine bunker on East bank"
     },
     {
-      "id": "krow_west_upstream",
-      "type": "kampung_row",
-      "name": "Kampung Hulu Barat",
-      "x1": 428,
-      "y1": 345,
-      "x2": 426,
-      "y2": 425,
-      "spacing": 7.5,
-      "seed": 101,
-      "depth": 1,
-      "mix": {
-        "rumah": 0.85,
-        "warung_madura": 0.15
-      }
+      "id": "kband_west_tepi",
+      "type": "kampung_band",
+      "name": "Baris Tepi Sungai Barat",
+      "bank": "west",
+      "face": "river",
+      "near": 5.4,
+      "zFrom": -50,
+      "zTo": 80,
+      "stilt": 1.0,
+      "gapMin": 2.5,
+      "gapMax": 4.0,
+      "warungZ": [
+        -22.4,
+        20.0
+      ],
+      "seed": 301
     },
     {
-      "id": "krow_west_north_river",
-      "type": "kampung_row",
-      "name": "Kampung Utara Sungai Barat",
-      "x1": 428,
-      "y1": 458,
-      "x2": 424,
-      "y2": 622,
-      "spacing": 6.2,
-      "seed": 102,
-      "depth": 2,
-      "mix": {
-        "rumah": 0.65,
-        "warung_madura": 0.35
-      }
+      "id": "kband_west_belakang",
+      "type": "kampung_band",
+      "name": "Baris Hadap Belakang Barat",
+      "bank": "west",
+      "face": "away",
+      "near": 17.4,
+      "zFrom": -50,
+      "zTo": 80,
+      "stilt": 0.45,
+      "gapMin": 2.6,
+      "gapMax": 4.2,
+      "seed": 302
     },
     {
-      "id": "krow_west_north_inland",
-      "type": "kampung_row",
-      "name": "Kampung Utara Dalam Barat",
-      "x1": 214,
-      "y1": 468,
-      "x2": 210,
-      "y2": 598,
-      "spacing": 6.3,
-      "seed": 105,
-      "depth": 2,
-      "mix": {
-        "rumah": 0.72,
-        "warung_madura": 0.28
-      }
+      "id": "kband_west_dalam",
+      "type": "kampung_band",
+      "name": "Baris Dalam Barat",
+      "bank": "west",
+      "face": "river",
+      "near": 33.0,
+      "zFrom": -50,
+      "zTo": 80,
+      "stilt": 0.4,
+      "gapMin": 2.6,
+      "gapMax": 4.5,
+      "seed": 303
     },
     {
-      "id": "krow_west_mid_river",
-      "type": "kampung_row",
-      "name": "Kampung Tengah Sungai Barat",
-      "x1": 382,
-      "y1": 852,
-      "x2": 366,
-      "y2": 1028,
-      "spacing": 6.2,
-      "seed": 103,
-      "depth": 1,
-      "mix": {
-        "rumah": 0.65,
-        "warung_madura": 0.35
-      }
+      "id": "klane_west_tepi",
+      "type": "kampung_lane",
+      "name": "Jalan Tepi Sungai Barat",
+      "bank": "west",
+      "near": 3.4,
+      "width": 3.0,
+      "zFrom": -50,
+      "zTo": 80
     },
     {
-      "id": "krow_west_mid_inland",
-      "type": "kampung_row",
-      "name": "Kampung Tengah Dalam Barat",
-      "x1": 242,
-      "y1": 855,
-      "x2": 235,
-      "y2": 918,
-      "spacing": 6.3,
-      "seed": 106,
-      "depth": 2,
-      "mix": {
-        "rumah": 0.72,
-        "warung_madura": 0.28
-      }
+      "id": "kband_east_tepi",
+      "type": "kampung_band",
+      "name": "Baris Tepi Sungai Timur",
+      "bank": "east",
+      "face": "river",
+      "near": 5.4,
+      "zFrom": -50,
+      "zTo": 80,
+      "stilt": 1.0,
+      "gapMin": 2.5,
+      "gapMax": 4.0,
+      "warungZ": [
+        18.0,
+        50.0
+      ],
+      "seed": 401
     },
     {
-      "id": "krow_west_sw_corner",
-      "type": "kampung_row",
-      "name": "Kampung Pojok Barat Daya",
-      "x1": 140,
-      "y1": 1335,
-      "x2": 146,
-      "y2": 1355,
-      "spacing": 6.5,
-      "seed": 107,
-      "depth": 1,
-      "mix": {
-        "rumah": 0.75,
-        "warung_madura": 0.25
-      }
+      "id": "kband_east_belakang",
+      "type": "kampung_band",
+      "name": "Baris Hadap Belakang Timur",
+      "bank": "east",
+      "face": "away",
+      "near": 17.4,
+      "zFrom": -50,
+      "zTo": 80,
+      "stilt": 0.45,
+      "gapMin": 2.6,
+      "gapMax": 4.2,
+      "seed": 402
     },
     {
-      "id": "krow_east_bridge_back",
-      "type": "kampung_row",
-      "name": "Kampung Belakang Jembatan Timur",
-      "x1": 842,
-      "y1": 615,
-      "x2": 862,
-      "y2": 818,
-      "spacing": 6.3,
-      "seed": 202,
-      "depth": 1,
-      "mix": {
-        "rumah": 0.65,
-        "warung_madura": 0.35
-      }
+      "id": "kband_east_dalam",
+      "type": "kampung_band",
+      "name": "Baris Dalam Timur",
+      "bank": "east",
+      "face": "river",
+      "near": 33.0,
+      "zFrom": -50,
+      "zTo": 80,
+      "stilt": 0.4,
+      "gapMin": 2.6,
+      "gapMax": 4.5,
+      "seed": 403
     },
     {
-      "id": "krow_east_pasar_south",
-      "type": "kampung_row",
-      "name": "Kampung Pasar Selatan Timur",
-      "x1": 658,
-      "y1": 855,
-      "x2": 636,
-      "y2": 1028,
-      "spacing": 6.2,
-      "seed": 203,
-      "depth": 3,
-      "mix": {
-        "rumah": 0.65,
-        "warung_madura": 0.35
-      }
-    },
-    {
-      "id": "krow_east_kampung_mid",
-      "type": "kampung_row",
-      "name": "Kampung Tengah Timur",
-      "x1": 620,
-      "y1": 1062,
-      "x2": 624,
-      "y2": 1246,
-      "spacing": 6.2,
-      "seed": 204,
-      "depth": 3,
-      "mix": {
-        "rumah": 0.72,
-        "warung_madura": 0.28
-      }
-    },
-    {
-      "id": "krow_east_kampung_back",
-      "type": "kampung_row",
-      "name": "Kampung Belakang Timur",
-      "x1": 866,
-      "y1": 1058,
-      "x2": 866,
-      "y2": 1248,
-      "spacing": 6.2,
-      "seed": 205,
-      "depth": 1,
-      "mix": {
-        "rumah": 0.72,
-        "warung_madura": 0.28
-      }
-    },
-    {
-      "id": "krow_east_kampung_south",
-      "type": "kampung_row",
-      "name": "Kampung Hilir Selatan Timur",
-      "x1": 696,
-      "y1": 1276,
-      "x2": 698,
-      "y2": 1354,
-      "spacing": 6.3,
-      "seed": 206,
-      "depth": 3,
-      "mix": {
-        "rumah": 0.72,
-        "warung_madura": 0.28
-      }
+      "id": "klane_east_tepi",
+      "type": "kampung_lane",
+      "name": "Jalan Tepi Sungai Timur",
+      "bank": "east",
+      "near": 3.4,
+      "width": 3.0,
+      "zFrom": -50,
+      "zTo": 80
     },
     {
       "id": "npc_kids_jetty5",
@@ -745,8 +681,8 @@
       "id": "npc_chatter_west_warung",
       "type": "npc_group",
       "role": "chatter",
-      "x": 472,
-      "y": 563,
+      "x": 453.9,
+      "y": 540.8,
       "count": 2,
       "radius": 0.65,
       "seed": 531
@@ -760,6 +696,36 @@
       "count": 2,
       "radius": 0.55,
       "seed": 532
+    },
+    {
+      "id": "npc_warung_seller_west_south",
+      "type": "npc_group",
+      "role": "chatter",
+      "x": 406.0,
+      "y": 880.0,
+      "count": 1,
+      "radius": 0.4,
+      "seed": 541
+    },
+    {
+      "id": "npc_warung_seller_east_mid",
+      "type": "npc_group",
+      "role": "chatter",
+      "x": 644.0,
+      "y": 864.0,
+      "count": 1,
+      "radius": 0.4,
+      "seed": 542
+    },
+    {
+      "id": "npc_warung_seller_east_north",
+      "type": "npc_group",
+      "role": "chatter",
+      "x": 611.4,
+      "y": 1120.0,
+      "count": 1,
+      "radius": 0.4,
+      "seed": 543
     }
   ],
   "zones": [
@@ -871,42 +837,6 @@
     ],
     [
       {
-        "x": 310,
-        "y": 1210
-      },
-      {
-        "x": 318,
-        "y": 1030
-      },
-      {
-        "x": 325,
-        "y": 880
-      },
-      {
-        "x": 365,
-        "y": 760
-      },
-      {
-        "x": 220,
-        "y": 720
-      }
-    ],
-    [
-      {
-        "x": 365,
-        "y": 760
-      },
-      {
-        "x": 445,
-        "y": 740
-      },
-      {
-        "x": 551,
-        "y": 740
-      }
-    ],
-    [
-      {
         "x": 551,
         "y": 740
       },
@@ -943,20 +873,256 @@
     ],
     [
       {
-        "x": 365,
-        "y": 760
+        "x": 240.5,
+        "y": 320.0
       },
       {
-        "x": 282,
-        "y": 620
+        "x": 243.6,
+        "y": 360.0
       },
       {
-        "x": 264,
-        "y": 480
+        "x": 245.6,
+        "y": 400.0
       },
       {
-        "x": 255,
-        "y": 345
+        "x": 246.6,
+        "y": 440.0
+      },
+      {
+        "x": 246.8,
+        "y": 480.0
+      },
+      {
+        "x": 246.3,
+        "y": 520.0
+      },
+      {
+        "x": 245.5,
+        "y": 560.0
+      },
+      {
+        "x": 244.5,
+        "y": 600.0
+      },
+      {
+        "x": 264.9,
+        "y": 640.0
+      },
+      {
+        "x": 306.2,
+        "y": 680.0
+      },
+      {
+        "x": 301.8,
+        "y": 720.0
+      },
+      {
+        "x": 295.0,
+        "y": 760.0
+      },
+      {
+        "x": 242.0,
+        "y": 800.0
+      },
+      {
+        "x": 209.3,
+        "y": 840.0
+      },
+      {
+        "x": 198.0,
+        "y": 880.0
+      },
+      {
+        "x": 187.0,
+        "y": 920.0
+      },
+      {
+        "x": 176.6,
+        "y": 960.0
+      },
+      {
+        "x": 166.8,
+        "y": 1000.0
+      },
+      {
+        "x": 157.4,
+        "y": 1040.0
+      },
+      {
+        "x": 148.4,
+        "y": 1080.0
+      },
+      {
+        "x": 140.1,
+        "y": 1120.0
+      },
+      {
+        "x": 132.9,
+        "y": 1160.0
+      },
+      {
+        "x": 127.3,
+        "y": 1200.0
+      },
+      {
+        "x": 123.8,
+        "y": 1240.0
+      },
+      {
+        "x": 122.3,
+        "y": 1280.0
+      },
+      {
+        "x": 122.6,
+        "y": 1320.0
+      },
+      {
+        "x": 124.4,
+        "y": 1360.0
+      }
+    ],
+    [
+      {
+        "x": 903.7,
+        "y": 320.0
+      },
+      {
+        "x": 906.7,
+        "y": 360.0
+      },
+      {
+        "x": 908.6,
+        "y": 400.0
+      },
+      {
+        "x": 909.3,
+        "y": 440.0
+      },
+      {
+        "x": 908.6,
+        "y": 480.0
+      },
+      {
+        "x": 906.2,
+        "y": 520.0
+      },
+      {
+        "x": 902.1,
+        "y": 560.0
+      },
+      {
+        "x": 896.0,
+        "y": 600.0
+      },
+      {
+        "x": 888.3,
+        "y": 640.0
+      },
+      {
+        "x": 880.0,
+        "y": 680.0
+      },
+      {
+        "x": 871.9,
+        "y": 720.0
+      },
+      {
+        "x": 865.1,
+        "y": 760.0
+      },
+      {
+        "x": 859.6,
+        "y": 800.0
+      },
+      {
+        "x": 854.8,
+        "y": 840.0
+      },
+      {
+        "x": 850.1,
+        "y": 880.0
+      },
+      {
+        "x": 844.9,
+        "y": 920.0
+      },
+      {
+        "x": 839.3,
+        "y": 960.0
+      },
+      {
+        "x": 833.5,
+        "y": 1000.0
+      },
+      {
+        "x": 828.2,
+        "y": 1040.0
+      },
+      {
+        "x": 823.4,
+        "y": 1080.0
+      },
+      {
+        "x": 819.4,
+        "y": 1120.0
+      },
+      {
+        "x": 815.7,
+        "y": 1160.0
+      },
+      {
+        "x": 812.2,
+        "y": 1200.0
+      },
+      {
+        "x": 808.7,
+        "y": 1240.0
+      },
+      {
+        "x": 805.2,
+        "y": 1280.0
+      },
+      {
+        "x": 802.0,
+        "y": 1320.0
+      },
+      {
+        "x": 799.6,
+        "y": 1360.0
+      }
+    ],
+    [
+      {
+        "x": 298.7,
+        "y": 740.0
+      },
+      {
+        "x": 445,
+        "y": 740
+      },
+      {
+        "x": 551,
+        "y": 740
+      }
+    ],
+    [
+      {
+        "x": 220,
+        "y": 720
+      },
+      {
+        "x": 301.8,
+        "y": 720.0
+      }
+    ],
+    [
+      {
+        "x": 310,
+        "y": 1210
+      },
+      {
+        "x": 357.7,
+        "y": 1047.2
       }
     ]
   ],

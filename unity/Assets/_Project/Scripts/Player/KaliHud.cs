@@ -276,11 +276,11 @@ namespace KaliRiverSweeper.Player
 
         private void BuildRack(Transform root)
         {
-            RectTransform rack = Kalkir.At(Kalkir.Sheet("Rack", root), 0f, 0f, 36f, 32f, 872f, 152f);
+            RectTransform rack = Kalkir.At(Kalkir.Sheet("Rack", root), 0f, 0f, 36f, 32f, 657f, 152f);
             Kalkir.Tape(rack, 0f, 1f, 42f, 0f, 6f);
             Head(rack, 22, Kalkir.Ink, 13f, 9f, 120f).text = "Rak alat";
-            ready = Mono(rack, 14, Kalkir.Teal, 300f, 13f, 200f, TextAnchor.UpperRight);
-            reach = Mono(rack, 14, Kalkir.Ink, 509f, 13f, 350f, TextAnchor.UpperRight);
+            ready = Mono(rack, 14, Kalkir.Teal, 135f, 13f, 140f, TextAnchor.UpperRight);
+            reach = Mono(rack, 14, Kalkir.Ink, 285f, 13f, 359f, TextAnchor.UpperRight);
             const float w = 207.75f, h = 102f;
             for (int i = 0; i < cards.Length; i++)
             {
@@ -586,7 +586,7 @@ namespace KaliRiverSweeper.Player
         }
 
         private static string JobOf(ToolRole role) => role == ToolRole.Capit ? "Limbah medis" : role == ToolRole.Ganco ? "Drum berbahaya"
-            : role == ToolRole.Garuk ? "Normal · utamakan macet" : "Normal · angkat banyak";
+            : "Normal · angkat banyak";
 
         public Texture2D IconFor(int index) => index >= 1 && index <= toolIcons.Length ? toolIcons[index - 1] : null;
 
@@ -738,8 +738,12 @@ namespace KaliRiverSweeper.Player
                 label = "DERMAGA";
                 letter = "D";
                 title = who.NearbyDermagaName;
-                line = who.NearbyDermagaIsInBoat ? "Merapat untuk naik ke darat." : "Turun ke sungai dan naik perahu.";
-                action = who.NearbyDermagaIsInBoat ? "Naik ke darat" : "Naik perahu";
+                bool aboard = who.NearbyDermagaIsInBoat;
+                int stored = aboard ? 0 : gm.BoatLoad;
+                bool unload = stored > 0 && gm.cargoCount < gm.cargoCapacity;
+                line = aboard ? "Merapat untuk naik ke darat." : stored > 0 ? $"Sampan masih memuat {stored} sampah." : "Turun ke sungai dan naik perahu.";
+                if (stored > 0 && !unload) note = "Muatanmu penuh. Setor dulu, lalu ambil sisanya.";
+                action = aboard ? "Naik ke darat" : unload ? "Ambil muatan sampan" : "Naik perahu";
             }
             else if (who.NearbyIsKopdes)
             {
@@ -784,7 +788,7 @@ namespace KaliRiverSweeper.Player
                     WasteClass wc = mine == 1 ? WasteClass.Medical : mine == 2 ? WasteClass.Biohazard : WasteClass.Normal;
                     int pay = (int)System.Math.Round(qty * KaliStorage.PayPerBundle(wc, gm.communityTrust, gm.IsTrustAuditPenaltyActive));
                     line = qty <= 0 ? $"Tidak ada muatan {classes[mine]}."
-                        : box ? $"{qty} {classes[mine]} masuk kotak · dibayar saat diangkut"
+                        : box ? $"{qty} {classes[mine]} · kotak bayar {Kalkir.Rp(Mathf.RoundToInt(pay * RiverGameManager.DropBoxPayShare))} (70%) saat diangkut"
                         : $"{qty} {classes[mine]} · dibayar {Kalkir.Rp(pay)}";
                     for (int i = 0; i < 3; i++)
                         if (i != mine && held[i] > 0) note += (note.Length > 0 ? "\n" : "") + $"{held[i]} {classes[i]} tetap dibawa → {homes[i]}";
