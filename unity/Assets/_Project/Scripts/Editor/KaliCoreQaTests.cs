@@ -1219,6 +1219,16 @@ namespace KaliRiverSweeper.Editor
                     gm.waterClarity = 0.12f;
                     cycle.Step(0.1f);
                     Assert(cycle.SmogFactor > 0.8f, $"Smog > 0.8 at waterClarity 0.12 (got {cycle.SmogFactor:F3})");
+
+                    // Playtest 30 Nov: midday stays clear however dirty the river is; golden hour keeps the haze.
+                    AssertApprox(0f, KaliDayNightCycle.VisibleSmog(1f, 12f), 0.001f, "No smog in the sky at noon");
+                    AssertApprox(1f, KaliDayNightCycle.VisibleSmog(1f, 17.4f), 0.001f, "Full pollution haze at golden hour");
+                    cycle.SetHour(14f);
+                    Assert(RenderSettings.fogDensity <= 0.0015f, $"Midday air is thin over a dirty river (fog {RenderSettings.fogDensity:F4})");
+                    KaliDayNightCycle saved = UnityEditor.AssetDatabase.LoadAssetAtPath<GameObject>(
+                        "Assets/_Project/Lighting/Prefabs/PF_LightingRig.prefab").GetComponent<KaliDayNightCycle>();
+                    Assert(Array.Exists(saved.keyframes, k => k.hour == 14.5f && k.fogDensity <= 0.0015f),
+                        "The saved lighting rig has the clear midday settings (KALI > Lighting > Build Sky & Lighting Rig)");
                 }
             }
             finally

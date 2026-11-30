@@ -212,7 +212,7 @@ namespace KaliRiverSweeper.Core
 
             float clarity = gm != null ? gm.waterClarity : 0.65f;
             SmogFactor = Mathf.Clamp01((0.60f - clarity) / 0.50f);
-            float visSmog = Mathf.Pow(SmogFactor, 1.6f);
+            float visSmog = VisibleSmog(SmogFactor, currentHour);
 
             // Sun & moon vectors: sunrise +Z (06:00) -> sunset -Z (17:48), with subtle +X sunset bias behind Jembatan Utama
             const float SunriseHour = 6.0f;
@@ -334,6 +334,16 @@ namespace KaliRiverSweeper.Core
                     cachedTonemapping.mode.Override(TonemappingMode.Neutral);
                 }
             }
+        }
+
+        /// <summary>
+        /// Pollution smog the sky and light actually show. Midday stays clear (playtest 30 Nov): the haze fades
+        /// out from 07:00 to 09:00 and comes back from 14:30 to 16:30.
+        /// </summary>
+        public static float VisibleSmog(float smogFactor, float hour)
+        {
+            float midday = SmoothStep(7f, 9f, hour) * (1f - SmoothStep(14.5f, 16.5f, hour));
+            return Mathf.Pow(Mathf.Clamp01(smogFactor), 1.6f) * (1f - midday);
         }
 
         private void EnsureInitialized()
@@ -539,32 +549,9 @@ namespace KaliRiverSweeper.Core
                     saturation = 5f,
                     colorFilter = Color.white
                 },
-                new TimeKeyframe // 12:00 Noon
-                {
-                    hour = 12.0f,
-                    skyZenith = Hex(0x367EC4),
-                    skyHorizon = Hex(0xA8D4EC),
-                    skyHaze = Hex(0xC8DCE5),
-                    hillColor = Hex(0x58716B),
-                    sunColor = Hex(0xFFFCEB),
-                    sunHdrIntensity = 3.0f,
-                    sunSize = 0.034f,
-                    sunGlow = 0.22f,
-                    moonColor = Color.black,
-                    moonHdrIntensity = 0f,
-                    stars = 0f,
-                    lightColor = Hex(0xFFF7E6),
-                    lightIntensity = 2.15f,
-                    ambientSky = Hex(0x8DC0E6),
-                    ambientEquator = Hex(0xBCD8E4),
-                    ambientGround = Hex(0x635E4E),
-                    fogColor = Hex(0xC5D8E2),
-                    fogDensity = 0.0028f,
-                    bloomIntensity = 0.30f,
-                    postExposure = 0.0f,
-                    saturation = 4f,
-                    colorFilter = Color.white
-                },
+                ClearDay(9.0f),
+                ClearDay(12.0f),
+                ClearDay(14.5f),
                 new TimeKeyframe // 15:30 Afternoon
                 {
                     hour = 15.5f,
@@ -723,6 +710,35 @@ namespace KaliRiverSweeper.Core
                 }
             };
         }
+
+        // 09:00 to 14:30: crisp blue sky, thin haze and a softer sun so painted surfaces keep their colour. In this
+        // gamma-space project the previous 2.15 sun washed flat ground out to pale yellow.
+        private static TimeKeyframe ClearDay(float hour) => new TimeKeyframe
+        {
+            hour = hour,
+            skyZenith = Hex(0x1E74D8),
+            skyHorizon = Hex(0xA6DCFF),
+            skyHaze = Hex(0xD2EEFF),
+            hillColor = Hex(0x3C705A),
+            sunColor = Hex(0xFFFDF0),
+            sunHdrIntensity = 3.0f,
+            sunSize = 0.034f,
+            sunGlow = 0.16f,
+            moonColor = Color.black,
+            moonHdrIntensity = 0f,
+            stars = 0f,
+            lightColor = Hex(0xFFF8EA),
+            lightIntensity = 1.5f,
+            ambientSky = Hex(0xB2D3EF),
+            ambientEquator = Hex(0xBDC9CA),
+            ambientGround = Hex(0x76705C),
+            fogColor = Hex(0xC8E6FA),
+            fogDensity = 0.0011f,
+            bloomIntensity = 0.12f,
+            postExposure = 0.08f,
+            saturation = 12f,
+            colorFilter = Color.white
+        };
 
         private static float NormalizeHour(float h)
         {
