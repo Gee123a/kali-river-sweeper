@@ -300,6 +300,7 @@ Open follow-ups:
 - [ ] **Pickup and discard feel** (after JC's clips): take the trash at the catch frame, show it moving into the tool and later into the bin, and play the put-away clip on station and drop box deposits and on `Q` dump. Today trash just vanishes on click and nothing moves when it is put away.
 - [x] **Dermaga service area too big**: board within 1.3 m of the moored boat, land within 5 m; `jetty_turn.patch` applied for Dermaga Tengah. *(52/52 suites and the official check pass; both jetties seen in editor renders)*
 - [x] **Selling zones** set by hand (30 Nov, 1.34 to 6.86 m) are kept by `MapJsonImporter.ServiceZones`. Only the trigger circle moves (arrows and map pins follow it); floor marks and the petugas path stay. Edit the table after moving zones in the scene.
+- [x] **Clear midday** (30 Nov): 09:00-14:30 has a blue sky, thin haze, a softer sun and no pollution smog (`KaliDayNightCycle.ClearDay`, `VisibleSmog`, saved in `PF_LightingRig`). Golden hour, dusk and night are unchanged.
 - [ ] Play Mode: sell at every station and drop box with the new zones; check the petugas path at the drop boxes.
 - [ ] Play Mode: board and land at both jetties.
 - [x] Niki's `docs/NPC_DIALOGUE_KALI.csv` is wired into the villagers (the game reads a copy in `Data/Resources/`; a test fails if the two differ). Fail, gossip and evacuation rows are not used yet.

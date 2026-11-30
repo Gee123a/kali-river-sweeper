@@ -264,28 +264,74 @@ MonoBehaviour:
     postExposure: 0.05
     saturation: 5
     colorFilter: {r: 1, g: 1, b: 1, a: 1}
-  - hour: 12
-    skyZenith: {r: 0.21176471, g: 0.49411765, b: 0.76862746, a: 1}
-    skyHorizon: {r: 0.65882355, g: 0.83137256, b: 0.9254902, a: 1}
-    skyHaze: {r: 0.78431374, g: 0.8627451, b: 0.8980392, a: 1}
-    hillColor: {r: 0.34509805, g: 0.44313726, b: 0.41960785, a: 1}
-    sunColor: {r: 1, g: 0.9882353, b: 0.92156863, a: 1}
+  - hour: 9
+    skyZenith: {r: 0.11764706, g: 0.45490196, b: 0.84705883, a: 1}
+    skyHorizon: {r: 0.6509804, g: 0.8627451, b: 1, a: 1}
+    skyHaze: {r: 0.8235294, g: 0.93333334, b: 1, a: 1}
+    hillColor: {r: 0.23529412, g: 0.4392157, b: 0.3529412, a: 1}
+    sunColor: {r: 1, g: 0.99215686, b: 0.9411765, a: 1}
     sunHdrIntensity: 3
     sunSize: 0.034
-    sunGlow: 0.22
+    sunGlow: 0.16
     moonColor: {r: 0, g: 0, b: 0, a: 1}
     moonHdrIntensity: 0
     stars: 0
-    lightColor: {r: 1, g: 0.96862745, b: 0.9019608, a: 1}
-    lightIntensity: 2.15
-    ambientSky: {r: 0.5529412, g: 0.7529412, b: 0.9019608, a: 1}
-    ambientEquator: {r: 0.7372549, g: 0.84705883, b: 0.89411765, a: 1}
-    ambientGround: {r: 0.3882353, g: 0.36862746, b: 0.30588236, a: 1}
-    fogColor: {r: 0.77254903, g: 0.84705883, b: 0.8862745, a: 1}
-    fogDensity: 0.0028
-    bloomIntensity: 0.3
-    postExposure: 0
-    saturation: 4
+    lightColor: {r: 1, g: 0.972549, b: 0.91764706, a: 1}
+    lightIntensity: 1.5
+    ambientSky: {r: 0.69803923, g: 0.827451, b: 0.9372549, a: 1}
+    ambientEquator: {r: 0.7411765, g: 0.7882353, b: 0.7921569, a: 1}
+    ambientGround: {r: 0.4627451, g: 0.4392157, b: 0.36078432, a: 1}
+    fogColor: {r: 0.78431374, g: 0.9019608, b: 0.98039216, a: 1}
+    fogDensity: 0.0011
+    bloomIntensity: 0.12
+    postExposure: 0.08
+    saturation: 12
+    colorFilter: {r: 1, g: 1, b: 1, a: 1}
+  - hour: 12
+    skyZenith: {r: 0.11764706, g: 0.45490196, b: 0.84705883, a: 1}
+    skyHorizon: {r: 0.6509804, g: 0.8627451, b: 1, a: 1}
+    skyHaze: {r: 0.8235294, g: 0.93333334, b: 1, a: 1}
+    hillColor: {r: 0.23529412, g: 0.4392157, b: 0.3529412, a: 1}
+    sunColor: {r: 1, g: 0.99215686, b: 0.9411765, a: 1}
+    sunHdrIntensity: 3
+    sunSize: 0.034
+    sunGlow: 0.16
+    moonColor: {r: 0, g: 0, b: 0, a: 1}
+    moonHdrIntensity: 0
+    stars: 0
+    lightColor: {r: 1, g: 0.972549, b: 0.91764706, a: 1}
+    lightIntensity: 1.5
+    ambientSky: {r: 0.69803923, g: 0.827451, b: 0.9372549, a: 1}
+    ambientEquator: {r: 0.7411765, g: 0.7882353, b: 0.7921569, a: 1}
+    ambientGround: {r: 0.4627451, g: 0.4392157, b: 0.36078432, a: 1}
+    fogColor: {r: 0.78431374, g: 0.9019608, b: 0.98039216, a: 1}
+    fogDensity: 0.0011
+    bloomIntensity: 0.12
+    postExposure: 0.08
+    saturation: 12
+    colorFilter: {r: 1, g: 1, b: 1, a: 1}
+  - hour: 14.5
+    skyZenith: {r: 0.11764706, g: 0.45490196, b: 0.84705883, a: 1}
+    skyHorizon: {r: 0.6509804, g: 0.8627451, b: 1, a: 1}
+    skyHaze: {r: 0.8235294, g: 0.93333334, b: 1, a: 1}
+    hillColor: {r: 0.23529412, g: 0.4392157, b: 0.3529412, a: 1}
+    sunColor: {r: 1, g: 0.99215686, b: 0.9411765, a: 1}
+    sunHdrIntensity: 3
+    sunSize: 0.034
+    sunGlow: 0.16
+    moonColor: {r: 0, g: 0, b: 0, a: 1}
+    moonHdrIntensity: 0
+    stars: 0
+    lightColor: {r: 1, g: 0.972549, b: 0.91764706, a: 1}
+    lightIntensity: 1.5
+    ambientSky: {r: 0.69803923, g: 0.827451, b: 0.9372549, a: 1}
+    ambientEquator: {r: 0.7411765, g: 0.7882353, b: 0.7921569, a: 1}
+    ambientGround: {r: 0.4627451, g: 0.4392157, b: 0.36078432, a: 1}
+    fogColor: {r: 0.78431374, g: 0.9019608, b: 0.98039216, a: 1}
+    fogDensity: 0.0011
+    bloomIntensity: 0.12
+    postExposure: 0.08
+    saturation: 12
     colorFilter: {r: 1, g: 1, b: 1, a: 1}
   - hour: 15.5
     skyZenith: {r: 0.39607844, g: 0.5647059, b: 0.7294118, a: 1}
