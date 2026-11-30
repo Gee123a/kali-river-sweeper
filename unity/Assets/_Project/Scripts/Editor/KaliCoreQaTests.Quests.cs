@@ -264,11 +264,13 @@ namespace KaliRiverSweeper.Editor
                     QaReachKid(rig, "");
                     QaReachKid(rig, "_2");
                     rig.Player.position = QaFarAway;
-                    qm.Tick(18f); // 24 s in total with the two 3 s rescues
-                    Assert(qm.IsActive(KaliQuestCatalog.Evakuasi), "Evakuasi is still running before 25 s");
+                    Assert(qm.TryGetObjective(out _, out string kidLabel) && kidLabel == "Anak di air",
+                        "Evakuasi points the path at the next child still outside");
+                    qm.Tick(38f); // 44 s in total with the two 3 s rescues
+                    Assert(qm.IsActive(KaliQuestCatalog.Evakuasi), "Evakuasi is still running before 45 s");
                     qm.Tick(1f);
                     Assert(!qm.IsActive(KaliQuestCatalog.Evakuasi) && !qm.IsDone(KaliQuestCatalog.Evakuasi),
-                        "Evakuasi fails after 25 s with only two kids reached");
+                        "Evakuasi fails after 45 s with only two kids reached");
                     Assert(gm.communityTrust == 0, "Evakuasi failure costs 10 trust, clamped at 0");
                     QaAssertCashOnly(gm, wallet, 0, "a failed Evakuasi");
 
