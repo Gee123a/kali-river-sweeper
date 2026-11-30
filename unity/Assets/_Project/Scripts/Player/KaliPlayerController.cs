@@ -92,6 +92,7 @@ namespace KaliRiverSweeper.Player
         private float rideY, footRadius;
         private float nextScoopTime;
         private bool scoopHolding; // the left button went down in the game and is still down
+        public bool IsScoopHeld => scoopHolding;
         private float nextPaddleSplashTime;
         private float nextHubPollTime;
         private float climbOutAssistTimer;

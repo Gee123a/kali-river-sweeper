@@ -371,7 +371,7 @@ namespace KaliRiverSweeper.Player
         {
             // One key line along the bottom edge: the rack and survival sheets both stop 52 px above it.
             keyHint = Kalkir.Text("KeyHint", root, monoFont, 14, Kalkir.Dim, TextAnchor.MiddleCenter);
-            keyHint.text = "[Shift] Lari · Tahan klik kiri: serok terus · [E] Interaksi · [M] Peta · [H] Panduan";
+            keyHint.text = KeyHintText;
             RectTransform hint = keyHint.rectTransform;
             hint.anchorMin = Vector2.zero;
             hint.anchorMax = new Vector2(1f, 0f);
@@ -493,6 +493,8 @@ namespace KaliRiverSweeper.Player
 
         // ---------------------------------------------------------------- refresh
 
+        private const string KeyHintText = "[Shift] Lari · Tahan klik kiri: serok terus · [E] Interaksi · [M] Peta · [H] Panduan";
+
         public void Refresh(RiverGameManager gm, KaliPlayerController who, float dt)
         {
             Build();
@@ -509,6 +511,7 @@ namespace KaliRiverSweeper.Player
                 return;
             }
 
+            keyHint.text = who.IsScoopHeld ? "Tahan terus untuk menyerok" : KeyHintText;
             RefreshSurvival(gm);
             RefreshEcology(gm);
             RefreshFlood(gm);
