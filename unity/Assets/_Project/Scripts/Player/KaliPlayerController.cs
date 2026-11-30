@@ -26,7 +26,6 @@ namespace KaliRiverSweeper.Player
         public Vector3 boatVisualEuler;
         public float boatVisualYOffset;
         public float freeCamSpeed = 18f;
-        public float mouseSensitivity = 2.2f;
         public float dockInteractRange = 8.5f;
 
         [Header("Tool Socket (Optional)")]
@@ -219,8 +218,9 @@ namespace KaliRiverSweeper.Player
             if (Cursor.lockState == CursorLockMode.Locked || IsRightMouseHeld())
             {
                 Vector2 look = GetLookDelta();
-                yaw += look.x * mouseSensitivity;
-                pitch = Mathf.Clamp(pitch - look.y * mouseSensitivity, -80f, 80f);
+                float sensitivity = KaliSettings.MouseSensitivity;
+                yaw += look.x * sensitivity;
+                pitch = Mathf.Clamp(pitch - look.y * sensitivity, -80f, 80f);
                 transform.rotation = Quaternion.Euler(0f, yaw, 0f);
                 if (cam != null) cam.transform.localRotation = Quaternion.Euler(pitch, 0f, 0f);
             }
