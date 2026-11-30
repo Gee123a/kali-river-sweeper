@@ -952,7 +952,7 @@ namespace KaliRiverSweeper.Core
         {
             RiverGameManager gm = RiverGameManager.Instance;
             if (gm == null || !gm.TryVillagerHelp(dt, transform.position)) return;
-            if (helpCount++ % 3 == 0) GetComponent<KaliNpcInteractable>()?.Speak("Aku bantu angkat, Nak!");
+            if (helpCount++ % 3 == 0 && TryGetComponent(out KaliNpcInteractable talker)) talker.Speak("Aku bantu angkat, Nak!");
         }
 
         /// <summary>

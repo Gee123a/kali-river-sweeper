@@ -591,7 +591,9 @@ namespace KaliRiverSweeper.Player
             }
             RiverGameManager gm = RiverGameManager.Instance;
             bool show = player != null && gm != null && gm.State == KaliGameState.Playing && !player.IsShopOpen;
-            runSeconds = gm != null && gm.State == KaliGameState.Playing ? runSeconds + Time.unscaledDeltaTime : 0f;
+            // Pausing keeps the run's count; only title, ending or no game resets it.
+            if (gm == null || gm.State == KaliGameState.Title || gm.State == KaliGameState.Ended) runSeconds = 0f;
+            else if (gm.State == KaliGameState.Playing) runSeconds += Time.unscaledDeltaTime;
             group.alpha = show ? 1f : 0f;
             if (!show) { IsExpanded = false; open = 0f; return; }
 

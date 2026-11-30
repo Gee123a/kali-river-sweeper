@@ -942,8 +942,7 @@ namespace KaliRiverSweeper.Player
             if (isAboardExcavator)
             {
                 Transform parkedOut = ParkedExcavator();
-                Vector3 side = parkedOut.position + parkedOut.right * 2.5f;
-                if (RiverMath.IsInRiver(side)) side = parkedOut.position - parkedOut.right * 2.5f;
+                Vector3 side = parkedOut.position - parkedOut.forward * 4.5f + Vector3.up * 1.7f;
                 isAboardExcavator = false;
                 gm.isPlayerAboardExcavator = false;
                 verticalVel = 0f;
