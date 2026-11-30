@@ -630,7 +630,7 @@ namespace KaliRiverSweeper.Player
             AimAdvice advice = lastAdvice;
             if (!advice.Show || who.IsFreeCam)
             {
-                string boom = MachinePrompt(gm, who);
+                string boom = MachinePrompt(gm, who) ?? BoatPrompt(who);
                 if (boom != null) ShowPrompt(boom);
                 else aim.gameObject.SetActive(false);
                 return none;
@@ -665,6 +665,10 @@ namespace KaliRiverSweeper.Player
                 ? $"Trash Boom aktif: +{Kalkir.Rp(RiverGameManager.BoomPayoutRupiah)} tiap {RiverGameManager.BoomIntervalSeconds:0} dtk"
                 : "Trash Boom otomatis: beli di Kopdes";
         }
+
+        // Driving the boat away from every dock: the dock sheet already offers [E] Turun ke darat when one is near.
+        private static string BoatPrompt(KaliPlayerController who) =>
+            who.IsInBoat && !who.HasNearbyDermaga ? "WASD kemudikan · dekati dermaga mana saja untuk turun" : null;
 
         private void ShowCard(Texture icon, string title, string key, string action, string detail, bool blocked, float hold)
         {
@@ -706,9 +710,9 @@ namespace KaliRiverSweeper.Player
                 bool aboard = who.NearbyDermagaIsInBoat;
                 int stored = aboard ? 0 : gm.BoatLoad;
                 bool unload = stored > 0 && gm.cargoCount < gm.cargoCapacity;
-                line = aboard ? "Merapat untuk naik ke darat." : stored > 0 ? $"Sampan masih memuat {stored} sampah." : "Turun ke sungai dan naik perahu.";
+                line = aboard ? "Merapat untuk turun ke darat." : stored > 0 ? $"Sampan masih memuat {stored} sampah." : "Turun ke sungai dan naik perahu.";
                 if (stored > 0 && !unload) note = "Muatanmu penuh. Setor dulu, lalu ambil sisanya.";
-                action = aboard ? "Naik ke darat" : unload ? "Ambil muatan sampan" : "Naik perahu";
+                action = aboard ? "Turun ke darat" : unload ? "Ambil muatan sampan" : "Naik perahu";
             }
             else if (who.NearbyIsKopdes)
             {
