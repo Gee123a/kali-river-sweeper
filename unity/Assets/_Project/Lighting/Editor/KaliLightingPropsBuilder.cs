@@ -94,7 +94,7 @@ namespace KaliRiverSweeper.LightingEditor
                 bulbR.sharedMaterial = MakeLit("M_Lantern_Bulb", WarmGlow, true);
             }
 
-            // Light: #FFB04D, ~15W incandescent equivalent, soft falloff, no shadows (many lanterns).
+            // Light: #FFB04D, ~15W incandescent equivalent, soft falloff, soft shadows.
             var lightGo = new GameObject("PointLight");
             lightGo.transform.SetParent(root.transform, false);
             lightGo.transform.localPosition = LanternBulbPos;
@@ -103,7 +103,8 @@ namespace KaliRiverSweeper.LightingEditor
             l.color = new Color(1f, 0.690f, 0.302f);
             l.intensity = 1.6f;
             l.range = 7f;
-            l.shadows = LightShadows.None;
+            l.shadows = LightShadows.Soft;
+            l.shadowStrength = 0.75f;
 
             var flicker = lightGo.AddComponent<LanternFlicker>();
             flicker.baseIntensity = 1.6f;
