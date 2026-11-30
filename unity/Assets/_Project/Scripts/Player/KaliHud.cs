@@ -92,6 +92,12 @@ namespace KaliRiverSweeper.Player
         private RectTransform bubbleLayer;
         private readonly List<KaliQuestManager.QuestStatus> quests = new List<KaliQuestManager.QuestStatus>();
         private KaliEasterEggKeeper eggs;
+        private Text keyHint, floodText, tutorialTitle, tutorialLine;
+        private RectTransform flood, tutorialCard;
+        private KaliTutorial tutorial;
+        private Vector3 tutorialPrev;
+        private bool tutorialPrevSet;
+        private const float FloodShowY = 0.5f; // metres: the flood line appears above this, or in a storm
 
         private void Start() => Build();
 
@@ -104,6 +110,9 @@ namespace KaliRiverSweeper.Player
             {
                 subscribed.OnHazardOrAlert -= PushToast;
                 subscribed.OnRunReset -= ClearToasts;
+                subscribed.OnRunReset -= RestartTutorial;
+                subscribed.OnBundlesGrabbed -= TutorialGrabbed;
+                subscribed.OnWasteDeposited -= TutorialDeposited;
             }
             subscribed = gm;
             shownRupiah = int.MinValue;
@@ -111,6 +120,9 @@ namespace KaliRiverSweeper.Player
             {
                 gm.OnHazardOrAlert += PushToast;
                 gm.OnRunReset += ClearToasts;
+                gm.OnRunReset += RestartTutorial;
+                gm.OnBundlesGrabbed += TutorialGrabbed;
+                gm.OnWasteDeposited += TutorialDeposited;
             }
         }
 
@@ -124,6 +136,7 @@ namespace KaliRiverSweeper.Player
                 nextPlayerLookup = Time.unscaledTime + 1f;
             }
             Subscribe(RiverGameManager.Instance);
+            TickTutorial(subscribed, player);
             pending += Time.unscaledDeltaTime;
             if (pending < RefreshSeconds) return; // 30 Hz is smooth for bars and spares per-frame text work
             Refresh(subscribed, player, pending);
@@ -135,6 +148,7 @@ namespace KaliRiverSweeper.Player
         public void Build()
         {
             if (canvas != null) return;
+            tutorial = new KaliTutorial();
             Font fallback = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
             if (headingFont == null) headingFont = fallback;
             if (subheadFont == null) subheadFont = headingFont;
@@ -151,6 +165,7 @@ namespace KaliRiverSweeper.Player
             BuildEcology(root);
             BuildRack(root);
             BuildCentre(root);
+            BuildHints(root);
             Canvas top = Kalkir.NewCanvas("Canvas_KaliNotices", transform, 25); // above the shop (20), below the report (30)
             notices = top.gameObject.AddComponent<CanvasGroup>();
             notices.blocksRaycasts = false;
@@ -352,6 +367,63 @@ namespace KaliRiverSweeper.Player
             modalAction = Mono(modalButton, 16, Kalkir.Paper, 44f, 10f, 410f);
         }
 
+        private void BuildHints(Transform root)
+        {
+            // One key line along the bottom edge: the rack and survival sheets both stop 52 px above it.
+            keyHint = Kalkir.Text("KeyHint", root, monoFont, 14, Kalkir.Dim, TextAnchor.MiddleCenter);
+            keyHint.text = "[Shift] Lari · Tahan klik kiri: serok terus · [E] Interaksi · [M] Peta · [H] Panduan";
+            RectTransform hint = keyHint.rectTransform;
+            hint.anchorMin = Vector2.zero;
+            hint.anchorMax = new Vector2(1f, 0f);
+            hint.offsetMin = new Vector2(MarginX, 14f);
+            hint.offsetMax = new Vector2(-MarginX, 36f);
+
+            // Flood status sits right of the ecology sheet, above the notices (which start at y 159).
+            flood = Kalkir.TL(Kalkir.Sheet("Flood", root), 1172f, MarginY, 400f, 60f);
+            Bar(flood, 0f, 0f, 4f, 60f, Kalkir.Teal);
+            floodText = Kalkir.TL(Kalkir.Text("Line", flood, monoFont, 14, Kalkir.Ink, TextAnchor.UpperLeft, true), 14f, 9f, 378f, 44f);
+            flood.gameObject.SetActive(false);
+
+            // Opening tutorial card: top-left of the centre, between the objective sheet (ends x 429) and ecology (starts x 759).
+            tutorialCard = Kalkir.TL(Kalkir.Sheet("Tutorial", root, 0.95f), 440f, MarginY, 310f, 104f);
+            Bar(tutorialCard, 0f, 0f, 4f, 104f, Kalkir.Teal);
+            tutorialTitle = Mono(tutorialCard, 14, Kalkir.Teal, 16f, 8f, 280f);
+            tutorialLine = Kalkir.TL(Kalkir.Text("Line", tutorialCard, headingFont, 22, Kalkir.Ink, TextAnchor.UpperLeft, true), 16f, 26f, 280f, 52f);
+            tutorialLine.lineSpacing = 0.9f;
+            Mono(tutorialCard, 13, Kalkir.Dim, 16f, 80f, 280f).text = "[Backspace] Lewati";
+            tutorialCard.gameObject.SetActive(false);
+        }
+
+        // Per frame, before the 30 Hz refresh: walking, Shift and Backspace are read as they happen.
+        private void TickTutorial(RiverGameManager gm, KaliPlayerController who)
+        {
+            Vector3 here = who != null ? who.transform.position : Vector3.zero;
+            float moved = who != null && tutorialPrevSet
+                ? Vector2.Distance(new Vector2(here.x, here.z), new Vector2(tutorialPrev.x, tutorialPrev.z)) : 0f;
+            tutorialPrev = here;
+            tutorialPrevSet = who != null;
+            if (who != null && who.IsShopOpen) tutorial.Notify(KaliTutorial.Milestone.Shop);
+            if (gm == null || who == null || gm.State != KaliGameState.Playing || who.IsShopOpen) return;
+            if (moved > 1f) moved = 0f; // a respawn or teleport is not walking
+            tutorial.Tick(moved, KaliTutorial.ShiftHeld(), Time.unscaledDeltaTime);
+            if (KaliTutorial.SkipPressed()) tutorial.Skip();
+        }
+
+        private void TutorialGrabbed(WasteClass waste, int count, Vector3 aimPoint) => tutorial.Notify(KaliTutorial.Milestone.Grabbed);
+
+        private void TutorialDeposited(WasteClass waste, int count) => tutorial.Notify(KaliTutorial.Milestone.Deposited);
+
+        private void RestartTutorial() => tutorial.Reset();
+
+        private void RefreshTutorial(RiverGameManager gm)
+        {
+            bool show = tutorial.Visible && gm.State == KaliGameState.Playing;
+            tutorialCard.gameObject.SetActive(show);
+            if (!show) return;
+            tutorialTitle.text = tutorial.Counter;
+            tutorialLine.text = tutorial.Line;
+        }
+
         private void BuildMessages(Transform root, Transform over)
         {
             alert = new Alert();
@@ -439,6 +511,8 @@ namespace KaliRiverSweeper.Player
 
             RefreshSurvival(gm);
             RefreshEcology(gm);
+            RefreshFlood(gm);
+            RefreshTutorial(gm);
             RefreshLedger(gm, dt);
             aimAge += dt;
             AimAdvice advice = RefreshCentre(gm, who);
@@ -480,7 +554,7 @@ namespace KaliRiverSweeper.Player
             if (quests.Count > 0)
             {
                 KaliQuestManager.QuestStatus q = quests[quests.Count - 1]; // the storm quest, when running, is the urgent one
-                questLabel.text = q.Offer ? "TUGAS TERDEKAT" : "TUGAS WARGA";
+                questLabel.text = q.Offer ? "TUGAS TERDEKAT" : q.Title == "Evakuasi" ? "EVAKUASI DARURAT" : "TUGAS WARGA";
                 questTitle.text = q.Title;
                 questLine.text = q.Seconds >= 0f ? $"{q.Detail}  ·  {Mathf.CeilToInt(q.Seconds)} dtk" : q.Detail;
                 bottom = 32f + textHeight + 10f + 36f + Mathf.Clamp(questLine.preferredHeight, 18f, 40f) + 12f;
@@ -500,9 +574,18 @@ namespace KaliRiverSweeper.Player
             monsoonLabel.text = storm ? "BADAI REDA" : "MONSUN TIBA";
             monsoon.text = Kalkir.Clock(gm.monsoonCountdownRemaining);
             monsoon.color = storm || soon ? Kalkir.Alarm : Kalkir.Ink;
-            monsoonNote.text = storm ? "hujan deras" : soon ? "segera datang" : "hujan belum turun";
+            monsoonNote.text = storm ? "hujan deras" : soon ? "segera datang" : gm.currentWaterLevelY >= FloodShowY ? "air sungai naik" : "hujan belum turun";
             KaliDayNightCycle day = KaliDayNightCycle.Instance;
             clock.text = day != null ? "JAM " + day.ClockText : string.Empty;
+        }
+
+        private void RefreshFlood(RiverGameManager gm)
+        {
+            bool show = gm.currentWaterLevelY >= FloodShowY || gm.isMonsoonStorm;
+            flood.gameObject.SetActive(show);
+            if (!show) return;
+            floodText.text = $"Air +{Kalkir.Metres(gm.currentWaterLevelY, "0.0")} m · jual tutup di {Kalkir.Metres(gm.sellLockWaterY)} m · jebol di {Kalkir.Metres(gm.fatalFloodWaterY)} m. Serok sampah!";
+            floodText.color = gm.IsSellLocked ? Kalkir.Alarm : Kalkir.Ink;
         }
 
         private void RefreshLedger(RiverGameManager gm, float dt)
@@ -616,7 +699,7 @@ namespace KaliRiverSweeper.Player
             AimAdvice advice = lastAdvice;
             if (!advice.Show || who.IsFreeCam)
             {
-                string boom = MachinePrompt(gm, who);
+                string boom = MachinePrompt(gm, who) ?? BoatPrompt(who);
                 if (boom != null) ShowPrompt(boom);
                 else aim.gameObject.SetActive(false);
                 return none;
@@ -651,6 +734,10 @@ namespace KaliRiverSweeper.Player
                 ? $"Trash Boom aktif: +{Kalkir.Rp(RiverGameManager.BoomPayoutRupiah)} tiap {RiverGameManager.BoomIntervalSeconds:0} dtk"
                 : "Trash Boom otomatis: beli di Kopdes";
         }
+
+        // Driving the boat away from every dock: the dock sheet already offers [E] Turun ke darat when one is near.
+        private static string BoatPrompt(KaliPlayerController who) =>
+            who.IsInBoat && !who.HasNearbyDermaga ? "WASD kemudikan · dekati dermaga mana saja untuk turun" : null;
 
         private void ShowCard(Texture icon, string title, string key, string action, string detail, bool blocked, float hold)
         {
@@ -692,9 +779,9 @@ namespace KaliRiverSweeper.Player
                 bool aboard = who.NearbyDermagaIsInBoat;
                 int stored = aboard ? 0 : gm.BoatLoad;
                 bool unload = stored > 0 && gm.cargoCount < gm.cargoCapacity;
-                line = aboard ? "Merapat untuk naik ke darat." : stored > 0 ? $"Sampan masih memuat {stored} sampah." : "Turun ke sungai dan naik perahu.";
+                line = aboard ? "Merapat untuk turun ke darat." : stored > 0 ? $"Sampan masih memuat {stored} sampah." : "Turun ke sungai dan naik perahu.";
                 if (stored > 0 && !unload) note = "Muatanmu penuh. Setor dulu, lalu ambil sisanya.";
-                action = aboard ? "Naik ke darat" : unload ? "Ambil muatan sampan" : "Naik perahu";
+                action = aboard ? "Turun ke darat" : unload ? "Ambil muatan sampan" : "Naik perahu";
             }
             else if (who.NearbyIsKopdes)
             {
