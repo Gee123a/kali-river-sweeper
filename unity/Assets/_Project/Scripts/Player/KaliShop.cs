@@ -30,7 +30,7 @@ namespace KaliRiverSweeper.Player
             new Item { tier = UpgradeTier.WoodenSampan, name = "Sampan Kayu", effect = "Muatan 1.200 di perahu. Ambil muatannya di dermaga dengan [E]." },
             new Item { tier = UpgradeTier.AmphibiousExcavator, name = "Ekskavator Amfibi", effect = "Muatan 3.000." },
             new Item { tier = UpgradeTier.TrashBoom, name = "Trash Boom", effect = "Mesin otomatis: +Rp 1.500 dan angkat sumbatan tiap 5 dtk." },
-            new Item { bins = true, name = "Tempat Sampah Kampung", effect = "Sampah dari hulu turun 20%. Warga +25." }
+            new Item { bins = true, name = "Tempat Sampah Kampung", effect = "Sampah masuk sungai 20% lebih pelan, selamanya. Kepercayaan warga +25." }
         };
 
         private static readonly Color Greyed = new Color32(0xEC, 0xEA, 0xE2, 0xFF);

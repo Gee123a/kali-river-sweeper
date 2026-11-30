@@ -1330,7 +1330,7 @@ namespace KaliRiverSweeper.Core
             kampungBinsInstalled = true;
             communityTrust = Mathf.Min(100, communityTrust + 25);
             UpdateTrustAuditState();
-            RaiseAlert("Tempat Sampah Kampung terpasang! Sampah dari hulu turun 20%.", false);
+            RaiseAlert("Tempat Sampah Kampung terpasang! Sampah masuk sungai 20% lebih pelan, selamanya. Kepercayaan warga +25.", false);
             NotifyState();
             OnPurchase?.Invoke("Tempat Sampah Kampung");
             return true;
