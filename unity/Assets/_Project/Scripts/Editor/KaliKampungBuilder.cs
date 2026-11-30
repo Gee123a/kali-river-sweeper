@@ -377,6 +377,7 @@ namespace KaliRiverSweeper.Editor
         {
             var stats = new KampungSpawnStats();
             if (buildings == null) return stats;
+            var placedBins = new List<GameObject>();
 
             GameObject rumahPrefab = AssetDatabase.LoadAssetAtPath<GameObject>(RumahPrefabPath);
             GameObject warungPrefab = AssetDatabase.LoadAssetAtPath<GameObject>(WarungPrefabPath);
@@ -467,31 +468,49 @@ namespace KaliRiverSweeper.Editor
                     float side = (clutterRng.NextDouble() < 0.5) ? -1f : 1f;
                     float alongJitter = (float)(clutterRng.NextDouble() * 0.7 - 0.35);
                     float inOutJitter = (float)(clutterRng.NextDouble() * 0.7 - 0.35);
-                    Vector3 binOffset = Quaternion.Euler(0f, b.yawDeg, 0f) * new Vector3(3.6f + inOutJitter, 0f, side * 2.6f + alongJitter);
-                    Vector3 binPos = new Vector3(
-                        b.worldPos.x + binOffset.x,
-                        BankTopY,
-                        b.worldPos.z + binOffset.z);
-                    Vector2 binXZ = new Vector2(binPos.x, binPos.z);
-
-                    bool clearOfBuildings = true;
-                    for (int bi = 0; bi < buildings.Count; bi++)
+                    // Wesley 30 Nov: the bigger houses have porches, drums and stairs where the bin used to go.
+                    // Try the front corner, the other front corner, then a step further out; keep the first spot
+                    // where nothing solid (wall, drum, stair, another bin) is in the way.
+                    Vector3 binPos = Vector3.zero;
+                    Vector2 binXZ = Vector2.zero;
+                    bool found = false;
+                    foreach (Vector2 off in new[]
+                             {
+                                 new Vector2(3.6f + inOutJitter, side * 2.6f + alongJitter),
+                                 new Vector2(3.6f + inOutJitter, -side * 2.6f + alongJitter),
+                                 new Vector2(4.8f + inOutJitter, side * 2.6f + alongJitter),
+                                 new Vector2(4.8f + inOutJitter, -side * 2.6f + alongJitter),
+                             })
                     {
-                        Vector3 bwp = buildings[bi].worldPos;
-                        float dx = binXZ.x - bwp.x;
-                        float dz = binXZ.y - bwp.z;
-                        if (dx * dx + dz * dz < 2.2f * 2.2f)
+                        Vector3 binOffset = Quaternion.Euler(0f, b.yawDeg, 0f) * new Vector3(off.x, 0f, off.y);
+                        binPos = new Vector3(b.worldPos.x + binOffset.x, BankTopY, b.worldPos.z + binOffset.z);
+                        binXZ = new Vector2(binPos.x, binPos.z);
+
+                        bool clearOfBuildings = true;
+                        for (int bi = 0; bi < buildings.Count; bi++)
                         {
-                            clearOfBuildings = false;
+                            Vector3 bwp = buildings[bi].worldPos;
+                            float dx = binXZ.x - bwp.x;
+                            float dz = binXZ.y - bwp.z;
+                            if (dx * dx + dz * dz < 2.2f * 2.2f)
+                            {
+                                clearOfBuildings = false;
+                                break;
+                            }
+                        }
+
+                        if (binPos.x >= -49.5f && binPos.x <= 45.5f && binPos.z >= -80f && binPos.z <= 80f &&
+                            !RiverMath.IsInRiver(binPos) &&
+                            IsClearOfAvoidZones(binXZ, avoidZones, 3.0f, Vector2.zero) &&
+                            IsClearOfFootpaths(binXZ, footpaths, 0.5f) &&
+                            clearOfBuildings && BinSpotFree(binPos))
+                        {
+                            found = true;
                             break;
                         }
                     }
 
-                    if (binPos.x >= -49.5f && binPos.x <= 45.5f && binPos.z >= -80f && binPos.z <= 80f &&
-                        !RiverMath.IsInRiver(binPos) &&
-                        IsClearOfAvoidZones(binXZ, avoidZones, 3.0f, Vector2.zero) &&
-                        IsClearOfFootpaths(binXZ, footpaths, 0.5f) &&
-                        clearOfBuildings)
+                    if (found)
                     {
                         GameObject bin = (GameObject)PrefabUtility.InstantiatePrefab(binPrefab, clutterGroup);
                         bin.name = $"Kampung_Bin_{stats.binCount + 1:00}";
@@ -500,9 +519,21 @@ namespace KaliRiverSweeper.Editor
                             Quaternion.Euler(0f, (float)(clutterRng.NextDouble() * 360.0), 0f));
                         EnsureFittedBoxCollider(bin);
                         KaliMapBackdropBuilder.MarkStaticDecor(bin, includeOccluder: false);
+                        placedBins.Add(bin);
                         stats.binCount++;
                     }
                 }
+            }
+
+            // Houses later in the list were not there yet when a bin was placed: drop any bin that now touches one.
+            foreach (GameObject bin in placedBins)
+            {
+                foreach (Collider own in bin.GetComponentsInChildren<Collider>()) own.enabled = false;
+                bool free = BinSpotFree(bin.transform.position);
+                foreach (Collider own in bin.GetComponentsInChildren<Collider>()) own.enabled = true;
+                if (free) continue;
+                UnityEngine.Object.DestroyImmediate(bin);
+                stats.binCount--;
             }
 
             if (lanes != null) SpawnLaneRibbons(clutterGroup, lanes, footpaths);
@@ -966,6 +997,19 @@ namespace KaliRiverSweeper.Editor
                 {
                     return false;
                 }
+            }
+            return true;
+        }
+
+        // Nothing solid within a bin's footprint plus a hand's width (ground, bank and terrain are skipped).
+        private static bool BinSpotFree(Vector3 pos)
+        {
+            Physics.SyncTransforms();
+            foreach (Collider c in Physics.OverlapBox(pos + Vector3.up * 0.75f, new Vector3(0.6f, 0.6f, 0.6f), Quaternion.identity, ~0, QueryTriggerInteraction.Ignore))
+            {
+                Bounds cb = c.bounds;
+                if (cb.size.x > 20f || cb.size.z > 20f) continue;
+                return false;
             }
             return true;
         }
