@@ -95,6 +95,8 @@ namespace KaliRiverSweeper.Player
         private float nextPaddleSplashTime;
         private float nextHubPollTime;
         private float climbOutAssistTimer;
+        private const float SwimHopSeconds = 0.45f, SwimHopHeight = 0.4f;
+        private float swimHopElapsed = SwimHopSeconds; // at or past SwimHopSeconds: no hop running
         private float qHoldTimer;
         private bool qHoldWarned;
         private float flushHoldTimer;
@@ -409,9 +411,14 @@ namespace KaliRiverSweeper.Player
                 Vector3 rawStep = (dir * speed + Vector3.forward * (0.35f * stormMult)) * dt;
                 Vector3 horizMove = ClampStepToWorldBounds(transform.position, rawStep);
 
+                // Space hop: a sine arc over the surface target. The swim state still drops out only above targetSwimY + 0.55.
+                if (jumpPressed && swimHopElapsed >= SwimHopSeconds) swimHopElapsed = 0f;
+                swimHopElapsed = Mathf.Min(SwimHopSeconds, swimHopElapsed + dt);
+                float hopTargetY = targetSwimY + SwimHopHeight * Mathf.Sin(Mathf.PI * swimHopElapsed / SwimHopSeconds);
+
                 // Strictly surface-only buoyancy: keep swimmer at water surface, never underwater
-                verticalVel = (targetSwimY - transform.position.y) * 10.0f;
-                float minStepY = (targetSwimY - 0.05f) - transform.position.y;
+                verticalVel = (hopTargetY - transform.position.y) * 10.0f;
+                float minStepY = (hopTargetY - 0.05f) - transform.position.y;
                 float stepY = Mathf.Max(verticalVel * dt, minStepY);
                 MoveController(horizMove + Vector3.up * stepY);
 
