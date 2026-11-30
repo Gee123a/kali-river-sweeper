@@ -86,6 +86,8 @@ namespace KaliRiverSweeper.UI
         private GameObject toast;
         private TMP_Text toastText;
         private CanvasGroup dock;
+        private Image dockBadgeBg;
+        private TMP_Text dockBadgeText;
         private TMP_Text dockHeader;
         private TMP_Text dockAccepted;
         private Image[] keyBg;
@@ -145,6 +147,8 @@ namespace KaliRiverSweeper.UI
             toastText = Find<TMP_Text>("TL_ToolUnlockToast/TMP_ToastText");
 
             dock = Find<CanvasGroup>("BC_StationDockSheet");
+            dockBadgeBg = Find<Image>("BC_StationDockSheet/Badge_Station");
+            dockBadgeText = Find<TMP_Text>("BC_StationDockSheet/Badge_Station/TMP_Badge");
             dockHeader = Find<TMP_Text>("BC_StationDockSheet/Header_StationName");
             dockAccepted = Find<TMP_Text>("BC_StationDockSheet/Header_AcceptedClass");
             keyBg = new Image[4];
@@ -295,15 +299,17 @@ namespace KaliRiverSweeper.UI
                 bool isShop = nearbyIsKopdes;
                 if (isShop)
                 {
-                    SetText(dockHeader, "KOPERASI DESA: " + nearbyHubName.ToUpper(Invariant));
-                    SetText(dockAccepted, "Alat (hotbar 4 slot), tempat sampah kampung & armada");
+                    SetDockBadge(new Color32(0xF5, 0x9E, 0x0B, 255), Ink, "KD\nKOPDES");
+                    SetText(dockHeader, string.IsNullOrEmpty(nearbyHubName) ? "KOPERASI DESA (KOPDES)" : nearbyHubName.ToUpper(Invariant));
+                    SetText(dockAccepted, "Alat (hotbar 4 slot), tempat sampah kampung, karung & armada");
                 }
                 else
                 {
+                    ApplyStationBadge(nearbyStation);
                     SetText(dockHeader, "STASIUN: " + nearbyHubName.ToUpper(Invariant) + " (" + StationLetter(nearbyStation) + ")");
-                    // TODO(Niki): restyle Accepts card (icon + price + cargo preview). Grey second line = take elsewhere.
                     string preview = manager != null ? manager.GetDepositPreview(nearbyStation) : AcceptedLabel(nearbyStation);
-                    SetText(dockAccepted, preview.Replace("\n", "\n<color=#54534E>") + (preview.Contains("\n") ? "</color>" : string.Empty));
+                    string secondColor = isGudang ? "#B50E6F" : "#54534E";
+                    SetText(dockAccepted, preview.Replace("\n", "\n<color=" + secondColor + ">") + (preview.Contains("\n") ? "</color>" : string.Empty));
                 }
 
                 // [1][2][3] discard keys are gone (spec B): only the [E] slot remains, no DENDA hatch.
@@ -324,6 +330,7 @@ namespace KaliRiverSweeper.UI
             if (nearDermaga)
             {
                 SetDockVisible(true);
+                SetDockBadge(new Color32(0x1B, 0x8A, 0x7A, 255), Vellum, "D\nDERMAGA");
                 SetText(dockHeader, "DERMAGA: " + nearbyDermagaName.ToUpper(Invariant));
                 SetText(dockAccepted, nearbyDermagaInBoat
                     ? "Pelabuhan sungai — tekan [E] untuk naik ke darat"
@@ -345,6 +352,35 @@ namespace KaliRiverSweeper.UI
             }
 
             SetDockVisible(false);
+        }
+
+        private void ApplyStationBadge(DiscardStationType station)
+        {
+            switch (station)
+            {
+                case DiscardStationType.BankSampah:
+                    SetDockBadge(new Color32(0x22, 0xC5, 0x5E, 255), Vellum, "B\nNORMAL");
+                    break;
+                case DiscardStationType.PosMedisB3:
+                    SetDockBadge(new Color32(0xEA, 0xB3, 0x08, 255), Ink, "M\nMEDIS B3");
+                    break;
+                case DiscardStationType.KarantinaBiohazard:
+                    SetDockBadge(new Color32(0xA8, 0x55, 0xF7, 255), Vellum, "K\nBIOHAZARD");
+                    break;
+                default:
+                    SetDockBadge(new Color32(0xA8, 0x70, 0x18, 255), Vellum, "P\nBORONG");
+                    break;
+            }
+        }
+
+        private void SetDockBadge(Color bg, Color fg, string label)
+        {
+            if (dockBadgeBg != null) dockBadgeBg.color = bg;
+            if (dockBadgeText != null)
+            {
+                dockBadgeText.color = fg;
+                dockBadgeText.text = label;
+            }
         }
 
         private static string StationLetter(DiscardStationType station)
