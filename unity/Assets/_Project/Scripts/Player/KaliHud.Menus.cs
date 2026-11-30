@@ -28,7 +28,9 @@ namespace KaliRiverSweeper.Player
         private CanvasGroup report;
         private bool otherStartMenu, otherPauseMenu;
         private float nextMenuScan;
-        private Text sensValue, sfxValue, musicValue;
+        private Text sensValue, sfxValue, musicValue, achievementsLabel, achievementBody;
+        private RectTransform achievements;
+        private bool achievementsOpen;
 
         private void Update()
         {
@@ -65,7 +67,7 @@ namespace KaliRiverSweeper.Player
             MenuButton(title, "Panduan  [H]", 304f, ToggleHelp);
             MenuButton(title, "Keluar", 376f, Application.Quit);
 
-            pause = Menu(root, "Pause", 520f, 600f);
+            pause = Menu(root, "Pause", 520f, 640f);
             Head(pause, 56, Kalkir.Ink, 0f, 26f, 520f, TextAnchor.UpperCenter).text = "Jeda";
             sensValue = SettingRow(pause, 110f, "Sensitivitas mouse", () => StepSensitivity(-0.2f), () => StepSensitivity(0.2f));
             sfxValue = SettingRow(pause, 172f, "Volume suara", () => StepSfx(-0.1f), () => StepSfx(0.1f));
@@ -73,7 +75,16 @@ namespace KaliRiverSweeper.Player
             MenuButton(pause, "Lanjut", 312f, () => RiverGameManager.Instance?.TogglePause());
             MenuButton(pause, "Ulang dari awal", 378f, () => RiverGameManager.Instance?.RestartRun());
             MenuButton(pause, "Panduan", 444f, ToggleHelp);
-            MenuButton(pause, "Menu utama", 510f, () => RiverGameManager.Instance?.ReturnToTitle());
+            achievementsLabel = MenuButton(pause, "Pencapaian", 510f, OpenAchievements).GetComponentInChildren<Text>();
+            MenuButton(pause, "Menu utama", 576f, () => RiverGameManager.Instance?.ReturnToTitle());
+
+            achievements = Kalkir.At(Kalkir.Sheet("Achievements", root, 0.98f), 0.5f, 0.5f, 0f, 0f, 620f, 660f);
+            Kalkir.Tape(achievements, 0f, 1f, 42f, 0f, 6f);
+            Head(achievements, 40, Kalkir.Ink, 32f, 22f, 556f).text = "Pencapaian";
+            Bar(achievements, 32f, 82f, 556f, 1f, Kalkir.Ink);
+            achievementBody = Kalkir.TL(Kalkir.Text("Body", achievements, monoFont, 15, Kalkir.Ink, TextAnchor.UpperLeft, true), 32f, 100f, 556f, 440f);
+            achievementBody.lineSpacing = 1.15f;
+            MenuButton(achievements, "Kembali", 556f, () => achievementsOpen = false);
 
             ended = Kalkir.At(Kalkir.Node("Ended", root), 0.5f, 0f, 0f, 24f, 520f, 56f);
             endRestart = MenuButton(ended, "Main lagi  [R]", 0f, () => RiverGameManager.Instance?.RestartRun(), 0f, 250f);
@@ -150,6 +161,13 @@ namespace KaliRiverSweeper.Player
             sensValue.text = KaliSettings.MouseSensitivity.ToString("0.0").Replace('.', ',');
             sfxValue.text = Mathf.RoundToInt(KaliSettings.MasterVolume * 100f) + "%";
             musicValue.text = Mathf.RoundToInt(KaliSettings.MusicVolume * 100f) + "%";
+            achievementsLabel.text = "Pencapaian (" + KaliAchievements.UnlockedCount + "/" + KaliAchievements.All.Length + ")";
+        }
+
+        private void OpenAchievements()
+        {
+            achievementBody.text = KaliAchievements.ListText();
+            achievementsOpen = true;
         }
 
         private Button MenuButton(RectTransform parent, string label, float y, Action onClick, float x = -1f, float w = 340f)
@@ -190,6 +208,7 @@ namespace KaliRiverSweeper.Player
                     if (found != null) report = found.GetComponent<CanvasGroup>();
                 }
             }
+            KaliAchievements.Attach(gm); // no-op after the first call for the same manager
             KaliGameState state = gm != null ? gm.State : KaliGameState.Playing;
             // ponytail: the report only ever shows itself, so hide it again after Main Lagi / Menu utama.
             if (report != null && state != KaliGameState.Ended && report.alpha > 0f)
@@ -206,7 +225,9 @@ namespace KaliRiverSweeper.Player
             if (showPause && !wasPaused) RefreshSettingLabels();
             wasPaused = showPause;
             title.gameObject.SetActive(showTitle && !helpOpen);
-            pause.gameObject.SetActive(showPause && !helpOpen);
+            if (!showPause) achievementsOpen = false;
+            pause.gameObject.SetActive(showPause && !helpOpen && !achievementsOpen);
+            achievements.gameObject.SetActive(showPause && achievementsOpen && !helpOpen);
             ended.gameObject.SetActive(showEnd);
             menuCanvas.sortingOrder = showEnd ? 35 : 15; // the report (30) dims the whole screen and would eat the clicks
             help.gameObject.SetActive(helpOpen && !showEnd);
