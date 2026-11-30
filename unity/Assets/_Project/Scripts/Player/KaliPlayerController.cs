@@ -27,7 +27,6 @@ namespace KaliRiverSweeper.Player
         public float boatVisualYOffset;
         public float freeCamSpeed = 18f;
         public float mouseSensitivity = 2.2f;
-        public float interactRange = 7.5f; // legacy field kept for serialized scenes; hubs use *_ServicePoint triggers only
         public float dockInteractRange = 8.5f;
 
         [Header("Tool Socket (Optional)")]
@@ -43,10 +42,7 @@ namespace KaliRiverSweeper.Player
         public event Action<bool, bool, string> OnNearbyDermagaChanged;
         public event Action OnShopRequested;
         public event Action OnShopClosed;
-        public event Action<bool> OnBoatStateChanged;
         public event Action<bool> OnSwimStateChanged;
-        public event Action<bool> OnFreeCamStateChanged;
-        public event Action<bool, WasteClass, bool, float> OnAimTargetChanged;
 
         public bool IsInBoat => isInBoat;
         public bool IsSwimming => isSwimming;
@@ -106,10 +102,6 @@ namespace KaliRiverSweeper.Player
         private bool flushHoldWarned;
         private float pengepulHoldTimer;
         private bool pengepulHoldDone;
-        private bool lastAimHasTarget;
-        private WasteClass lastAimClass;
-        private bool lastAimInReach;
-        private float lastAimPrick = -1f;
         private int lastEquippedVisualIndex = -1;
         private GameObject activeToolVisual;
         private Quaternion toolSocketBaseRot = Quaternion.identity;
@@ -142,12 +134,7 @@ namespace KaliRiverSweeper.Player
             isInBoat = false;
             climbOutAssistTimer = 0f;
             SetSwimmingState(RiverGameManager.Instance, false, false, false);
-            if (isFreeCam)
-            {
-                isFreeCam = false;
-                OnFreeCamStateChanged?.Invoke(false);
-            }
-            OnBoatStateChanged?.Invoke(false);
+            isFreeCam = false;
             verticalVel = 0f;
             yaw = initialYaw;
             pitch = 0f;
@@ -536,7 +523,6 @@ namespace KaliRiverSweeper.Player
             if (WasKeyPressed(KeyAction.F) && isFreeCam)
             {
                 isFreeCam = !isFreeCam;
-                OnFreeCamStateChanged?.Invoke(isFreeCam);
                 gm?.NotifyInfo(isFreeCam ? "Free-Cam Demo aktif (dibatasi di area sungai)." : "Kembali ke kamera gameplay.");
             }
 
@@ -913,7 +899,6 @@ namespace KaliRiverSweeper.Player
                 if (gm != null) gm.isPlayerInBoat = true; // switch to the sampan hold at once
                 verticalVel = 0f;
                 TeleportPlayer(new Vector3(waterX, waterY + boatRideHeight, dockBounds.center.z));
-                OnBoatStateChanged?.Invoke(true);
                 RefreshNearbyHub();
                 gm?.NotifyInfo($"Naik perahu dari {dockRoot.name}.");
                 return true;
@@ -931,7 +916,6 @@ namespace KaliRiverSweeper.Player
             if (gm != null) gm.isPlayerInBoat = false; // the load stays in the boat
             verticalVel = 0f;
             TeleportPlayer(new Vector3(landX, bankSurfaceY, dockBounds.center.z));
-            OnBoatStateChanged?.Invoke(false);
             RefreshNearbyHub();
             gm?.NotifyInfo($"Naik ke darat lewat {dockRoot.name}.");
             return true;
@@ -1252,22 +1236,11 @@ namespace KaliRiverSweeper.Player
 
             Vector3 aim = AimPointOnWater(gm, gm.ScoopReach(isInBoat));
             AimPoint = aim;
-            float prickPct = gm.GetEffectiveMedicalPrickChance();
 
             bool hasTarget = gm.TryGetScoopTarget(aim, gm.ScoopRadius, transform.position, isInBoat, out WasteClass targetClass, out bool jammedOnly);
-            bool inReach = hasTarget;
             AimHint = !hasTarget ? gm.GetScoopHazardHint(aim, gm.ScoopRadius, transform.position, isInBoat) ?? string.Empty
                 : targetClass == WasteClass.Normal && !jammedOnly && gm.EquippedTool.Role != ToolRole.Serok
                     ? "Sampah biasa: 1 per serok — SEROK [1] lebih cepat" : string.Empty;
-
-            if (hasTarget != lastAimHasTarget || targetClass != lastAimClass || inReach != lastAimInReach || !Mathf.Approximately(prickPct, lastAimPrick))
-            {
-                lastAimHasTarget = hasTarget;
-                lastAimClass = targetClass;
-                lastAimInReach = inReach;
-                lastAimPrick = prickPct;
-                OnAimTargetChanged?.Invoke(hasTarget, targetClass, inReach, prickPct);
-            }
         }
 
         private enum KeyAction { E, Q, F, R, T, X, Space, Digit1, Digit2, Digit3, Digit4, BracketLeft, BracketRight, Escape }

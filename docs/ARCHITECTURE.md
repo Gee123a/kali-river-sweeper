@@ -30,7 +30,7 @@ kali-river-sweeper/
 │   └── map-editor.html                      # [Ivan] Interactive river level layout editor
 └── unity/
     ├── ProjectSettings/ProjectVersion.txt   # Unity 2022.3.46f1
-    ├── Packages/manifest.json               # URP 14.0.11, ShaderGraph, VFX Graph, AnimationRigging
+    ├── Packages/manifest.json               # URP 14.0.11, ShaderGraph
     └── Assets/_Project/
         ├── Scripts/                         # [Ivan ONLY] Core/ (incl. ToolCatalog, RiverTrashItem, RiverTrashSpawner), Player/ (incl. KaliHud, KaliShop, KaliMinimap), Editor/
         ├── Data/kali-river-map.json         # [Ivan ONLY] 53 spatial river nodes, +Z flow & 3 stations + Pengepul

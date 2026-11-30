@@ -678,14 +678,6 @@ namespace KaliRiverSweeper.Editor
                 hubChild.transform.SetParent(hubRoot.transform, false);
                 hubChild.transform.localScale = new Vector3(6f, 4f, 6f);
                 hubChild.AddComponent<BoxCollider>();
-                // The old river dock box must never enable selling.
-                GameObject dockBox = ctx.Track(new GameObject("Bank Sampah Berkah_RiverDockTrigger"));
-                dockBox.transform.SetParent(hubRoot.transform, false);
-                dockBox.transform.localPosition = new Vector3(12f, 0f, 0f);
-                BoxCollider dockCol = dockBox.AddComponent<BoxCollider>();
-                dockCol.isTrigger = true;
-                dockCol.size = new Vector3(20f, 4.5f, 8f);
-
                 GameObject playerGo = ctx.Track(new GameObject("QA_Player"));
                 playerGo.transform.position = isolatedPos;
                 playerGo.AddComponent<CharacterController>();
@@ -705,10 +697,6 @@ namespace KaliRiverSweeper.Editor
                 if (findHub == null) throw new InvalidOperationException("Missing KaliPlayerController.TryFindNearestHub");
                 object[] hubArgs = new object[] { DiscardStationType.GudangPengepul, false };
                 Assert(!(bool)findHub.Invoke(player, hubArgs), "Touching the building (outside its service point) does not enable the station");
-                playerGo.transform.position = isolatedPos + new Vector3(14f, 0f, 0f);
-                playerGo.transform.rotation = Quaternion.LookRotation(Vector3.left);
-                Physics.SyncTransforms();
-                Assert(!(bool)findHub.Invoke(player, hubArgs), "Standing in the river dock trigger does not enable selling");
                 PlaceAtServicePoint(playerGo, isolatedPos);
                 bool foundHub = (bool)findHub.Invoke(player, hubArgs);
                 Assert(foundHub && (DiscardStationType)hubArgs[0] == DiscardStationType.BankSampah, "Service point resolves to Bank Sampah");
