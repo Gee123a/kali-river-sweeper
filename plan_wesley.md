@@ -211,6 +211,7 @@ Planned, not built. Numbers are starting values until the simulator confirms the
   Positions come from `kali-river-map.json` and were checked with renders in Main.unity (2026-11-28): nothing clips a roof or the bank.
 
 > **Lighting note for Ivan (found while checking 7B):** `ProjectSettings/GraphicsSettings` has `m_LightsUseLinearIntensity: 0`, so the noon sun at intensity 2.15 acts like ~5.4× on flat ground. Saturated colours on horizontal URP Lit surfaces clip (green paint turned cyan, purple turned white; the grass terrain also reads pale yellow at noon). Vertical faces are fine. Either lower the noon sun to ~1.3 in `KaliDayNightCycle` or switch to linear intensity (then retune every light) — team decision, not changed here.
+> *Ivan, 30 Nov: done for midday: the 09:00-14:30 sun is 1.5 (was 2.15). The project stays in gamma colour space.*
 
 ### Priority 0: Progression & Village Life — Quest Landmarks
 Spec: [docs/PROGRESSION_REDESIGN.md](./docs/PROGRESSION_REDESIGN.md). Goal: rewards are EARNED (trust tiers + quests), the village reacts and talks, and the SDG win is reachable for good play.
