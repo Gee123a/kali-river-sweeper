@@ -37,6 +37,7 @@
 ### New assignment (2026-11-30): HUD remodel, less clutter
 
 - [ ] **Slim down the in-game HUD.** Move money, the cargo bar and the waste-type counts (today the top-right ledger) to the bottom left, joined with the tool rack, with less detail in both. Ask Ivan whether the community-trust line stays.
+  - 30 Nov: the slot 4 decision is made. The tool rack now has 3 cards and is 657 wide (was 872).
 - [ ] **Reduce pop-ups**: up to two red alert cards and three toasts stack under the Gunung Sampah panel. One alert (the most urgent) and one toast off the centre; no toast for what a card, the rack or the money already shows. Hide panels with nothing to say.
 - Show Ivan a mockup and get a yes before building.
 - You may edit the layout in `Scripts/Player/KaliHud.cs` (Ivan's folder). Keep its public fields and the element names the tests use (`Pickup`, `Clock`), and run the `KALI QA` HUD suite. Game rules, menus, minimap and shop stay as they are.

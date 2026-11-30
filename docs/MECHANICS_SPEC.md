@@ -40,8 +40,8 @@ Builds on [PROGRESSION_REDESIGN.md](./PROGRESSION_REDESIGN.md).
   - no hatch or pink, unless the player is actually about to do something harmful (Pengepul hazard).
 
 ## C. Tools — hotbar + Kopdes shop (realistic carrying)
-- **Hotbar of 4 slots** (you can't carry 20 tools):
-  - Keys **1–4** select a slot.
+- **Hotbar of 3 slots** (4 until 30 Nov) (you can't carry 20 tools):
+  - Keys **1–3** select a slot.
   - Scroll / `[ ]` cycle.
   - Slot 1 starts with #1 Sendok.
   - The HUD shows slot icon, name, reach/batch, and the prick-risk %.
@@ -59,7 +59,7 @@ Builds on [PROGRESSION_REDESIGN.md](./PROGRESSION_REDESIGN.md).
 - **Water rises with the bundle count (as built):** `waterY = 2.45 m × clamp((bundles − 3000) / 5000) + rainRise`. *Superseded: the pile-based formula (`0.022` / `0.004`).*
   - `rainRise` ramps 0 → +0.55 m over each storm, then drains to 0 in ~20 s.
 - **Monsoon storms repeat (no timer ending):** first storm at 180 s of play, 45 s long, then every 180 s start to start (180, 360, 540 …). Alerts: 30 s before, on start, and on end (`Badai reda - air surut.`). The upstream surge (8 s → 3 s per piled unit) runs during each storm. Piled trash stays until the player clears it. Only flood, `0 HP`, dredging Gunung to 0% or an emergency flush end a run.
-  - Clearing bundles from the river lowers the water, including the jammed **barrier pile** at Pintu Air (Garuk role). The Trash Boom also pulls jammed bundles at the gate.
+  - Clearing bundles from the river lowers the water, including the jammed **barrier pile** at Pintu Air (Serok). The Trash Boom also pulls jammed bundles at the gate.
   - The storm speeds the upstream drift ×1.5 (as built).
 - **Thresholds stay (as built):** bank overflow 1.40 m (~5,860 bundles), Sell-Lock 1.85 m (~6,780), fatal 2.45 m (8,000). Retune so an idle player floods at ~200–240 s and an active sweeper peaks at Siaga 2–1 in the storm. Check with `docs/playtest/river_loop_sim.py`.
 
@@ -76,7 +76,7 @@ Builds on [PROGRESSION_REDESIGN.md](./PROGRESSION_REDESIGN.md).
   1. `Ambil sampah di sungai — klik kiri saat dekat (lihat tumpukan di depan)`
   2. `Bawa ke Bank Sampah — berdiri di depan loket, tekan [E]`
   3. `Sampah medis → Pos Medis, biohazard → Karantina (ikuti papan arah)`
-  4. `Beli alat lebih baik di Kopdes [E] — pilih slot 1–4`
+  4. `Beli alat lebih baik di Kopdes [E] — pilih slot 1–3`
   5. `Badai datang! Bersihkan tumpukan di Pintu Air agar air turun`
 
   The chain then continues into the quests (Pak RT Q1).
@@ -99,14 +99,14 @@ Builds on [PROGRESSION_REDESIGN.md](./PROGRESSION_REDESIGN.md).
 | Water shader readability (trash visible on turbid water), service-point floor decals at each counter | Wesley |
 | Audio (R5-I1 to R5-I5: clips, director, SFX) | Ivan (moved from Niki) |
 
-## C2. Tool roles — why 4 slots (v2.1, replaces the "any tool in any slot" hotbar)
+## C2. Tool roles — one slot per role (v2.1, replaces the "any tool in any slot" hotbar)
 One slot per **role**; each role is the only way to handle one kind of trash, so the player switches for a reason.
 | Slot | Role | Only this role can… | Ladder (existing indices, re-tagged; prices re-tuned) |
 |---|---|---|---|
 | 1 | **Serok** (scoop/net) | lift floating Normal bundles fast (batch grows with tier) | #1 Sendok → #2 Gayung → #6 Saringan Bambu → #7 Serokan Waring → #12 Serokan Jumbo → #14 Jala Lempar |
 | 2 | **Capit** (grabber) | pick up Medical waste (other roles: blocked with hint) — prick risk falls per tier, #10 = 0% | #3 → #4 → #10 Capitan Ular → … |
 | 3 | **Ganco** (hook) | haul Biohazard drums / heavy items; from #13 also dredge Gunung Sampah | #8 Ganco 1-Mata → #13 Ganco Ganda Winch → #17 Senapan Panah Tali … |
-| 4 | **Garuk/Pompa** (rake/pump) | clear the jammed barrier pile (`TryScoopPiledBarrierTrash`) — the thing that lowers the water | #11 → #15 Pompa Siphon → #18 → #20 Skimmer Hidrolik … |
+| 4 | *(removed 30 Nov)* | The Serok takes the jammed barrier pile; the former rake tools are Capit and Ganco tools. | |
 - Any role can still pick up Normal one item at a time; Serok is just much better at it.
 - Buying a tool puts it in **its role's slot**; the old tool in that slot is traded in automatically for 50% credit.
 - Each role has a cheap Tier-0 starter at Kopdes so no trash type is impossible early.
