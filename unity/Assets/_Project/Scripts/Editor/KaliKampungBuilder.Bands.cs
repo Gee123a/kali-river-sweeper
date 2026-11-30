@@ -227,7 +227,7 @@ namespace KaliRiverSweeper.Editor
                 foreach (KampungLaneSpec lane in lanes)
                 {
                     var line = new List<Vector2>();
-                    for (float z = lane.zFrom; z <= lane.zTo + 0.01f; z += 1.5f)
+                    for (float z = lane.zFrom; z <= lane.zTo + 0.01f; z += 0.5f)
                         line.Add(new Vector2(RiverEdgeX(z, lane.east) + (lane.east ? 1f : -1f) * lane.near, z));
                     if (AddRibbon(group.transform, "Lane_" + lane.id, line, lane.width * 0.5f, 1.415f, mat)) count++;
                 }
@@ -239,7 +239,7 @@ namespace KaliRiverSweeper.Editor
                 {
                     PathSegment s = footpaths[i];
                     float len = Vector2.Distance(s.a, s.b);
-                    int n = Mathf.Max(1, Mathf.CeilToInt(len / 1.5f));
+                    int n = Mathf.Max(1, Mathf.CeilToInt(len / 0.5f));
                     var line = new List<Vector2>();
                     for (int k = 0; k <= n; k++) line.Add(Vector2.Lerp(s.a, s.b, k / (float)n));
                     // Joints overlap a little; stagger the height so they never z-fight.
@@ -249,6 +249,17 @@ namespace KaliRiverSweeper.Editor
 
             KaliMapBackdropBuilder.MarkStaticDecor(group, includeOccluder: false);
             return count;
+        }
+
+        // Jembatan Utama footprint (jembatan.py: centre map (551, 740) = world (3.875, 2.5), span + ramps 2 x 22.875 m,
+        // deck 3.8 m wide plus the posts). Paths stop at its edge and at the ramp feet instead of running underneath.
+        private static readonly Vector2 BridgeCentre = new Vector2(3.875f, 2.5f);
+        private const float BridgeHalfLength = 22.9f;
+        private const float BridgeHalfWidth = 2.7f;
+
+        private static bool UnderBridge(Vector2 p)
+        {
+            return Mathf.Abs(p.x - BridgeCentre.x) < BridgeHalfLength && Mathf.Abs(p.y - BridgeCentre.y) < BridgeHalfWidth;
         }
 
         private static bool AddRibbon(Transform parent, string name, List<Vector2> line, float half, float y, Material mat)
@@ -264,7 +275,8 @@ namespace KaliRiverSweeper.Editor
                 var nrm = new Vector2(-t.y, t.x) * half;
                 Vector2 a0 = a - nrm, a1 = a + nrm, b0 = b - nrm, b1 = b + nrm;
                 float seg = Vector2.Distance(a, b);
-                if (RiverMath.IsInRiver(new Vector3(a.x, 0f, a.y)) || RiverMath.IsInRiver(new Vector3(b.x, 0f, b.y)))
+                if (RiverMath.IsInRiver(new Vector3(a.x, 0f, a.y)) || RiverMath.IsInRiver(new Vector3(b.x, 0f, b.y)) ||
+                    UnderBridge((a + b) * 0.5f))
                 {
                     dist += seg;
                     continue;

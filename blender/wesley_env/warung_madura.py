@@ -46,6 +46,7 @@ Y0 = 0.2
 BX0, BX1, BZ = -2.0, 2.0, 3.0          # kiosk body (front face X = BX1)
 X_IN = -0.7                            # back wall of the open shop
 WALL_TOP, RIDGE, EAVE_X, EAVE_Y = 3.1, 4.2, 2.5, 2.9
+AWN = 2.45                             # awning front edge (valance 2.2-2.45 m, clears the player)
 HEAD = 2.55                            # underside of the shop-front header
 
 
@@ -99,15 +100,17 @@ def _shop(k):
 
 def _terrace(k):
     # striped awning + valance, on two thin posts
-    pts = [(BX1, HEAD + 0.05, -BZ - 0.1), (3.3, 2.2, -BZ - 0.1), (3.3, 2.2, BZ + 0.1), (BX1, HEAD + 0.05, BZ + 0.1)]
+    # front edge raised so the player walks under the valance (it was at 1.95 m and the head hit it, 30 Nov);
+    # the back edge stays at the banner's lower edge so WARUNG MADURA stays readable
+    pts = [(BX1, HEAD + 0.05, -BZ - 0.1), (3.3, AWN, -BZ - 0.1), (3.3, AWN, BZ + 0.1), (BX1, HEAD + 0.05, BZ + 0.1)]
     s = len(k.faces)
     k.hexa(pts + [(x, y + 0.03, z) for x, y, z in pts], PAPAN)
     pm.stretch(k, s, UV_STRIPES)
     s = len(k.faces)
-    k.box(3.28, 3.31, 1.95, 2.2, -BZ - 0.1, BZ + 0.1, PAPAN)
+    k.box(3.28, 3.31, AWN - 0.25, AWN, -BZ - 0.1, BZ + 0.1, PAPAN)
     pm.stretch(k, s, UV_STRIPES)
     for z in (-BZ, BZ):
-        k.box(3.22, 3.28, Y0, 2.2, z - 0.03, z + 0.03, BESI)
+        k.box(3.22, 3.28, Y0, AWN, z - 0.03, z + 0.03, BESI)
     # water gallons (3 standing + 1 on top) and green 3 kg LPG tubes
     for z in (1.6, 1.95, 2.3):
         s = len(k.faces)

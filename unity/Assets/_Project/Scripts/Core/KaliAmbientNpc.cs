@@ -133,7 +133,7 @@ namespace KaliRiverSweeper.Core
         private bool walkingHomeward = true;
         private bool homeSearched;
         private float homePathLength;
-        private float homeLegA;
+        private Vector3[] homePath;                  // spot -> (detour) -> stair foot -> stair top, or into the own warung
         private Vector3 homeFoot;
         private Vector3 homeDoor;
         private Quaternion rodBaseLocalRot = Quaternion.identity;
@@ -338,30 +338,91 @@ namespace KaliRiverSweeper.Core
                 stairs[house] = s;
             }
 
-            // Nearest house whose walk from the spot to the stair foot is not blocked by another building;
-            // if every route is blocked, the nearest house anyway.
+            // Es teh sellers live in their warung: at closing time they step inside it.
+            bool seller = TryGetComponent(out KaliNpcInteractable talk) && talk.isEsTehSeller;
+            foreach (Transform t in seller ? FindObjectsOfType<Transform>() : Array.Empty<Transform>())
+            {
+                if (!t.name.Contains("warung_madura")) continue;
+                Vector3 d = t.position - anchorWorldPos;
+                d.y = 0f;
+                if (d.sqrMagnitude > 7f * 7f) continue;
+                homeFoot = homeDoor = new Vector3(t.position.x, anchorWorldPos.y, t.position.z);
+                return SetHomePath(anchorWorldPos, homeFoot);
+            }
+
+            // Nearest house on the same bank that can be reached straight or with one detour point without
+            // walking through another building; if none, the nearest one straight.
             var near = new System.Collections.Generic.List<(float d, Transform house, Vector3 foot, Vector3 top)>();
             foreach (var kv in stairs)
             {
                 Vector3 d = kv.Value.foot - anchorWorldPos;
                 d.y = 0f;
-                if (d.sqrMagnitude < MaxHomeDistance * MaxHomeDistance) near.Add((d.sqrMagnitude, kv.Key, kv.Value.foot, kv.Value.top));
+                if (d.sqrMagnitude < MaxHomeDistance * MaxHomeDistance && SameBank(anchorWorldPos, kv.Value.foot))
+                    near.Add((d.sqrMagnitude, kv.Key, kv.Value.foot, kv.Value.top));
             }
             if (near.Count == 0) return false;
             near.Sort((a, b) => a.d.CompareTo(b.d));
-            int pick = 0;
-            for (int i = 0; i < near.Count; i++)
+            for (int i = 0; i < near.Count && i < 8; i++)
             {
-                if (!WalkBlocked(anchorWorldPos, near[i].foot, near[i].house)) { pick = i; break; }
+                Vector3 foot = near[i].foot + Vector3.up * 0.05f, top = near[i].top + Vector3.up * 0.05f;
+                if (!WalkBlocked(anchorWorldPos, foot, near[i].house))
+                {
+                    homeFoot = foot; homeDoor = top;
+                    return SetHomePath(anchorWorldPos, foot, top);
+                }
+                if (TryDetour(anchorWorldPos, foot, near[i].house, out Vector3 via))
+                {
+                    homeFoot = foot; homeDoor = top;
+                    return SetHomePath(anchorWorldPos, via, foot, top);
+                }
             }
-            homeFoot = near[pick].foot;
-            homeDoor = near[pick].top;
+            homeFoot = near[0].foot + Vector3.up * 0.05f;
+            homeDoor = near[0].top + Vector3.up * 0.05f;
+            return SetHomePath(anchorWorldPos, homeFoot, homeDoor);
+        }
 
-            homeFoot.y += 0.05f;
-            homeDoor.y += 0.05f;
-            homeLegA = Vector3.Distance(anchorWorldPos, homeFoot);
-            homePathLength = homeLegA + Vector3.Distance(homeFoot, homeDoor);
+        private bool SetHomePath(params Vector3[] pts)
+        {
+            homePath = pts;
+            homePathLength = 0f;
+            for (int i = 1; i < pts.Length; i++) homePathLength += Vector3.Distance(pts[i - 1], pts[i]);
             return homePathLength > 0.5f;
+        }
+
+        // One corner point to the side of the straight line with both legs clear.
+        private bool TryDetour(Vector3 from, Vector3 to, Transform house, out Vector3 via)
+        {
+            Vector3 side = Vector3.Cross(Vector3.up, to - from);
+            side.y = 0f;
+            side = side.sqrMagnitude > 0.0001f ? side.normalized : Vector3.right;
+            // corner at a third, half or two thirds of the way, 1.5 to 12 m to either side
+            foreach (float k in new[] { 1.5f, -1.5f, 3f, -3f, 6f, -6f, 9f, -9f, 12f, -12f })
+            foreach (float along in new[] { 0.5f, 0.33f, 0.67f })
+            {
+                via = Vector3.Lerp(from, to, along) + side * k;
+                if (RiverMath.IsInRiver(via) && !RiverMath.IsInRiver(from)) continue;
+                if (Physics.Raycast(via + Vector3.up * 6f, Vector3.down, out RaycastHit g, 12f, ~0, QueryTriggerInteraction.Ignore))
+                {
+                    Bounds gb = g.collider.bounds;
+                    if (gb.size.x < 20f && gb.size.z < 20f) continue;   // standing on a roof or a prop, not the ground
+                    via.y = g.point.y + 0.02f;
+                }
+                if (!WalkBlocked(from, via, house) && !WalkBlocked(via, to, house)) return true;
+            }
+            via = to;
+            return false;
+        }
+
+        // Home is on the villager's own bank: nobody wades across the river to get home.
+        private static bool SameBank(Vector3 a, Vector3 b)
+        {
+            float SideOf(Vector3 p)
+            {
+                float mapX = p.x / RiverMath.MapScale + RiverMath.WorldW * 0.5f;
+                float mapY = p.z / RiverMath.MapScale + RiverMath.WorldH * 0.5f;
+                return Mathf.Sign(mapX - RiverMath.RiverCenterMapX(mapY));
+            }
+            return SideOf(a) == SideOf(b);
         }
 
         // Body-height sweep along the straight walk. Ground, terrain and the bank (any collider wider than 25 m),
@@ -376,6 +437,7 @@ namespace KaliRiverSweeper.Core
             {
                 Bounds hb = h.collider.bounds;
                 if (hb.size.x > 25f || hb.size.z > 25f) continue;
+                if (h.distance < 0.8f) continue;   // props right at the villager's own spot
                 if (h.collider.transform.IsChildOf(house) || h.collider.GetComponentInParent<KaliAmbientNpc>() != null) continue;
                 return true;
             }
@@ -385,17 +447,14 @@ namespace KaliRiverSweeper.Core
         private void ApplyWalkTransform()
         {
             float d = awayProgress * homePathLength;
-            Vector3 from, to;
-            float u;
-            if (d <= homeLegA)
+            Vector3 from = homePath[0], to = homePath[homePath.Length - 1];
+            float u = 1f;
+            for (int i = 1; i < homePath.Length; i++)
             {
-                from = anchorWorldPos; to = homeFoot; u = homeLegA > 0.01f ? d / homeLegA : 1f;
-            }
-            else
-            {
-                from = homeFoot; to = homeDoor;
-                float leg = homePathLength - homeLegA;
-                u = leg > 0.01f ? (d - homeLegA) / leg : 1f;
+                float leg = Vector3.Distance(homePath[i - 1], homePath[i]);
+                from = homePath[i - 1]; to = homePath[i];
+                if (d <= leg || i == homePath.Length - 1) { u = leg > 0.01f ? Mathf.Clamp01(d / leg) : 1f; break; }
+                d -= leg;
             }
             Vector3 pos = Vector3.Lerp(from, to, u);
 

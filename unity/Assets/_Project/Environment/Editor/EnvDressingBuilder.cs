@@ -482,6 +482,7 @@ namespace KaliRiverSweeper.EnvEditor
             foreach (var a in new[] { "Medis", "Karantina", "BankSampah" })
             {
                 root = MeshObject(LandmarkFbx, "SM_Env_Panah" + a, "PF_Env_Panah" + a);
+                EnvSolidColliders.FitBox(root, "Panah_Collider", EnvSolidColliders.PanahDrop);   // boards are solid (playtest 30 Nov)
                 map["PF_Env_Panah" + a] = Save(root, "PF_Env_Panah" + a);
             }
 

@@ -90,7 +90,7 @@ def _roof(k):
 
 
 def _veranda(k):
-    yh, yl = 3.95, 3.35                                                                # lean-to roof
+    yh, yl = 4.25, FLOOR + 1.95                                                        # lean-to roof, 1.95 m head room (30 Nov)
     pts = [(HX1 + 0.05, yh, -PZ - 0.1), (VX1 + 0.25, yl, -PZ - 0.1), (VX1 + 0.25, yl, PZ + 0.1), (HX1 + 0.05, yh, PZ + 0.1)]
     k.hexa(pts + [(x, y + 0.05, z) for x, y, z in pts], KARAT)
     for z in (-PZ + 0.1, PZ - 0.1):

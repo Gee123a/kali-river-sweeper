@@ -179,11 +179,23 @@ namespace KaliRiverSweeper.Core
             return true;
         }
 
+        private Transform headBone;
+
+        // Just above the head (and hat), following the head bone so kids and crouching washers get it low too.
+        private Vector3 BubbleAnchor()
+        {
+            if (headBone == null) headBone = transform.Find("VillagerRig/Hips/Spine/Chest/Neck/Head");
+            float s = transform.lossyScale.y;
+            return headBone != null
+                ? headBone.position + Vector3.up * (0.52f * s)
+                : transform.position + Vector3.up * (1.95f * s);
+        }
+
         /// <summary>HUD query: everyone speaking right now, with the point above their head.</summary>
         public static void GetSpeech(List<(Vector3 at, string words)> into)
         {
             for (int i = 0; i < Registry.Count; i++)
-                if (Registry[i].speechUntil > Time.unscaledTime) into.Add((Registry[i].transform.position + Vector3.up * 2.1f, Registry[i].speech));
+                if (Registry[i].speechUntil > Time.unscaledTime) into.Add((Registry[i].BubbleAnchor(), Registry[i].speech));
         }
     }
 }
