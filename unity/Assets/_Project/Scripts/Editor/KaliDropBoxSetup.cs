@@ -53,7 +53,8 @@ namespace KaliRiverSweeper.Editor
                 for (int c = 0; c < Classes.Length; c++)
                 {
                     string name = $"Kotak {Classes[c].token} {site.site}";
-                    if (holder.Find(name) == null) BuildBox(holder, binPrefab, name, c, site.pointX, site.binX, site.z + (c - 1) * BinSpacing);
+                    // Stood at the point (facing +X), +Z is on the left: NORMAL (c 0) goes to the highest z so the order is NORMAL, MEDIS, BIOHAZARD.
+                    if (holder.Find(name) == null) BuildBox(holder, binPrefab, name, c, site.pointX, site.binX, site.z - (c - 1) * BinSpacing);
                 }
             }
 

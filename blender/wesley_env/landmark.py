@@ -203,24 +203,42 @@ def warung_stall(rect):
 # ---------------- Pos Ronda + papan pengumuman ----------------
 
 def pos_ronda():
+    """Pos ronda: raised bale-bale (top 0.6 m), four posts, pitched seng roof with eaves (underside 3.05 m at the
+    eaves: head clearance 2.45 m over the bale), low rails on the back and both sides, open front with the hanging
+    kentongan and the POS RONDA fascia, and the RT notice board beside the hut. Footprint x -1..1, z -1.2..1.2."""
     k = MeshKit(uv_tile=1.0)
     x0, x1, z0, z1 = -1.0, 1.0, -1.2, 1.2
-    for x, h in ((x0, 2.55), (x1, 2.3)):
+    EAVE, RIDGE, T = 3.05, 3.95, 0.07                  # roof underside at the eave, ridge, slab thickness
+    ex0, ex1, ez = x0 - 0.35, x1 + 0.35, z1 + 0.35     # eaves overhang 0.35 m
+    for x in (x0, x1):                                  # four posts, sunk into the ground, up to the wall plates
         for z in (z0, z1):
-            k.box(x - 0.06, x + 0.06, -0.2, h, z - 0.06, z + 0.06, TIANG)
-    k.box(x0, x1, 0.45, 0.55, z0, z1, KAYU)                                                # bale-bale floor
-    k.box(x0, x0 + 0.05, 0.55, 1.15, z0, z1, KAYU)                                         # back rail board
-    for z in (z0, z1):
-        k.box(x0, x1, 0.95, 1.0, z - 0.03, z + 0.03, KAYU)                                 # side rails
-    pts = [(x0 - 0.35, 2.55, z0 - 0.3), (x1 + 0.45, 2.28, z0 - 0.3), (x1 + 0.45, 2.28, z1 + 0.3), (x0 - 0.35, 2.55, z1 + 0.3)]
-    s = len(k.faces)
-    k.hexa(pts + [(x, y + 0.05, z) for x, y, z in pts], SENG)                              # seng shed roof
-    pm.swap_uv(k, s)
-    sign(k, x1 + 0.44, x1 + 0.5, 1.9, 2.26, z0 - 0.1, z1 + 0.1, "+x", R["ronda"])          # POS RONDA fascia board
-    k.cylinder(x1 + 0.2, z1 - 0.2, 0.085, 1.15, 1.75, BAMBU, seg=8)                        # kentongan
-    k.box(x1 + 0.27, x1 + 0.3, 1.25, 1.65, z1 - 0.23, z1 - 0.17, TIANG)                    # its slit
-    k.beam((x1 + 0.2, 1.75, z1 - 0.2), (x1 + 0.2, 2.25, z1 - 0.15), 0.012, BESI)           # hanging cord
-    nz = z1 + 0.9                                                                          # notice board beside the hut
+            k.box(x - 0.06, x + 0.06, -0.2, 3.25, z - 0.06, z + 0.06, TIANG)
+    for z in (z0, z1):                                  # wall plates under the roof
+        k.box(x0 - 0.06, x1 + 0.06, 3.15, 3.25, z - 0.06, z + 0.06, KAYU)
+    for x in (-0.7, 0.7):                               # raised bale-bale: bearers, then bamboo slats
+        k.box(x - 0.06, x + 0.06, 0.25, 0.5, z0, z1, KAYU)
+    for i in range(10):
+        zc = z0 + 0.12 + i * 0.24
+        k.box(x0, x1, 0.5, 0.6, zc - 0.1, zc + 0.1, BAMBU)
+    for z in (z0, z1):                                  # low rails: both long sides
+        k.box(x0, x1, 0.85, 0.95, z - 0.03, z + 0.03, KAYU)
+    k.box(x0 - 0.03, x0 + 0.03, 0.85, 0.95, z0, z1, KAYU)  # and the back
+    L = math.hypot(ez, RIDGE - EAVE)                   # pitched roof: two slabs meeting at the ridge
+    for sgn in (1, -1):
+        nrm = (0.0, ez / L, sgn * (RIDGE - EAVE) / L)  # upward normal of this slope
+        off = [c * T for c in nrm]
+        bot = [(ex0, EAVE, sgn * ez), (ex1, EAVE, sgn * ez), (ex1, RIDGE, 0.0), (ex0, RIDGE, 0.0)]
+        s = len(k.faces)
+        k.hexa(bot + [(x + off[0], y + off[1], z + off[2]) for x, y, z in bot], SENG)
+        pm.swap_uv(k, s)
+    k.box(ex0, ex1, RIDGE - 0.02, RIDGE + 0.1, -0.1, 0.1, SENG)                            # ridge cap
+    for sgn in (1, -1):                                 # eave fascia, so the slab edge shows its thickness
+        k.box(ex0, ex1, EAVE - 0.12, EAVE + 0.02, sgn * ez - 0.03, sgn * ez + 0.01, KAYU)
+    k.beam((1.3, 3.3, 1.0), (1.3, 2.15, 1.0), 0.012, BESI)                                 # kentongan rope
+    k.cylinder(1.3, 1.0, 0.085, 1.15, 2.15, BAMBU, seg=8)                                  # kentongan, hangs at the open front
+    k.box(1.37, 1.4, 1.45, 1.85, 0.98, 1.02, TIANG)                                        # its slit
+    sign(k, x1 + 0.06, x1 + 0.12, 2.5, 2.9, z0, z1, "+x", R["ronda"])                     # POS RONDA fascia on the front posts
+    nz = z1 + 0.9                                       # notice board beside the hut
     for z in (nz, nz + 1.5):
         k.box(0.2, 0.3, -0.2, 2.15, z - 0.05, z + 0.05, TIANG)
     sign(k, 0.3, 0.36, 1.0, 1.95, nz - 0.02, nz + 1.52, "+x", R["pengumuman"], R["edge_dark"])
