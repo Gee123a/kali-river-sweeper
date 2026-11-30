@@ -749,6 +749,9 @@ namespace KaliRiverSweeper.Player
                 return false;
             }
 
+            // On foot at a jetty, a loaded sampan is emptied first; once nothing more fits, [E] boards it.
+            if (!isInBoat && gm != null && gm.UnloadBoat() > 0) return true;
+
             float waterY = gm != null ? gm.currentWaterLevelY : 0f;
             Bounds dockBounds = dockCol.bounds;
             float dockMapX = dockBounds.center.x / RiverMath.MapScale + RiverMath.WorldW * 0.5f;

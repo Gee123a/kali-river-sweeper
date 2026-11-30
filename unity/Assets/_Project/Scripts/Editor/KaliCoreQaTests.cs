@@ -2120,6 +2120,23 @@ namespace KaliRiverSweeper.Editor
                 gm.isPlayerInBoat = false;
                 gm.BuyUpgrade(UpgradeTier.AmphibiousExcavator);
                 Assert(gm.cargoCount == 0, "RestartRun empties every foot and excavator hold");
+
+                // R3-I1: [E] at a jetty carries the sampan load ashore, as much as fits.
+                gm.RestartRun();
+                gm.rupiah = 2000000;
+                gm.BuyUpgrade(UpgradeTier.WoodenSampan);
+                gm.hotbar[0] = 14; gm.SelectSlot(0);
+                field.Clear();
+                field.AddAt(WasteClass.Normal, at, 100);
+                gm.isPlayerInBoat = true;
+                Assert(gm.GrabFromRiver(at, 20f, at) == 100 && gm.BoatLoad == 100, "The sampan holds the catch");
+                Assert(gm.UnloadBoat() == 0 && gm.cargoCount == 100, "No unloading while aboard");
+                gm.isPlayerInBoat = false;
+                Assert(gm.cargoCount == 0 && gm.BoatLoad == 100, "Ashore the load is still in the sampan");
+                Assert(gm.UnloadBoat() == 40 && gm.cargoCount == 40 && gm.BoatLoad == 60, "Hands take 40, the rest waits in the sampan");
+                Assert(gm.UnloadBoat() == 0 && gm.BoatLoad == 60, "Full hands take nothing more");
+                gm.BuyUpgrade(UpgradeTier.Sack);
+                Assert(gm.UnloadBoat() == 60 && gm.normalCargo == 100 && gm.BoatLoad == 0, "The sack takes the rest");
             }
         }
 
