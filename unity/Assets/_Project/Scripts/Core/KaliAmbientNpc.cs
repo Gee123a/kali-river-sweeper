@@ -270,6 +270,8 @@ namespace KaliRiverSweeper.Core
             SetVisualsActive(shouldShow);
             if (!shouldShow) return;
 
+            if (role == AmbientNpcRole.Washer || role == AmbientNpcRole.Fisher) TickVillagerHelp(dt);
+
             transform.localScale = new Vector3(baseUniformScale, baseUniformScale, baseUniformScale);
             SetPropsShown(!IsWalking);
 
@@ -937,6 +939,16 @@ namespace KaliRiverSweeper.Core
 
         // Evakuasi: a child pulled out of the water walks home (WantsHome, storm hurry) until the storm ends.
         public void WalkHomeAfterRescue() => rescued = true;
+
+        // Washers and fishers help clean the river once trust is high enough; every third help they say so.
+        private int helpCount;
+
+        private void TickVillagerHelp(float dt)
+        {
+            RiverGameManager gm = RiverGameManager.Instance;
+            if (gm == null || !gm.TryVillagerHelp(dt, transform.position)) return;
+            if (helpCount++ % 3 == 0) GetComponent<KaliNpcInteractable>()?.Speak("Aku bantu angkat, Nak!");
+        }
 
         /// <summary>
         /// Hit stagger: tilts away from the player with a damped wobble and a short push, then the root is back on its
