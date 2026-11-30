@@ -807,9 +807,13 @@ namespace KaliRiverSweeper.Core
         };
 
         // Pay, trust and bookkeeping for correctly sorted waste that has already left the cargo.
-        private int PayCleanDelivery(DiscardStationType station, WasteClass wasteClass, int qty)
+        // Map balance 2026-11-30: a drop box saves the walk, so the station keeps the better deal.
+        public const float DropBoxPayShare = 0.7f;
+
+        private int PayCleanDelivery(DiscardStationType station, WasteClass wasteClass, int qty, bool fromBox = false)
         {
             int grossPayout = StationPayout(wasteClass, qty);
+            if (fromBox) grossPayout = Mathf.RoundToInt(grossPayout * DropBoxPayShare);
             decimal rate = KaliStorage.PayPerBundle(wasteClass, communityTrust, isTrustAuditPenaltyActive);
 
             int debtPaid = 0;
@@ -823,18 +827,19 @@ namespace KaliRiverSweeper.Core
             AddEarnings(netPayout);
             recycledKg += qty * 5;
             int prevTrust = communityTrust;
-            communityTrust = Mathf.Min(100, communityTrust + KaliStorage.TrustDelta(qty, true));
+            // Trust, the medical heal and the biohazard reset come only from handing waste in at a station.
+            if (!fromBox) communityTrust = Mathf.Min(100, communityTrust + KaliStorage.TrustDelta(qty, true));
             UpdateTrustAuditState();
 
             if (wasteClass == WasteClass.Medical)
             {
                 medicalWasteSecured += qty;
-                playerHealth = Mathf.Min(maxPlayerHealth, playerHealth + 10f);
+                if (!fromBox) playerHealth = Mathf.Min(maxPlayerHealth, playerHealth + 10f);
             }
             else if (wasteClass == WasteClass.Biohazard)
             {
                 biohazardWasteSecured += qty;
-                biohazardExposureTimer = 0f;
+                if (!fromBox) biohazardExposureTimer = 0f;
             }
             objDeposit = true;
             if (wasteClass != WasteClass.Normal) objHazard = true;
@@ -842,7 +847,7 @@ namespace KaliRiverSweeper.Core
 
             string modTag = debtPaid > 0 ? $" (potong utang denda Rp {debtPaid:N0})" :
                 (rate > KaliStorage.PayPerBundle(wasteClass) ? " (Bonus Terpercaya +15%)" : (rate < KaliStorage.PayPerBundle(wasteClass) ? " (Penalti Sidak DLH -25%)" : string.Empty));
-            string msg = $"Setor {qty}x {wasteClass} bersih: +Rp {netPayout:N0}{modTag}";
+            string msg = $"{(fromBox ? "Kotak titip diangkut" : "Setor")} {qty}x {wasteClass} bersih: +Rp {netPayout:N0}{modTag}";
             RaiseAlert(msg, false);
             OnStationAuditReceipt?.Invoke(new StationAuditReceipt(station, true, "LOLOS SORTIR", netPayout, communityTrust - prevTrust));
             NotifyState();
@@ -867,12 +872,12 @@ namespace KaliRiverSweeper.Core
             return qty;
         }
 
-        /// <summary>The petugas empties a drop box: same pay and receipt as handing it in at the station.</summary>
+        /// <summary>The petugas empties a drop box: 70% of station pay, no trust and no healing.</summary>
         public int PayDropPickup(DiscardStationType station, int qty)
         {
             if (activeEnding != GameEnding.None || qty <= 0) return 0;
             IsPayingDrop = true;
-            try { return PayCleanDelivery(station, GetLegalWasteClassForStation(station), qty); }
+            try { return PayCleanDelivery(station, GetLegalWasteClassForStation(station), qty, true); }
             finally { IsPayingDrop = false; }
         }
 

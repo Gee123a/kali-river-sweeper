@@ -312,14 +312,14 @@ namespace KaliRiverSweeper.Editor
                 field.Clear();
                 field.AddAt(WasteClass.Biohazard, QaCenter(75.5f), 200); // fills the last 2 m slice past its 125 cap
                 field.AddAt(WasteClass.Normal, QaCenter(68f), 1);      // several slices upstream of the gate
-                field.Step(15f, 0f, 1f);
+                field.Step(75f, 0f, 1f); // 11 m at 0.15 m/s
                 Vector3 blocked = QaNearest(QaCenter(74f), WasteClass.Normal);
                 Assert(field.JamCount == 201 && blocked.z >= 72f && blocked.z < 74f,
                     "A large step stops the upstream bundle before the full gate slice");
 
                 int drained = field.Grab(QaCenter(75.5f), 1000f, WasteClass.Biohazard, 100);
                 Assert(drained == 100, "Grab removes 100 gate bundles");
-                field.Step(10f, 0f, 1f);
+                field.Step(50f, 0f, 1f);
                 Vector3 resumed = QaNearest(QaCenter(76f), WasteClass.Normal);
                 Assert(resumed.z >= 74f && resumed.z > blocked.z, "The blocked bundle advances into the drained gate slice");
 
@@ -955,6 +955,7 @@ namespace KaliRiverSweeper.Editor
                 Assert(onDockDisembark && !player.isInBoat && !RiverMath.IsInRiver(playerGo.transform.position) && playerGo.transform.position.y >= 1.40f,
                     "Disembarking at Dermaga lifts player onto dry land above BankTopY");
             }
+            VerifyBakedBoardingSpots();
         }
 
         private static void VerifyTask4dAnd4fUxContracts()
@@ -1578,7 +1579,8 @@ namespace KaliRiverSweeper.Editor
             }
         }
 
-        private static KaliBundleField QaField => KaliBundleField.Instance ?? UnityEngine.Object.FindObjectOfType<KaliBundleField>();
+        // Unity null check, not ??: after Play Mode the static Instance can be a destroyed field.
+        private static KaliBundleField QaField => KaliBundleField.Instance != null ? KaliBundleField.Instance : UnityEngine.Object.FindObjectOfType<KaliBundleField>();
 
         // Channel centre-line point at world z (same mapping as RiverGameManager.GateCenter).
         private static Vector3 QaCenter(float z)
