@@ -561,7 +561,7 @@ namespace KaliRiverSweeper.Player
                 OnNearbyHubChanged?.Invoke(found, station, isKopdes, resolvedName);
             }
 
-            bool foundDock = TryFindNearestDermaga(transform.position, dockInteractRange, out _, out Transform dockRoot);
+            bool foundDock = TryFindBoardingSpot(out _, out Transform dockRoot);
             string resolvedDock = foundDock && dockRoot != null ? dockRoot.name : string.Empty;
             if (foundDock != HasNearbyDermaga ||
                 (foundDock && (isInBoat != NearbyDermagaIsInBoat || resolvedDock != NearbyDermagaName)))
@@ -708,14 +708,43 @@ namespace KaliRiverSweeper.Player
             OnShopClosed?.Invoke();
         }
 
+        // [E] at a jetty works only beside its moored boat (playtest 2026-11-30: anywhere within 8.5 m of the jetty was too big).
+        private const float BoardReach = 1.3f; // on foot or swimming, from the boat
+        private const float LandReach = 5f;    // from the sampan; reaches the water spot boarding puts it in
+
+        private bool TryFindBoardingSpot(out Collider spot, out Transform dock)
+        {
+            spot = null;
+            dock = null;
+            Vector3 pos = transform.position;
+            float best = float.MaxValue;
+            foreach (Collider col in Physics.OverlapCapsule(new Vector3(pos.x, -2.5f, pos.z), new Vector3(pos.x, 6.0f, pos.z),
+                         isInBoat ? LandReach : BoardReach))
+            {
+                Transform top = FindHierarchyMatch(col.transform, "Dermaga");
+                if (top == null) continue;
+                while (top.parent != null && top.parent.name.Contains("Dermaga")) top = top.parent;
+                // ponytail: a dock without a moored boat (greybox) counts as a whole.
+                if (!col.name.Contains("Perahu") && System.Array.Exists(top.GetComponentsInChildren<Collider>(), c => c.name.Contains("Perahu")))
+                    continue;
+                Vector3 near = SafeClosestPoint(col, new Vector3(pos.x, col.bounds.center.y, pos.z));
+                float distance = new Vector2(near.x - pos.x, near.z - pos.z).sqrMagnitude;
+                if (distance >= best) continue;
+                best = distance;
+                spot = col;
+                dock = top;
+            }
+            return spot != null;
+        }
+
         private bool TryToggleBoat(RiverGameManager gm)
         {
-            if (!TryFindNearestDermaga(transform.position, dockInteractRange, out Collider dockCol, out Transform dockRoot))
+            if (!TryFindBoardingSpot(out Collider dockCol, out Transform dockRoot))
             {
                 gm?.NotifyInfo(
                     isInBoat
-                        ? "Hanya bisa naik ke darat dengan perahu di Dermaga! (Dekati Dermaga Awal / Dermaga Tengah)"
-                        : "Naik perahu hanya bisa di Dermaga! (Kamu tetap bisa masuk sungai dengan berenang)",
+                        ? "Merapat ke perahu tambat di Dermaga Awal / Tengah untuk naik ke darat."
+                        : "Dekati perahu di Dermaga untuk naik. (Kamu tetap bisa berenang di mana saja)",
                     true);
                 return false;
             }
@@ -751,11 +780,13 @@ namespace KaliRiverSweeper.Player
                 return true;
             }
 
+            // Land along the middle of the jetty, not beside the moored boat where the gate posts stand.
+            dockBounds.center = new Vector3(dockBounds.center.x, dockBounds.center.y, DermagaFootprint(dockCol.transform).center.z);
             float bankEdgeWorldX = dockOnEastSide ? (cxWorld + hwWorld + 1.2f) : (cxWorld - hwWorld - 1.2f);
             float landX = dockOnEastSide
                 ? Mathf.Max(dockBounds.center.x + 1.5f, bankEdgeWorldX)
                 : Mathf.Min(dockBounds.center.x - 1.5f, bankEdgeWorldX);
-            float bankSurfaceY = Mathf.Max(dockBounds.max.y, 1.40f, waterY) + 1.0f;
+            float bankSurfaceY = Mathf.Max(dockBounds.max.y, 1.60f, waterY) + 1.0f;
 
             isInBoat = false;
             if (gm != null) gm.isPlayerInBoat = false; // the load stays in the boat

@@ -21,13 +21,11 @@ namespace KaliRiverSweeper.Editor
         private const string CarryPath = "Assets/_Project/Rigging/SM_Villager_Bin.fbx";
 
         // Probed against the baked scene for free bank-top ground: stand x, bin x, centre z.
+        // Map balance 2026-11-30: only the north-east trio is left (8 drop points with Wesley's kiosks),
+        // so most deliveries walk to a station.
         public static readonly (string site, float pointX, float binX, float z)[] Sites =
         {
-            ("Utara Barat", -26.18f, -28.38f, 47f),
-            ("Selatan Barat", -22.56f, -24.76f, -39f),
-            ("Utara Timur", 11.08f, 13.28f, 68.5f),
-            ("Tengah Timur", 20.31f, 22.51f, 9.5f),
-            ("Selatan Timur", 33.9f, 36.1f, -39.5f)
+            ("Utara Timur", 11.08f, 13.28f, 68.5f)
         };
 
         private static readonly (string token, string label, Color color)[] Classes =
