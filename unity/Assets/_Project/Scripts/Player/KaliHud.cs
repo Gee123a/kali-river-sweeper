@@ -92,6 +92,7 @@ namespace KaliRiverSweeper.Player
         private RectTransform bubbleLayer;
         private readonly List<KaliQuestManager.QuestStatus> quests = new List<KaliQuestManager.QuestStatus>();
         private KaliEasterEggKeeper eggs;
+        private Text keyHint;
 
         private void Start() => Build();
 
@@ -151,6 +152,7 @@ namespace KaliRiverSweeper.Player
             BuildEcology(root);
             BuildRack(root);
             BuildCentre(root);
+            BuildHints(root);
             Canvas top = Kalkir.NewCanvas("Canvas_KaliNotices", transform, 25); // above the shop (20), below the report (30)
             notices = top.gameObject.AddComponent<CanvasGroup>();
             notices.blocksRaycasts = false;
@@ -350,6 +352,18 @@ namespace KaliRiverSweeper.Player
             Kalkir.Stretch(modalKey);
             modalKey.text = "E";
             modalAction = Mono(modalButton, 16, Kalkir.Paper, 44f, 10f, 410f);
+        }
+
+        private void BuildHints(Transform root)
+        {
+            // One key line along the bottom edge: the rack and survival sheets both stop 52 px above it.
+            keyHint = Kalkir.Text("KeyHint", root, monoFont, 14, Kalkir.Dim, TextAnchor.MiddleCenter);
+            keyHint.text = "[Shift] Lari · Tahan klik kiri: serok terus · [E] Interaksi · [M] Peta · [H] Panduan";
+            RectTransform hint = keyHint.rectTransform;
+            hint.anchorMin = Vector2.zero;
+            hint.anchorMax = new Vector2(1f, 0f);
+            hint.offsetMin = new Vector2(MarginX, 14f);
+            hint.offsetMax = new Vector2(-MarginX, 36f);
         }
 
         private void BuildMessages(Transform root, Transform over)
