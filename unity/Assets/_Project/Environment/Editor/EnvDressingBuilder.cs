@@ -489,8 +489,8 @@ namespace KaliRiverSweeper.EnvEditor
             // Step 6C / playtest P2-7: B3 drop-off kiosk by Dermaga Tengah. Front = -X. The two triggers are for
             // Ivan's gameplay (Medical / Biohazard deposit), nothing here sells anything by itself.
             root = MeshObject(DropOffFbx, "SM_Env_DropOffB3", "PF_Env_DropOffB3");
-            Box(root, "DropOff_BinMedis", new Vector3(0f, 0.66f, -0.72f), new Vector3(0.9f, 1.1f, 1.15f));
-            Box(root, "DropOff_LockerBio", new Vector3(0f, 0.72f, 0.72f), new Vector3(0.86f, 1.2f, 1.1f));
+            Box(root, "DropOff_BinMedis", new Vector3(0f, 0.66f, 0.72f), new Vector3(0.9f, 1.1f, 1.15f));
+            Box(root, "DropOff_LockerBio", new Vector3(0f, 0.72f, -0.72f), new Vector3(0.86f, 1.2f, 1.1f));
             foreach (var pz in new[] { -1.48f, 1.48f })
                 foreach (var px in new[] { -1.15f, 1.15f })
                     Box(root, "DropOff_Post", new Vector3(px, 1.3f, pz), new Vector3(0.1f, 2.4f, 0.1f));
@@ -629,7 +629,7 @@ namespace KaliRiverSweeper.EnvEditor
             float riverX = (RiverMath.RiverCenterMapX(dock.position.z / RiverMath.MapScale + RiverMath.WorldH * 0.5f) - RiverMath.WorldW * 0.5f) * RiverMath.MapScale;
             bool east = dock.position.x > riverX;
             var inst = (GameObject)PrefabUtility.InstantiatePrefab(prefab, root.transform);
-            inst.name = "DropOffB3_DermagaTengah";
+            inst.name = "Kios_B3_Timur";
             if (TryPrev(inst.name, out var keep)) { inst.transform.SetPositionAndRotation(keep.position, keep.rotation); return; }
             inst.transform.SetPositionAndRotation(new Vector3(east ? b.max.x + 2.2f : b.min.x - 2.2f, 1.4f, dock.position.z),
                 Quaternion.Euler(0f, east ? 0f : 180f, 0f));                       // front (-X) toward the water

@@ -2287,6 +2287,7 @@ namespace KaliRiverSweeper.Editor
                     SphereCollider sphere = point.GetComponent<SphereCollider>();
                     float want = Array.Find(MapJsonImporter.ServiceZones, z => z.station == box.name).reach;
                     Assert(sphere != null && sphere.isTrigger && want > 0f && Mathf.Abs(sphere.radius * point.lossyScale.x - want) < 0.01f, $"{box.name}: {want} m trigger sphere");
+                    Assert(Vector3.Distance(KaliPlayerController.ZoneCentre(point), point.position) < 0.05f, $"{box.name}: trigger sits on the standing spot in front of the bin");
                     Vector3 p = point.position;
                     Assert(!RiverMath.IsInRiver(p), $"{box.name} is on land");
                     bool ground = false;

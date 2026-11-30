@@ -935,7 +935,7 @@ def dropoff():
     _icon_cross(img, (x0 + 40, y0 + 34, x0 + 172, y0 + 166))
     _icon_bio(img, (x1 - 172, y0 + 34, x1 - 40, y0 + 166))
     d = ImageDraw.Draw(img)
-    text_center(d, (x0 + 190, y0 + 22, x1 - 190, y0 + 122), "DROP-OFF B3", fit_font(d, "DROP-OFF B3", "BarlowCondensed-Bold.ttf", 620, 96), HAZ_YELLOW)
+    text_center(d, (x0 + 190, y0 + 22, x1 - 190, y0 + 122), "SETOR B3", fit_font(d, "SETOR B3", "BarlowCondensed-Bold.ttf", 620, 96), HAZ_YELLOW)
     text_center(d, (x0 + 190, y0 + 118, x1 - 190, y1 - 24), "[E]  SETOR DI SINI  \u2022  DEKAT DERMAGA", font("BarlowCondensed-SemiBold.ttf", 40), (250, 250, 246))
     dropoff_label(img, R["medis"], BIN_YELLOW, "LIMBAH MEDIS B3", "JARUM \u2022 KASA \u2022 OBAT", _icon_cross, CROSS_RED)
     dropoff_label(img, R["bio"], BIN_PURPLE, "BIOHAZARD", "JANGAN DIBUKA!", _icon_bio, BIO_PURPLE)
