@@ -795,6 +795,32 @@ namespace KaliRiverSweeper.Core
             return true;
         }
 
+        public const int ExtraJossPrice = 8000;
+        public const int ExtraJossHeal = 10;
+
+        // Same path and refusals as Es Teh; refills swim stamina to max and heals 10 HP.
+        public bool TryBuyExtraJoss()
+        {
+            if (State != KaliGameState.Playing) return false;
+            if (playerHealth >= maxPlayerHealth && swimStamina >= maxSwimStamina)
+            {
+                NotifyInfo("Darah dan stamina sudah penuh, Extra Joss belum perlu.");
+                return false;
+            }
+            if (rupiah < ExtraJossPrice)
+            {
+                NotifyInfo($"Rupiah kurang untuk Extra Joss (Rp {ExtraJossPrice:N0}).", true);
+                return false;
+            }
+
+            rupiah -= ExtraJossPrice;
+            swimStamina = maxSwimStamina;
+            playerHealth = Mathf.Min(maxPlayerHealth, playerHealth + ExtraJossHeal);
+            NotifyInfo($"Extra Joss diminum: stamina penuh, +{ExtraJossHeal} HP (Rp {ExtraJossPrice:N0}).");
+            OnPurchase?.Invoke("Extra Joss");
+            return true;
+        }
+
         public bool TryEmergencyPosMedisTriage()
         {
             if (activeEnding != GameEnding.None) return false;

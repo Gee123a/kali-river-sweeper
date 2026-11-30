@@ -532,6 +532,12 @@ namespace KaliRiverSweeper.Player
         {
             RiverGameManager gm = RiverGameManager.Instance;
 
+            // [F] Extra Joss at a warung seller (on foot, before the free-cam toggle below can clear isFreeCam).
+            if (WasKeyPressed(KeyAction.F) && !isFreeCam && !isInBoat)
+            {
+                KaliRiverSweeper.Core.KaliNpcInteractable.TryDrinkNearest(transform);
+            }
+
             if (WasKeyPressed(KeyAction.F) && isFreeCam)
             {
                 isFreeCam = !isFreeCam;

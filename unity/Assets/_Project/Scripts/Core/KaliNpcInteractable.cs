@@ -182,7 +182,7 @@ namespace KaliRiverSweeper.Core
             }
             else if (isEsTehSeller)
             {
-                line = KaliNpcDialogue.Pick(npcName, "service", "es_teh_storm") ?? PickLine(gm, npcName);
+                line = WarungClosedLine;
             }
             else
             {
@@ -192,6 +192,25 @@ namespace KaliRiverSweeper.Core
             Say(line);
         }
 
+        // [F] at a warung seller: Extra Joss. Nothing is sold during the storm.
+        public static bool TryDrinkNearest(Transform playerTf)
+        {
+            RiverGameManager gm = RiverGameManager.Instance;
+            if (gm == null || gm.State != KaliGameState.Playing || playerTf == null) return false;
+            KaliNpcInteractable npc = FindNearest(playerTf);
+            if (npc == null || !npc.isEsTehSeller) return false;
+
+            string line;
+            if (gm.isMonsoonStorm) line = WarungClosedLine;
+            else if (gm.TryBuyExtraJoss()) line = "Ini Extra Joss, Nak! (-Rp 8.000, stamina penuh, +10 HP)";
+            else if (gm.playerHealth >= gm.maxPlayerHealth && gm.swimStamina >= gm.maxSwimStamina) line = "Kamu masih kuat, Nak. Simpan uangmu.";
+            else line = "Uangmu kurang, Extra Joss Rp 8.000.";
+            npc.Say(line);
+            return true;
+        }
+
+        private const string WarungClosedLine = "Warung tutup, lagi badai.";
+
         /// <summary>HUD query: the "[E] ..." line for the villager the player is facing, if any.</summary>
         public static bool TryGetPrompt(Transform playerTf, out string prompt)
         {
@@ -200,8 +219,10 @@ namespace KaliRiverSweeper.Core
             if (npc == null) return false;
             KaliAmbientNpc ambient = npc.GetComponent<KaliAmbientNpc>();
             KaliQuestManager quests = KaliQuestManager.Instance;
+            RiverGameManager gm = RiverGameManager.Instance;
+            bool sellerOpen = npc.isEsTehSeller && gm != null && !gm.isMonsoonStorm;
             string quest = !npc.isEsTehSeller && ambient != null && quests != null ? quests.OfferTitle(ambient.groupId) : null;
-            prompt = npc.isEsTehSeller ? "[E] Beli es teh · Rp 5.000"
+            prompt = sellerOpen ? "[E] Es Teh Rp 5.000 · [F] Extra Joss Rp 8.000"
                 : quest != null ? "[E] Terima tugas: " + quest
                 : "[E] Bicara dengan " + npc.npcName;
             return true;
