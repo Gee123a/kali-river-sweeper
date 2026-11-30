@@ -1052,11 +1052,14 @@ namespace KaliRiverSweeper.Editor
                 Assert(playerGo.transform.position.y >= expectedSurfaceY - 0.06f,
                     "Surface-only swimming clamps swimmer up to water surface (never underwater)");
 
-                // Pressing jump mid-river must NOT launch out of water or dive below surface
+                // Pressing jump mid-river is a surface hop: up about 0.4 m, back down, never out of the water or below surface
                 float zBeforeSwim = playerGo.transform.position.z;
                 InvokeNonPublic(player, "StepMovement", Vector2.zero, false, true, 0.25f);
-                Assert(player.isSwimming && playerGo.transform.position.y <= expectedSurfaceY + 0.15f && playerGo.transform.position.y >= expectedSurfaceY - 0.06f,
-                    "Mid-river jump stays strictly surface-only");
+                Assert(player.isSwimming && playerGo.transform.position.y <= expectedSurfaceY + 0.45f && playerGo.transform.position.y >= expectedSurfaceY - 0.06f,
+                    "Mid-river Space hop arcs about 0.4 m over the surface and stays swimming");
+                InvokeNonPublic(player, "StepMovement", Vector2.zero, false, false, 0.25f);
+                Assert(player.isSwimming && playerGo.transform.position.y <= expectedSurfaceY + 0.1f,
+                    "Space hop lands back on the surface, still swimming");
                 Assert(playerGo.transform.position.z > zBeforeSwim, "River current drifts surface swimmer toward +Z downstream");
 
                 // Shore climb-out assist near bank exits swim state cleanly and lifts swimmer toward bank top
