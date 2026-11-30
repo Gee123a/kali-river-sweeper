@@ -711,6 +711,10 @@ namespace KaliRiverSweeper.Player
         }
 
         public const string ServicePointSuffix = "_ServicePoint";
+
+        /// <summary>Middle of a selling circle: it can sit beside the transform, which marks where a player stands.</summary>
+        public static Vector3 ZoneCentre(Transform zone) =>
+            zone.TryGetComponent(out SphereCollider ring) ? zone.TransformPoint(ring.center) : zone.position;
         public const float ServicePointSlack = 0.3f;
         public const float ServicePointFacingDot = 0.5f;
 

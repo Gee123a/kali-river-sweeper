@@ -2307,7 +2307,7 @@ namespace KaliRiverSweeper.Editor
             {
                 GameObject placed = GameObject.Find(zone.station + KaliPlayerController.ServicePointSuffix);
                 SphereCollider ring = placed != null ? placed.GetComponent<SphereCollider>() : null;
-                Assert(ring != null && Vector3.Distance(placed.transform.TransformPoint(ring.center), placed.transform.parent.TransformPoint(zone.local)) < 0.01f
+                Assert(ring != null && Vector3.Distance(KaliPlayerController.ZoneCentre(placed.transform), placed.transform.parent.TransformPoint(zone.local)) < 0.01f
                     && Mathf.Abs(ring.radius * placed.transform.lossyScale.x - zone.reach) < 0.01f,
                     $"{zone.station}: zone sits where Ivan set it, reach {zone.reach} m");
             }
