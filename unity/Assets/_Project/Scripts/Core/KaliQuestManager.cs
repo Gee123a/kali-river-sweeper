@@ -43,6 +43,7 @@ namespace KaliRiverSweeper.Core
         private readonly List<Transform> reachedKids = new List<Transform>(); // Evakuasi
         private float rescueTimer;
         private int recycledSnapshot;  // RiverGameManager.recycledKg after the last receipt
+        private Transform rescueKid;   // Evakuasi: the child the dwell timer is running for
         private Vector3 anchor;        // Jarum / Kail spawn point
         private GameObject ball;       // Bola Hanyut
         private float lookupCooldown;
@@ -453,6 +454,68 @@ namespace KaliRiverSweeper.Core
             return null;
         }
 
+        // Where the running quest wants the player next: the path and the minimap "T" pin use this first.
+        public bool TryGetObjective(out Vector3 position, out string label)
+        {
+            position = Vector3.zero;
+            label = null;
+            if (!Playing(Gm)) return false;
+            if (normalIndex == Jarum)
+            {
+                if (stage == 0)
+                {
+                    position = anchor;
+                    label = "Tangga Cuci";
+                    return true;
+                }
+                label = "Pos Medis";
+                return TryFindMedisPoint(out position);
+            }
+            if (normalIndex == Kail)
+            {
+                position = anchor;
+                label = "Dermaga 2";
+                return true;
+            }
+            if (normalIndex == Bola && ball != null)
+            {
+                position = ball.transform.position;
+                label = "Bola Hanyut";
+                return true;
+            }
+            if (IsActive(Evakuasi))
+            {
+                Transform kid = FirstKid();
+                if (kid == null) return false;
+                position = kid.position;
+                label = "Anak di air";
+                return true;
+            }
+            return false;
+        }
+
+        private Transform medisPoint;
+        private bool medisSearched;
+
+        // The Pos Medis service point, looked up once per scene (same "_ServicePoint" naming the minimap uses).
+        private bool TryFindMedisPoint(out Vector3 position)
+        {
+            if (!medisSearched)
+            {
+                medisSearched = true;
+                foreach (SphereCollider sphere in FindObjectsOfType<SphereCollider>())
+                {
+                    if (sphere.name.EndsWith(KaliPlayerController.ServicePointSuffix) && sphere.name.Contains("Pos Medis"))
+                    {
+                        medisPoint = sphere.transform;
+                        break;
+                    }
+                }
+            }
+            position = medisPoint != null ? KaliPlayerController.ZoneCentre(medisPoint) : Vector3.zero;
+            return medisPoint != null;
+        }
+
         // World positions currently carrying a "!" (the minimap pins them).
         public void GetMarkedPositions(List<Vector3> into)
         {
@@ -499,37 +562,56 @@ namespace KaliRiverSweeper.Core
             marker.transform.position = target.position + Vector3.up * MarkerHeight;
         }
 
+        // A child still out in the water: not rescued yet and not already inside a house.
+        private bool IsOutside(Transform kid)
+        {
+            if (kid == null || reachedKids.Contains(kid)) return false;
+            KaliAmbientNpc npc = kid.GetComponent<KaliAmbientNpc>();
+            return npc == null || npc.IsShown;
+        }
+
         private Transform FirstKid()
         {
             for (int i = 0; i < kids.Count; i++)
             {
-                if (kids[i] != null && !reachedKids.Contains(kids[i])) return kids[i];
+                if (IsOutside(kids[i])) return kids[i];
             }
             return null;
         }
 
-        // Evakuasi: the children are helped out one at a time; leaving them restarts the current one.
+        // Evakuasi: stand near the nearest child for RescueSeconds; moving to another child restarts the timer.
         private void ReachKids(Vector3 p, float dt)
         {
             Transform near = null;
+            float best = ReachMeters;
             foreach (Transform kid in kids)
             {
-                if (kid == null || reachedKids.Contains(kid) || HorizontalDistance(kid.position, p) > ReachMeters) continue;
+                if (!IsOutside(kid)) continue;
+                float d = HorizontalDistance(kid.position, p);
+                if (d > best) continue;
+                best = d;
                 near = kid;
-                break;
             }
-            if (near == null)
+            if (near != rescueKid)
             {
+                rescueKid = near;
                 rescueTimer = 0f;
-                return;
             }
+            if (near == null) return;
             rescueTimer += dt;
             if (rescueTimer < RescueSeconds) return;
             rescueTimer = 0f;
+            rescueKid = null;
             reachedKids.Add(near);
             progress[Evakuasi] = reachedKids.Count;
+            near.GetComponent<KaliAmbientNpc>()?.WalkHomeAfterRescue();
             OnQuestProgress?.Invoke(ProgressText(Evakuasi));
-            if (reachedKids.Count >= Mathf.Min(GoalOf(Evakuasi), kids.Count)) Complete(Evakuasi);
+            if (reachedKids.Count >= Mathf.Min(GoalOf(Evakuasi), kids.Count))
+            {
+                Complete(Evakuasi);
+                return;
+            }
+            Gm.NotifyInfo($"Anak diselamatkan {reachedKids.Count}/{GoalOf(Evakuasi)}. Cari anak berikutnya.");
         }
 
         private static float HorizontalDistance(Vector3 a, Vector3 b)

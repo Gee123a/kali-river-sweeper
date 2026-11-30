@@ -65,8 +65,8 @@ namespace KaliRiverSweeper.Core
             new KaliQuestDef
             {
                 Id = "evakuasi", Title = "Evakuasi", GiverGroup = "npc_kids_east_shallow",
-                Trigger = KaliQuestTrigger.Storm, TimeLimit = 25f, Goal = 3, TrustReward = 8, TrustFail = -10, RupiahReward = 20000,
-                Ask = "Badai! Tolong ketiga anak di air satu per satu (3 detik tiap anak) dalam 25 detik."
+                Trigger = KaliQuestTrigger.Storm, TimeLimit = 45f, Goal = 3, TrustReward = 8, TrustFail = -10, RupiahReward = 20000,
+                Ask = "Badai! Tolong ketiga anak di air: berdiri dekat tiap anak selama 3 detik. Total 45 detik."
             }
         };
     }
