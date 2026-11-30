@@ -242,7 +242,7 @@ namespace KaliRiverSweeper.Core
             "Ambil sampah di sungai — klik atau tahan kiri saat dekat (lihat tumpukan di depan)",
             "Bawa ke Bank Sampah — berdiri di depan loket, tekan [E]",
             "Sampah medis → Pos Medis, biohazard → Karantina (ikuti papan arah)",
-            "Beli alat lebih baik di Kopdes [E] — pilih slot 1–4",
+            "Beli alat lebih baik di Kopdes [E] — pilih slot 1–3",
             "Badai datang! Bersihkan tumpukan di Pintu Air agar air turun"
         };
         // ponytail: one static filler between "tool bought" and the storm, until Pak RT quests take over.
@@ -267,8 +267,8 @@ namespace KaliRiverSweeper.Core
         private float drowningAlertCooldown;
         private bool lastDamageWasDrowning;
         // Hotbar: 4 carried tools (tool index per slot, 0 = empty). equippedToolIndex follows activeSlot.
-        public const int HotbarSize = 4;
-        public readonly int[] hotbar = { 1, 0, 0, 0 };
+        public const int HotbarSize = 3;
+        public readonly int[] hotbar = { 1, 0, 0 };
         public int activeSlot;
         private const float NotifyIntervalSeconds = 0.10f; // ~10 Hz throttle for Update ticks
         private float pourAccumulator;
@@ -547,25 +547,23 @@ namespace KaliRiverSweeper.Core
         public float ScoopRadius => ScoopRadiusFor(EquippedTool.BatchCount);
 
         public bool TryGetScoopTarget(Vector3 aimPoint, float radius, Vector3 player, bool inBoat,
-            out WasteClass wc, out bool jammedOnly)
+            out WasteClass wc)
         {
-            return TryGetScoopTarget(BundleField, aimPoint, radius, player, ScoopReach(inBoat), out wc, out jammedOnly);
+            return TryGetScoopTarget(BundleField, aimPoint, radius, player, ScoopReach(inBoat), out wc);
         }
 
-        // Serok takes Normal; Capit Medical; Ganco Biohazard; Garuk jammed Normal first.
+        // Serok takes Normal (loose or jammed at the gate); Capit Medical; Ganco Biohazard.
         // A role with no match in reach falls back to at most one Normal.
         private bool TryGetScoopTarget(KaliBundleField field, Vector3 aimPoint, float radius, Vector3 player, float reach,
-            out WasteClass wc, out bool jammedOnly)
+            out WasteClass wc)
         {
             ToolRole role = EquippedTool.Role;
             wc = role == ToolRole.Capit ? WasteClass.Medical : role == ToolRole.Ganco ? WasteClass.Biohazard : WasteClass.Normal;
-            jammedOnly = role == ToolRole.Garuk;
             if (field == null || activeEnding != GameEnding.None) return false;
-            if (field.TryFindNearest(aimPoint, out _, out _, wc, radius, jammedOnly, player, reach)) return true;
+            if (field.TryFindNearest(aimPoint, out _, out _, wc, radius, false, player, reach)) return true;
             if (role == ToolRole.Serok) return false;
             wc = WasteClass.Normal;
-            jammedOnly = false;
-            return field.TryFindNearest(aimPoint, out _, out _, wc, radius, jammedOnly, player, reach);
+            return field.TryFindNearest(aimPoint, out _, out _, wc, radius, false, player, reach);
         }
 
         public int GrabFromRiver(Vector3 aimPoint, float radius, Vector3 player, bool inBoat = false)
@@ -581,16 +579,16 @@ namespace KaliRiverSweeper.Core
             }
 
             float reach = ScoopReach(inBoat);
-            if (!TryGetScoopTarget(field, aimPoint, radius, player, reach, out WasteClass wc, out bool jammedOnly))
+            if (!TryGetScoopTarget(field, aimPoint, radius, player, reach, out WasteClass wc))
             {
                 RaiseRoleAlert(GetScoopHazardHint(aimPoint, radius, player, inBoat));
                 return 0;
             }
 
             ToolDefinition tool = EquippedTool;
-            bool fallback = wc == WasteClass.Normal && tool.Role != ToolRole.Serok && !jammedOnly;
+            bool fallback = wc == WasteClass.Normal && tool.Role != ToolRole.Serok;
             int cap = KaliStorage.GrabAmount(fallback ? 1 : tool.BatchCount, space, int.MaxValue); // field.Grab limits to what is in reach
-            int taken = field.Grab(aimPoint, radius, wc, cap, jammedOnly, player, reach);
+            int taken = field.Grab(aimPoint, radius, wc, cap, false, player, reach);
             mountainHp -= taken * HpPerBundle;
             ApplyCargoGainAndMedicalCheck(wc, taken);
             SyncMountain(aimPoint);
@@ -640,7 +638,9 @@ namespace KaliRiverSweeper.Core
             int slot = (int)tool.Role;
             if (hotbar[slot] > 0 && ToolCatalog.GetTool(hotbar[slot]).BatchCount >= tool.BatchCount)
             {
-                RaiseAlert($"Kamu sudah punya alat yang lebih besar daripada #{tool.Index:00} {tool.DisplayName}.", false);
+                // A refused treasure tool stays unnamed: the shop still shows it as "?".
+                RaiseAlert(ToolCatalog.SourceOf(toolIndex) == ToolSource.EasterEgg ? "Alatmu sudah lebih besar daripada harta karun ini."
+                    : $"Kamu sudah punya alat yang lebih besar daripada #{tool.Index:00} {tool.DisplayName}.", false);
                 return false;
             }
             hotbar[slot] = toolIndex;
@@ -1280,8 +1280,8 @@ namespace KaliRiverSweeper.Core
             ToolDefinition tool = ToolCatalog.GetTool(toolIndex);
             if (ToolCatalog.SourceOf(toolIndex) != ToolSource.Shop)
             {
-                string from = ToolCatalog.SourceOf(toolIndex) == ToolSource.Quest ? "misi warga" : "harta karun dekat Gunung Sampah";
-                RaiseAlert($"#{tool.Index:00} {tool.DisplayName} tidak dijual: dapatkan dari {from}.", false);
+                // Not named: the shop shows treasure tools as "?" until they are found.
+                RaiseAlert("Alat ini tidak dijual: cari harta karun di dekat Gunung Sampah.", false);
                 return false;
             }
             int slot = (int)tool.Role;

@@ -535,13 +535,12 @@ namespace KaliRiverSweeper.Player
                 gm?.NotifyInfo($"WAKTU: {cycle.CurrentPhaseName} ({cycle.ClockText})");
             }
 
-            // Hotbar: keys 1-4 select a slot; scroll / [ ] cycle non-empty slots
+            // Hotbar: keys 1-3 select a slot; scroll / [ ] cycle non-empty slots
             if (gm != null)
             {
                 if (WasKeyPressed(KeyAction.Digit1)) gm.SelectSlot(0);
                 else if (WasKeyPressed(KeyAction.Digit2)) gm.SelectSlot(1);
                 else if (WasKeyPressed(KeyAction.Digit3)) gm.SelectSlot(2);
-                else if (WasKeyPressed(KeyAction.Digit4)) gm.SelectSlot(3);
 
                 float scroll = KaliMinimap.IsExpanded ? 0f : GetScrollDelta(); // the open big map owns the wheel
                 if (scroll > 0.01f || WasKeyPressed(KeyAction.BracketRight))
@@ -1097,8 +1096,8 @@ namespace KaliRiverSweeper.Player
             nextScoopTime = Time.time + tool.Cooldown;
             if (toolAnimator != null && toolAnimator.runtimeAnimatorController != null)
             {
-                // README: hooks, sickles and rakes use GancoHookSwing; serok / capit use SerokanScoop.
-                bool hook = tool.Role == ToolRole.Ganco || tool.Role == ToolRole.Garuk;
+                // README: Ganco (hooks, sickle, saw) uses GancoHookSwing; Serok and Capit use SerokanScoop.
+                bool hook = tool.Role == ToolRole.Ganco;
                 toolAnimator.SetTrigger(hook ? HookTriggerId : ScoopTriggerId);
             }
             else
@@ -1239,13 +1238,13 @@ namespace KaliRiverSweeper.Player
             Vector3 aim = AimPointOnWater(gm, gm.ScoopReach(isInBoat));
             AimPoint = aim;
 
-            bool hasTarget = gm.TryGetScoopTarget(aim, gm.ScoopRadius, transform.position, isInBoat, out WasteClass targetClass, out bool jammedOnly);
+            bool hasTarget = gm.TryGetScoopTarget(aim, gm.ScoopRadius, transform.position, isInBoat, out WasteClass targetClass);
             AimHint = !hasTarget ? gm.GetScoopHazardHint(aim, gm.ScoopRadius, transform.position, isInBoat) ?? string.Empty
-                : targetClass == WasteClass.Normal && !jammedOnly && gm.EquippedTool.Role != ToolRole.Serok
+                : targetClass == WasteClass.Normal && gm.EquippedTool.Role != ToolRole.Serok
                     ? "Sampah biasa: 1 per serok — SEROK [1] lebih cepat" : string.Empty;
         }
 
-        private enum KeyAction { E, Q, F, R, T, X, Space, Digit1, Digit2, Digit3, Digit4, BracketLeft, BracketRight, Escape }
+        private enum KeyAction { E, Q, F, R, T, X, Space, Digit1, Digit2, Digit3, BracketLeft, BracketRight, Escape }
 
         private static Vector2 GetMoveAxis()
         {
@@ -1394,7 +1393,6 @@ namespace KaliRiverSweeper.Player
                     KeyAction.Digit1 => Keyboard.current.digit1Key.wasPressedThisFrame,
                     KeyAction.Digit2 => Keyboard.current.digit2Key.wasPressedThisFrame,
                     KeyAction.Digit3 => Keyboard.current.digit3Key.wasPressedThisFrame,
-                    KeyAction.Digit4 => Keyboard.current.digit4Key.wasPressedThisFrame,
                     KeyAction.BracketLeft => Keyboard.current.leftBracketKey.wasPressedThisFrame,
                     KeyAction.BracketRight => Keyboard.current.rightBracketKey.wasPressedThisFrame,
                     KeyAction.Escape => Keyboard.current.escapeKey.wasPressedThisFrame,
@@ -1416,7 +1414,6 @@ namespace KaliRiverSweeper.Player
                 KeyAction.Digit1 => KeyCode.Alpha1,
                 KeyAction.Digit2 => KeyCode.Alpha2,
                 KeyAction.Digit3 => KeyCode.Alpha3,
-                KeyAction.Digit4 => KeyCode.Alpha4,
                 KeyAction.BracketLeft => KeyCode.LeftBracket,
                 KeyAction.BracketRight => KeyCode.RightBracket,
                 KeyAction.Escape => KeyCode.Escape,

@@ -70,6 +70,7 @@
 - [ ] Agree with Niki which shadows are wanted; check the frame rate after the change.
 - [ ] Niki's `Canvas_StartMenu`: place it from `MapJsonImporter`, check start (button and Enter), the `H` guide and returning to the title.
 - [ ] After Wesley's house remodel: re-bake, check minimap, villagers on house stairs, footstep sounds and drop box clearances.
+  - 30 Nov: re-baked (42/42 test groups pass); fixed grey blocks the village band and lane items spawned in the map corner. The Play Mode checks above are still open.
 
 ## Taken over from teammates (2026-11-29): settle these first
 
@@ -293,7 +294,7 @@ Open follow-ups:
 - [ ] Play Mode: look at every villager.
 - [x] **Washer on the slope**: Bu Siti's washers sit on Wesley's `Washer_Spot_1` / `Washer_Spot_2`.
 - [ ] **Excavator (R3-I1)**: board it, see from inside, play JC's arm clips. Decide the **[open]** parked-or-driving question in `plan.md` first.
-- [ ] **Slot 4 (Garuk)**: Ivan finds it redundant (30 Nov). Decide remove / jam-only / new job (`plan.md`), then change the pickup rules, shop, HUD rack and guide. Niki and JC wait on this.
+- [x] **Slot 4 (Garuk)** removed (30 Nov): #15 #18 #20 are Capit, #11 #19 are Ganco, bigger lifts; shop, HUD rack, guide and tests changed.
 - [ ] **Tool animations**: one trigger per tool family once JC delivers the clips.
 - [ ] **Pickup and discard feel** (after JC's clips): take the trash at the catch frame, show it moving into the tool and later into the bin, and play the put-away clip on station and drop box deposits and on `Q` dump. Today trash just vanishes on click and nothing moves when it is put away.
 - [x] **Dermaga service area too big**: board within 1.3 m of the moored boat, land within 5 m; `jetty_turn.patch` applied for Dermaga Tengah. *(52/52 suites and the official check pass; both jetties seen in editor renders)*

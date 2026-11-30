@@ -141,6 +141,7 @@ STATIONS = {
 
 # ---------------- player buy lists (Kopdes targets, storage by name) ----------------
 # Policy: Serok/Garuk first (cheap N lift), sack, sampan, then Capit 4 (Capit 3 prick 25% per click is lethal).
+SLOT3 = 0                  # 1 = three tool slots (preset slot3)
 CAREFUL_USES_EXC = 0       # OPTION E (test): 1 = careful also buys (in CAREFUL_BUY) and uses the excavator
 CAREFUL_BUY = [2, 11, "sack", "sampan", 4, 10, 6, 8, 9, 12, 13, 14, 18, 17, 7, 15, 20]
 # Policy: cheap N lift, sack, sampan, Capit 4 + Serok 12, excavator once the N lift is in place.
@@ -172,8 +173,20 @@ PRESETS = {
                  "BOOM_PRICE": stretched(75000), "BINS_PRICE": stretched(30000),
                  **{f"QUEST_CASH.{k}": v for k, v in (("belajar", 10000), ("jarum", 35000), ("kail", 30000),
                                                       ("bola", 25000), ("gotong", 80000), ("evakuasi", 20000))}},
+    # 2026-11-30: slot 4 (Garuk) removed. #15 #18 #20 become Capit, #11 #19 become Ganco; both ladders lift more.
+    "slot3": {},
     "alt": {**DROP_NEAR, "STORM_RISE": 1000, "EXC_ALL": 1, "SAMPAN_PRICE": 25000, "SAMPAN_CAP": 1000, "HANDS_CAP": 60},
 }
+SLOT3_BUY = ([2, "sack", 4, 10, 6, 8, 11, 9, 12, 13, 14, "excavator", 15, 18, 17, 7, 20],
+             [2, "sack", 10, 6, "excavator", 8, 9, 14, 13, 15, 17, 7])
+PRESETS["slot3"].update(PRESETS["proposed"])
+for i, (role, lift, price) in {3: ("Capit", 4, 5000), 4: ("Capit", 8, 81000), 10: ("Capit", 16, 406000),
+                               15: ("Capit", 30, 900000), 18: ("Capit", 60, 2000000), 20: ("Capit", 120, 4500000),
+                               8: ("Ganco", 4, 6000), 11: ("Ganco", 10, 60000), 13: ("Ganco", 20, 543000),
+                               16: ("Ganco", 32, 2348000), 19: ("Ganco", 48, 3230000), 17: ("Ganco", 80, 4231000)}.items():
+    PRESETS["slot3"].update({f"TOOL.{i}.role": role, f"TOOL.{i}.lift": lift, f"TOOL.{i}.price": price})
+PRESETS["slot3"]["SLOT3"] = 1
+PRESETS["slot3"].update({"TOOL.11.reach": 8.0, "TOOL.11.cooldown": 0.32, "TOOL.17.reach": 12.6, "TOOL.17.cooldown": 0.17})
 _SNAP = {k: v for k, v in globals().items() if k.isupper()}
 _SNAP_TABLES = (dict(TOOLS), dict(GRANTS), dict(STATIONS))
 _SNAP_QUESTS = dict(QUEST_CASH)
@@ -556,7 +569,7 @@ class Player:
     def __init__(self, kind):
         self.kind = kind
         self.uses_exc = not BUILT and (kind == "optimizer" or (kind == "careful" and CAREFUL_USES_EXC))   # no scoop or truck in game
-        lists = (BUILT_CAREFUL_BUY, BUILT_OPTIMIZER_BUY) if BUILT else (CAREFUL_BUY, OPTIMIZER_BUY)
+        lists = SLOT3_BUY if SLOT3 else (BUILT_CAREFUL_BUY, BUILT_OPTIMIZER_BUY) if BUILT else (CAREFUL_BUY, OPTIMIZER_BUY)
         self.buy_list = {"careful": lists[0], "optimizer": lists[1]}.get(kind, [])
 
     def go(self, s, dest):
@@ -814,7 +827,9 @@ def apply_overrides(d):
             _, i, field = k.split(".")
             i = int(i)
             role, lift, src, reach, cd, prick, price = TOOLS[i]
-            if field == "lift":
+            if field == "role":
+                role = v
+            elif field == "lift":
                 lift = int(v)
             elif field == "price":
                 price = int(v)

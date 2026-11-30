@@ -276,11 +276,11 @@ namespace KaliRiverSweeper.Player
 
         private void BuildRack(Transform root)
         {
-            RectTransform rack = Kalkir.At(Kalkir.Sheet("Rack", root), 0f, 0f, 36f, 32f, 872f, 152f);
+            RectTransform rack = Kalkir.At(Kalkir.Sheet("Rack", root), 0f, 0f, 36f, 32f, 657f, 152f);
             Kalkir.Tape(rack, 0f, 1f, 42f, 0f, 6f);
             Head(rack, 22, Kalkir.Ink, 13f, 9f, 120f).text = "Rak alat";
-            ready = Mono(rack, 14, Kalkir.Teal, 300f, 13f, 200f, TextAnchor.UpperRight);
-            reach = Mono(rack, 14, Kalkir.Ink, 509f, 13f, 350f, TextAnchor.UpperRight);
+            ready = Mono(rack, 14, Kalkir.Teal, 135f, 13f, 140f, TextAnchor.UpperRight);
+            reach = Mono(rack, 14, Kalkir.Ink, 285f, 13f, 359f, TextAnchor.UpperRight);
             const float w = 207.75f, h = 102f;
             for (int i = 0; i < cards.Length; i++)
             {
@@ -586,7 +586,7 @@ namespace KaliRiverSweeper.Player
         }
 
         private static string JobOf(ToolRole role) => role == ToolRole.Capit ? "Limbah medis" : role == ToolRole.Ganco ? "Drum berbahaya"
-            : role == ToolRole.Garuk ? "Normal · utamakan macet" : "Normal · angkat banyak";
+            : "Normal · angkat banyak";
 
         public Texture2D IconFor(int index) => index >= 1 && index <= toolIcons.Length ? toolIcons[index - 1] : null;
 
