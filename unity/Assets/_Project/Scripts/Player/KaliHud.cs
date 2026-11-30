@@ -64,9 +64,8 @@ namespace KaliRiverSweeper.Player
         private Image swimFill;
         private RectTransform questRule;
         // ecology
-        private Text mountain, clarity, monsoonLabel, monsoon, monsoonNote, clock;
+        private Text mountain, monsoonLabel, monsoon, monsoonNote, clock;
         private RawImage mountainFill;
-        private Image clarityFill;
         // ledger
         private Text money, moneyDelta, cargoLabel, cargo, trust;
         private Image cargoFill;
@@ -209,22 +208,18 @@ namespace KaliRiverSweeper.Player
 
         private void BuildEcology(Transform root)
         {
-            RectTransform sheet = Kalkir.TL(Kalkir.Sheet("Ecology", root), 656f, MarginY, 608f, 95f);
+            // Water clarity is not shown (playtest 30 Nov): it still drives the water colour, sky, villagers and report.
+            RectTransform sheet = Kalkir.TL(Kalkir.Sheet("Ecology", root), 759.5f, MarginY, 401f, 95f);
             Bar(sheet, 207f, 0f, 1f, 95f, Kalkir.Line);
-            Bar(sheet, 414f, 0f, 1f, 95f, Kalkir.Line);
             Mono(sheet, 14, Kalkir.Dim, 16f, 9f, 180f).text = "GUNUNG SAMPAH";
             mountain = Mono(sheet, 25, Kalkir.Ink, 16f, 28f, 180f);
             Bar(sheet, 16f, 66f, 175f, 6f, Kalkir.Track);
             mountainFill = Kalkir.TL(Kalkir.Raw("Load", sheet, Kalkir.Hatch, Kalkir.Ink), 16f, 66f, 175f, 6f);
-            Mono(sheet, 14, Kalkir.Dim, 223f, 9f, 180f).text = "KEJERNIHAN";
-            clarity = Mono(sheet, 25, Kalkir.Ink, 223f, 28f, 180f);
-            Bar(sheet, 223f, 66f, 175f, 6f, Kalkir.Track);
-            clarityFill = Bar(sheet, 223f, 66f, 175f, 6f, Kalkir.Teal);
-            monsoonLabel = Mono(sheet, 14, Kalkir.Dim, 430f, 9f, 170f);
-            clock = Mono(sheet, 14, Kalkir.Dim, 430f, 37f, 164f, TextAnchor.UpperRight); // level with the countdown
+            monsoonLabel = Mono(sheet, 14, Kalkir.Dim, 223f, 9f, 170f);
+            clock = Mono(sheet, 14, Kalkir.Dim, 223f, 37f, 164f, TextAnchor.UpperRight); // level with the countdown
             clock.name = "Clock";
-            monsoon = Mono(sheet, 25, Kalkir.Ink, 430f, 28f, 170f);
-            monsoonNote = Mono(sheet, 14, Kalkir.Dim, 430f, 63f, 170f);
+            monsoon = Mono(sheet, 25, Kalkir.Ink, 223f, 28f, 170f);
+            monsoonNote = Mono(sheet, 14, Kalkir.Dim, 223f, 63f, 170f);
         }
 
         private void BuildRack(Transform root)
@@ -510,8 +505,6 @@ namespace KaliRiverSweeper.Player
             mountain.text = Mathf.CeilToInt(gm.gunungSampahHealth * 100f) + "%";
             Kalkir.TL(mountainFill, 16f, 66f, 175f * gm.gunungSampahHealth, 6f);
             mountainFill.uvRect = new Rect(0f, 0f, 175f * gm.gunungSampahHealth / 6f, 1f);
-            clarity.text = Mathf.RoundToInt(gm.waterClarity * 100f) + "%";
-            Width(clarityFill, 175f * gm.waterClarity);
             bool storm = gm.isMonsoonStorm;
             bool soon = !storm && gm.monsoonCountdownRemaining <= RiverGameManager.StormWarningLeadSeconds;
             monsoonLabel.text = storm ? "BADAI REDA" : "MONSUN TIBA";
