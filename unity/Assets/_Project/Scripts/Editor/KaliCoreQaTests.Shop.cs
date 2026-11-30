@@ -18,11 +18,12 @@ namespace KaliRiverSweeper.Editor
             GameObject zone = GameObject.Find("Koperasi Desa (Kopdes)" + KaliPlayerController.ServicePointSuffix);
             GameObject counter = GameObject.Find("Kopdes_Konter");
             Assert(zone != null && counter != null, "The Kopdes has its service zone and counter");
-            Vector3 point = zone.transform.position;
+            SphereCollider ring = zone.GetComponent<SphereCollider>();
+            Vector3 point = zone.transform.TransformPoint(ring.center);
             Bounds desk = counter.GetComponent<Collider>().bounds;
             Vector3 level = new Vector3(point.x, desk.center.y, point.z);
             float gap = Vector3.Distance(level, desk.ClosestPoint(level));
-            float reach = 2f + KaliPlayerController.ServicePointSlack;
+            float reach = ring.radius * zone.transform.lossyScale.x + KaliPlayerController.ServicePointSlack;
             Assert(gap <= reach, $"The shop zone reaches the counter ({gap:0.00} m, reach {reach:0.00})");
 
             using (QaContext ctx = new QaContext())

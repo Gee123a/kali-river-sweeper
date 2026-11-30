@@ -596,6 +596,7 @@ namespace KaliRiverSweeper.Editor
                 KaliEasterEggSetup.Setup(root.transform);
                 KaliToolSwingSetup.Setup(root.transform);
                 KaliDropBoxSetup.Setup(root.transform);
+                ApplyServiceZones(root.transform); // after every setup that creates a zone
                 KaliMinimapSetup.Setup(root.transform);
                 KaliPlayerHudSetup.Setup(root.transform);
 
@@ -1120,6 +1121,41 @@ namespace KaliRiverSweeper.Editor
             if (oldHud != null) oldHud.SetActive(false);
             GameObject oldShop = FindDescendantByName(root, "Canvas_ShopBankSampah"); // replaced by KaliShop
             if (oldShop != null) oldShop.SetActive(false);
+        }
+
+        /// <summary>
+        /// Ivan's hand-set selling zones (30 Nov): centre (relative to the station or kiosk) and reach in metres.
+        /// Only the trigger sphere moves. The point itself stays where the player stands, so floor marks, map pins and
+        /// the petugas path are unchanged. Edit this table after moving zones in the scene, or a re-bake resets them.
+        /// </summary>
+        public static readonly (string station, Vector3 local, float reach)[] ServiceZones =
+        {
+            ("Bank Sampah Berkah", new Vector3(0.94f, 0f, 0.65f), 6.46f),
+            ("Gudang Pengepul", new Vector3(1.31f, 0f, -0.6f), 6.86f),
+            ("Koperasi Desa (Kopdes)", new Vector3(1.03f, 0f, -3.36f), 6.86f),
+            ("Karantina Biohazard", new Vector3(2.95f, 0f, 0f), 6.32f),
+            ("Pos Medis B3", new Vector3(3.72f, 0f, -0.6f), 5.32f),
+            ("Kotak Bank Sampah Tengah", new Vector3(0.71f, 0f, 0f), 2.18f),
+            ("Kotak Pos Medis Tengah", new Vector3(0.36f, 0f, 0.13f), 2f),
+            ("Kotak Karantina Biohazard Tengah", new Vector3(0.94f, 0f, -0.13f), 2f),
+            ("Kotak Pos Medis Timur", new Vector3(-0.55f, 0f, -1.82f), 2.72f),
+            ("Kotak Karantina Biohazard Timur", new Vector3(-0.1f, 0f, 1.16f), 2f),
+            ("Kotak Bank Sampah Utara Timur", new Vector3(-0.33f, 0f, -0.82f), 1.74f),
+            ("Kotak Pos Medis Utara Timur", new Vector3(-0.53f, 0f, 0f), 1.34f),
+            ("Kotak Karantina Biohazard Utara Timur", new Vector3(-0.15f, 0f, 0.51f), 2f)
+        };
+
+        private static void ApplyServiceZones(Transform root)
+        {
+            foreach (var zone in ServiceZones)
+            {
+                GameObject point = FindDescendantByName(root, zone.station + KaliPlayerController.ServicePointSuffix);
+                if (point == null) { Debug.LogWarning("[KALI] No service zone to place for " + zone.station); continue; }
+                SphereCollider sphere = point.GetComponent<SphereCollider>();
+                sphere.center = point.transform.InverseTransformPoint(point.transform.parent.TransformPoint(zone.local));
+                Vector3 scale = point.transform.lossyScale;
+                sphere.radius = zone.reach / Mathf.Max(0.0001f, Mathf.Max(Mathf.Abs(scale.x), Mathf.Abs(scale.z)));
+            }
         }
 
         /// <summary>
