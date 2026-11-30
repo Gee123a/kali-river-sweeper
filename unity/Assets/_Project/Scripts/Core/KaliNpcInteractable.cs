@@ -146,6 +146,7 @@ namespace KaliRiverSweeper.Core
             KaliNpcInteractable npc = FindForHit(playerTf);
             if (npc == null) return false;
             npc.Say(PickHitLine(npc.isEsTehSeller), notify: false); // not a talk: no quest start
+            npc.GetComponent<KaliAmbientNpc>()?.Flinch(playerTf.position);
             return true;
         }
 

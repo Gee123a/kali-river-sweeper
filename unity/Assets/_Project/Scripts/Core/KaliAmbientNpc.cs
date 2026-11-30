@@ -128,6 +128,9 @@ namespace KaliRiverSweeper.Core
         private const float EveningLeave = 18.6f;    // first villagers head home (plus up to 0.5 h stagger)
         private const float NightDeadline = 20.15f;  // everybody inside
         private const float MorningStart = 5.6f;     // first villagers come out (plus up to 0.5 h stagger)
+        private const float FlinchSeconds = 0.6f;
+        private const float FlinchTiltDeg = 25f;
+        private const float FlinchPush = 0.15f;      // m
 
         private float awayProgress;                  // 0 at the spot .. 1 inside the house
         private bool walkingHomeward = true;
@@ -139,6 +142,11 @@ namespace KaliRiverSweeper.Core
         private Vector3 homeDoor;
         private Quaternion rodBaseLocalRot = Quaternion.identity;
         private bool hasRodBaseRot;
+        private float flinchT = FlinchSeconds;       // >= FlinchSeconds: no flinch running
+        private Vector3 flinchAway = Vector3.forward;
+        private bool flinchApplied;
+        private Vector3 flinchBasePos;
+        private Quaternion flinchBaseRot;
 
         private void Awake()
         {
@@ -241,6 +249,7 @@ namespace KaliRiverSweeper.Core
         {
             if (dt < 0f) dt = 0f;
             animTimer += dt;
+            flinchT = Mathf.Min(flinchT + dt, FlinchSeconds);
 
             // Evening and storm: walk home along anchor -> stair foot -> stair top, then go inside (hidden).
             // Morning: come out of the door and walk back. Never scaled down (playtest 30 Nov).
@@ -504,6 +513,7 @@ namespace KaliRiverSweeper.Core
         private void Update()
         {
             if (!Application.isPlaying) return;
+            ClearFlinch(); // walk and anchor code below read the true base pose, never last frame's flinch
             StepSimulation(Time.deltaTime);
         }
 
@@ -511,6 +521,7 @@ namespace KaliRiverSweeper.Core
         {
             if (!Application.isPlaying || !visualsActive) return;
             ApplyBonePostureOffsets(forceApply: false);
+            ApplyFlinch();
         }
 
         private void CacheComponents()
@@ -920,5 +931,37 @@ namespace KaliRiverSweeper.Core
 
         // Evakuasi: a child pulled out of the water walks home (WantsHome, storm hurry) until the storm ends.
         public void WalkHomeAfterRescue() => rescued = true;
+
+        /// <summary>
+        /// Hit stagger: tilts away from the player with a damped wobble and a short push, then the root is back on its
+        /// exact base pose. Root-only and re-applied from the base each frame (ClearFlinch), so it never stacks.
+        /// </summary>
+        public void Flinch(Vector3 fromWorldPos)
+        {
+            Vector3 away = transform.position - fromWorldPos;
+            away.y = 0f;
+            flinchAway = away.sqrMagnitude > 0.0001f ? away.normalized : Vector3.forward;
+            flinchT = 0f;
+        }
+
+        private void ApplyFlinch()
+        {
+            if (flinchT >= FlinchSeconds) return;
+            float p = flinchT / FlinchSeconds;
+            float fade = 1f - p;
+            float tilt = FlinchTiltDeg * fade * Mathf.Cos(p * 2.5f * Mathf.PI); // +25 deg at the hit, swings back, 0 at the end
+            flinchBasePos = transform.position;
+            flinchBaseRot = transform.rotation;
+            flinchApplied = true;
+            Vector3 axis = Vector3.Cross(Vector3.up, flinchAway); // positive tilt leans the head toward flinchAway
+            transform.SetPositionAndRotation(flinchBasePos + flinchAway * (FlinchPush * fade), Quaternion.AngleAxis(tilt, axis) * flinchBaseRot);
+        }
+
+        private void ClearFlinch()
+        {
+            if (!flinchApplied) return;
+            transform.SetPositionAndRotation(flinchBasePos, flinchBaseRot);
+            flinchApplied = false;
+        }
     }
 }
