@@ -29,7 +29,8 @@ namespace KaliRiverSweeper.Core
         public const float BarrierZ = 76f; // Pintu Air
 
         private const float SliceLen = 2f;
-        private const float DriftSpeed = 0.75f;
+        // Map balance 2026-11-30: 0.75 swept the whole river to Pintu Air in under 3 minutes and left the south empty.
+        private const float DriftSpeed = 0.15f;
         private const float FloatOffset = 0.06f;
         private const float BobAmplitude = 0.08f;
         private const float BobSpeed = 2f;

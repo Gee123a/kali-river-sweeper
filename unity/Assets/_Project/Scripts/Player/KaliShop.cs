@@ -26,9 +26,9 @@ namespace KaliRiverSweeper.Player
         // Galah 4 m is left out: it only sets a flag nothing reads.
         public static readonly Item[] Items =
         {
-            new Item { tier = UpgradeTier.Sack, name = "Karung Angkut", effect = "Muatan 150. Tangan kosong hanya 40." },
-            new Item { tier = UpgradeTier.WoodenSampan, name = "Sampan Kayu", effect = "Muatan 600 selama di perahu." },
-            new Item { tier = UpgradeTier.AmphibiousExcavator, name = "Ekskavator Amfibi", effect = "Muatan 2.000." },
+            new Item { tier = UpgradeTier.Sack, name = "Karung Angkut", effect = "Muatan 500. Tangan kosong hanya 100." },
+            new Item { tier = UpgradeTier.WoodenSampan, name = "Sampan Kayu", effect = "Muatan 1.200 di perahu. Ambil muatannya di dermaga dengan [E]." },
+            new Item { tier = UpgradeTier.AmphibiousExcavator, name = "Ekskavator Amfibi", effect = "Muatan 3.000." },
             new Item { tier = UpgradeTier.TrashBoom, name = "Trash Boom", effect = "Mesin otomatis: +Rp 1.500 dan angkat sumbatan tiap 5 dtk." },
             new Item { bins = true, name = "Tempat Sampah Kampung", effect = "Sampah dari hulu turun 20%. Warga +25." }
         };
@@ -42,9 +42,9 @@ namespace KaliRiverSweeper.Player
         };
         private static readonly Color Greyed = new Color32(0xEC, 0xEA, 0xE2, 0xFF);
 
-        private static readonly string[] WasteLabel = { "sampah normal", "limbah medis", "drum biohazard", "sumbatan pintu air" };
-        private static readonly int[] WasteIcon = { 0, 1, 2, 3 };
-        private const float CardW = 180f, CardH = 205f, LaneH = 226f, Gap = 18f;
+        private static readonly string[] WasteLabel = { "sampah normal", "limbah medis", "drum biohazard" };
+        private static readonly int[] WasteIcon = { 0, 1, 2 };
+        private const float CardW = 180f, CardH = 205f, LaneH = 300f, Gap = 18f;
 
         private sealed class ToolCard
         {
@@ -52,7 +52,8 @@ namespace KaliRiverSweeper.Player
             public RectTransform root, border, dashed, strong, bar, badge, outline;
             public Image face, button, barFill;
             public RawImage icon;
-            public Text name, lift, status, note;
+            public Text name, lift, status, note, mystery;
+            public string shownName, shownLift; // what the card says once the tool may be seen
         }
 
         private sealed class ItemCard
@@ -179,8 +180,8 @@ namespace KaliRiverSweeper.Player
 
         private void BuildLane(int slot)
         {
-            float top = slot * LaneH;
-            if (slot > 0) Kalkir.TL(Kalkir.Box("Rule", tools, Kalkir.Line), 20f, top, 1800f, 1f);
+            float top = slot * LaneH + (LaneH - CardH) / 2f - 12f; // the card row sits in the middle of its lane
+            if (slot > 0) Kalkir.TL(Kalkir.Box("Rule", tools, Kalkir.Line), 20f, slot * LaneH, 1800f, 1f);
             Image key = Kalkir.TL(Kalkir.Box("Key", tools, Kalkir.Ink), 20f, top + 32f, 34f, 34f);
             Text number = Kalkir.Text("N", key.transform, hud.monoFont, 19, Kalkir.Paper, TextAnchor.MiddleCenter);
             Kalkir.Stretch(number);
@@ -233,12 +234,14 @@ namespace KaliRiverSweeper.Player
             card.name.resizeTextMinSize = 14;
             card.name.resizeTextMaxSize = 22;
             card.name.verticalOverflow = VerticalWrapMode.Truncate;
-            card.name.text = ShortName[tool.Index - 1];
+            card.shownName = ShortName[tool.Index - 1];
+            card.mystery = Kalkir.TL(Kalkir.Text("Mystery", card.root, hud.headingFont, 54, Kalkir.Dim, TextAnchor.MiddleCenter), 55f, 5f, 70f, 68f);
+            card.mystery.text = "?";
             card.lift = Kalkir.TL(Kalkir.Text("Lift", card.root, hud.monoFont, 13, Kalkir.Ink, TextAnchor.MiddleCenter), 0f, 98f, CardW, 40f);
             card.lift.supportRichText = true;
             string suffix = tool.Role != ToolRole.Capit ? "per klik"
-                : tool.MedicalPrickChance > 0f ? $"tertusuk {Mathf.RoundToInt(tool.MedicalPrickChance * 100f)}%" : "tidak tertusuk";
-            card.lift.text = $"<size=34>×{tool.BatchCount}</size> {suffix}";
+                : tool.MedicalPrickChance > 0f ? $"tertusuk {Mathf.RoundToInt(tool.MedicalPrickChance * 100f)}%" : "aman"; // short: "x120 tidak tertusuk" spilled over the card
+            card.shownLift = $"<size=34>×{tool.BatchCount}</size> {suffix}";
             card.button = Kalkir.TL(Kalkir.Box("Button", card.root, Kalkir.Teal), 10f, CardH - 44f, CardW - 20f, 34f);
             card.status = Kalkir.TL(Kalkir.Text("Status", card.root, hud.headingFont, 22, Kalkir.Ink, TextAnchor.MiddleCenter), 0f, CardH - 62f, CardW, 34f);
             card.bar = Kalkir.TL(Kalkir.Node("Progress", card.root), 12f, CardH - 28f, CardW - 24f, 5f);
@@ -363,6 +366,11 @@ namespace KaliRiverSweeper.Player
                 bool next = !nextShown[slot] && !owned && sold && (held <= 0 || tool.BatchCount > ToolCatalog.GetTool(held).BatchCount);
                 nextShown[slot] |= next;
                 bool treasure = !owned && !sold;
+                // A treasure tool stays a mystery until it is in hand: no name, picture or numbers.
+                card.name.text = treasure ? "???" : card.shownName;
+                card.lift.text = treasure ? "<size=34>×?</size> ?" : card.shownLift;
+                card.icon.enabled = !treasure && card.icon.texture != null;
+                card.mystery.enabled = treasure;
                 bool poor = !owned && sold && !canBuy;
                 // Swapping down is allowed (it can even pay back) but must not look like the thing to buy.
                 bool smaller = !owned && sold && held > 0 && tool.BatchCount < ToolCatalog.GetTool(held).BatchCount;

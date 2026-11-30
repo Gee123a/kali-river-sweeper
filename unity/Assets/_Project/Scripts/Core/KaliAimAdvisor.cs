@@ -25,7 +25,7 @@ namespace KaliRiverSweeper.Core
             : wc == WasteClass.Biohazard ? "Drum biohazard" : jammed ? "Sampah tersangkut" : "Sampah Normal";
 
         public static string RoleName(ToolRole role) => role == ToolRole.Capit ? "Capit"
-            : role == ToolRole.Ganco ? "Ganco" : role == ToolRole.Garuk ? "Garuk" : "Serok";
+            : role == ToolRole.Ganco ? "Ganco" : "Serok";
 
         public static AimAdvice Evaluate(RiverGameManager gm, KaliBundleField field, Vector3 aim, Vector3 player, bool inBoat)
         {
@@ -55,17 +55,16 @@ namespace KaliRiverSweeper.Core
                 return advice;
             }
 
-            bool canGrab = gm.TryGetScoopTarget(aim, radius, player, inBoat, out WasteClass grabbed, out bool jammedOnly);
-            ToolRole wanted = wc == WasteClass.Medical ? ToolRole.Capit : wc == WasteClass.Biohazard ? ToolRole.Ganco
-                : jammed && gm.hotbar[(int)ToolRole.Garuk] > 0 ? ToolRole.Garuk : ToolRole.Serok;
+            bool canGrab = gm.TryGetScoopTarget(aim, radius, player, inBoat, out WasteClass grabbed);
+            ToolRole wanted = wc == WasteClass.Medical ? ToolRole.Capit : wc == WasteClass.Biohazard ? ToolRole.Ganco : ToolRole.Serok;
 
             // Same rule as GrabFromRiver: a non-Serok tool falling back to loose Normal takes a single bundle.
-            bool fallback = grabbed == WasteClass.Normal && tool.Role != ToolRole.Serok && !jammedOnly;
+            bool fallback = grabbed == WasteClass.Normal && tool.Role != ToolRole.Serok;
             int most = fallback ? 1 : Mathf.Min(tool.BatchCount, space);
 
             if (canGrab && grabbed == wc)
             {
-                advice.Action = $"Klik kiri · Angkat maks. {most}";
+                advice.Action = $"Klik kiri / tahan · Angkat maks. {most}";
                 if (wc == WasteClass.Medical)
                 {
                     int risk = Mathf.RoundToInt(gm.GetEffectiveMedicalPrickChance() * 100f);

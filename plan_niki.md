@@ -22,6 +22,7 @@
 ### New assignment (2026-11-30): shadows
 
 - [x] **Add shadows (URP & Lanterns).** Enabled Soft Shadows (`Low` PCF for 60 FPS), 4 shadow cascades, `120 m` shadow distance, and additional-light shadows (`1024` atlas) in `Settings/URP_KaliPipeline.asset`, plus `LightShadows.Soft` (`strength = 0.75`) on `PF_Lantern_Warung.prefab` and `KaliLightingPropsBuilder.cs`. *(Pending: Play Mode FPS check at 60 FPS target, notify JC on `Lighting/` change, and ask Ivan whether river trash in `KaliBundleField.cs` should cast shadows.)*
+  - 30 Nov (Ivan): merged into `main`. `PF_Lantern_Warung` is not placed in the map (the warung prefab has its own bulb), so the lantern shadows have no visible effect.
 - [x] **Badai VFX (`VFX_MonsoonRain`) readability & 60 FPS pass:** Switched `M_MonsoonRain.mat` to Transparent Alpha (`a = 0.62`), fixed the main rain emitter so droplets fall downward (`VelocityModule` world-space `(2.5, -24, 1.5)`, `startSpeed = 0`, `ShapeModule` at local `y = 0`) with `Stretched Billboard` (`startSize = 0.055`, `velocityScale = 0.08`, `lengthScale = 3.5`, `max = 900`, `rate = 650`), added concentric ring texture `Textures/T_RainRipple.png` + `Materials/M_RainRipple.mat`, and remodeled `VFX_MonsoonRain_Ripples` to Horizontal Billboard with `SizeModule` (`0.2 -> 1.0` over `0.45s` up to `0.26m` diameter), `ColorModule` alpha fade-in/out, and `rate = 220` (`max = 260`). Updated `MonsoonRainToggle.cs` so rain spawns at `Mathf.Max(followOffset.y, cam.position.y + 8f)` and ripples track `currentWaterLevelY + 0.04f`.
 
 ### New assignment (2026-11-30): welcome screen
@@ -35,10 +36,11 @@
 ### New assignment (2026-11-30): HUD remodel, less clutter
 
 - [ ] **Slim down the in-game HUD.** Move money, the cargo bar and the waste-type counts (today the top-right ledger) to the bottom left, joined with the tool rack, with less detail in both. Ask Ivan whether the community-trust line stays.
+  - 30 Nov: the slot 4 decision is made. The tool rack now has 3 cards and is 657 wide (was 872).
 - [ ] **Reduce pop-ups**: up to two red alert cards and three toasts stack under the Gunung Sampah panel. One alert (the most urgent) and one toast off the centre; no toast for what a card, the rack or the money already shows. Hide panels with nothing to say.
 - Show Ivan a mockup and get a yes before building.
 - You may edit the layout in `Scripts/Player/KaliHud.cs` (Ivan's folder). Keep its public fields and the element names the tests use (`Pickup`, `Clock`), and run the `KALI QA` HUD suite. Game rules, menus, minimap and shop stay as they are.
-- **Start after** Ivan has pushed the 30 Nov changes and applied the patches that also change HUD files (`boat_unload`, `friction_bags_needles`, `hold_to_scoop`, `physics_bunnyhop`).
+- **Pull `main` first:** the 30 Nov changes, including the patches that change HUD files, are pushed.
 - Wait for Ivan's decision on the 4th tool slot: the rack may have 3 slots instead of 4.
 
 **Agreed split:** the pause and end menus, minimap, shop and audio are Ivan's; the HUD layout is yours again (30 Nov), its game logic stays Ivan's. Do not build the items below tagged **[now Ivan's]**, and ask Ivan before changing those screens. Do not merge the `niki-shop` restyle; if you merge `main` into that branch, take `main`'s `KaliShopController.cs`.
@@ -159,6 +161,7 @@ Spec: [docs/PROGRESSION_REDESIGN.md](./docs/PROGRESSION_REDESIGN.md). Goal: rewa
 - [ ] **Task 6A: Dialogue UI (`UI/`)**: world-space speech bubble + `[E] Bicara` prompt, 1–2 lines, auto-hide after 4 s; subscribes to Ivan's `KaliNpcInteractable` events (no per-frame polling). **[now Ivan's]** speech bubbles are in `KaliHud`.
 - [ ] **Task 6B: Quest HUD**: quest tracker pill (title + progress `2/3` + timer), "!" marker sync, Quest Complete / Failed stamp, **one** "Tier Baru Terbuka!" banner per tier (replaces 20 tool toasts), Kepercayaan Warga bar with tier ticks 30/50/70/85, combo "Setoran Bersih ×N" chip. **[now Ivan's]** a quest line is in `KaliHud`; the tier banner and combo chip were dropped with those features.
 - [x] **Task 6C: Bahasa script (`KaliNpcDialogue` line table, deliver as text/CSV for Ivan)**: delivered at `docs/NPC_DIALOGUE_KALI.csv` covering all 5 named villagers (`Pak RT`, `Bu Siti`, `Pak Darto`, `Raka`, `Mbok Nah`) × 5 states (`calm`, `dirty`, `storm`, `high_trust`, `low_trust`) + quest offer/progress/done/fail lines (including `npc_chatter_east_warung` & `evakuasi`), Es Teh service lines, and 4 chatter gossip pairs.
+  - Wired into the game on 30 Nov. Keep editing `docs/NPC_DIALOGUE_KALI.csv`, then tell Ivan: the game reads a copy (`Data/Resources/`) and a test fails until it is refreshed. Not used yet: fail, gossip and evacuation rows.
 - **Task 6D: Village audio** *(moved to Ivan on 2026-11-29, R5-I3 and R5-I5)* **[now Ivan's]**
 - [x] **Task 6E: SDG report**: add "Misi Warga" section (quests done, trust tier) to `Canvas_SDGImpactReport` (`Row_10` `"Misi Warga selesai"` from `KaliQuestManager.Instance.IsDone(i)` / `KaliQuestCatalog.All.Length`, `Row_11` `"Status kepercayaan warga"` from `communityTrust` tiers; note: best combo was dropped with the combo chip).
 - [x] **Low-Health Red Border Vignette (`UI/Scripts/LowHealthVignette.cs`)**: runtime ScreenSpaceOverlay red border vignette (`sortingOrder = 15`, `raycastTarget = false`) that fades in below 40% HP, pulses below 25% HP or while drowning, and briefly flashes on sharp damage hits without touching `Main.unity` or `Scripts/`.

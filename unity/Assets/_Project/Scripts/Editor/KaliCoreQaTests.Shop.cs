@@ -18,11 +18,12 @@ namespace KaliRiverSweeper.Editor
             GameObject zone = GameObject.Find("Koperasi Desa (Kopdes)" + KaliPlayerController.ServicePointSuffix);
             GameObject counter = GameObject.Find("Kopdes_Konter");
             Assert(zone != null && counter != null, "The Kopdes has its service zone and counter");
-            Vector3 point = zone.transform.position;
+            SphereCollider ring = zone.GetComponent<SphereCollider>();
+            Vector3 point = zone.transform.TransformPoint(ring.center);
             Bounds desk = counter.GetComponent<Collider>().bounds;
             Vector3 level = new Vector3(point.x, desk.center.y, point.z);
             float gap = Vector3.Distance(level, desk.ClosestPoint(level));
-            float reach = 2f + KaliPlayerController.ServicePointSlack;
+            float reach = ring.radius * zone.transform.lossyScale.x + KaliPlayerController.ServicePointSlack;
             Assert(gap <= reach, $"The shop zone reaches the counter ({gap:0.00} m, reach {reach:0.00})");
 
             using (QaContext ctx = new QaContext())
@@ -48,17 +49,25 @@ namespace KaliRiverSweeper.Editor
                 Assert(Said(2, "Status").StartsWith("BELI ") && Card(2).Find("Badge").gameObject.activeSelf, "An affordable next step says BELI and BERIKUTNYA");
                 Assert(Said(14, "Note").StartsWith("kurang ") && Card(14).Find("Progress").gameObject.activeSelf, "A dear tool shows what is missing");
                 Assert(Said(5, "Status") == "HARTA KARUN", "An egg tool says it is treasure");
+                Assert(Said(5, "Name") == "???" && Said(5, "Lift").Contains("?") && !Said(5, "Lift").Contains("16")
+                    && Card(5).Find("Mystery").GetComponent<Text>().enabled && !Card(5).Find("Icon").GetComponent<RawImage>().enabled,
+                    "An unfound egg tool shows ? for its name, picture and numbers");
 
                 shop.Choose(14);
                 Assert(!gm.IsToolOwned(14) && gm.rupiah == 5000, "Clicking a dear card buys nothing");
                 shop.Choose(5);
                 Assert(!gm.IsToolOwned(5), "An egg tool cannot be bought");
+                Assert(!gm.lastStatusMessage.Contains("Ember"), "Clicking it does not name it: " + gm.lastStatusMessage);
+                Assert(gm.GrantTool(5), "Found egg tool #05");
+                shop.Refresh(gm);
+                Assert(Said(5, "Name") == "Ember Cat 5L" && Said(5, "Lift").Contains("16") && !Card(5).Find("Mystery").GetComponent<Text>().enabled,
+                    "A found egg tool shows its details");
                 shop.Choose(2);
                 Assert(gm.IsToolOwned(2) && gm.equippedToolIndex == 2 && gm.rupiah == 2000, "Clicking an affordable card buys and equips it");
                 Assert(Said(2, "Status") == "DIPAKAI", "The card turns to in hand");
 
                 // Best tool from the start, if the money is there.
-                gm.rupiah = 999999;
+                gm.rupiah = 2000000;
                 shop.Choose(14);
                 Assert(gm.IsToolOwned(14), "No earnings lock: the best net can be bought at once");
 
@@ -69,7 +78,7 @@ namespace KaliRiverSweeper.Editor
                 shop.Choose(3);
                 Assert(gm.equippedToolIndex == 3, "Clicking it takes it in hand");
 
-                gm.rupiah = 999999;
+                gm.rupiah = 2000000;
                 shop.Refresh(gm);
                 Assert(Said(2, "Status").StartsWith("tukar ") && Said(2, "Note") == "lebih kecil", "A smaller net is offered quietly, not as the next buy");
 

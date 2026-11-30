@@ -95,7 +95,8 @@ namespace KaliRiverSweeper.Core
         [Header("Player Health & Hazards")]
         public float playerHealth = 100f;
         public float maxPlayerHealth = 100f;
-        public float medicalPrickDamage = 10f;
+        // Not serialized: Main.unity still stores the old 10, which would override this.
+        [System.NonSerialized] public float medicalPrickDamage = 4f;
         public float biohazardGraceSeconds = 30f;
         public float biohazardExposureTimer;
         private bool inBoat;
@@ -140,12 +141,13 @@ namespace KaliRiverSweeper.Core
         public float sellLockWaterY = 1.85f;
         public float fatalFloodWaterY = 2.45f;
         // Phase 1: bundles live in KaliBundleField. Invariant: mountainHp / HpPerBundle == MountainStock + BundleField.Count.
-        public const int MountainHpStart = 1000000, HpPerBundle = 50, RiverCapacity = 8000, RiverStartBundles = 3000, PourFloor = 3000;
-        public const float PourPerSecond = 17f;
+        public const int MountainHpStart = 1000000, HpPerBundle = 20, RiverCapacity = 8000, RiverStartBundles = 3000, PourFloor = 3000;
+        public const float PourPerSecond = 30f; // balance 2026-11-29: refill below the floor
         // Playtest 2026-11-29: the water rose faster than the player could get better tools. Above the floor the pour
-        // now follows the scoop owned: gentle with the spoon, full pressure from a 60-lift Serok or the excavator.
-        public const float PourStartScale = 0.18f, PourFullScale = 0.5f;
-        public const int PourFullLift = 60;
+        // now follows the scoop owned: gentle with the spoon, full pressure from a 120-lift Serok or the excavator.
+        // The scales keep that pressure at 3.06/s (spoon) to 8.5/s (full) although the refill is faster.
+        public const float PourStartScale = 0.102f, PourFullScale = 0.2833f;
+        public const int PourFullLift = 120;
 
         public float PourAboveFloorScale
         {
@@ -237,10 +239,10 @@ namespace KaliRiverSweeper.Core
         // Spec F: first-run objective chain. Each step completes on a real event; the storm overrides.
         public static readonly string[] ObjectiveSteps =
         {
-            "Ambil sampah di sungai — klik kiri saat dekat (lihat tumpukan di depan)",
+            "Ambil sampah di sungai — klik atau tahan kiri saat dekat (lihat tumpukan di depan)",
             "Bawa ke Bank Sampah — berdiri di depan loket, tekan [E]",
             "Sampah medis → Pos Medis, biohazard → Karantina (ikuti papan arah)",
-            "Beli alat lebih baik di Kopdes [E] — pilih slot 1–4",
+            "Beli alat lebih baik di Kopdes [E] — pilih slot 1–3",
             "Badai datang! Bersihkan tumpukan di Pintu Air agar air turun"
         };
         // ponytail: one static filler between "tool bought" and the storm, until Pak RT quests take over.
@@ -265,8 +267,8 @@ namespace KaliRiverSweeper.Core
         private float drowningAlertCooldown;
         private bool lastDamageWasDrowning;
         // Hotbar: 4 carried tools (tool index per slot, 0 = empty). equippedToolIndex follows activeSlot.
-        public const int HotbarSize = 4;
-        public readonly int[] hotbar = { 1, 0, 0, 0 };
+        public const int HotbarSize = 3;
+        public readonly int[] hotbar = { 1, 0, 0 };
         public int activeSlot;
         private const float NotifyIntervalSeconds = 0.10f; // ~10 Hz throttle for Update ticks
         private float pourAccumulator;
@@ -492,9 +494,10 @@ namespace KaliRiverSweeper.Core
             if (field == null) return;
             field.Clear();
             mountainHp = MountainHpStart;
-            stockNormal = 16000;
-            stockMedical = 2800;
-            stockBiohazard = 1200;
+            // MountainHpStart / HpPerBundle = 50,000 bundles, mixed 80 / 14 / 6.
+            stockNormal = 40000;
+            stockMedical = 7000;
+            stockBiohazard = 3000;
             field.SeedRiver(2400, 420, 180);
             stockNormal -= 2400;
             stockMedical -= 420;
@@ -544,25 +547,23 @@ namespace KaliRiverSweeper.Core
         public float ScoopRadius => ScoopRadiusFor(EquippedTool.BatchCount);
 
         public bool TryGetScoopTarget(Vector3 aimPoint, float radius, Vector3 player, bool inBoat,
-            out WasteClass wc, out bool jammedOnly)
+            out WasteClass wc)
         {
-            return TryGetScoopTarget(BundleField, aimPoint, radius, player, ScoopReach(inBoat), out wc, out jammedOnly);
+            return TryGetScoopTarget(BundleField, aimPoint, radius, player, ScoopReach(inBoat), out wc);
         }
 
-        // Serok takes Normal; Capit Medical; Ganco Biohazard; Garuk jammed Normal first.
+        // Serok takes Normal (loose or jammed at the gate); Capit Medical; Ganco Biohazard.
         // A role with no match in reach falls back to at most one Normal.
         private bool TryGetScoopTarget(KaliBundleField field, Vector3 aimPoint, float radius, Vector3 player, float reach,
-            out WasteClass wc, out bool jammedOnly)
+            out WasteClass wc)
         {
             ToolRole role = EquippedTool.Role;
             wc = role == ToolRole.Capit ? WasteClass.Medical : role == ToolRole.Ganco ? WasteClass.Biohazard : WasteClass.Normal;
-            jammedOnly = role == ToolRole.Garuk;
             if (field == null || activeEnding != GameEnding.None) return false;
-            if (field.TryFindNearest(aimPoint, out _, out _, wc, radius, jammedOnly, player, reach)) return true;
+            if (field.TryFindNearest(aimPoint, out _, out _, wc, radius, false, player, reach)) return true;
             if (role == ToolRole.Serok) return false;
             wc = WasteClass.Normal;
-            jammedOnly = false;
-            return field.TryFindNearest(aimPoint, out _, out _, wc, radius, jammedOnly, player, reach);
+            return field.TryFindNearest(aimPoint, out _, out _, wc, radius, false, player, reach);
         }
 
         public int GrabFromRiver(Vector3 aimPoint, float radius, Vector3 player, bool inBoat = false)
@@ -578,16 +579,16 @@ namespace KaliRiverSweeper.Core
             }
 
             float reach = ScoopReach(inBoat);
-            if (!TryGetScoopTarget(field, aimPoint, radius, player, reach, out WasteClass wc, out bool jammedOnly))
+            if (!TryGetScoopTarget(field, aimPoint, radius, player, reach, out WasteClass wc))
             {
                 RaiseRoleAlert(GetScoopHazardHint(aimPoint, radius, player, inBoat));
                 return 0;
             }
 
             ToolDefinition tool = EquippedTool;
-            bool fallback = wc == WasteClass.Normal && tool.Role != ToolRole.Serok && !jammedOnly;
+            bool fallback = wc == WasteClass.Normal && tool.Role != ToolRole.Serok;
             int cap = KaliStorage.GrabAmount(fallback ? 1 : tool.BatchCount, space, int.MaxValue); // field.Grab limits to what is in reach
-            int taken = field.Grab(aimPoint, radius, wc, cap, jammedOnly, player, reach);
+            int taken = field.Grab(aimPoint, radius, wc, cap, false, player, reach);
             mountainHp -= taken * HpPerBundle;
             ApplyCargoGainAndMedicalCheck(wc, taken);
             SyncMountain(aimPoint);
@@ -637,7 +638,9 @@ namespace KaliRiverSweeper.Core
             int slot = (int)tool.Role;
             if (hotbar[slot] > 0 && ToolCatalog.GetTool(hotbar[slot]).BatchCount >= tool.BatchCount)
             {
-                RaiseAlert($"Kamu sudah punya alat yang lebih besar daripada #{tool.Index:00} {tool.DisplayName}.", false);
+                // A refused treasure tool stays unnamed: the shop still shows it as "?".
+                RaiseAlert(ToolCatalog.SourceOf(toolIndex) == ToolSource.EasterEgg ? "Alatmu sudah lebih besar daripada harta karun ini."
+                    : $"Kamu sudah punya alat yang lebih besar daripada #{tool.Index:00} {tool.DisplayName}.", false);
                 return false;
             }
             hotbar[slot] = toolIndex;
@@ -737,7 +740,7 @@ namespace KaliRiverSweeper.Core
                     infectionIncidents++;
                     ApplyPlayerDamage(medicalPrickDamage, notifyImmediate: false);
                     OnMedicalPrick?.Invoke(); // before the alert, so audio skips the generic danger beep
-                    RaiseAlert($"Tertusuk limbah medis! (-{medicalPrickDamage:0} HP) Gunakan #10 Capitan Ular!", true);
+                    RaiseAlert($"Tertusuk limbah medis! (-{medicalPrickDamage:0} HP) Beli capit yang lebih baik di Kopdes!", true);
                 }
             }
             else if (wasteClass == WasteClass.Biohazard)
@@ -807,9 +810,13 @@ namespace KaliRiverSweeper.Core
         };
 
         // Pay, trust and bookkeeping for correctly sorted waste that has already left the cargo.
-        private int PayCleanDelivery(DiscardStationType station, WasteClass wasteClass, int qty)
+        // Map balance 2026-11-30: a drop box saves the walk, so the station keeps the better deal.
+        public const float DropBoxPayShare = 0.7f;
+
+        private int PayCleanDelivery(DiscardStationType station, WasteClass wasteClass, int qty, bool fromBox = false)
         {
             int grossPayout = StationPayout(wasteClass, qty);
+            if (fromBox) grossPayout = Mathf.RoundToInt(grossPayout * DropBoxPayShare);
             decimal rate = KaliStorage.PayPerBundle(wasteClass, communityTrust, isTrustAuditPenaltyActive);
 
             int debtPaid = 0;
@@ -823,18 +830,19 @@ namespace KaliRiverSweeper.Core
             AddEarnings(netPayout);
             recycledKg += qty * 5;
             int prevTrust = communityTrust;
-            communityTrust = Mathf.Min(100, communityTrust + KaliStorage.TrustDelta(qty, true));
+            // Trust, the medical heal and the biohazard reset come only from handing waste in at a station.
+            if (!fromBox) communityTrust = Mathf.Min(100, communityTrust + KaliStorage.TrustDelta(qty, true));
             UpdateTrustAuditState();
 
             if (wasteClass == WasteClass.Medical)
             {
                 medicalWasteSecured += qty;
-                playerHealth = Mathf.Min(maxPlayerHealth, playerHealth + 10f);
+                if (!fromBox) playerHealth = Mathf.Min(maxPlayerHealth, playerHealth + 10f);
             }
             else if (wasteClass == WasteClass.Biohazard)
             {
                 biohazardWasteSecured += qty;
-                biohazardExposureTimer = 0f;
+                if (!fromBox) biohazardExposureTimer = 0f;
             }
             objDeposit = true;
             if (wasteClass != WasteClass.Normal) objHazard = true;
@@ -842,7 +850,7 @@ namespace KaliRiverSweeper.Core
 
             string modTag = debtPaid > 0 ? $" (potong utang denda Rp {debtPaid:N0})" :
                 (rate > KaliStorage.PayPerBundle(wasteClass) ? " (Bonus Terpercaya +15%)" : (rate < KaliStorage.PayPerBundle(wasteClass) ? " (Penalti Sidak DLH -25%)" : string.Empty));
-            string msg = $"Setor {qty}x {wasteClass} bersih: +Rp {netPayout:N0}{modTag}";
+            string msg = $"{(fromBox ? "Kotak titip diangkut" : "Setor")} {qty}x {wasteClass} bersih: +Rp {netPayout:N0}{modTag}";
             RaiseAlert(msg, false);
             OnStationAuditReceipt?.Invoke(new StationAuditReceipt(station, true, "LOLOS SORTIR", netPayout, communityTrust - prevTrust));
             NotifyState();
@@ -862,17 +870,16 @@ namespace KaliRiverSweeper.Core
             ClearCargoForClass(wc);
             SyncCargoTotal();
             OnWasteDeposited?.Invoke(wc, qty);
-            if (wc == WasteClass.Biohazard) biohazardExposureTimer = 0f;
             NotifyState();
             return qty;
         }
 
-        /// <summary>The petugas empties a drop box: same pay and receipt as handing it in at the station.</summary>
+        /// <summary>The petugas empties a drop box: 70% of station pay, no trust and no healing.</summary>
         public int PayDropPickup(DiscardStationType station, int qty)
         {
             if (activeEnding != GameEnding.None || qty <= 0) return 0;
             IsPayingDrop = true;
-            try { return PayCleanDelivery(station, GetLegalWasteClassForStation(station), qty); }
+            try { return PayCleanDelivery(station, GetLegalWasteClassForStation(station), qty, true); }
             finally { IsPayingDrop = false; }
         }
 
@@ -1224,7 +1231,7 @@ namespace KaliRiverSweeper.Core
             return DiscardAllAtStation(DiscardStationType.BankSampah);
         }
 
-        public const int KampungBinsCost = 30000;
+        public const int KampungBinsCost = 100000;
 
         public static int GetUpgradeCost(UpgradeTier tier)
         {
@@ -1233,7 +1240,7 @@ namespace KaliRiverSweeper.Core
                 UpgradeTier.Galah4m => 20000,
                 UpgradeTier.Sack => KaliStorage.PurchasePrice(KaliStorage.Holder.Sack),
                 UpgradeTier.WoodenSampan => KaliStorage.PurchasePrice(KaliStorage.Holder.Sampan),
-                UpgradeTier.TrashBoom => 75000,
+                UpgradeTier.TrashBoom => 499000,
                 UpgradeTier.AmphibiousExcavator => KaliStorage.PurchasePrice(KaliStorage.Holder.Excavator),
                 _ => 999999
             };
@@ -1273,8 +1280,8 @@ namespace KaliRiverSweeper.Core
             ToolDefinition tool = ToolCatalog.GetTool(toolIndex);
             if (ToolCatalog.SourceOf(toolIndex) != ToolSource.Shop)
             {
-                string from = ToolCatalog.SourceOf(toolIndex) == ToolSource.Quest ? "misi warga" : "harta karun dekat Gunung Sampah";
-                RaiseAlert($"#{tool.Index:00} {tool.DisplayName} tidak dijual: dapatkan dari {from}.", false);
+                // Not named: the shop shows treasure tools as "?" until they are found.
+                RaiseAlert("Alat ini tidak dijual: cari harta karun di dekat Gunung Sampah.", false);
                 return false;
             }
             int slot = (int)tool.Role;
@@ -1660,15 +1667,44 @@ namespace KaliRiverSweeper.Core
             }
         }
 
+        /// <summary>Waste waiting in the sampan hold.</summary>
+        public int BoatLoad
+        {
+            get
+            {
+                if (CargoHolder == KaliStorage.Holder.Sampan) return cargoCount;
+                int total = 0;
+                for (int c = 0; c < 3; c++) total += storage.CountOf(KaliStorage.Holder.Sampan, (WasteClass)c);
+                return total;
+            }
+        }
+
+        // R3-I1: [E] at a jetty carries the sampan load ashore, as much as the foot holder has room for.
+        // ponytail: any jetty works; the sampan has no moored spot to walk back to.
+        public int UnloadBoat()
+        {
+            if (isPlayerInBoat || activeEnding != GameEnding.None) return 0;
+            StashCargo();
+            int before = cargoCount;
+            MoveLoad(KaliStorage.Holder.Sampan, CargoHolder);
+            LoadHolder();
+            int moved = cargoCount - before;
+            if (moved <= 0) return 0;
+            int left = BoatLoad;
+            RaiseAlert($"Muatan sampan diambil: {moved}" + (left > 0 ? $" (masih {left} di sampan)." : "."), false);
+            NotifyState();
+            return moved;
+        }
+
         private string BuildEndingDiagnosis(GameEnding ending) => ending switch
         {
             GameEnding.TrueSdgVictory => "Semua target SDG tercapai: Gunung Sampah berhasil dikeruk bersih tanpa membuang limbah ke laut. Pertahankan pemilahan di 3 stasiun!",
-            GameEnding.PartialSurvival => "Badai Monsun berhasil dilewati, tetapi Gunung Sampah masih tersisa. Buka Pindad Excavator (Rp 120rb) atau alat #13+ untuk mengeruk Gunung Sampah hingga 0%!",
+            GameEnding.PartialSurvival => "Badai Monsun berhasil dilewati, tetapi Gunung Sampah masih tersisa. Buka Pindad Excavator (Rp 1.589.000) atau alat #13+ untuk mengeruk Gunung Sampah hingga 0%!",
             GameEnding.CompromisedOceanFlush => "Pintu Air dibuka paksa saat krisis: desa selamat dari banjir, tetapi ribuan kg sampah mengalir ke laut. Turunkan level air lebih awal dengan Trash Boom & setoran rutin!",
             GameEnding.FloodFail => "Tinggi air sungai melampaui +2.45m karena penumpukan sampah. Pasang Trash Boom / Kampung Bins dan tahan [Q] saat Sell-Lock!",
             GameEnding.HealthFail => lastDamageWasDrowning
                 ? "HP habis karena tenggelam setelah kehabisan stamina renang! Naik ke Dermaga, daratan, atau gunakan perahu untuk beristirahat."
-                : "HP habis akibat tusukan limbah medis atau paparan Biohazard >30 detik. Beli CAPIT #10 Capitan Ular (Rp 55rb) & segera setor ke Pos Medis B3 / Karantina!",
+                : $"HP habis akibat tusukan limbah medis atau paparan Biohazard >30 detik. Beli CAPIT #10 Capitan Ular ({Rp(ToolCatalog.GetTool(10).UnlockRupiah)}) & segera setor ke Pos Medis B3 / Karantina!",
             _ => string.Empty
         };
 
@@ -1706,6 +1742,7 @@ namespace KaliRiverSweeper.Core
 
         public void RestartRun()
         {
+            KaliNpcDialogue.Restart();
             ResetRun();
             SetState(KaliGameState.Playing);
             RaiseAlert("Permainan diulang! Kumpulkan sampah dari sungai & setor ke stasiun yang tepat.", false);

@@ -167,37 +167,54 @@ namespace KaliRiverSweeper.Core
         }
 
         /// <summary>
-        /// Lifts the anchor when the lowest foot over the clip sinks below the ground under it.
-        /// Bare and Sarung bodies have lower hips than the base rig, so the same clip sinks their feet
-        /// into the bank. Lift-only: base-body NPCs already clear the ground and are not moved.
-        /// ponytail: one 16-sample sweep, no per-body config.
+        /// Lifts the anchor so the typical lowest point of the body over the clip rests on the ground under it.
+        /// Measured on the skinned mesh: Bare and Sarung bodies have other hips and soles than the base rig.
+        /// Lift-only unless alsoLower (washers placed on a spot). The median ignores one deep frame.
+        /// ponytail: editor bake only, one 16-sample sweep, no per-body config.
         /// </summary>
-        public float SettleFeetToGround(AnimationClip clip, float footClearance = 0.07f)
+        public float SettleFeetToGround(AnimationClip clip, bool alsoLower = false)
         {
             if (clip == null) return 0f;
             CacheComponents();
-            float worst = float.MaxValue;
-            Transform[] bones = GetComponentsInChildren<Transform>();
-            for (int k = 0; k < 16; k++)
+            const int samples = 16;
+            var gaps = new float[samples];
+            SkinnedMeshRenderer[] skins = GetComponentsInChildren<SkinnedMeshRenderer>();
+            if (skins.Length == 0) return 0f;
+            var baked = new Mesh();
+            for (int k = 0; k < samples; k++)
             {
-                float t = clip.length * k / 16f;
+                float t = clip.length * k / samples;
                 clip.SampleAnimation(gameObject, t);
                 ApplyAnchoredTransform(t);
-                for (int i = 0; i < bones.Length; i++)
-                {
-                    string n = bones[i].name;
-                    if (n.IndexOf("Foot", StringComparison.OrdinalIgnoreCase) < 0 && n.IndexOf("Toe", StringComparison.OrdinalIgnoreCase) < 0) continue;
-                    Vector3 p = bones[i].position;
-                    float groundY = Physics.Raycast(new Vector3(p.x, 12f, p.z), Vector3.down, out RaycastHit hit, 25f, ~0, QueryTriggerInteraction.Ignore)
-                        ? hit.point.y
-                        : p.y;
-                    worst = Mathf.Min(worst, p.y - groundY);
-                }
+                gaps[k] = LowestSkinGap(skins, baked);
             }
-            float lift = footClearance - worst;
-            if (worst == float.MaxValue || lift < 0.03f) return 0f;
+            DestroyImmediate(baked);
+            Array.Sort(gaps);
+            float lift = -0.5f * (gaps[samples / 2 - 1] + gaps[samples / 2]);
+            if (!alsoLower && lift < 0.03f) return 0f;
             anchorWorldPos.y += lift;
             return lift;
+        }
+
+        /// <summary>Height of the body's lowest skinned vertex above the ground under it, in the current pose.</summary>
+        public static float LowestSkinGap(SkinnedMeshRenderer[] skins, Mesh scratch)
+        {
+            var lowest = new Vector3(0f, float.MaxValue, 0f);
+            foreach (SkinnedMeshRenderer skin in skins)
+            {
+                if (!skin.enabled || skin.sharedMesh == null) continue;
+                skin.BakeMesh(scratch, true);
+                Matrix4x4 toWorld = Matrix4x4.TRS(skin.transform.position, skin.transform.rotation, Vector3.one);
+                foreach (Vector3 vertex in scratch.vertices)
+                {
+                    Vector3 p = toWorld.MultiplyPoint3x4(vertex);
+                    if (p.y < lowest.y) lowest = p;
+                }
+            }
+            if (lowest.y == float.MaxValue) return 0f;
+            return Physics.Raycast(new Vector3(lowest.x, 12f, lowest.z), Vector3.down, out RaycastHit hit, 25f, ~0, QueryTriggerInteraction.Ignore)
+                ? lowest.y - hit.point.y
+                : 0f;
         }
 
         /// <summary>

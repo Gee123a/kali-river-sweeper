@@ -90,7 +90,7 @@ namespace KaliRiverSweeper.Player
                 Transform target = targets[i];
                 bool exists = target != null;
                 bool active = exists && token != null && target.name.Contains(token);
-                Vector3 pos = exists ? target.position + Vector3.up * (HoverHeight + bob) : chevrons[i].transform.position;
+                Vector3 pos = exists ? KaliPlayerController.ZoneCentre(target) + Vector3.up * (HoverHeight + bob) : chevrons[i].transform.position;
                 Place(chevrons[i], pos, active, show && exists, cam);
             }
 

@@ -78,9 +78,21 @@ class Layout:
         self.blocks = []                                    # (x, z, r)
         self.rects = []                                     # (x0, x1, z0, z1)
         self.gunung = []
-        self.rows, self.npcs = [], []
+        self.rows, self.npcs, self.bands = [], [], []
         for it in self.items:
             t = it["type"]
+            if t == "kampung_band":                         # village rows along the river (2026-11-30)
+                sign = 1 if it["bank"] == "east" else -1
+                self.bands.append((sign, it["near"], it["near"] + 10.0, it["zFrom"], it["zTo"]))
+                continue
+            if t == "kampung_lane":                         # riverside lane: lamps and plants treat it as a path
+                sign = 1 if it["bank"] == "east" else -1
+                z, line = it["zFrom"], []
+                while z <= it["zTo"]:
+                    line.append((water_x(z, sign, it["near"]), z))
+                    z += 4.0
+                self.paths.append(line)
+                continue
             if t == "kampung_row":                          # 61-house rows (Ivan): keep the strip clear
                 a, b = world(it["x1"], it["y1"]), world(it["x2"], it["y2"])
                 self.rows.append((a, b, 4.6 + (it.get("depth", 1) - 1) * 6.3, it))
@@ -109,9 +121,24 @@ class Layout:
         riverward = (x - mx) * (1 if cx > mx else -1)
         return d if riverward < 0 else d * 1.6 + 2.0       # thin margin on the river side
 
+    def in_band(self, x, z, r):
+        r *= 0.3                                            # houses keep gaps; only the row strip itself is shut
+        for sign, near, far, z0, z1 in self.bands:
+            if z0 - r <= z <= z1 + r:
+                cx, hw = river(z)
+                d = sign * (x - cx) - (hw - T.SLOPE_OUT)
+                if near - r < d < far + r:
+                    return True
+        return False
+
     def house_spots(self):
-        """Approximate front-row house centres along every kampung row."""
+        """Approximate front-row house centres along every kampung row (and band)."""
         out = []
+        for sign, near, far, z0, z1 in self.bands:
+            z = z0
+            while z <= z1:
+                out.append((water_x(z, sign, (near + far) * 0.5), z))
+                z += 10.0
         for a, b, _, it in self.rows:
             ln = math.hypot(b[0] - a[0], b[1] - a[1])
             n = max(1, int(ln / it.get("spacing", 6.3)))
@@ -121,7 +148,7 @@ class Layout:
     def path_dist(self, x, z):
         return min((seg_dist((x, z), a, b) for fp in self.paths for a, b in zip(fp, fp[1:])), default=99.0)
 
-    def free(self, x, z, r, path_clear=1.8, edge_min=0.6):
+    def free(self, x, z, r, path_clear=2.2, edge_min=0.6):
         if abs(x) > HALF_X or abs(z) > HALF_Z or edge_dist(x, z) < edge_min:
             return False
         if any(math.hypot(x - bx, z - bz) < br + r for bx, bz, br in self.blocks):
@@ -131,6 +158,8 @@ class Layout:
         if any(math.hypot(x - gx, z - gz) < gr + r for gx, gz, gr in self.gunung):
             return False
         if any(self.row_dist(x, z, a, b) < w + r for a, b, w, _ in self.rows):
+            return False
+        if self.in_band(x, z, r):
             return False
         if self.path_dist(x, z) < path_clear + r:
             return False
@@ -162,8 +191,8 @@ def place_lamps(L):
             while d < ln:
                 px, pz = a[0] + (b[0] - a[0]) * d / ln, a[1] + (b[1] - a[1]) * d / ln
                 for s in (side, -side):
-                    x, z = px + nx * 1.7 * s, pz + nz * 1.7 * s
-                    if L.free(x, z, 1.0, path_clear=0.6) and all(math.hypot(x - l["p"][0], z - l["p"][2]) > 11 for l in L.lamps):
+                    x, z = px + nx * 2.4 * s, pz + nz * 2.4 * s            # just off the 4 m lane ribbon
+                    if L.free(x, z, 1.0, path_clear=1.4) and all(math.hypot(x - l["p"][0], z - l["p"][2]) > 11 for l in L.lamps):
                         L.lamp(x, z, px, pz)
                         side = -side
                         break
@@ -249,6 +278,12 @@ def place_plants(L):
     scatter(L, rng, "Batu", 10, 1.0, lambda x, z: L.near_gunung(x, z, 8))
 
 
+def water_x(z, sign, d):
+    """World x d metres inland from the water edge (RiverMath edge) on a bank (-1 west, +1 east)."""
+    cx, hw = river(z)
+    return cx + sign * (hw - T.SLOPE_OUT + d)
+
+
 def bank_edge_x(z, bank):
     """World x of the talud top edge on a bank (-1 west, +1 east) at z."""
     cx, hw = river(z)
@@ -275,13 +310,7 @@ def place_landmarks(L):
     cx, hw = river(z)
     water_edge = cx - (hw - T.SLOPE_OUT)
     out.append({"prefab": "PF_Env_TiangNyangkut", "p": [round(water_edge + 0.95, 3), 0.0, round(z + 3.6, 3)], "yaw": -90.0})
-    # warung stalls next to the two chatter pairs; the counter opens toward them along the bank
-    for gid, prefab, bank in (("npc_chatter_west_warung", "PF_Env_WarungStall_Barat", -1),
-                              ("npc_chatter_east_warung", "PF_Env_WarungStall_Timur", 1)):
-        x, z = npc[gid]
-        edge = bank_edge_x(z, bank)
-        px = edge + bank * 1.65                                                   # whole stall on the bank top
-        out.append({"prefab": prefab, "p": [round(px, 3), BANK_Y, round(z - 2.45, 3)], "yaw": -90.0})
+    # (2026-11-30: no warung stalls any more - the riverside row has four real warungs with es teh sellers)
     # Pak RT's pos ronda + notice board beside the spawn plaza, facing the player
     sx, sz = [world(it["x"], it["y"]) for it in L.items if it["type"] == "spawn"][0]
     rx, rz = sx - 3.6, sz + 5.2
@@ -293,8 +322,8 @@ def place_landmarks(L):
 
 SIGN_ROUTES = [
     # junction (map), side offset (m), {arrow prefab: next waypoint toward that station (map)}
-    ((310, 1210), (-1.9, -1.9), {"PF_Env_PanahBankSampah": (195, 1185), "PF_Env_PanahMedis": (318, 1030), "PF_Env_PanahKarantina": (318, 1030)}),
-    ((365, 760), (-1.9, 1.9), {"PF_Env_PanahMedis": (220, 720), "PF_Env_PanahKarantina": (445, 740), "PF_Env_PanahBankSampah": (325, 880)}),
+    ((310, 1210), (-1.9, -1.9), {"PF_Env_PanahBankSampah": (195, 1185), "PF_Env_PanahMedis": (357, 1047), "PF_Env_PanahKarantina": (357, 1047)}),
+    ((298.7, 740), (2.5, 2.5), {"PF_Env_PanahMedis": (220, 720), "PF_Env_PanahKarantina": (445, 740), "PF_Env_PanahBankSampah": (290, 880)}),
     ((735, 615), (1.9, 1.9), {"PF_Env_PanahKarantina": (760, 475), "PF_Env_PanahMedis": (660, 740), "PF_Env_PanahBankSampah": (660, 740)}),
 ]
 

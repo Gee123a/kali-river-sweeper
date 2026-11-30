@@ -6,12 +6,72 @@
 
 ## New assignment (2026-11-30): village house remodel
 
-- [ ] **Remodel the village houses** in `Environment/` (`SM_Env_RumahPanggung` and its prefab).
+- [x] **Remodel the village houses** in `Environment/` (`SM_Env_RumahPanggung` and its prefab).
 - Keep, so the game keeps working: the prefab name and pivot, a footprint close to the current one (kampung rows, minimap and clearances depend on it), stilts down to `-0.5` m, collider names that contain `Rumah` (including the floor and stairs; footsteps and villagers use them), and solid colliders on floor and stairs.
 - The 7 wall and 5 roof paint colours are applied by Ivan's importer; say which materials should take them.
 - Stay within the building budget (600-3,000 triangles).
 - Push, then tell Ivan so the map is re-baked and checked.
 - Niki's new welcome screen flies over your Step 7C camera points; re-check those views after the remodel and send Niki any changed points.
+
+**Done (Wesley, 2026-11-30), with a new village layout Wesley asked for.** Wesley allowed edits to Ivan's `Scripts/Editor` and `Data/` for this one task; every change is listed below so Ivan can review it.
+
+*Re-baked by Ivan, 30 Nov:* `Main.unity` has the new village. One fix in `MapJsonImporter`: `kampung_band` and `kampung_lane` items no longer spawn a placeholder block each.
+
+*Houses (`Environment/`):* `PF_Env_RumahPanggung` is unchanged. Four new models from `blender/wesley_env/rumah_varian.py` (`SM_Env_RumahVarian.fbx`), built by **KALI > Environment > Build Kampung House Variants** (`EnvHouseBuilder`):
+- `PF_Env_RumahPanggung_B`: Malay gable facing the river, stair along the veranda (824 tris).
+- `PF_Env_RumahPanggung_C`: hipped roof, bamboo walls, full-width veranda (802 tris).
+- `PF_Env_RumahBiasa_A`: plastered ground house with a terrace (402 tris).
+- `PF_Env_RumahBiasa_B`: hipped roof, half-walled terrace, kitchen lean-to (332 tris).
+
+All four keep the contract: pivot bottom centre, front +X, footprint inside the old one, stilts from -0.5 m, solid `Rumah_*` colliders (floor `Rumah_Lantai`, stairs `Rumah_Tangga`) and a veranda bulb. The two ground houses are under the 600-triangle floor of the budget on purpose (simple boxes read better at that size); add detail if Ivan wants the floor kept.
+
+*Paint materials:* `M_Env_PapanTeal` takes the wall colour and `M_Env_SengKarat` the roof colour, as before. New: `M_Env_TembokRumah` (plaster) takes the wall colour lightened 55% (case added to `PaintHouse`). `M_Env_Bambu` stays natural.
+
+*Village layout (Wesley's request):* from the forest down to the river on each bank:
+- houses facing the river
+- two-way lane
+- houses facing away from the river
+- stilt houses facing the river, with the Kopdes, the four warungs and the drop sites
+- one-way riverside lane
+- the river
+
+The rows follow the curved river edge and keep 2.5-4.5 m gaps so people can walk between houses. Result: 43 buildings (west 17, east 26), 161 forest trees.
+
+**Ivan's files changed (please review):**
+- `KaliKampungBuilder.Bands.cs` (new, `partial`): the bands, lane ribbons (`M_Env_JalanKampung`: bare packed dirt `T_Env_JalanTanah` in the bank soil colour, no grass, per Wesley's footpath photo) and the forest. `KaliKampungBuilder.cs` changes:
+  - made `partial`
+  - `prefabPath` and `facesRiver` on `ExpandedBuilding`
+  - `ComputeFootprintXZ` by prefab path
+  - optional `bands` / `lanes` parameters
+  - `TembokRumah` paint case
+  - the old rows path still works.
+- `MapJsonImporter.cs`:
+  - `MapItem` fields for `kampung_band` / `kampung_lane`
+  - `CollectRowsAndAvoidance` returns bands and lanes
+  - houses also keep off the two drop kiosks, my B3 kiosk, the slipway + truck stop and the `KaliDropBoxSetup` sites.
+- `kali-river-map.json`:
+  - the 11 `kampung_row` items became 6 bands + 2 riverside lanes
+  - the Kopdes moved into the west riverside row (map 315.3, 1040; it was 195, 1085)
+  - four warungs (`warungZ` west -22.4 / 20, east 18 / 50)
+  - Mbok Nah's group moved in front of her warung
+  - 3 new es teh seller groups
+  - the long inland footpaths became the two-way lanes (+ bridge, Pos Medis and spawn-Kopdes links)
+  - 7 `pohon` items that stood in the rows moved to the forest edges
+  - `item_8` excavator spot moved onto the slipway (it is parked there anyway).
+- `KaliNpcBuilder.cs`: three es teh sellers (Bu Ijah, Pak Udin, Mak Ros); a lone seller faces the lane.
+- `KaliMapBackdropBuilder.cs`: play walls moved to x = ±64 (inner face ±62) so the rows and the forest fit; the bank top is flat to the map edge.
+- `KaliCoreQaTests.cs`:
+  - new Kopdes protected point
+  - the facing-away row is checked as facing away
+  - kampung needs >= 40 buildings (west >= 15, east >= 20)
+  - chatters 3-9
+  - the four warung sellers sell es teh.
+
+**Checked in Main.unity (baked, not saved):** **KALI > QA > Run Core Verification** passes 42/42 (4,643 asserts) on top of Ivan's 30 Nov main. No lamp, plant or landmark collider touches a house (558 checked). Pos Ronda slid 0.8 m to free ground. The two warung stalls are retired: the riverside row has the four real warungs.
+
+**Ivan: please re-bake Main.unity** (**KALI > Load Default Purpose-Built Map**) and check in Play Mode.
+
+**Niki:** the six 7C points still frame well after the remodel (re-rendered 30 Nov). No point changed.
 
 ## Status 2026-11-29: what changed in your area
 
@@ -20,15 +80,16 @@ Ownership of `Environment/` and `Shaders/` has not changed.
 - Ivan edited `SG_KaliWater` for the sky and sun glint (`4c02fbe`, `146e7e4`); the repo has no record of asking you first. Tell Ivan if it should be undone.
 - Ivan added a small `TODO(Wesley)` edit to `EnvServicePointMarks` (`52ca6df`); you resolved it.
 - Ivan changed some of your `Environment/` prefabs and added new ones and a material while placing the kampung dressing and quest landmarks (`a63234c`).
-- Scene overrides, your prefabs untouched: Pengepul sign position (`d6c3c1e`), your R1-R5 hand-over points connected (`ab2df99`), and station service zones now ignore your lamp glow quads (`9f702aa`). These three are not on GitHub yet.
+- Scene overrides, your prefabs untouched: Pengepul sign position (`d6c3c1e`), your R1-R5 hand-over points connected (`ab2df99`), and station service zones now ignore your lamp glow quads (`9f702aa`).
 - The HUD, shop, menus and audio are now Ivan's: replaced without asking Niki first, agreed by Niki afterwards ([plan.md](./plan.md) "Who owns what now"). Step 7C: the title menu is Ivan's `KaliHud` and **no camera fly-over is built yet**. *(30 Nov: the welcome screen, with your fly-over, is Niki's.)* *(30 Nov: the HUD layout is Niki's again.)*
 
-**Still open for you:** 4E (ongoing check), an in-Unity look at 7A (trash on turbid water), and the washer position on `tangga cuci`. Waiting on others: truck calling (Ivan R3-I2) and the noon-light decision in your lighting note.
+**Still open for you:** 4E (ongoing check), an in-Unity look at 7A (trash on turbid water). The washer position on `tangga cuci` is done (30 Nov). Waiting on others: truck calling (Ivan R3-I2) and the noon-light decision in your lighting note.
 
 **Wesley's answers (2026-11-29):**
 - `SG_KaliWater` sky/sun-glint edits (`4c02fbe`, `146e7e4`): **keep them** - they tie the water to the day/night cycle. Wesley's later changes sit on top (contact fade 7A, muddy colour ×0.6 and clarity-scaled glint R5-W1).
 - 7A in-Unity look: done in Main.unity - before/after `_ContactFade` renders at clarity 0.12, then 2,500 `PF_Trash_InstBundle_*` at noon and golden hour (R5-W1). Bundles read over the muddy water at both times.
 - Washers on `tangga cuci`: `KaliNpcBuilder` puts `npc_washer_west_mid` on the shoreline formula at y 0.15, not on the steps (landing top is y 0.20). `PF_Env_TanggaCuci` now carries **`Washer_Spot_1`** (local 3.05, 0.20, 0.25) and **`Washer_Spot_2`** (2.85, 0.20, 1.10): on the landing at the river lip, forward (+Z) facing the water, clear of the needle-box corner. **Ivan**: snap Bu Siti's two washers to these two transforms (position + rotation) instead of the shoreline point. Built and checked in Main.unity: today `NPC_Washer_14` stands on the sloped talud wall beside the stairs (Tangga local 1.20, 0.83, −1.78) and `NPC_Washer_15` is in the water behind the hand rail (1.20, −0.05, 1.38); both spots sit on the landing at the water's edge. The builder now keeps every searched placement (Pos Ronda, B3 kiosk, slipway + truck stop, egg spots) where it already is on a rebuild, so your parked excavator / truck / eggs stay aligned.
+  - Done by Ivan on 30 Nov: both washers sit on your two spots.
 
 ## 1. Identity & Scope Boundaries
 

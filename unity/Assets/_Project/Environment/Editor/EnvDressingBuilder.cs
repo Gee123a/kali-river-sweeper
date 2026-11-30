@@ -399,7 +399,7 @@ namespace KaliRiverSweeper.EnvEditor
             go.AddComponent<BoxCollider>().size = size;
         }
 
-        private static void AddBohlam(GameObject root, GameObject bohlam, Vector3 pos, float yaw, float groundY)
+        internal static void AddBohlam(GameObject root, GameObject bohlam, Vector3 pos, float yaw, float groundY)
         {
             var inst = (GameObject)PrefabUtility.InstantiatePrefab(bohlam, root.transform);
             inst.name = "LampuBohlam";
@@ -560,6 +560,7 @@ namespace KaliRiverSweeper.EnvEditor
                 post.name = $"PapanArah_{i + 1}";
                 post.transform.position = new Vector3(sp.p[0], sp.p[1], sp.p[2]);
                 Physics.SyncTransforms();
+                NudgeToFreeGround(post, 5f);                                      // keep the post out of the new house rows
                 foreach (var a in sp.arrows)
                 {
                     var arrow = (GameObject)PrefabUtility.InstantiatePrefab(map[a.prefab], post.transform);
@@ -574,10 +575,13 @@ namespace KaliRiverSweeper.EnvEditor
                 inst.transform.SetPositionAndRotation(new Vector3(l.p[0], l.p[1], l.p[2]), Quaternion.Euler(0f, l.yaw, 0f));
                 // land pieces (stalls, pos ronda) slide to the nearest free flat ground if Ivan's houses moved in
                 // a stall with no free ground means Ivan's kampung already has a warung there: skip the duplicate
+                // (2026-11-30: the kept pose is only a starting point now; the village rows moved, so a landmark
+                // whose old spot is taken by a new house slides to free ground like a fresh one)
                 if (l.p[1] > 0.5f)
                 {
                     if (TryPrev(inst.name, out var pp)) inst.transform.SetPositionAndRotation(pp.position, pp.rotation);
-                    else if (!NudgeToFreeGround(inst, 7f)) UnityEngine.Object.DestroyImmediate(inst);
+                    Physics.SyncTransforms();
+                    if (!NudgeToFreeGround(inst, 9f)) UnityEngine.Object.DestroyImmediate(inst);
                 }
             }
             PlaceDropOff(root, map["PF_Env_DropOffB3"]);

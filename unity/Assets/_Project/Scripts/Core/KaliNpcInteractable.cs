@@ -47,13 +47,16 @@ namespace KaliRiverSweeper.Core
             return true;
         }
 
-        public static string PickLine(RiverGameManager gm)
+        public static string PickLine(RiverGameManager gm, string npcName = null)
         {
-            if (gm.isMonsoonStorm) return "Cepat naik! Banjir!";
-            if (gm.communityTrust < 30) return "Jangan buang limbah ke Pengepul lagi ya.";
-            if (gm.waterClarity < 0.4f) return "Bau sekali sungainya...";
-            if (gm.communityTrust >= 70) return "Ini dia pahlawan kali kita.";
-            return "Airnya mulai jernih, Nak!";
+            // Storm first; quest lines then come before the trust and clarity states. Built-in lines are the fallback.
+            if (gm.isMonsoonStorm) return KaliNpcDialogue.Pick(npcName, "state", "storm") ?? "Cepat naik! Banjir!";
+            string quest = KaliNpcDialogue.PickQuest(npcName);
+            if (quest != null) return quest;
+            if (gm.communityTrust < 30) return KaliNpcDialogue.Pick(npcName, "state", "low_trust") ?? "Jangan buang limbah ke Pengepul lagi ya.";
+            if (gm.waterClarity < 0.4f) return KaliNpcDialogue.Pick(npcName, "state", "dirty") ?? "Bau sekali sungainya...";
+            if (gm.communityTrust >= 70) return KaliNpcDialogue.Pick(npcName, "state", "high_trust") ?? "Ini dia pahlawan kali kita.";
+            return KaliNpcDialogue.Pick(npcName, "state", "calm") ?? "Airnya mulai jernih, Nak!";
         }
 
         // Nearest enabled instance within TalkRange horizontally and MaxVerticalGap vertically, that the player faces.
@@ -97,9 +100,13 @@ namespace KaliRiverSweeper.Core
                 else if (gm.playerHealth >= gm.maxPlayerHealth) line = "Kamu masih segar, Nak. Simpan uangmu.";
                 else line = "Uangmu kurang, es teh Rp 5.000.";
             }
+            else if (isEsTehSeller)
+            {
+                line = KaliNpcDialogue.Pick(npcName, "service", "es_teh_storm") ?? PickLine(gm, npcName);
+            }
             else
             {
-                line = PickLine(gm);
+                line = PickLine(gm, npcName);
             }
 
             speech = npcName + ": " + line;
