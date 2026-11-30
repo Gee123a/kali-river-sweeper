@@ -76,6 +76,7 @@ namespace KaliRiverSweeper.Player
         private readonly List<Pin> pins = new List<Pin>();
         private readonly List<Pin> questPins = new List<Pin>();
         private readonly List<Vector3> questSpots = new List<Vector3>();
+        private Pin objectivePin;
         private Canvas canvas;
         private CanvasGroup group, legend;
         private Image dim;
@@ -691,6 +692,19 @@ namespace KaliRiverSweeper.Player
                 questPins[i].world = questSpots[i];
                 questPins[i].rt.SetAsLastSibling();
                 Place(questPins[i], at, spin, ppm, rim, t);
+            }
+
+            // Where the running quest wants you next: one teal "T", separate from the "!" offers.
+            Vector3 objective = Vector3.zero;
+            bool hasObjective = KaliQuestManager.Instance != null && KaliQuestManager.Instance.TryGetObjective(out objective, out _);
+            if (objectivePin == null) objectivePin = NewSeal("Objective", pinLayer, Teal, "T", 30f, false);
+            objectivePin.rt.gameObject.SetActive(hasObjective);
+            if (hasObjective)
+            {
+                objectivePin.world = objective;
+                objectivePin.clamp = true;
+                objectivePin.rt.SetAsLastSibling();
+                Place(objectivePin, at, spin, ppm, rim, t);
             }
 
             needle.localRotation = spin;

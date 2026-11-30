@@ -453,6 +453,68 @@ namespace KaliRiverSweeper.Core
             return null;
         }
 
+        // Where the running quest wants the player next: the path and the minimap "T" pin use this first.
+        public bool TryGetObjective(out Vector3 position, out string label)
+        {
+            position = Vector3.zero;
+            label = null;
+            if (!Playing(Gm)) return false;
+            if (normalIndex == Jarum)
+            {
+                if (stage == 0)
+                {
+                    position = anchor;
+                    label = "Tangga Cuci";
+                    return true;
+                }
+                label = "Pos Medis";
+                return TryFindMedisPoint(out position);
+            }
+            if (normalIndex == Kail)
+            {
+                position = anchor;
+                label = "Dermaga 2";
+                return true;
+            }
+            if (normalIndex == Bola && ball != null)
+            {
+                position = ball.transform.position;
+                label = "Bola Hanyut";
+                return true;
+            }
+            if (IsActive(Evakuasi))
+            {
+                Transform kid = FirstKid();
+                if (kid == null) return false;
+                position = kid.position;
+                label = "Anak di air";
+                return true;
+            }
+            return false;
+        }
+
+        private Transform medisPoint;
+        private bool medisSearched;
+
+        // The Pos Medis service point, looked up once per scene (same "_ServicePoint" naming the minimap uses).
+        private bool TryFindMedisPoint(out Vector3 position)
+        {
+            if (!medisSearched)
+            {
+                medisSearched = true;
+                foreach (SphereCollider sphere in FindObjectsOfType<SphereCollider>())
+                {
+                    if (sphere.name.EndsWith(KaliPlayerController.ServicePointSuffix) && sphere.name.Contains("Pos Medis"))
+                    {
+                        medisPoint = sphere.transform;
+                        break;
+                    }
+                }
+            }
+            position = medisPoint != null ? KaliPlayerController.ZoneCentre(medisPoint) : Vector3.zero;
+            return medisPoint != null;
+        }
+
         // World positions currently carrying a "!" (the minimap pins them).
         public void GetMarkedPositions(List<Vector3> into)
         {
