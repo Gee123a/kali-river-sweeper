@@ -604,8 +604,8 @@ namespace KaliRiverSweeper.Core
             rescueKid = null;
             reachedKids.Add(near);
             progress[Evakuasi] = reachedKids.Count;
-            near.GetComponent<KaliAmbientNpc>()?.WalkHomeAfterRescue();
-            near.GetComponent<KaliNpcInteractable>()?.Speak("Makasih, Kak!");
+            if (near.TryGetComponent(out KaliAmbientNpc walker)) walker.WalkHomeAfterRescue();
+            if (near.TryGetComponent(out KaliNpcInteractable talker)) talker.Speak("Makasih, Kak!");
             OnQuestProgress?.Invoke(ProgressText(Evakuasi));
             if (reachedKids.Count >= Mathf.Min(GoalOf(Evakuasi), kids.Count))
             {
