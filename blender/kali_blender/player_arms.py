@@ -37,6 +37,7 @@ LEFT_ON_SHAFT = 0.42                     # metres up the tool shaft from the gri
 ELBOW_IN_CAMERA = {"R": (0.85, -0.65, 0.35), "L": (-0.45, -0.75, 0.30)}
 ANCHOR_U = {side: tuple(p[i] - T.SOCKET_IN_CAMERA[i] for i in range(3)) for side, p in ELBOW_IN_CAMERA.items()}
 ARM_LEN = 0.90
+HAND_ALIGN = 0.75                        # 0 = hand square to the shaft, 1 = hand straight in line with the forearm
 X, Y, Z = Vector((1, 0, 0)), Vector((0, 1, 0)), Vector((0, 0, 1))
 IDLE_KEYS = [(0, (0, 0, 0), (0, 0, 0)), (30, (0.004, 0.010, 0.0), (-2.0, 1.0, 1.0)), (60, (0, 0, 0), (0, 0, 0))]
 
@@ -60,14 +61,19 @@ def _hand_geom(mb, side, tool, grip_z, bone):
     origin = tool.translation + m3 @ Vector((0, 0, grip_z))
     shaft = m3 @ Z
     to_sh = _anchor(side) - origin
-    wdir = -(to_sh - shaft * to_sh.dot(shaft)).normalized()      # knuckles point away from the shoulder
-    back = wdir.cross(shaft)
+    # Hand long axis (wrist -> knuckles) follows the forearm for HAND_ALIGN of the way: a hand square to the shaft
+    # left a ~45 deg kink at the wrist (read as a broken wrist). The shaft now crosses the palm diagonally, like a
+    # real power grip; `across` is the knuckle-row direction the fingers wrap round.
+    par = shaft * to_sh.dot(shaft)
+    wdir = -((to_sh - par) + par * HAND_ALIGN).normalized()
+    across = (shaft - wdir * shaft.dot(wdir)).normalized()
+    back = wdir.cross(across)
     if back.dot(_anchor(side) - origin) < 0:                      # back of the hand faces the camera side
         back = -back
     W = {bone: 1.0}
 
-    def P(s, u, w):                     # point in the fist frame: s up the shaft, u to the back of the hand, w knuckles
-        return origin + shaft * s + back * u + wdir * w
+    def P(s, u, w):                     # point in the fist frame: s along the knuckle row, u to the back, w knuckles
+        return origin + across * s + back * u + wdir * w
 
     def chain(pts, half_w, half_t, tip):
         """Faceted finger (low-poly reference look): one 6-sided box per phalanx between the joint points, two rings
@@ -76,7 +82,7 @@ def _hand_geom(mb, side, tool, grip_z, bone):
         rr, ww = [], []
         for k in range(len(pts) - 1):
             d = (pts[k + 1] - pts[k]).normalized()
-            e1 = (shaft - d * shaft.dot(d)).normalized()
+            e1 = (across - d * across.dot(d)).normalized()
             for j in (k, k + 1):
                 rr.append(rc.ring(pts[j], d, e1, half_w[j], d.cross(e1).normalized(), half_t[j], 6, 2.0, math.pi / 6))
                 ww.append(W)
@@ -97,7 +103,7 @@ def _hand_geom(mb, side, tool, grip_z, bone):
         (-0.080, 0.029, 0.021, 0.026), (-0.056, 0.040, 0.020, 0.028), (-0.020, 0.046, 0.017, 0.029),
         (0.012, 0.047, 0.016, 0.028), (0.026, 0.044, 0.013, 0.025),
     ]
-    rings = [rc.ring(P(0, cu, w), wdir, shaft, a, back, b, 8, 2.6) for w, a, b, cu in palm]
+    rings = [rc.ring(P(0, cu, w), wdir, across, a, back, b, 8, 2.6) for w, a, b, cu in palm]
     mb.loft(rings, [W] * len(palm), ["skin"] * (len(palm) - 1), cap0="skin", cap1="skin_dark")
     # four fingers with real proportions (proximal : middle : distal ~ 2 : 1.2 : 1), bent 60 / 95 / 45 deg so they
     # close round the shaft, small gaps between them so each finger reads on its own. Index -> pinky.
@@ -113,18 +119,19 @@ def _hand_geom(mb, side, tool, grip_z, bone):
     # thumb: two bones from the heel of the palm on the index side, across the front of the index finger
     chain([P(0.040, 0.010, -0.060), P(0.054, -0.010, -0.036), P(0.046, -0.032, -0.012), P(0.030, -0.040, 0.004)],
           [0.0125, 0.0112, 0.0100, 0.0085], [0.0105, 0.0095, 0.0085, 0.0070], "nail")
-    return P(0, 0.026, -0.080)
+    return P(0, 0.026, -0.080), across
 
 
-def _arm_geom(mb, side, wrist, bone, hand_bone):
+def _arm_geom(mb, side, wrist, bone, hand_bone, across):
     a = (_anchor(side) - wrist).normalized()
-    e1 = Z.cross(a).normalized()
+    e1 = (across - a * across.dot(a)).normalized()               # wide axis of the wrist = the knuckle row
     e2 = a.cross(e1)
     rows = [  # distance from wrist, half sizes, band colour, weights
-        (-0.012, 0.028, 0.021, "skin", {hand_bone: 1.0}),           # tucked into the heel of the palm
-        (0.025, 0.028, 0.023, "skin", {hand_bone: 0.6, bone: 0.4}),  # wrist: spread the bend over two rings
-        (0.06, 0.031, 0.026, "skin", {hand_bone: 0.2, bone: 0.8}),
-        (0.18, 0.037, 0.032, "skin", {bone: 1.0}),
+        (-0.012, 0.029, 0.020, "skin", {hand_bone: 1.0}),           # tucked into the heel of the palm (flat wrist)
+        (0.025, 0.029, 0.021, "skin", {hand_bone: 0.6, bone: 0.4}),  # wrist: spread the bend over two rings
+        (0.07, 0.031, 0.024, "skin", {hand_bone: 0.15, bone: 0.85}),
+        (0.16, 0.036, 0.030, "skin", {bone: 1.0}),                   # forearm swells toward the elbow
+        (0.24, 0.040, 0.034, "skin", {bone: 1.0}),
         (0.29, 0.040, 0.035, "cuff", {bone: 1.0}),
         (0.295, 0.050, 0.046, "sleeve", {bone: 1.0}),
         (0.350, 0.051, 0.047, "sleeve_dark", {bone: 1.0}),
@@ -153,8 +160,8 @@ def build(material):
     mb = rc.MeshBuilder(PALETTE)
     wrists = {}
     for side, gz in (("R", 0.0), ("L", LEFT_ON_SHAFT)):
-        wrists[side] = _hand_geom(mb, side, tool, gz, f"{side}_Hand")
-        _arm_geom(mb, side, wrists[side], f"{side}_Arm", f"{side}_Hand")
+        wrists[side], across = _hand_geom(mb, side, tool, gz, f"{side}_Hand")
+        _arm_geom(mb, side, wrists[side], f"{side}_Arm", f"{side}_Hand", across)
     bones = [(n, rig_inv @ h, rig_inv @ t, p, True) for n, h, t, p in _bones_world()]
     for side in ("R", "L"):
         w = wrists[side]
