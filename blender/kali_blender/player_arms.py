@@ -23,7 +23,7 @@ FBX_PATH = rc.FBX_DIR + "/SK_PlayerArms.fbx"
 BLEND_PATH = "blender/SK_PlayerArms.blend"
 PALETTE_PNG = rc.TEX_DIR + "/T_PlayerArms_Palette.png"
 MATERIAL = "M_PlayerArms_Palette"
-TRI_BUDGET = (800, 1500)
+TRI_BUDGET = (800, 1600)                 # 8-sided fingers (30 Nov) need ~1500
 PALETTE = rc.Palette([
     ("skin", "#C98B5F"), ("skin_dark", "#A86F49"), ("nail", "#E2B08A"), ("sleeve", "#F97316"),
     ("sleeve_dark", "#C2410C"), ("cuff", "#FDBA74"),
@@ -70,14 +70,14 @@ def _hand_geom(mb, side, tool, grip_z, bone):
         return origin + shaft * s + back * u + wdir * w
 
     def tube(pts, radii, tip):
-        """Round 6-sided tube through pts (no gaps between neighbours: radii are touching-size)."""
+        """Round 8-sided tube (45 deg steps stay under the 50 deg smooth angle, so no faceted stripes) through pts (no gaps between neighbours: radii are touching-size)."""
         n = len(pts)
         rr = []
         for k, p in enumerate(pts):
             d = (pts[min(k + 1, n - 1)] - pts[max(k - 1, 0)]).normalized()
             e1 = (shaft - d * shaft.dot(d))
             e1 = e1.normalized() if e1.length > 1e-6 else back.cross(d).normalized()
-            rr.append(rc.ring(p, d, e1, radii[k], d.cross(e1).normalized(), radii[k] * 0.92, 6))
+            rr.append(rc.ring(p, d, e1, radii[k], d.cross(e1).normalized(), radii[k] * 0.92, 8))
         mb.loft(rr, [W] * n, ["skin"] * (n - 2) + [tip], cap0="skin", cap1=tip)
 
     # palm: rounded slab from the wrist to the knuckles, lying behind the shaft (back of the hand at +u)
@@ -85,7 +85,7 @@ def _hand_geom(mb, side, tool, grip_z, bone):
         (-0.078, 0.029, 0.022, 0.026), (-0.055, 0.039, 0.021, 0.029), (-0.020, 0.046, 0.019, 0.031),
         (0.012, 0.047, 0.018, 0.030), (0.030, 0.043, 0.013, 0.024),
     ]
-    rings = [rc.ring(P(0, cu, w), wdir, shaft, a, back, b, 12, 3.0) for w, a, b, cu in palm]
+    rings = [rc.ring(P(0, cu, w), wdir, shaft, a, back, b, 10, 3.0) for w, a, b, cu in palm]
     mb.loft(rings, [W] * len(palm), ["skin"] * (len(palm) - 1), cap0="skin", cap1="skin_dark")
     # four fingers: from the knuckle (inside the palm) round the front of the shaft, tips back against the palm
     R = 0.027
