@@ -274,13 +274,6 @@ namespace KaliRiverSweeper.Editor
                             : 0f;
                         // A lone warung seller stands in front of the counter, facing the riverside lane.
                         if (targetCount == 1) yawDeg = ComputeRiverFacingYawZ(new Vector2(pos.x, pos.z));
-                        // Es teh sellers stand behind the warung counter (inland of the river), still facing the lane.
-                        if (targetCount == 1 && NamedVillagerByGroup.TryGetValue(spec.id, out NamedVillager sellerLook) && sellerLook.isEsTehSeller)
-                        {
-                            float sellerRad = yawDeg * Mathf.Deg2Rad; // assumed counter depth 0.9 m: verify in Unity
-                            pos.x -= Mathf.Sin(sellerRad) * 0.9f;
-                            pos.z -= Mathf.Cos(sellerRad) * 0.9f;
-                        }
 
                         bool carryLaundry = string.Equals(spec.id, "npc_chatter_east_warung", StringComparison.Ordinal) && i == 1;
                         subBehavior = carryLaundry ? AmbientNpcSubBehavior.ChatterBinCarrier : AmbientNpcSubBehavior.Standard;
@@ -328,6 +321,23 @@ namespace KaliRiverSweeper.Editor
 
             AddPakRtSpawnNpc(result, avoidZones, footpaths);
             return result;
+        }
+
+        // Behind the etalase (warung_madura.py: counter x 1.4..2.1, shelf at x -0.8, floor top y 0.2).
+        private static readonly Vector3 SellerSpotInWarung = new Vector3(0.95f, 0.2f, -0.4f);
+
+        private static bool TryFindWarung(Vector3 near, out Transform warung)
+        {
+            warung = null;
+            float best = 9f * 9f;
+            foreach (Transform t in UnityEngine.Object.FindObjectsOfType<Transform>())
+            {
+                if (t.name.IndexOf("warung_madura", StringComparison.Ordinal) < 0 || t.Find("SM_Env_WarungMadura") == null) continue;
+                Vector3 d = t.position - near;
+                d.y = 0f;
+                if (d.sqrMagnitude < best) { best = d.sqrMagnitude; warung = t; }
+            }
+            return warung != null;
         }
 
         // Pak RT: one extra standing villager 4.5-9 m from the player spawn. First compass candidate that is
@@ -425,6 +435,13 @@ namespace KaliRiverSweeper.Editor
 
                 Vector3 groundedPos = spec.onWasherSpot ? spec.worldPos : ResolveGroundedPosition(spec);
                 Quaternion baseRot = Quaternion.Euler(0f, spec.yawDeg, 0f);
+                // Playtest 30 Nov (Wesley): an es teh seller stands inside the nearest Warung Madura, behind the
+                // etalase, facing the customers (warung front = local +X); not outside the shop.
+                if (named && look.isEsTehSeller && TryFindWarung(groundedPos, out Transform warung))
+                {
+                    groundedPos = warung.TransformPoint(SellerSpotInWarung);
+                    baseRot = Quaternion.Euler(0f, warung.eulerAngles.y + 90f, 0f);
+                }
                 npcGo.transform.SetPositionAndRotation(groundedPos, baseRot);
                 npcGo.transform.localScale = new Vector3(spec.uniformScale, spec.uniformScale, spec.uniformScale);
 

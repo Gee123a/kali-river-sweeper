@@ -74,7 +74,7 @@ namespace KaliRiverSweeper.Editor
                 // Owned but not in hand: a second slot.
                 shop.Choose(3);
                 shop.Choose(14);
-                Assert(gm.equippedToolIndex == 14 && Said(3, "Status") == "PILIH", "An owned tool in another slot says PILIH");
+                Assert(gm.equippedToolIndex == 14 && Said(3, "Status") == "GANTI KE INI", "An owned tool in another slot says GANTI KE INI");
                 shop.Choose(3);
                 Assert(gm.equippedToolIndex == 3, "Clicking it takes it in hand");
 

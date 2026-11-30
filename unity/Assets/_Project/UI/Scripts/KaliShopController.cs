@@ -298,8 +298,8 @@ namespace KaliRiverSweeper.UI
 
         private string ToolStatus(int index, bool equipped, bool owned, bool sold, bool canBuy, int price)
         {
-            if (equipped) return "DIPAKAI";
-            if (owned) return "PILIH";
+            if (equipped) return "SEDANG DIPAKAI";
+            if (owned) return "GANTI KE INI";
             if (!sold) return "TIDAK DIJUAL";
             if (!canBuy) return "KURANG Rp " + FormatRupiah(price - manager.rupiah);
             return (manager.GetTradeInCredit(index) > 0 ? "TUKAR " : "BELI ") + (price >= 0 ? "Rp " + FormatRupiah(price) : "+Rp " + FormatRupiah(-price));

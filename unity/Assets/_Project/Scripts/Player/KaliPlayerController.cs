@@ -550,16 +550,16 @@ namespace KaliRiverSweeper.Player
         {
             RiverGameManager gm = RiverGameManager.Instance;
 
-            // [F] Extra Joss at a warung seller (on foot, before the free-cam toggle below can clear isFreeCam).
-            if (WasKeyPressed(KeyAction.F) && !isFreeCam && !isInBoat)
-            {
-                KaliRiverSweeper.Core.KaliNpcInteractable.TryDrinkNearest(transform);
-            }
-
             if (WasKeyPressed(KeyAction.F) && isFreeCam)
             {
                 isFreeCam = !isFreeCam;
                 gm?.NotifyInfo(isFreeCam ? "Free-Cam Demo aktif (dibatasi di area sungai)." : "Kembali ke kamera gameplay.");
+            }
+
+            // [R] at a warung seller buys an Extra Joss (R is otherwise only used on the ending screen)
+            if (!isFreeCam && !isInBoat && WasKeyPressed(KeyAction.R))
+            {
+                KaliRiverSweeper.Core.KaliNpcInteractable.TryBuyExtraJossNearest(transform);
             }
 
             if (WasKeyPressed(KeyAction.T) && KaliDayNightCycle.Instance != null)
@@ -1207,8 +1207,9 @@ namespace KaliRiverSweeper.Player
                 toolSwingTimer = 1f; // fallback: procedural rock when no arms rig is wired
             }
 
-            // A swing at a villager in reach gets a complaint ("Aku bukan sampah!"); the scoop still happens.
-            if (!isInBoat) KaliRiverSweeper.Core.KaliNpcInteractable.TryHitNearest(transform);
+            // A swing at anyone in reach (also kids in the water, from the bank or the boat) gets a stagger and a
+            // complaint ("Aku bukan sampah!"); the scoop still happens.
+            KaliRiverSweeper.Core.KaliNpcInteractable.TryHitNearest(cam != null ? cam.transform : transform);
 
             Vector3 aim = AimPointOnWater(gm, gm.ScoopReach(isInBoat));
             if (gm.GrabFromRiver(aim, gm.ScoopRadius, transform.position, isInBoat) > 0) gm.NotifyWaterSplash(aim);

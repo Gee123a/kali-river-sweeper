@@ -468,8 +468,7 @@ namespace KaliRiverSweeper.EnvEditor
             // Pak RT's pos ronda + notice board
             root = new GameObject("PF_Env_PosRonda");
             Child(root, LandmarkFbx, "SM_Env_PosRonda");
-            Box(root, "PosRonda_BaleBale", new Vector3(0f, 0.3f, 0f), new Vector3(2.0f, 0.6f, 2.4f));
-            Box(root, "PosRonda_PapanPengumuman", new Vector3(0.3f, 1.0f, 2.85f), new Vector3(0.2f, 2.0f, 1.7f));
+            foreach (var r in EnvSolidColliders.PosRondaBoxes) Box(root, r.name, r.centre, r.size);
             AddBohlam(root, bohlam, new Vector3(1.06f, 1.95f, -1.14f), 0f, 0.03f);
             map["PF_Env_PosRonda"] = Save(root, "PF_Env_PosRonda");
 
@@ -494,6 +493,7 @@ namespace KaliRiverSweeper.EnvEditor
             foreach (var pz in new[] { -1.48f, 1.48f })
                 foreach (var px in new[] { -1.15f, 1.15f })
                     Box(root, "DropOff_Post", new Vector3(px, 1.3f, pz), new Vector3(0.1f, 2.4f, 0.1f));
+            // Medis on the left (+Z), Biohazard on the right seen from the front, like the other bin trios (30 Nov).
             foreach (var t in new[] { ("DropOff_Medis_Trigger", 0.72f), ("DropOff_Biohazard_Trigger", -0.72f) })
             {
                 var trig = new GameObject(t.Item1);
@@ -629,7 +629,7 @@ namespace KaliRiverSweeper.EnvEditor
             float riverX = (RiverMath.RiverCenterMapX(dock.position.z / RiverMath.MapScale + RiverMath.WorldH * 0.5f) - RiverMath.WorldW * 0.5f) * RiverMath.MapScale;
             bool east = dock.position.x > riverX;
             var inst = (GameObject)PrefabUtility.InstantiatePrefab(prefab, root.transform);
-            inst.name = "Kios_B3_Timur";
+            inst.name = "DropOffB3_DermagaTengah";
             if (TryPrev(inst.name, out var keep)) { inst.transform.SetPositionAndRotation(keep.position, keep.rotation); return; }
             inst.transform.SetPositionAndRotation(new Vector3(east ? b.max.x + 2.2f : b.min.x - 2.2f, 1.4f, dock.position.z),
                 Quaternion.Euler(0f, east ? 0f : 180f, 0f));                       // front (-X) toward the water

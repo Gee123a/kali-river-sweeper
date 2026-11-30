@@ -393,7 +393,7 @@ namespace KaliRiverSweeper.Player
                 Kalkir.TL(card.status, 0f, low ? CardH - 44f : CardH - 62f, CardW, 34f);
                 card.status.color = owned ? Kalkir.Ink : offer ? Color.white : treasure ? Kalkir.Alarm : Kalkir.Dim;
                 string cost = price >= 0 ? Kalkir.Rp(price) : "+" + Kalkir.Rp(-price);
-                card.status.text = equipped ? "SEDANG DIPAKAI" : owned ? "PILIH" : treasure ? "HARTA KARUN"
+                card.status.text = equipped ? "SEDANG DIPAKAI" : owned ? "GANTI KE INI" : treasure ? "HARTA KARUN"
                     : canBuy ? (smaller ? "tukar " : gm.GetTradeInCredit(card.index) > 0 ? "TUKAR " : "BELI ") + cost
                     : cost;
                 card.bar.gameObject.SetActive(poor);

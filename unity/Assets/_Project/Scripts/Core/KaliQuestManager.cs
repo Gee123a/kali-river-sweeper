@@ -574,6 +574,15 @@ namespace KaliRiverSweeper.Core
             }
             if (!marker.activeSelf) marker.SetActive(true);
             marker.transform.position = target.position + Vector3.up * MarkerHeight;
+            // The "!" is a flat board: turn it to the player's camera (yaw only) so it reads from every side (30 Nov).
+            Camera cam = Camera.main;
+            if (cam != null)
+            {
+                // The marker's front is its +Z side: point +Z at the camera (pointing it away showed the back).
+                Vector3 toCamera = cam.transform.position - marker.transform.position;
+                toCamera.y = 0f;
+                if (toCamera.sqrMagnitude > 0.01f) marker.transform.rotation = Quaternion.LookRotation(toCamera, Vector3.up);
+            }
         }
 
         // A child still out in the water: not rescued yet and not already inside a house.
