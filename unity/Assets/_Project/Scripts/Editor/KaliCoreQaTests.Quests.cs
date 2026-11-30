@@ -382,10 +382,10 @@ namespace KaliRiverSweeper.Editor
 
                 QaTalk(rig, "npc_fisher_jetty2");
                 qm.OnGrabbed(WasteClass.Normal, 10, QaNpc(rig, "npc_fisher_jetty2").position);
-                qm.Tick(44f);
-                Assert(qm.IsActive(KaliQuestCatalog.Kail), "Kail is still running before 45 s");
+                qm.Tick(29f);
+                Assert(qm.IsActive(KaliQuestCatalog.Kail), "Kail is still running before 30 s");
                 qm.Tick(2f);
-                Assert(!qm.IsActive(KaliQuestCatalog.Kail) && !qm.IsDone(KaliQuestCatalog.Kail), "Kail fails after 45 s");
+                Assert(!qm.IsActive(KaliQuestCatalog.Kail) && !qm.IsDone(KaliQuestCatalog.Kail), "Kail fails after 30 s");
                 QaTalk(rig, "npc_fisher_jetty2");
                 Assert(qm.IsActive(KaliQuestCatalog.Kail) && qm.ProgressText(KaliQuestCatalog.Kail) == "0/40 diangkat",
                     "a timed-out Kail is retried from the fisher from zero");

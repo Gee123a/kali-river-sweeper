@@ -47,8 +47,8 @@ namespace KaliRiverSweeper.Core
             new KaliQuestDef
             {
                 Id = "kail_nyangkut", Title = "Kail Nyangkut", GiverGroup = "npc_fisher_jetty2",
-                Trigger = KaliQuestTrigger.Talk, Goal = 40, TimeLimit = 45f, TrustReward = 6, RupiahReward = 30000,
-                Ask = "Angkat 40 sampah nyangkut di dermaga 2 dalam 45 detik."
+                Trigger = KaliQuestTrigger.Talk, Goal = 40, TimeLimit = 30f, TrustReward = 6, RupiahReward = 30000,
+                Ask = "Angkat 40 sampah nyangkut di dermaga 2 dalam 30 detik."
             },
             new KaliQuestDef
             {
