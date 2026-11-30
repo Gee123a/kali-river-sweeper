@@ -67,6 +67,8 @@ namespace KaliRiverSweeper.Core
             for (int i = 0; i < Registry.Count; i++)
             {
                 KaliNpcInteractable npc = Registry[i];
+                KaliAmbientNpc body = npc.GetComponent<KaliAmbientNpc>();
+                if (body != null && !body.IsShown) continue; // inside the house for the night
                 Vector3 d = npc.transform.position - from.position;
                 if (Mathf.Abs(d.y) > MaxVerticalGap) continue;
                 d.y = 0f;
@@ -91,6 +93,56 @@ namespace KaliRiverSweeper.Core
             return Vector3.Dot(fwd.normalized, to.normalized) >= FacingDot;
         }
 
+        // Said when the player swings a tool at a villager. Picked at random, never the same line twice in a row.
+        private static readonly string[] HitLines =
+        {
+            "Aduh! Aku bukan sampah, Nak!",
+            "Eh, eh! Yang diserok itu sampahnya, bukan orangnya!",
+            "Hei! Aku warga, bukan limbah!",
+            "Sakit, Nak! Sampahnya di kali, bukan di kepalaku.",
+            "Aku bukan sampah, aku tetanggamu!",
+            "Serokanmu salah sasaran tuh!",
+            "Lho, lho! Mau dibawa ke Bank Sampah, aku?",
+        };
+        private static readonly string[] SellerHitLines =
+        {
+            "Aduh! Mau beli es teh, kok penjualnya yang dipukul?",
+            "Eits! Aku jual es teh, bukan jual diri ke Pengepul!",
+        };
+        private static int lastHitLine = -1;
+
+        /// <summary>
+        /// Left click (tool swing) on the villager the player faces within TalkRange: they complain and turn to the player.
+        /// Returns false when no villager was in reach, so the swing just scoops as usual.
+        /// </summary>
+        public static bool TryHitNearest(Transform playerTf)
+        {
+            RiverGameManager gm = RiverGameManager.Instance;
+            if (gm == null || gm.State != KaliGameState.Playing || playerTf == null) return false;
+            KaliNpcInteractable npc = FindNearest(playerTf);
+            if (npc == null) return false;
+            npc.Say(PickHitLine(npc.isEsTehSeller), notify: false); // not a talk: no quest start
+            return true;
+        }
+
+        public static string PickHitLine(bool seller)
+        {
+            string[] pool = seller ? SellerHitLines : HitLines;
+            int i = Random.Range(0, pool.Length);
+            if (pool.Length > 1 && i == lastHitLine) i = (i + 1) % pool.Length;
+            lastHitLine = i;
+            return pool[i];
+        }
+
+        private void Say(string line, bool notify = true)
+        {
+            speech = npcName + ": " + line;
+            speechUntil = Time.unscaledTime + SpeechSeconds;
+            KaliAmbientNpc ambient = GetComponent<KaliAmbientNpc>();
+            if (ambient != null) ambient.PlayTalk();
+            if (notify) OnSpoke?.Invoke(this, line);
+        }
+
         private void Talk(RiverGameManager gm)
         {
             string line;
@@ -109,11 +161,7 @@ namespace KaliRiverSweeper.Core
                 line = PickLine(gm, npcName);
             }
 
-            speech = npcName + ": " + line;
-            speechUntil = Time.unscaledTime + SpeechSeconds;
-            KaliAmbientNpc ambient = GetComponent<KaliAmbientNpc>();
-            if (ambient != null) ambient.PlayTalk();
-            OnSpoke?.Invoke(this, line);
+            Say(line);
         }
 
         /// <summary>HUD query: the "[E] ..." line for the villager the player is facing, if any.</summary>

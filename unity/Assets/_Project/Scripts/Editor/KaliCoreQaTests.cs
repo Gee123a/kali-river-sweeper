@@ -1438,7 +1438,7 @@ namespace KaliRiverSweeper.Editor
                 }
             }
 
-            // Runtime day/night fade + monsoon evacuation verification
+            // Runtime day/night walk home + monsoon evacuation verification (villagers walk, never shrink)
             KaliDayNightCycle prevCycle = KaliDayNightCycle.Instance;
             PropertyInfo cycleInstProp = typeof(KaliDayNightCycle).GetProperty("Instance", BindingFlags.Public | BindingFlags.Static);
             cycleInstProp?.SetValue(null, null);
@@ -1488,27 +1488,40 @@ namespace KaliRiverSweeper.Editor
                     InvokeNonPublic(fisherNpc, "Awake");
 
                     cycle.SetHour(12f);
-                    kidNpc.StepSimulation(2f);
-                    washerNpc.StepSimulation(2f);
-                    fisherNpc.StepSimulation(2f);
+                    for (int step = 0; step < 90; step++)
+                    {
+                        kidNpc.StepSimulation(1f);
+                        washerNpc.StepSimulation(1f);
+                        fisherNpc.StepSimulation(1f);
+                    }
                     Assert(kidR.enabled && washerR.enabled && fisherR.enabled, "Ambient NPCs stay visible at noon");
+                    Assert(Mathf.Approximately(kidGo.transform.localScale.x, 0.65f), "Villagers keep their size (no shrink at dusk)");
 
                     cycle.SetHour(22.5f);
-                    kidNpc.StepSimulation(2f);
-                    washerNpc.StepSimulation(2f);
-                    fisherNpc.StepSimulation(2f);
-                    Assert(!kidR.enabled && !washerR.enabled && !fisherR.enabled, "Ambient NPCs hide/fade out at night (22:30)");
+                    for (int step = 0; step < 90; step++)
+                    {
+                        kidNpc.StepSimulation(1f);
+                        washerNpc.StepSimulation(1f);
+                        fisherNpc.StepSimulation(1f);
+                    }
+                    Assert(!kidR.enabled && !washerR.enabled && !fisherR.enabled, "Ambient NPCs are inside their houses at night (22:30)");
 
                     cycle.SetHour(12f);
-                    kidNpc.StepSimulation(2f);
-                    washerNpc.StepSimulation(2f);
-                    fisherNpc.StepSimulation(2f);
+                    for (int step = 0; step < 90; step++)
+                    {
+                        kidNpc.StepSimulation(1f);
+                        washerNpc.StepSimulation(1f);
+                        fisherNpc.StepSimulation(1f);
+                    }
                     Assert(kidR.enabled && washerR.enabled && fisherR.enabled, "Ambient NPCs return in daytime");
 
                     gm.isMonsoonStorm = true;
-                    kidNpc.StepSimulation(2f);
-                    washerNpc.StepSimulation(2f);
-                    fisherNpc.StepSimulation(2f);
+                    for (int step = 0; step < 90; step++)
+                    {
+                        kidNpc.StepSimulation(1f);
+                        washerNpc.StepSimulation(1f);
+                        fisherNpc.StepSimulation(1f);
+                    }
                     Assert(!kidR.enabled && !washerR.enabled, "Kids and washers leave water during monsoon storm");
                     Assert(fisherR.enabled, "Bank/jetty fisher stays outside monsoon water evacuation rule");
                 }
