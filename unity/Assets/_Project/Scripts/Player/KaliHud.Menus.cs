@@ -66,9 +66,9 @@ namespace KaliRiverSweeper.Player
 
             pause = Menu(root, "Pause", 460f, 430f);
             Head(pause, 56, Kalkir.Ink, 0f, 26f, 460f, TextAnchor.UpperCenter).text = "Jeda";
-            MenuButton(pause, "Lanjut  [Esc]", 110f, () => RiverGameManager.Instance?.TogglePause());
+            MenuButton(pause, "Lanjut", 110f, () => RiverGameManager.Instance?.TogglePause());
             MenuButton(pause, "Ulang dari awal", 182f, () => RiverGameManager.Instance?.RestartRun());
-            MenuButton(pause, "Panduan  [H]", 254f, ToggleHelp);
+            MenuButton(pause, "Panduan", 254f, ToggleHelp);
             MenuButton(pause, "Menu utama", 326f, () => RiverGameManager.Instance?.ReturnToTitle());
 
             ended = Kalkir.At(Kalkir.Node("Ended", root), 0.5f, 0f, 0f, 24f, 520f, 56f);
