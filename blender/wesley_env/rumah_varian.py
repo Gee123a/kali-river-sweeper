@@ -181,8 +181,14 @@ def tank(h, x, z, y):
     h.col("Rumah_Tandon", x - 0.38, x + 0.38, y, y + 1.05, z - 0.38, z + 0.38)
 
 
-def laundry(h, x0, x1, z, y, swatches):
+def laundry(h, x0, x1, z, y, swatches, poles=False, solid_y0=None):
     h.k.beam((x0, y, z), (x1, y, z), 0.012, ZINC)
+    if poles:   # line on the ground: two wooden poles, and the whole jemuran is solid (playtest 30 Nov)
+        for x in (x0, x1):
+            h.k.box(x - 0.035, x + 0.035, STILT_Y + 0.2, y + 0.08, z - 0.035, z + 0.035, KAYU)
+        h.col("Rumah_Jemuran", x0 - 0.08, x1 + 0.08, STILT_Y + 0.2, y + 0.08, z - 0.15, z + 0.15)
+    elif solid_y0 is not None:   # line over a veranda: the hanging clothes are solid down to the floor
+        h.col("Rumah_Jemuran", x0, x1, solid_y0, y + 0.02, z - 0.12, z + 0.12)
     n = len(swatches)
     for i, sw in enumerate(swatches):
         x = x0 + (x1 - x0) * (i + 0.6) / (n + 0.2)
@@ -215,15 +221,16 @@ def panggung_b():
         k.beam((bx1 + 0.6, ridge - 0.35, -s * 0.05), (bx1 + 0.6, ridge + 0.55, s * 0.75), 0.06, KAYU)
     k.box(bx0 - 0.5, bx1 + 0.6, ridge + 0.02, ridge + 0.1, -0.12, 0.12, ZINC)          # ridge cap
     # veranda: lean-to, posts, railing with a gap at the stair head, stair along +Z outside the front
-    lean_to(k, bx1 + 0.05, vx1 + 0.3, -pz - 0.1, pz + 0.1, 4.0, 3.45, KARAT)
+    # head room: the low edge is 1.95 m over the veranda floor so the player's head stays under it (30 Nov)
+    lean_to(k, bx1 + 0.05, vx1 + 0.3, -pz - 0.1, pz + 0.1, 4.4, floor + 1.95, KARAT)
     for z in (-pz + 0.1, pz - 0.1):
-        h.box(vx1 - 0.12, vx1 + 0.02, floor, 3.45, z - 0.07, z + 0.07, TIANG, "Rumah_Tiang")
+        h.box(vx1 - 0.12, vx1 + 0.02, floor, floor + 1.95, z - 0.07, z + 0.07, TIANG, "Rumah_Tiang")
     rails(h, vx1, vx1, -pz + 0.1, pz - 0.1, floor, gaps=((-2.75, -1.75),))
     for z in (-pz + 0.07, pz - 0.07):
         rails(h, bx1, vx1, z, z, floor)
     stair_z(h, vx1 + 0.05, vx1 + 1.05, floor, -2.75, 7)
     tank(h, -2.9, 2.2, floor)
-    laundry(h, bx1 + 0.15, vx1 - 0.15, 2.55, 3.3, (3, 9, 4))
+    laundry(h, bx1 + 0.15, vx1 - 0.15, 2.55, 3.3, (3, 9, 4), solid_y0=floor)
     h.lamp(bx1 + 0.08, 3.75, -1.3, 0.0, ground=floor + 0.02)
     return h
 
@@ -250,9 +257,9 @@ def panggung_c():
     hip_roof(k, bx0 - 0.55, bx1 + 0.6, -hz - 0.55, hz + 0.55, top - 0.1, 5.75, 1.9, KARAT)
     k.box(-1.25, -0.75, 5.72, 5.82, -hz + 1.3, hz - 1.3, ZINC)                         # ridge cap
     # full-width veranda with its own skirt roof, bench, centre stair
-    lean_to(k, bx1 + 0.1, vx1 + 0.35, -hz - 0.2, hz + 0.2, 3.7, 3.15, KARAT)
+    lean_to(k, bx1 + 0.1, vx1 + 0.35, -hz - 0.2, hz + 0.2, 3.85, floor + 1.95, KARAT)   # 1.95 m head room
     for z in (-hz + 0.1, -0.75, 0.75, hz - 0.1):
-        h.box(vx1 - 0.12, vx1 + 0.02, floor, 3.15, z - 0.07, z + 0.07, TIANG, "Rumah_Tiang")
+        h.box(vx1 - 0.12, vx1 + 0.02, floor, floor + 1.95, z - 0.07, z + 0.07, TIANG, "Rumah_Tiang")
     rails(h, vx1, vx1, -hz + 0.1, hz - 0.1, floor, gaps=((-0.6, 0.6),))
     k.box(bx1 + 0.25, bx1 + 0.7, floor + 0.42, floor + 0.48, -2.6, -0.9, KAYU)          # bench
     for z in (-2.5, -1.0):
@@ -260,6 +267,7 @@ def panggung_c():
     s = len(k.faces)
     for z in (1.5, 2.4):                                                               # potted plants
         k.cylinder(vx1 - 0.4, z, 0.18, floor, floor + 0.32, PALET, seg=6)
+        h.col("Rumah_Pot", vx1 - 0.6, vx1 - 0.2, floor, floor + 0.32, z - 0.2, z + 0.2)
     pm.paint(k, s, 6)
     stair_x(h, vx1, floor, -0.55, 0.55, 5)
     laundry(h, -3.2, -1.0, hz + 0.45, 3.0, (4, 3, 12))
@@ -297,10 +305,12 @@ def biasa_a():
     s = len(k.faces)
     for z in (-2.3, 2.3):
         k.cylinder(tx1 - 0.35, z, 0.2, plinth - 0.05, plinth + 0.3, PALET, seg=6)
+        h.col("Rumah_Pot", tx1 - 0.57, tx1 - 0.13, plinth - 0.05, plinth + 0.3, z - 0.22, z + 0.22)
     pm.paint(k, s, 6)
     k.box(bx1 + 0.4, bx1 + 0.85, plinth + 0.38, plinth + 0.44, 1.2, 1.65, KAYU)          # chair
     k.box(bx1 + 0.4, bx1 + 0.46, plinth + 0.44, plinth + 0.9, 1.2, 1.65, KAYU)
-    laundry(h, bx0 + 0.3, bx0 + 2.6, -hz - 0.5, 2.3, (9, 3))
+    h.col("Rumah_Kursi", bx1 + 0.4, bx1 + 0.85, plinth, plinth + 0.9, 1.2, 1.65)
+    laundry(h, bx0 + 0.3, bx0 + 2.6, -hz - 0.5, 2.3, (9, 3), poles=True)
     h.lamp(bx1 + 0.08, 2.45, 0.85, 0.0, ground=plinth)
     return h
 
@@ -334,7 +344,8 @@ def biasa_b():
     s = len(k.faces)
     k.cylinder(tx1 - 0.6, hz + 0.45, 0.28, STILT_Y, plinth + 0.6, PALET, seg=8)
     pm.paint(k, s, 4)
-    laundry(h, bx0 + 0.4, bx0 + 2.6, hz + 0.5, 2.2, (3, 12, 9))
+    h.col("Rumah_Drum", tx1 - 0.9, tx1 - 0.3, STILT_Y, plinth + 0.6, hz + 0.15, hz + 0.75)   # solid (playtest 30 Nov)
+    laundry(h, bx0 + 0.4, bx0 + 2.6, hz + 0.5, 2.2, (3, 12, 9), poles=True)
     h.lamp(bx1 + 0.08, 2.35, -0.3, 0.0, ground=plinth)
     return h
 
