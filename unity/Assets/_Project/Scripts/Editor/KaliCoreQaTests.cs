@@ -293,7 +293,7 @@ namespace KaliRiverSweeper.Editor
 
                 gm.excavatorUnlocked = true;
                 gm.rupiah = 5000;
-                Assert(!gm.BuyUpgrade(UpgradeTier.Sack) && gm.rupiah == 5000, "No sack once the excavator holds the load");
+                Assert(!gm.BuyUpgrade(UpgradeTier.Gerobak) && gm.rupiah == 5000, "No gerobak before the sack, even with the excavator owned");
                 gm.excavatorUnlocked = false;
 
                 // Station deposit changes neither HP nor the river.
@@ -2102,8 +2102,10 @@ namespace KaliRiverSweeper.Editor
         private static void VerifyStorageLevelsAndHolders()
         {
             Assert(KaliStorage.Capacity(KaliStorage.Holder.Hands) == 100 && KaliStorage.Capacity(KaliStorage.Holder.Sack) == 500
-                && KaliStorage.Capacity(KaliStorage.Holder.Sampan) == 1200 && KaliStorage.Capacity(KaliStorage.Holder.Excavator) == 3000, "Capacity per level");
+                && KaliStorage.Capacity(KaliStorage.Holder.Sampan) == 1200 && KaliStorage.Capacity(KaliStorage.Holder.Excavator) == 3000
+                && KaliStorage.Capacity(KaliStorage.Holder.Gerobak) == 1000, "Capacity per level");
             Assert((int)UpgradeTier.Sack == 5 && RiverGameManager.GetUpgradeCost(UpgradeTier.Sack) == 3000, "Sack is tier 5 at Rp 3,000");
+            Assert((int)UpgradeTier.Gerobak == 6 && RiverGameManager.GetUpgradeCost(UpgradeTier.Gerobak) == 400000, "Gerobak is tier 6 at Rp 400,000");
 
             using (QaContext ctx = new QaContext(isolateSceneGunungNodes: true))
             {
@@ -2175,6 +2177,25 @@ namespace KaliRiverSweeper.Editor
                 Assert(gm.UnloadBoat() == 0 && gm.BoatLoad == 300, "Full hands take nothing more");
                 gm.BuyUpgrade(UpgradeTier.Sack);
                 Assert(gm.UnloadBoat() == 300 && gm.normalCargo == 400 && gm.BoatLoad == 0, "The sack takes the rest");
+            }
+
+            // The gerobak comes after the sack, replaces both on-foot holders and takes their load.
+            using (QaContext ctx = new QaContext(isolateSceneGunungNodes: true))
+            {
+                RiverGameManager gm = ctx.Manager;
+                KaliBundleField field = QaField;
+                field.Clear();
+                Vector3 at = QaCenter(20f);
+                field.AddAt(WasteClass.Normal, at, 3000);
+                gm.hotbar[0] = 14; gm.SelectSlot(0); // lift 300
+                gm.rupiah = 2000000;
+                Assert(!gm.BuyUpgrade(UpgradeTier.Gerobak) && gm.rupiah == 2000000, "No gerobak before the sack");
+                Assert(gm.BuyUpgrade(UpgradeTier.Sack) && gm.GrabFromRiver(at, 20f, at) == 300 && gm.cargoCount == 300, "Sack takes the first 300");
+                Assert(gm.BuyUpgrade(UpgradeTier.Gerobak) && gm.rupiah == 1597000 && gm.gerobakOwned, "Gerobak bought for Rp 400,000");
+                Assert(gm.CargoHolder == KaliStorage.Holder.Gerobak && gm.cargoCapacity == 1000 && gm.cargoCount == 300, "Gerobak replaces the sack and takes its load");
+                Assert(!gm.BuyUpgrade(UpgradeTier.Sack) && gm.GrabFromRiver(at, 20f, at) == 300 && gm.cargoCount == 600, "No second sack; the gerobak holds up to 1000");
+                gm.RestartRun();
+                Assert(!gm.gerobakOwned && !gm.sackOwned && gm.CargoHolder == KaliStorage.Holder.Hands && gm.cargoCapacity == 100 && gm.cargoCount == 0, "RestartRun puts the gerobak away");
             }
         }
 

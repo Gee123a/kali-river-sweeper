@@ -26,11 +26,12 @@ namespace KaliRiverSweeper.Player
         // Galah 4 m is left out: it only sets a flag nothing reads.
         public static readonly Item[] Items =
         {
-            new Item { tier = UpgradeTier.Sack, name = "Karung Angkut", effect = "Muatan 500. Tangan kosong hanya 100." },
+            new Item { tier = UpgradeTier.Sack, name = "Karung Angkut", effect = "Muatan 500. Tangan kosong hanya 100. Gerobak menggantikannya." },
             new Item { tier = UpgradeTier.WoodenSampan, name = "Sampan Kayu", effect = "Muatan 1.200 di perahu. Ambil muatannya di dermaga dengan [E]." },
             new Item { tier = UpgradeTier.AmphibiousExcavator, name = "Ekskavator Amfibi", effect = "Muatan 3.000." },
             new Item { tier = UpgradeTier.TrashBoom, name = "Trash Boom", effect = "Mesin otomatis: +Rp 1.500 dan angkat sumbatan tiap 5 dtk." },
-            new Item { bins = true, name = "Tempat Sampah Kampung", effect = "Sampah masuk sungai 20% lebih pelan, selamanya. Kepercayaan warga +25." }
+            new Item { bins = true, name = "Tempat Sampah Kampung", effect = "Sampah masuk sungai 20% lebih pelan, selamanya. Kepercayaan warga +25." },
+            new Item { tier = UpgradeTier.Gerobak, name = "Gerobak", effect = "Muatan 1.000. Menggantikan karung dan tangan kosong. Butuh karung dulu." }
         };
 
         private static readonly Color Greyed = new Color32(0xEC, 0xEA, 0xE2, 0xFF);
@@ -65,7 +66,7 @@ namespace KaliRiverSweeper.Player
         private Image toolsTab, itemsTab;
         private Text toolsTabText, itemsTabText;
         private readonly List<ToolCard> toolCards = new List<ToolCard>();
-        private readonly ItemCard[] itemCards = new ItemCard[5];
+        private readonly ItemCard[] itemCards = new ItemCard[6];
         private readonly Text[] holding = new Text[RiverGameManager.HotbarSize];
         private KaliPlayerController player;
         private bool open, showItems;
@@ -409,20 +410,20 @@ namespace KaliRiverSweeper.Player
                 ItemCard card = itemCards[i];
                 Item item = Items[i];
                 bool owned = item.bins ? gm.kampungBinsInstalled : gm.IsUpgradeOwned(item.tier);
-                bool useless = !owned && !item.bins && item.tier == UpgradeTier.Sack && gm.excavatorUnlocked;
+                bool locked = !owned && !item.bins && item.tier == UpgradeTier.Gerobak && !gm.sackOwned;
                 int price = item.bins ? RiverGameManager.KampungBinsCost : RiverGameManager.GetUpgradeCost(item.tier);
-                bool canBuy = !owned && !useless && gm.rupiah >= price;
-                bool poor = !owned && !useless && !canBuy;
+                bool canBuy = !owned && !locked && gm.rupiah >= price;
+                bool poor = !owned && !locked && !canBuy;
                 card.face.color = owned ? Kalkir.Ink : canBuy ? Kalkir.Cream : Greyed;
                 card.icon.color = owned ? Kalkir.Paper : Kalkir.Fade(Kalkir.Ink, canBuy ? 1f : 0.55f);
                 card.title.color = owned ? Kalkir.Paper : Kalkir.Ink;
                 card.effect.color = owned ? Kalkir.Track : Kalkir.Dim;
                 card.button.enabled = owned || canBuy;
                 card.button.color = owned ? Kalkir.Paper : Kalkir.Teal;
-                bool low = owned || canBuy || useless;
+                bool low = owned || canBuy || locked;
                 Kalkir.TL(card.status, 0f, low ? 420f - 78f : 420f - 96f, 580f, 54f);
                 card.status.color = owned ? Kalkir.Ink : canBuy ? Color.white : Kalkir.Dim;
-                card.status.text = owned ? "DIMILIKI" : useless ? "TIDAK PERLU" : canBuy ? "BELI " + Kalkir.Rp(price) : Kalkir.Rp(price);
+                card.status.text = owned ? "DIMILIKI" : locked ? "BELI KARUNG DULU" : canBuy ? "BELI " + Kalkir.Rp(price) : Kalkir.Rp(price);
                 card.bar.gameObject.SetActive(poor);
                 if (poor) Kalkir.TL(card.barFill, 0f, 0f, 460f * Mathf.Clamp01(gm.rupiah / (float)price), 7f);
                 card.note.text = poor ? "kurang " + Kalkir.Rp(price - gm.rupiah) : string.Empty;
