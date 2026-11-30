@@ -9,7 +9,7 @@ using KaliRiverSweeper.Core;
 
 namespace KaliRiverSweeper.Editor
 {
-    public static class KaliKampungBuilder
+    public static partial class KaliKampungBuilder
     {
         public const float BankTopY = 1.40f;
 
@@ -59,6 +59,8 @@ namespace KaliRiverSweeper.Editor
         {
             public string rowId;
             public string buildingType;
+            public string prefabPath;   // null: the default house / warung prefab for buildingType
+            public bool facesRiver;     // false for the band that turns its back to the river
             public Vector3 worldPos;
             public float yawDeg;
             public int depthIndex;
@@ -134,11 +136,13 @@ namespace KaliRiverSweeper.Editor
         public static List<ExpandedBuilding> ExpandKampungRows(
             IReadOnlyList<KampungRowSpec> rows,
             IReadOnlyList<AvoidanceZone> avoidZones,
-            IReadOnlyList<PathSegment> footpaths)
+            IReadOnlyList<PathSegment> footpaths,
+            IReadOnlyList<KampungBandSpec> bands = null)
         {
             var result = new List<ExpandedBuilding>();
             RejectCounts.Clear();
-            if (rows == null) return result;
+            ExpandKampungBands(bands, avoidZones, footpaths, result);
+            if (rows == null) rows = new List<KampungRowSpec>();
 
             int waterfrontIndex = 0;
 
@@ -264,6 +268,7 @@ namespace KaliRiverSweeper.Editor
                         {
                             rowId = row.id,
                             buildingType = bType,
+                            facesRiver = true,
                             worldPos = worldPos,
                             yawDeg = finalYaw,
                             depthIndex = d,
@@ -276,7 +281,7 @@ namespace KaliRiverSweeper.Editor
                 }
             }
 
-            AssignWarungLocations(result, avoidZones);
+            if (rows.Count > 0) AssignWarungLocations(result, avoidZones);   // bands place their warungs themselves
 
             var sbReject = new System.Text.StringBuilder("[KALI] kampung reject breakdown (row|reason=count): ");
             foreach (var kv in RejectCounts) sbReject.Append(kv.Key).Append('=').Append(kv.Value).Append("; ");
@@ -367,7 +372,8 @@ namespace KaliRiverSweeper.Editor
             KaliMapBackdropBuilder.SceneAssetCache cache,
             IReadOnlyList<AvoidanceZone> avoidZones,
             IReadOnlyList<PathSegment> footpaths,
-            int clutterSeed = 4042)
+            int clutterSeed = 4042,
+            IReadOnlyList<KampungLaneSpec> lanes = null)
         {
             var stats = new KampungSpawnStats();
             if (buildings == null) return stats;
@@ -396,7 +402,9 @@ namespace KaliRiverSweeper.Editor
             {
                 ExpandedBuilding b = buildings[i];
                 bool isWarung = string.Equals(b.buildingType, "warung_madura", StringComparison.OrdinalIgnoreCase);
-                GameObject prefab = isWarung ? warungPrefab : rumahPrefab;
+                GameObject prefab = string.IsNullOrEmpty(b.prefabPath)
+                    ? (isWarung ? warungPrefab : rumahPrefab)
+                    : AssetDatabase.LoadAssetAtPath<GameObject>(b.prefabPath) ?? (isWarung ? warungPrefab : rumahPrefab);
 
                 GameObject inst = SpawnBuildingInstance(prefab, b, i, buildingsGroup);
                 if (inst != null)
@@ -497,7 +505,13 @@ namespace KaliRiverSweeper.Editor
                 }
             }
 
-            if (treesGroup != null)
+            if (lanes != null) SpawnLaneRibbons(clutterGroup, lanes, footpaths);
+
+            if (treesGroup != null && lanes != null)
+            {
+                stats.rearTreeCount = SpawnBandForest(buildings, treesGroup, cache, avoidZones, footpaths, treeRng);
+            }
+            else if (treesGroup != null)
             {
                 stats.rearTreeCount = SpawnRearTreeClusters(
                     buildings,
@@ -679,6 +693,7 @@ namespace KaliRiverSweeper.Editor
                         case "M_Env_PapanTeal": tint = wall; break;                             // river facade, shutters
                         case "M_Env_KayuAbu": tint = Color.Lerp(wall, Color.white, 0.3f); break; // plank body, deck
                         case "M_Env_SengKarat": tint = roof; break;
+                        case "M_Env_TembokRumah": tint = Color.Lerp(wall, Color.white, 0.55f); break; // plastered ground house
                         default: continue;
                     }
                     string key = mats[i].name + "_" + ColorUtility.ToHtmlStringRGB(tint);
@@ -899,7 +914,11 @@ namespace KaliRiverSweeper.Editor
         // World XZ AABB of a house placed at worldPos with yaw: rotated local footprint.
         private static void ComputeHouseFootprintXZ(string bType, Vector3 worldPos, float yawDeg, out Vector2 center, out Vector2 half)
         {
-            string path = bType == "warung_madura" ? WarungPrefabPath : RumahPrefabPath;
+            ComputeFootprintXZ(bType == "warung_madura" ? WarungPrefabPath : RumahPrefabPath, worldPos, yawDeg, out center, out half);
+        }
+
+        private static void ComputeFootprintXZ(string path, Vector3 worldPos, float yawDeg, out Vector2 center, out Vector2 half)
+        {
             Vector4 lf = GetHouseLocalFootprint(path);
             Vector3 rc = Quaternion.Euler(0f, yawDeg, 0f) * new Vector3(lf.x, 0f, lf.y);
             center = new Vector2(worldPos.x + rc.x, worldPos.z + rc.z);
