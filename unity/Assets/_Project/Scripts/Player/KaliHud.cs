@@ -92,7 +92,9 @@ namespace KaliRiverSweeper.Player
         private RectTransform bubbleLayer;
         private readonly List<KaliQuestManager.QuestStatus> quests = new List<KaliQuestManager.QuestStatus>();
         private KaliEasterEggKeeper eggs;
-        private Text keyHint;
+        private Text keyHint, floodText;
+        private RectTransform flood;
+        private const float FloodShowY = 0.5f; // metres: the flood line appears above this, or in a storm
 
         private void Start() => Build();
 
@@ -364,6 +366,12 @@ namespace KaliRiverSweeper.Player
             hint.anchorMax = new Vector2(1f, 0f);
             hint.offsetMin = new Vector2(MarginX, 14f);
             hint.offsetMax = new Vector2(-MarginX, 36f);
+
+            // Flood status sits right of the ecology sheet, above the notices (which start at y 159).
+            flood = Kalkir.TL(Kalkir.Sheet("Flood", root), 1172f, MarginY, 400f, 60f);
+            Bar(flood, 0f, 0f, 4f, 60f, Kalkir.Teal);
+            floodText = Kalkir.TL(Kalkir.Text("Line", flood, monoFont, 14, Kalkir.Ink, TextAnchor.UpperLeft, true), 14f, 9f, 378f, 44f);
+            flood.gameObject.SetActive(false);
         }
 
         private void BuildMessages(Transform root, Transform over)
@@ -453,6 +461,7 @@ namespace KaliRiverSweeper.Player
 
             RefreshSurvival(gm);
             RefreshEcology(gm);
+            RefreshFlood(gm);
             RefreshLedger(gm, dt);
             aimAge += dt;
             AimAdvice advice = RefreshCentre(gm, who);
@@ -514,9 +523,18 @@ namespace KaliRiverSweeper.Player
             monsoonLabel.text = storm ? "BADAI REDA" : "MONSUN TIBA";
             monsoon.text = Kalkir.Clock(gm.monsoonCountdownRemaining);
             monsoon.color = storm || soon ? Kalkir.Alarm : Kalkir.Ink;
-            monsoonNote.text = storm ? "hujan deras" : soon ? "segera datang" : "hujan belum turun";
+            monsoonNote.text = storm ? "hujan deras" : soon ? "segera datang" : gm.currentWaterLevelY >= FloodShowY ? "air sungai naik" : "hujan belum turun";
             KaliDayNightCycle day = KaliDayNightCycle.Instance;
             clock.text = day != null ? "JAM " + day.ClockText : string.Empty;
+        }
+
+        private void RefreshFlood(RiverGameManager gm)
+        {
+            bool show = gm.currentWaterLevelY >= FloodShowY || gm.isMonsoonStorm;
+            flood.gameObject.SetActive(show);
+            if (!show) return;
+            floodText.text = $"Air +{Kalkir.Metres(gm.currentWaterLevelY, "0.0")} m · jual tutup di {Kalkir.Metres(gm.sellLockWaterY)} m · jebol di {Kalkir.Metres(gm.fatalFloodWaterY)} m. Serok sampah!";
+            floodText.color = gm.IsSellLocked ? Kalkir.Alarm : Kalkir.Ink;
         }
 
         private void RefreshLedger(RiverGameManager gm, float dt)
