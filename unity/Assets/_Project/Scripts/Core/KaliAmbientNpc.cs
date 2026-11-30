@@ -327,7 +327,8 @@ namespace KaliRiverSweeper.Core
             }
 
             RiverGameManager gm = RiverGameManager.Instance;
-            if (gm != null && gm.isMonsoonStorm && (role == AmbientNpcRole.Kids || role == AmbientNpcRole.Washer))
+            if (gm != null && gm.isMonsoonStorm && (role == AmbientNpcRole.Kids || role == AmbientNpcRole.Washer
+                || (TryGetComponent(out KaliNpcInteractable stall) && stall.isEsTehSeller)))
             {
                 hurry = true;
                 return true;
