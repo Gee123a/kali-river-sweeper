@@ -6,10 +6,9 @@
 | **Render Pipeline** | **Universal Render Pipeline (URP)** | `14.0.11` (`com.unity.render-pipelines.universal`) | **Wesley** (Shaders) & **JC** (Lighting/Post-FX) |
 | **3D Modeling & Rigging** | **Blender** | `5.3.0+` (FBX export `-Z Forward`, `Y Up`, scale `1.0`) | **JC** (Props/Rig) & **Wesley** (Environment) |
 | **Custom Shaders** | **Unity Shader Graph (URP)** | `SG_KaliWater` (Beer-Lambert + panning normals), `SG_TrashTriplanar` | **Wesley** |
-| **Rigging & IK** | **Blender Constraints + Unity Animation Rigging** | Blender IK + Dual `Damped Track` pistons; `com.unity.animation.rigging` `1.2.1` | **JC** |
-| **VFX Pipeline** | **Unity VFX Graph & Shuriken** | `com.unity.visualeffectgraph` `14.0.11` | **Niki** |
+| **Rigging & IK** | **Blender Constraints** | Blender IK + Dual `Damped Track` pistons, baked into the FBX | **JC** |
+| **VFX Pipeline** | **Unity Shuriken particles** | built-in Particle System module | **Niki** |
 | **UI & Typography** | **uGUI + TextMeshPro** | `com.unity.ugui` `1.0.0`, `com.unity.textmeshpro` `3.0.6` | **Niki** |
-| **Camera & Splines** | **Cinemachine & Unity Splines** | `2.10.1` / `2.6.1` | **Ivan** & **Niki** |
 | **Level Data & Tools** | **JSON + Three.js Browser Preview** | `kali-river-map.json` (53 nodes, `+Z` flow), `tools/play-3d.html`, `tools/map-editor.html` | **Ivan** |
 | **Asset Coordination** | **MCP For Unity + Git LFS / `.gitattributes`** | `com.coplaydev.unity-mcp` | **Ivan** |
 
