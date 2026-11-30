@@ -29,7 +29,7 @@ RIVER_CAP = 8000                           # [default] overflow = FloodFail
 RIVER_START = 3000                         # [default]
 POUR_BASE = 17.0                           # [default] bundles/s
 POUR_FLOOR = 3000                          # [default] top-up floor: below it, pour runs at base rate
-FIRST_STORM, STORM_LEN, STORM_PERIOD = 180.0, 45.0, 180.0   # [default] as built
+FIRST_STORM, STORM_LEN, STORM_PERIOD = 180.0, 45.0, 300.0   # [default] as built (period 180 -> 300 after playtest)
 STORM_RISE = 1630.0                        # [derived] old 0.55 m rain rise / 2.70 m span * 8000 bundles
 STORM_DRAIN_S = 20.0                       # [derived] old drain 0.0275 m/s over 0.55 m
 HANDS_CAP, SACK_CAP, SAMPAN_CAP = 40, 150, 600   # [default] plan 4 storage (OPTION B may raise these)
