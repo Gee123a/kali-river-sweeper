@@ -385,10 +385,12 @@ namespace KaliRiverSweeper.Player
             if (wantsMove && !IsPointOnBridge(transform.position))
             {
                 Vector3 probeAhead = transform.position + dir * 1.35f;
+                // From the water, never climb onto a Dermaga: the probe ahead is on the dock or within 0.5 m of its edge.
+                bool dockAhead = RiverMath.IsInRiver(transform.position) && (IsPointOnDermaga(probeAhead) || IsNearAnyDermagaEdge(probeAhead, 0.5f));
                 bool probeLeavesRiver = !RiverMath.IsInRiver(probeAhead) || IsPointOnDermaga(probeAhead);
-                bool nearShoreOrDock = probeLeavesRiver || (movingOutward && (!RiverMath.IsInRiver(transform.position + dir * 2.0f) || IsNearAnyDermagaEdge(transform.position, 2.5f)));
-                bool canClimbFromWater = nextSwim && ((jumpPressed && nearShoreOrDock) || (hittingWall && (movingOutward || probeLeavesRiver)));
-                bool canClimbFromSubmergedEdge = !nextSwim && climbOutAssistTimer <= 0f && transform.position.y < Mathf.Max(targetSwimY + 0.1f, 1.35f) &&
+                bool nearShoreOrDock = probeLeavesRiver || (movingOutward && !RiverMath.IsInRiver(transform.position + dir * 2.0f));
+                bool canClimbFromWater = !dockAhead && nextSwim && ((jumpPressed && nearShoreOrDock) || (hittingWall && (movingOutward || probeLeavesRiver)));
+                bool canClimbFromSubmergedEdge = !dockAhead && !nextSwim && climbOutAssistTimer <= 0f && transform.position.y < Mathf.Max(targetSwimY + 0.1f, 1.35f) &&
                     ((hittingWall && (movingOutward || !RiverMath.IsInRiver(transform.position))) || (jumpPressed && !RiverMath.IsInRiver(transform.position) && transform.position.y < waterY + 0.35f));
 
                 if (canClimbFromWater || canClimbFromSubmergedEdge)
