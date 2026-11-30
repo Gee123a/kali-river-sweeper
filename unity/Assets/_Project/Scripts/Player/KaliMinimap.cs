@@ -485,7 +485,7 @@ namespace KaliRiverSweeper.Player
                     string letter = n.Contains("Pos Medis") ? "M" : n.Contains("Karantina") ? "K" : n.Contains("Pengepul") ? "P" : kopdes ? "KD" : "B";
                     pin = NewSeal(n, pinLayer, color, letter, 34f, false);
                 }
-                pin.world = sphere.transform.position;
+                pin.world = KaliPlayerController.ZoneCentre(sphere.transform);
                 pins.Add(pin);
             }
             foreach (string dock in new[] { "Dermaga Awal", "Dermaga Tengah" })
