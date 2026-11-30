@@ -87,13 +87,22 @@ def _hand_geom(mb, side, tool, grip_z, bone):
     ]
     rings = [rc.ring(P(0, cu, w), wdir, shaft, a, back, b, 10, 3.0) for w, a, b, cu in palm]
     mb.loft(rings, [W] * len(palm), ["skin"] * (len(palm) - 1), cap0="skin", cap1="skin_dark")
-    # four fingers: from the knuckle (inside the palm) round the front of the shaft, tips back against the palm
+    # four fingers, each three STRAIGHT phalanges (proximal, middle, distal) bent at the knuckle joints round the
+    # shaft, with a bulge at every joint and a slimmer waist mid-bone. Joints sit on a circle round the shaft at the
+    # angles below (0 deg = back of the hand, 90 deg = knuckle direction), so the finger reads as bone + joint + bone
+    # instead of one smooth coil. Index curls least, pinky most, and the tips stagger like a real fist.
     R = 0.027
-    for s, r, end in ((0.032, 0.0118, 290), (0.011, 0.0122, 295), (-0.011, 0.0117, 292), (-0.031, 0.0102, 280)):
-        angs = [math.radians(a) for a in (48, 95, 150, 205, 250, end)]
-        rad = [R + 0.004, R + 0.002, R, R, R - 0.001, R - 0.003]
-        pts = [P(s, math.cos(t) * q, math.sin(t) * q) for t, q in zip(angs, rad)]
-        tube(pts, [r * 1.08, r, r, r * 0.95, r * 0.9, r * 0.82], "nail")
+    fingers = (  # (s along the shaft, radius, joint angles knuckle / PIP / DIP / tip)
+        (0.032, 0.0112, (45, 132, 205, 258)),
+        (0.010, 0.0118, (42, 130, 207, 263)),
+        (-0.012, 0.0112, (44, 133, 210, 266)),
+        (-0.032, 0.0098, (48, 138, 216, 270)),
+    )
+    for s, r, angs in fingers:
+        J = [P(s, math.cos(math.radians(a)) * R, math.sin(math.radians(a)) * R) for a in angs]
+        J[0] = J[0] + back * 0.004                                   # knuckle starts inside the palm edge
+        pts = [J[0], J[0].lerp(J[1], 0.5), J[1], J[1].lerp(J[2], 0.5), J[2], J[3]]
+        tube(pts, [r * 1.12, r * 0.94, r * 1.04, r * 0.9, r * 0.98, r * 0.8], "nail")
     # thumb: from the heel of the palm on the index side, over the outside of the index and middle fingers
     tube([P(0.040, 0.016, -0.058), P(0.054, -0.006, -0.040), P(0.050, -0.030, -0.018), P(0.036, -0.043, 0.002),
           P(0.022, -0.044, 0.012)], [0.0150, 0.0135, 0.0125, 0.0112, 0.0098], "nail")
