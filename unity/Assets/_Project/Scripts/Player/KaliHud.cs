@@ -20,6 +20,9 @@ namespace KaliRiverSweeper.Player
 
         private const float LowStamina = 0.25f;
         private const float RefreshSeconds = 1f / 30f;
+        private const float MarginX = 52f;
+        private const float MarginY = 52f;
+        private const float NoticeTop = MarginY + 95f + 12f;
         private float pending, aimAge;
         private AimAdvice lastAdvice;
 
@@ -56,10 +59,9 @@ namespace KaliRiverSweeper.Player
 
         // survival + objective
         private RectTransform vital, objective, helpChip, swim;
-        private Text hp, level, siaga, swimValue, objectiveText, questTitle, questLine, questLabel;
+        private Text hp, swimValue, objectiveText, questTitle, questLine, questLabel;
         private Image[] hpCells;
-        private Image waterFill, waterTip, swimFill;
-        private readonly Text[] markValue = new Text[3];
+        private Image swimFill;
         private RectTransform questRule;
         // ecology
         private Text mountain, clarity, monsoonLabel, monsoon, monsoonNote, clock;
@@ -148,7 +150,6 @@ namespace KaliRiverSweeper.Player
             Kalkir.Stretch(bubbleLayer);
             BuildSurvival(root);
             BuildEcology(root);
-            BuildLedger(root);
             BuildRack(root);
             BuildCentre(root);
             Canvas top = Kalkir.NewCanvas("Canvas_KaliNotices", transform, 25); // above the shop (20), below the report (30)
@@ -172,48 +173,27 @@ namespace KaliRiverSweeper.Player
 
         private void BuildSurvival(Transform root)
         {
-            vital = Kalkir.TL(Kalkir.Sheet("Survival", root), 36f, 32f, 377f, 165f);
+            vital = Kalkir.At(Kalkir.Sheet("Survival", root), 1f, 0f, -MarginX, MarginY, 377f, 54f);
             Kalkir.Tape(vital, 0f, 1f, 42f, 0f, 6f);
-            Mono(vital, 14, Kalkir.Dim, 16f, 20f, 30f).text = "HP";
-            hp = Mono(vital, 26, Kalkir.Ink, 46f, 12f, 50f);
+
+            RectTransform hpRow = Kalkir.At(Kalkir.Node("HpRow", vital), 0f, 0f, 0f, 0f, 377f, 54f);
+            Mono(hpRow, 14, Kalkir.Dim, 16f, 20f, 30f).text = "HP";
+            hp = Mono(hpRow, 26, Kalkir.Ink, 46f, 12f, 50f);
             hpCells = new Image[10];
             for (int i = 0; i < 10; i++)
             {
-                Bar(vital, 98f + i * 26.4f, 23f, 23.4f, 10f, Kalkir.Track);
-                hpCells[i] = Bar(vital, 98f + i * 26.4f, 23f, 23.4f, 10f, Kalkir.Ink);
-            }
-            Bar(vital, 16f, 49f, 345f, 1f, Kalkir.Line);
-            Mono(vital, 14, Kalkir.Dim, 16f, 65f, 34f).text = "AIR";
-            level = Mono(vital, 21, Kalkir.Ink, 52f, 59f, 150f);
-            siaga = Mono(vital, 16, Kalkir.Ink, 241f, 63f, 120f, TextAnchor.UpperRight);
-
-            const float x0 = 22f, span = 333f, y = 108f;
-            Bar(vital, x0, y, span, 1f, Kalkir.Ink);
-            for (int i = 0; i <= 12; i++) Bar(vital, x0 + span * i / 12.25f, y - 4f, 1f, 4f, Kalkir.Line);
-            foreach (float mark in new[] { 1.40f, 1.85f, 2.45f }) Bar(vital, x0 + span * mark / 2.45f - 1f, y - 6f, 1f, 12f, Kalkir.Ink);
-            waterFill = Bar(vital, x0, y - 4f, 0f, 4f, Kalkir.Teal);
-            waterTip = Bar(vital, x0, y - 9f, 7f, 7f, Kalkir.Teal);
-            waterTip.rectTransform.pivot = new Vector2(0.5f, 0.5f);
-            waterTip.rectTransform.localRotation = Quaternion.Euler(0f, 0f, 45f);
-            string[] names = { "Meluap", "Jual ditutup", "Batas fatal" };
-            string[] values = { "1,40 m", "1,85 m", "2,45 m" };
-            for (int i = 0; i < 3; i++)
-            {
-                float mx = 16f + i * 116f;
-                Bar(vital, mx, 118f, 1f, 35f, Kalkir.Line);
-                markValue[i] = Mono(vital, 14, Kalkir.Ink, mx + 7f, 117f, 106f);
-                markValue[i].text = values[i];
-                Mono(vital, 13, Kalkir.Dim, mx + 7f, 136f, 106f).text = names[i];
+                Bar(hpRow, 98f + i * 26.4f, 23f, 23.4f, 10f, Kalkir.Track);
+                hpCells[i] = Bar(hpRow, 98f + i * 26.4f, 23f, 23.4f, 10f, Kalkir.Ink);
             }
 
-            swim = Kalkir.TL(Kalkir.Node("Swim", vital), 0f, 160f, 377f, 50f);
-            Bar(swim, 16f, 0f, 345f, 1f, Kalkir.Line);
-            Mono(swim, 14, Kalkir.Dim, 16f, 9f, 200f).text = "STAMINA RENANG";
-            swimValue = Mono(swim, 16, Kalkir.Ink, 241f, 8f, 120f, TextAnchor.UpperRight);
-            Bar(swim, 16f, 34f, 345f, 7f, Kalkir.Track);
-            swimFill = Bar(swim, 16f, 34f, 345f, 7f, Kalkir.Ink);
+            swim = Kalkir.TL(Kalkir.Node("Swim", vital), 0f, 0f, 377f, 52f);
+            Mono(swim, 14, Kalkir.Dim, 16f, 10f, 200f).text = "STAMINA RENANG";
+            swimValue = Mono(swim, 16, Kalkir.Ink, 241f, 9f, 120f, TextAnchor.UpperRight);
+            Bar(swim, 16f, 35f, 345f, 7f, Kalkir.Track);
+            swimFill = Bar(swim, 16f, 35f, 345f, 7f, Kalkir.Ink);
+            Bar(swim, 16f, 51f, 345f, 1f, Kalkir.Line);
 
-            objective = Kalkir.TL(Kalkir.Sheet("Objective", root), 36f, 214f, 377f, 144f);
+            objective = Kalkir.TL(Kalkir.Sheet("Objective", root), MarginX, MarginY, 377f, 144f);
             Mono(objective, 14, Kalkir.Dim, 16f, 13f, 200f).text = "TUJUAN SAAT INI";
             objectiveText = Kalkir.TL(Kalkir.Text("Objective", objective, headingFont, 24, Kalkir.Ink, TextAnchor.UpperLeft, true), 16f, 32f, 345f, 96f);
             objectiveText.lineSpacing = 0.9f;
@@ -223,13 +203,13 @@ namespace KaliRiverSweeper.Player
             questTitle = Mono(questRule, 16, Kalkir.Ink, 151f, 10f, 210f, TextAnchor.UpperRight);
             questLine = Kalkir.TL(Kalkir.Text("Progress", questRule, monoFont, 14, Kalkir.Ink, TextAnchor.UpperLeft, true), 16f, 36f, 345f, 40f);
 
-            helpChip = Kalkir.TL(Kalkir.Sheet("HelpChip", root, 0.85f), 36f, 372f, 132f, 30f);
+            helpChip = Kalkir.TL(Kalkir.Sheet("HelpChip", root, 0.85f), MarginX, MarginY + 158f, 132f, 30f);
             Mono(helpChip, 14, Kalkir.Ink, 0f, 6f, 132f, TextAnchor.UpperCenter).text = "[H] Panduan";
         }
 
         private void BuildEcology(Transform root)
         {
-            RectTransform sheet = Kalkir.TL(Kalkir.Sheet("Ecology", root), 656f, 32f, 608f, 95f);
+            RectTransform sheet = Kalkir.TL(Kalkir.Sheet("Ecology", root), 656f, MarginY, 608f, 95f);
             Bar(sheet, 207f, 0f, 1f, 95f, Kalkir.Line);
             Bar(sheet, 414f, 0f, 1f, 95f, Kalkir.Line);
             Mono(sheet, 14, Kalkir.Dim, 16f, 9f, 180f).text = "GUNUNG SAMPAH";
@@ -247,45 +227,46 @@ namespace KaliRiverSweeper.Player
             monsoonNote = Mono(sheet, 14, Kalkir.Dim, 430f, 63f, 170f);
         }
 
-        private void BuildLedger(Transform root)
+        private void BuildRack(Transform root)
         {
-            RectTransform sheet = Kalkir.At(Kalkir.Sheet("Ledger", root), 1f, 1f, -36f, -288f, 300f, 166f);
-            Mono(sheet, 14, Kalkir.Dim, 13f, 16f, 60f).text = "KAS";
-            money = Head(sheet, 32, Kalkir.Ink, 87f, 5f, 200f, TextAnchor.UpperRight);
-            moneyDelta = Mono(sheet, 16, Kalkir.Teal, 52f, 16f, 100f);
-            Bar(sheet, 13f, 48f, 274f, 1f, Kalkir.Line);
-            cargoLabel = Mono(sheet, 14, Kalkir.Dim, 13f, 58f, 190f);
-            cargo = Mono(sheet, 16, Kalkir.Ink, 167f, 57f, 120f, TextAnchor.UpperRight);
-            Bar(sheet, 13f, 81f, 274f, 7f, Kalkir.Track);
-            cargoFill = Bar(sheet, 13f, 81f, 0f, 7f, Kalkir.Ink);
+            RectTransform rack = Kalkir.At(Kalkir.Sheet("Rack", root), 0f, 0f, MarginX, MarginY, 657f, 214f);
+            Kalkir.Tape(rack, 0f, 1f, 42f, 0f, 6f);
+
+            // Inventory & ledger row merged above the tool rack
+            Mono(rack, 14, Kalkir.Dim, 13f, 14f, 40f).text = "KAS";
+            money = Head(rack, 28, Kalkir.Ink, 56f, 6f, 160f, TextAnchor.UpperRight);
+            moneyDelta = Mono(rack, 14, Kalkir.Teal, 48f, 14f, 80f);
+            Mono(rack, 13, Kalkir.Dim, 13f, 42f, 80f).text = "WARGA";
+            trust = Mono(rack, 14, Kalkir.Ink, 96f, 41f, 120f, TextAnchor.UpperRight);
+
+            Bar(rack, 224f, 10f, 1f, 50f, Kalkir.Line);
+
+            cargoLabel = Mono(rack, 14, Kalkir.Dim, 236f, 10f, 250f);
+            cargo = Mono(rack, 15, Kalkir.Ink, 486f, 9f, 158f, TextAnchor.UpperRight);
+            Bar(rack, 236f, 31f, 408f, 6f, Kalkir.Track);
+            cargoFill = Bar(rack, 236f, 31f, 0f, 6f, Kalkir.Ink);
             string[] names = { "Normal", "Medis", "Bio" };
             for (int i = 0; i < 3; i++)
             {
-                float x = 13f + i * 94f;
-                if (i > 0) Bar(sheet, x - 6f, 97f, 1f, 18f, Kalkir.Line);
-                RawImage icon = Kalkir.TL(Kalkir.Raw("Icon", sheet, i < wasteIcons.Length ? wasteIcons[i] : null, Kalkir.Ink), x, 96f, 19f, 19f);
+                float x = 236f + i * 138f;
+                if (i > 0) Bar(rack, x - 8f, 43f, 1f, 18f, Kalkir.Line);
+                RawImage icon = Kalkir.TL(Kalkir.Raw("Icon", rack, i < wasteIcons.Length ? wasteIcons[i] : null, Kalkir.Ink), x, 42f, 19f, 19f);
                 icon.enabled = icon.texture != null;
-                classLabel[i] = Mono(sheet, 13, Kalkir.Ink, x + 22f, 98f, 50f);
+                classLabel[i] = Mono(rack, 13, Kalkir.Ink, x + 22f, 44f, 54f);
                 classLabel[i].text = names[i];
-                classCount[i] = Mono(sheet, 15, Kalkir.Ink, x + 38f, 96f, 48f, TextAnchor.UpperRight);
+                classCount[i] = Mono(rack, 15, Kalkir.Ink, x + 76f, 42f, 48f, TextAnchor.UpperRight);
             }
-            Bar(sheet, 13f, 126f, 274f, 1f, Kalkir.Line);
-            Mono(sheet, 14, Kalkir.Dim, 13f, 139f, 200f).text = "KEPERCAYAAN WARGA";
-            trust = Mono(sheet, 16, Kalkir.Ink, 187f, 138f, 100f, TextAnchor.UpperRight);
-        }
 
-        private void BuildRack(Transform root)
-        {
-            RectTransform rack = Kalkir.At(Kalkir.Sheet("Rack", root), 0f, 0f, 36f, 32f, 657f, 152f);
-            Kalkir.Tape(rack, 0f, 1f, 42f, 0f, 6f);
-            Head(rack, 22, Kalkir.Ink, 13f, 9f, 120f).text = "Rak alat";
-            ready = Mono(rack, 14, Kalkir.Teal, 135f, 13f, 140f, TextAnchor.UpperRight);
-            reach = Mono(rack, 14, Kalkir.Ink, 285f, 13f, 359f, TextAnchor.UpperRight);
+            Bar(rack, 13f, 68f, 631f, 1f, Kalkir.Line);
+
+            Head(rack, 22, Kalkir.Ink, 13f, 73f, 120f).text = "Rak alat";
+            ready = Mono(rack, 14, Kalkir.Teal, 135f, 77f, 140f, TextAnchor.UpperRight);
+            reach = Mono(rack, 14, Kalkir.Ink, 285f, 77f, 359f, TextAnchor.UpperRight);
             const float w = 207.75f, h = 102f;
             for (int i = 0; i < cards.Length; i++)
             {
                 var card = cards[i] = new Card();
-                card.root = Kalkir.TL(Kalkir.Node("Slot" + (i + 1), rack), 10f + i * (w + 7f), 41f, w, h);
+                card.root = Kalkir.TL(Kalkir.Node("Slot" + (i + 1), rack), 10f + i * (w + 7f), 102f, w, h);
                 card.fill = Kalkir.Box("Fill", card.root, Kalkir.Paper);
                 Kalkir.Stretch(card.fill);
                 card.border = Kalkir.Border(card.root, Kalkir.Line);
@@ -381,7 +362,7 @@ namespace KaliRiverSweeper.Player
             for (int i = 0; i < alerts.Length; i++)
             {
                 var alert = alerts[i] = new Alert();
-                alert.root = Kalkir.TL(Kalkir.Sheet("Alert" + i, root, 0.97f), 656f, 139f + i * 104f, 608f, 96f);
+                alert.root = Kalkir.TL(Kalkir.Sheet("Alert" + i, root, 0.97f), 656f, NoticeTop + i * 104f, 608f, 96f);
                 Kalkir.Tint((RectTransform)alert.root.Find("Border"), Kalkir.Alarm);
                 RawImage strip = Kalkir.TL(Kalkir.Raw("Hatch", alert.root, Kalkir.Hatch, Kalkir.Fade(Kalkir.Alarm, 0.45f)), 1f, 1f, 8f, 94f);
                 strip.uvRect = new Rect(0f, 0f, 8f / 6f, 94f / 6f);
@@ -393,7 +374,7 @@ namespace KaliRiverSweeper.Player
             for (int i = 0; i < toasts.Length; i++)
             {
                 var toast = toasts[i] = new Toast();
-                toast.root = Kalkir.TL(Kalkir.Sheet("Toast" + i, over, 0.95f), 656f, 139f, 608f, 44f);
+                toast.root = Kalkir.TL(Kalkir.Sheet("Toast" + i, over, 0.95f), 656f, NoticeTop, 608f, 44f);
                 toast.group = toast.root.gameObject.AddComponent<CanvasGroup>();
                 toast.edge = Bar(toast.root, 0f, 0f, 4f, 44f, Kalkir.Teal);
                 toast.text = Kalkir.TL(Kalkir.Text("Message", toast.root, monoFont, 14, Kalkir.Ink, TextAnchor.MiddleLeft, true), 16f, 2f, 580f, 40f);
@@ -468,7 +449,7 @@ namespace KaliRiverSweeper.Player
             if (!visible)
             {
                 // The shop covers the HUD, but its messages (why a purchase failed) still have to be read.
-                RefreshToasts(who != null && who.IsShopOpen ? 16f : 139f, dt);
+                RefreshToasts(who != null && who.IsShopOpen ? 16f : NoticeTop, dt);
                 return;
             }
 
@@ -492,18 +473,6 @@ namespace KaliRiverSweeper.Player
                 hpCells[i].color = cell;
                 Width(hpCells[i], 23.4f * Mathf.Clamp01(health * 10f - i));
             }
-            float y = gm.currentWaterLevelY;
-            bool crisis = gm.IsSellLocked || gm.SiagaLevel == 1;
-            Color water = crisis ? Kalkir.Alarm : Kalkir.Teal;
-            level.text = (y >= 0f ? "+" : "") + Kalkir.Metres(y) + " m";
-            level.color = crisis ? Kalkir.Alarm : Kalkir.Ink;
-            siaga.text = "SIAGA " + gm.SiagaLevel;
-            siaga.color = crisis ? Kalkir.Alarm : Kalkir.Ink;
-            float fill = 333f * Mathf.Clamp01(y / 2.45f);
-            Width(waterFill, fill);
-            waterFill.color = waterTip.color = water;
-            waterTip.rectTransform.anchoredPosition = new Vector2(22f + fill, -99f);
-            markValue[1].color = gm.IsSellLocked ? Kalkir.Alarm : Kalkir.Ink;
 
             bool swimming = gm.IsSwimming || gm.swimStamina < gm.maxSwimStamina - 0.5f;
             swim.gameObject.SetActive(swimming);
@@ -514,8 +483,7 @@ namespace KaliRiverSweeper.Player
                 Width(swimFill, 345f * gm.SwimStaminaNormalized);
                 swimFill.color = low ? Kalkir.Alarm : Kalkir.Ink;
             }
-            float height = swimming ? 213f : 165f;
-            vital.sizeDelta = new Vector2(377f, height);
+            vital.sizeDelta = new Vector2(377f, swimming ? 106f : 54f);
 
             objectiveText.text = gm.CurrentObjective;
             float textHeight = Mathf.Clamp(objectiveText.preferredHeight, 28f, 96f); // the longest objectives wrap to three lines
@@ -532,9 +500,9 @@ namespace KaliRiverSweeper.Player
                 questLine.text = q.Seconds >= 0f ? $"{q.Detail}  ·  {Mathf.CeilToInt(q.Seconds)} dtk" : q.Detail;
                 bottom = 32f + textHeight + 10f + 36f + Mathf.Clamp(questLine.preferredHeight, 18f, 40f) + 12f;
             }
-            objective.anchoredPosition = new Vector2(36f, -(32f + height + 17f));
+            objective.anchoredPosition = new Vector2(MarginX, -MarginY);
             objective.sizeDelta = new Vector2(377f, bottom);
-            helpChip.anchoredPosition = new Vector2(36f, -(32f + height + 17f + bottom + 14f));
+            helpChip.anchoredPosition = new Vector2(MarginX, -(MarginY + bottom + 14f));
         }
 
         private void RefreshEcology(RiverGameManager gm)
@@ -574,7 +542,7 @@ namespace KaliRiverSweeper.Player
             bool full = gm.cargoCount >= gm.cargoCapacity;
             cargo.color = full ? Kalkir.Alarm : Kalkir.Ink;
             cargoFill.color = full ? Kalkir.Alarm : Kalkir.Ink;
-            Width(cargoFill, 274f * gm.cargoCount / Mathf.Max(1f, gm.cargoCapacity));
+            Width(cargoFill, 408f * gm.cargoCount / Mathf.Max(1f, gm.cargoCapacity));
             int[] held = { gm.normalCargo, gm.medicalCargo, gm.biohazardCargo };
             for (int i = 0; i < 3; i++)
             {
@@ -835,7 +803,7 @@ namespace KaliRiverSweeper.Player
                 a.line.text = line;
                 a.note.text = note ?? string.Empty;
                 a.root.sizeDelta = new Vector2(608f, string.IsNullOrEmpty(note) ? 76f : 96f);
-                a.root.anchoredPosition = new Vector2(656f, -(139f + used * 104f));
+                a.root.anchoredPosition = new Vector2(656f, -(NoticeTop + used * 104f));
                 a.root.gameObject.SetActive(true);
                 used++;
             }
@@ -858,7 +826,7 @@ namespace KaliRiverSweeper.Player
                 Show("Jual ditutup — air di atas 1,85 m", "Gudang Pengepul tetap buka.", "Tahan Q di daratan tinggi untuk membuang muatan.");
             for (int i = used; i < alerts.Length; i++) alerts[i].root.gameObject.SetActive(false);
 
-            float top = 139f;
+            float top = NoticeTop;
             for (int i = 0; i < used; i++) top += alerts[i].root.sizeDelta.y + 8f;
             return top;
         }
