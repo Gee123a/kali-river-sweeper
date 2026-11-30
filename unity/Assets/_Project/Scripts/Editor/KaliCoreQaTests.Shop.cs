@@ -58,7 +58,7 @@ namespace KaliRiverSweeper.Editor
                 Assert(Said(2, "Status") == "DIPAKAI", "The card turns to in hand");
 
                 // Best tool from the start, if the money is there.
-                gm.rupiah = 999999;
+                gm.rupiah = 2000000;
                 shop.Choose(14);
                 Assert(gm.IsToolOwned(14), "No earnings lock: the best net can be bought at once");
 
@@ -69,7 +69,7 @@ namespace KaliRiverSweeper.Editor
                 shop.Choose(3);
                 Assert(gm.equippedToolIndex == 3, "Clicking it takes it in hand");
 
-                gm.rupiah = 999999;
+                gm.rupiah = 2000000;
                 shop.Refresh(gm);
                 Assert(Said(2, "Status").StartsWith("tukar ") && Said(2, "Note") == "lebih kecil", "A smaller net is offered quietly, not as the next buy");
 

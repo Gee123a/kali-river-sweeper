@@ -338,11 +338,11 @@ namespace KaliRiverSweeper.Core
             {
                 case Jarum:
                     anchor = spot;
-                    gm.SpawnQuestBundles(WasteClass.Medical, spot, 10);
+                    gm.SpawnQuestBundles(WasteClass.Medical, spot, 20);
                     break;
                 case Kail:
                     anchor = spot;
-                    gm.SpawnQuestBundles(WasteClass.Normal, spot, 36);
+                    gm.SpawnQuestBundles(WasteClass.Normal, spot, 60);
                     break;
                 case Bola:
                     SpawnBall(spot);

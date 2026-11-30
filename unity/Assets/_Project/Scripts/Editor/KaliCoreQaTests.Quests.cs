@@ -118,7 +118,7 @@ namespace KaliRiverSweeper.Editor
         private static void QaAssertInvariant(RiverGameManager gm, string label)
         {
             Assert(gm.mountainHp / RiverGameManager.HpPerBundle == gm.MountainStock + gm.TotalTrashInRiver,
-                $"mountainHp/50 == stock + river after {label}");
+                $"mountainHp/25 == stock + river after {label}");
         }
 
         private static void QaCompleteBelajar(RiverGameManager gm, KaliQuestManager qm)
@@ -179,23 +179,23 @@ namespace KaliRiverSweeper.Editor
                 Assert(qm.IsDone(KaliQuestCatalog.Belajar) && !qm.IsActive(KaliQuestCatalog.Belajar),
                     "5 clean bundles at each of the 3 stations complete Belajar Memilah");
                 Assert(gm.communityTrust == 100, "Belajar Memilah pays +5 trust, clamped at 100");
-                QaAssertCashOnly(gm, wallet, 2000, "Belajar Memilah");
+                QaAssertCashOnly(gm, wallet, 10000, "Belajar Memilah");
 
                 QaTalk(rig, "npc_chatter_east_warung");
                 Assert(qm.IsActive(KaliQuestCatalog.Gotong), "after Belajar the same giver offers Gotong Royong");
 
                 gm.communityTrust = 40;
                 wallet = QaWallet(gm);
-                QaDeliver(gm, qm, DiscardStationType.BankSampah, 30);
-                QaDeliver(gm, qm, DiscardStationType.PosMedisB3, 29);
+                QaDeliver(gm, qm, DiscardStationType.BankSampah, 60);
+                QaDeliver(gm, qm, DiscardStationType.PosMedisB3, 59);
                 QaDeliver(gm, qm, DiscardStationType.GudangPengepul, 10);
-                Assert(qm.IsActive(KaliQuestCatalog.Gotong) && qm.ProgressText(KaliQuestCatalog.Gotong) == "59/60 tersortir",
-                    "59 sorted bundles do not complete Gotong Royong");
+                Assert(qm.IsActive(KaliQuestCatalog.Gotong) && qm.ProgressText(KaliQuestCatalog.Gotong) == "119/120 tersortir",
+                    "119 sorted bundles do not complete Gotong Royong");
                 QaDeliver(gm, qm, DiscardStationType.BankSampah, 1);
                 Assert(qm.IsDone(KaliQuestCatalog.Gotong) && !qm.IsActive(KaliQuestCatalog.Gotong),
-                    "60 correct bundles complete Gotong Royong");
+                    "120 correct bundles complete Gotong Royong");
                 Assert(gm.communityTrust == 52, "Gotong Royong pays +12 trust");
-                QaAssertCashOnly(gm, wallet, 15000, "Gotong Royong");
+                QaAssertCashOnly(gm, wallet, 80000, "Gotong Royong");
             }
         }
 
@@ -233,11 +233,11 @@ namespace KaliRiverSweeper.Editor
                     QaReachKid(rig, "_3");
                     Assert(qm.IsDone(KaliQuestCatalog.Evakuasi), "reaching all three kids within 3 m completes Evakuasi");
                     Assert(gm.communityTrust == 48, "Evakuasi pays +8 trust");
-                    QaAssertCashOnly(gm, wallet, 3000, "Evakuasi");
+                    QaAssertCashOnly(gm, wallet, 20000, "Evakuasi");
 
                     gm.SetWeather(false);
                     QaTalk(rig, "npc_chatter_east_warung");
-                    Assert(qm.IsActive(KaliQuestCatalog.Gotong) && qm.ProgressText(KaliQuestCatalog.Gotong) == "0/60 tersortir",
+                    Assert(qm.IsActive(KaliQuestCatalog.Gotong) && qm.ProgressText(KaliQuestCatalog.Gotong) == "0/120 tersortir",
                         "a storm-failed Gotong Royong is retried from zero");
                     gm.SetWeather(true);
                     qm.OnWeather(true);
@@ -295,28 +295,28 @@ namespace KaliRiverSweeper.Editor
                 var wallet = QaWallet(gm);
                 QaTalk(rig, "npc_washer_west_mid");
                 Assert(qm.IsActive(KaliQuestCatalog.Jarum), "talking to the washer starts Jarum di Tangga Cuci");
-                Assert(gm.stockMedical == stock - 10 && gm.TotalTrashInRiver == river + 10, "Jarum spawns 10 medical bundles");
+                Assert(gm.stockMedical == stock - 20 && gm.TotalTrashInRiver == river + 20, "Jarum spawns 20 medical bundles");
                 QaAssertInvariant(gm, "Jarum spawns");
 
                 QaTalk(rig, "npc_fisher_jetty2");
                 Assert(!qm.IsActive(KaliQuestCatalog.Kail), "a second normal quest waits while Jarum is active");
 
                 Vector3 washer = QaNpc(rig, "npc_washer_west_mid").position;
-                qm.OnGrabbed(WasteClass.Medical, 5, washer);
+                qm.OnGrabbed(WasteClass.Medical, 11, washer);
                 qm.OnGrabbed(WasteClass.Medical, 1, washer + new Vector3(20f, 0f, 0f)); // outside 8 m, not counted
                 QaDeliver(gm, qm, DiscardStationType.PosMedisB3, 1);
-                Assert(qm.IsActive(KaliQuestCatalog.Jarum) && qm.ProgressText(KaliQuestCatalog.Jarum) == "5/6 medis diambil  tertusuk 0/1",
-                    "delivery before the 6th medis grab does not finish Jarum");
+                Assert(qm.IsActive(KaliQuestCatalog.Jarum) && qm.ProgressText(KaliQuestCatalog.Jarum) == "11/12 medis diambil  tertusuk 0/1",
+                    "delivery before the 12th medis grab does not finish Jarum");
 
                 qm.OnMedicalPrick();
-                Assert(qm.IsActive(KaliQuestCatalog.Jarum) && qm.ProgressText(KaliQuestCatalog.Jarum) == "5/6 medis diambil  tertusuk 1/1",
+                Assert(qm.IsActive(KaliQuestCatalog.Jarum) && qm.ProgressText(KaliQuestCatalog.Jarum) == "11/12 medis diambil  tertusuk 1/1",
                     "the first prick is forgiven");
 
                 qm.OnGrabbed(WasteClass.Medical, 1, washer);
                 QaDeliver(gm, qm, DiscardStationType.PosMedisB3, 1);
-                Assert(qm.IsDone(KaliQuestCatalog.Jarum), "6 medis delivered to Pos Medis finish Jarum, even with one prick");
+                Assert(qm.IsDone(KaliQuestCatalog.Jarum), "12 medis delivered to Pos Medis finish Jarum, even with one prick");
                 Assert(gm.communityTrust == 48, "Jarum pays +8 trust");
-                QaAssertCashOnly(gm, wallet, 6000, "Jarum di Tangga Cuci");
+                QaAssertCashOnly(gm, wallet, 35000, "Jarum di Tangga Cuci");
             }
 
             using (QaContext ctx = new QaContext())
@@ -333,7 +333,7 @@ namespace KaliRiverSweeper.Editor
                 Assert(!qm.IsActive(KaliQuestCatalog.Jarum) && !qm.IsDone(KaliQuestCatalog.Jarum),
                     "the second medical prick fails Jarum");
                 QaTalk(rig, "npc_washer_west_mid");
-                Assert(qm.IsActive(KaliQuestCatalog.Jarum) && qm.ProgressText(KaliQuestCatalog.Jarum) == "0/6 medis diambil  tertusuk 0/1",
+                Assert(qm.IsActive(KaliQuestCatalog.Jarum) && qm.ProgressText(KaliQuestCatalog.Jarum) == "0/12 medis diambil  tertusuk 0/1",
                     "a failed Jarum is retried from the washer with the prick count cleared");
 
                 qm.Tick(149f);
@@ -359,18 +359,18 @@ namespace KaliRiverSweeper.Editor
                 var wallet = QaWallet(gm);
                 QaTalk(rig, "npc_fisher_jetty2");
                 Assert(qm.IsActive(KaliQuestCatalog.Kail), "talking to the fisher starts Kail Nyangkut");
-                Assert(gm.stockNormal == stock - 36 && gm.TotalTrashInRiver == river + 36, "Kail spawns 36 normal bundles");
+                Assert(gm.stockNormal == stock - 60 && gm.TotalTrashInRiver == river + 60, "Kail spawns 60 normal bundles");
                 QaAssertInvariant(gm, "Kail spawns");
                 Vector3 jetty = QaNpc(rig, "npc_fisher_jetty2").position;
-                qm.OnGrabbed(WasteClass.Normal, 25, jetty + new Vector3(0f, 0f, 30f)); // too far, not counted
-                Assert(qm.IsActive(KaliQuestCatalog.Kail) && qm.ProgressText(KaliQuestCatalog.Kail) == "0/25 diangkat",
+                qm.OnGrabbed(WasteClass.Normal, 40, jetty + new Vector3(0f, 0f, 30f)); // too far, not counted
+                Assert(qm.IsActive(KaliQuestCatalog.Kail) && qm.ProgressText(KaliQuestCatalog.Kail) == "0/40 diangkat",
                     "grabs far from jetty 2 do not count");
-                qm.OnGrabbed(WasteClass.Normal, 24, jetty);
-                Assert(qm.IsActive(KaliQuestCatalog.Kail) && !qm.IsDone(KaliQuestCatalog.Kail), "24 snags do not complete Kail Nyangkut");
+                qm.OnGrabbed(WasteClass.Normal, 39, jetty);
+                Assert(qm.IsActive(KaliQuestCatalog.Kail) && !qm.IsDone(KaliQuestCatalog.Kail), "39 snags do not complete Kail Nyangkut");
                 qm.OnGrabbed(WasteClass.Normal, 1, jetty);
-                Assert(qm.IsDone(KaliQuestCatalog.Kail), "25 snags within 8 m complete Kail Nyangkut");
+                Assert(qm.IsDone(KaliQuestCatalog.Kail), "40 snags within 8 m complete Kail Nyangkut");
                 Assert(gm.communityTrust == 46, "Kail Nyangkut pays +6 trust");
-                QaAssertCashOnly(gm, wallet, 5000, "Kail Nyangkut");
+                QaAssertCashOnly(gm, wallet, 30000, "Kail Nyangkut");
             }
 
             using (QaContext ctx = new QaContext())
@@ -387,7 +387,7 @@ namespace KaliRiverSweeper.Editor
                 qm.Tick(2f);
                 Assert(!qm.IsActive(KaliQuestCatalog.Kail) && !qm.IsDone(KaliQuestCatalog.Kail), "Kail fails after 45 s");
                 QaTalk(rig, "npc_fisher_jetty2");
-                Assert(qm.IsActive(KaliQuestCatalog.Kail) && qm.ProgressText(KaliQuestCatalog.Kail) == "0/25 diangkat",
+                Assert(qm.IsActive(KaliQuestCatalog.Kail) && qm.ProgressText(KaliQuestCatalog.Kail) == "0/40 diangkat",
                     "a timed-out Kail is retried from the fisher from zero");
             }
         }
@@ -444,7 +444,7 @@ namespace KaliRiverSweeper.Editor
                 }
                 Assert(qm.IsDone(KaliQuestCatalog.Bola) && qm.Ball == null, "catching 3 balls within 3 m completes Bola Hanyut");
                 Assert(gm.communityTrust == 45, "Bola Hanyut pays +5 trust");
-                QaAssertCashOnly(gm, wallet, 4000, "Bola Hanyut");
+                QaAssertCashOnly(gm, wallet, 25000, "Bola Hanyut");
             }
 
             using (QaContext ctx = new QaContext())
@@ -555,11 +555,11 @@ namespace KaliRiverSweeper.Editor
                 try
                 {
                     QaTalk(rig, "npc_washer_west_mid");
-                    qm.OnGrabbed(WasteClass.Medical, 6, QaNpc(rig, "npc_washer_west_mid").position);
-                    gm.medicalCargo = 6;
-                    gm.cargoCount = 6;
+                    qm.OnGrabbed(WasteClass.Medical, 12, QaNpc(rig, "npc_washer_west_mid").position);
+                    gm.medicalCargo = 12;
+                    gm.cargoCount = 12;
                     gm.DumpCargoOnHighGround();
-                    Assert(qm.IsActive(KaliQuestCatalog.Jarum) && qm.ProgressText(KaliQuestCatalog.Jarum) == "0/6 medis diambil  tertusuk 0/1",
+                    Assert(qm.IsActive(KaliQuestCatalog.Jarum) && qm.ProgressText(KaliQuestCatalog.Jarum) == "0/12 medis diambil  tertusuk 0/1",
                         "a Q dump resets Jarum progress and stage");
                     QaDeliver(gm, qm, DiscardStationType.PosMedisB3, 1);
                     Assert(qm.IsActive(KaliQuestCatalog.Jarum) && !qm.IsDone(KaliQuestCatalog.Jarum),
@@ -581,9 +581,9 @@ namespace KaliRiverSweeper.Editor
                 gm.communityTrust = 40;
 
                 QaTalk(rig, "npc_washer_west_mid");
-                qm.OnGrabbed(WasteClass.Medical, 6, QaNpc(rig, "npc_washer_west_mid").position);
+                qm.OnGrabbed(WasteClass.Medical, 12, QaNpc(rig, "npc_washer_west_mid").position);
                 QaDeliver(gm, qm, DiscardStationType.BankSampah, 1);
-                Assert(qm.IsActive(KaliQuestCatalog.Jarum) && qm.ProgressText(KaliQuestCatalog.Jarum) == "0/6 medis diambil  tertusuk 0/1",
+                Assert(qm.IsActive(KaliQuestCatalog.Jarum) && qm.ProgressText(KaliQuestCatalog.Jarum) == "0/12 medis diambil  tertusuk 0/1",
                     "a non-Pos-Medis receipt with no medis left resets Jarum");
             }
         }
