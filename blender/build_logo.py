@@ -1,153 +1,244 @@
-"""KALI logo: "KALI" in Barlow Condensed Bold, the lower part of each letter filled with a wavy river line,
-optional "PENYAPU SUNGAI" second line in IBM Plex Mono. Writes transparent PNGs (2048 px wide) for light and dark
-backgrounds plus the .blend source.
+"""KALI logo: the word KALI knocked together from nailed wooden planks (kampung jetty boards), its feet in a teal
+river with floating trash and a bamboo serok scooping a bottle, "PENYAPU SUNGAI" painted on a nailed plank sign.
 
     blender -b --factory-startup -P blender/build_logo.py
 
-Outputs in unity/Assets/_Project/Branding/:
-    T_Logo_KALI_Light.png / T_Logo_KALI_Dark.png            with "PENYAPU SUNGAI"
-    T_Logo_KALI_Mark_Light.png / T_Logo_KALI_Mark_Dark.png  "KALI" only (small sizes, icons)
+Outputs in unity/Assets/_Project/Branding/ (transparent PNG, 2048 px wide):
+    T_Logo_KALI.png        full logo (reads on light and dark backgrounds: wood and water carry their own colour)
+    T_Logo_KALI_Mark.png   planks + water only, no sign (small sizes, icons)
 Source: blender/KALI_Logo.blend (kept out of Assets so Unity does not import it as a model) + this script.
-Colours from docs/DESIGN.md (Lembar Kalkir): ink #1E1F1D, vellum #F4F2EC, river teal #1B6B63, caustic #06B6D4.
+Every shape is placed by hand below; the only jitter comes from a fixed seed, so a rebuild gives the same picture.
 """
 import math
 import os
+import random
 
 import bpy
+from mathutils import Euler, Vector
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 FONTS = os.path.join(ROOT, "unity/Assets/_Project/UI/Fonts")
 OUT = os.path.join(ROOT, "unity/Assets/_Project/Branding")
 WIDTH_PX = 2048
-PAD = 0.06                      # margin around the artwork, in units of the word width
-
-THEMES = {
-    "Light": {"ink": "#1E1F1D", "river": "#1B6B63", "sub": "#1E1F1D"},   # on vellum / white
-    "Dark": {"ink": "#F4F2EC", "river": "#2FB5A8", "sub": "#F4F2EC"},    # on charcoal / night scenes
-}
-WATER_LEVEL = 0.34              # river line height as a fraction of the cap height
-WAVE_AMP, WAVE_LEN = 0.035, 0.62  # in cap heights
+PW, PT = 0.21, 0.07              # plank width and thickness (cap height = 1.0)
+WOODS = ["#B9824B", "#A06A3A", "#C99560", "#8E5C31"]
+INK = "#2A1A0E"                  # paint on the sign
+WATER, FOAM = "#1B6B63", "#7FD1C4"
+rnd = random.Random(7)
 
 
-def srgb(hexstr):
-    h = hexstr.lstrip("#")
+def srgb(h):
+    h = h.lstrip("#")
     c = [int(h[i:i + 2], 16) / 255 for i in (0, 2, 4)]
-    lin = [x / 12.92 if x <= 0.04045 else ((x + 0.055) / 1.055) ** 2.4 for x in c]
-    return (*lin, 1.0)
+    return (*[x / 12.92 if x <= 0.04045 else ((x + 0.055) / 1.055) ** 2.4 for x in c], 1.0)
 
 
-def material(name, hexstr):
-    m = bpy.data.materials.get(name) or bpy.data.materials.new(name)
+def mat_flat(name, hexstr, rough=0.8):
+    m = bpy.data.materials.new(name)
     m.use_nodes = True
-    nt = m.node_tree
-    nt.nodes.clear()
-    em = nt.nodes.new("ShaderNodeEmission")
-    em.inputs["Color"].default_value = srgb(hexstr)
-    out = nt.nodes.new("ShaderNodeOutputMaterial")
-    nt.links.new(em.outputs[0], out.inputs[0])
+    b = m.node_tree.nodes["Principled BSDF"]
+    b.inputs["Base Color"].default_value = srgb(hexstr)
+    b.inputs["Roughness"].default_value = rough
     return m
 
 
-def river_material(col, x0, level, cap):
-    """Ink above a sine river line, river colour below it, a thin transparent gap between (pure shader, no booleans)."""
-    m = bpy.data.materials.new("M_Word")
-    m.use_nodes = True
-    if hasattr(m, "surface_render_method"):
-        m.surface_render_method = "DITHERED"
-    else:
-        m.blend_method = "CLIP"
+def mat_wood(name, hexstr, seed):
+    """Plank: base colour with long grain streaks along local X."""
+    m = mat_flat(name, hexstr)
     nt = m.node_tree
-    nt.nodes.clear()
     N, L = nt.nodes.new, nt.links.new
-
-    def math_node(op, a, b):
-        n = N("ShaderNodeMath")
-        n.operation = op
-        for i, v in enumerate((a, b)):
-            if isinstance(v, (int, float)):
-                n.inputs[i].default_value = v
-            else:
-                L(v, n.inputs[i])
-        return n.outputs[0]
-
-    pos = N("ShaderNodeSeparateXYZ")
-    L(N("ShaderNodeNewGeometry").outputs["Position"], pos.inputs[0])
-    x, y = pos.outputs["X"], pos.outputs["Y"]
-    phase = math_node("MULTIPLY", math_node("SUBTRACT", x, x0), 2 * math.pi / (WAVE_LEN * cap))
-    line = math_node("ADD", math_node("MULTIPLY", math_node("SINE", phase, 0.0), WAVE_AMP * cap), level)
-    d = math_node("SUBTRACT", y, line)                       # height above the river line
-    below = math_node("LESS_THAN", d, 0.0)
-    in_gap = math_node("MULTIPLY", math_node("GREATER_THAN", d, 0.0), math_node("LESS_THAN", d, 0.03 * cap))
-    ink, river = N("ShaderNodeEmission"), N("ShaderNodeEmission")
-    ink.inputs["Color"].default_value = srgb(col["ink"])
-    river.inputs["Color"].default_value = srgb(col["river"])
-    mix = N("ShaderNodeMixShader")
-    L(below, mix.inputs[0])
-    L(ink.outputs[0], mix.inputs[1])
-    L(river.outputs[0], mix.inputs[2])
-    cut = N("ShaderNodeMixShader")
-    L(in_gap, cut.inputs[0])
-    L(mix.outputs[0], cut.inputs[1])
-    L(N("ShaderNodeBsdfTransparent").outputs[0], cut.inputs[2])
-    L(cut.outputs[0], N("ShaderNodeOutputMaterial").inputs[0])
+    bsdf = nt.nodes["Principled BSDF"]
+    tc = N("ShaderNodeTexCoord")
+    mp = N("ShaderNodeMapping")
+    mp.inputs["Scale"].default_value = (0.6, 9.0, 1.0)          # stretch the bands along the plank length
+    mp.inputs["Location"].default_value = (seed * 3.1, seed * 1.7, 0)
+    L(tc.outputs["Object"], mp.inputs["Vector"])
+    wave = N("ShaderNodeTexWave")
+    wave.wave_type = "BANDS"
+    wave.bands_direction = "Y"
+    wave.inputs["Scale"].default_value = 2.2
+    wave.inputs["Distortion"].default_value = 6.0
+    wave.inputs["Detail"].default_value = 3.0
+    L(mp.outputs["Vector"], wave.inputs["Vector"])
+    ramp = N("ShaderNodeValToRGB")
+    ramp.color_ramp.elements[0].position = 0.45
+    ramp.color_ramp.elements[0].color = tuple(c * 0.72 for c in srgb(hexstr)[:3]) + (1,)
+    ramp.color_ramp.elements[1].color = srgb(hexstr)
+    L(wave.outputs["Fac"], ramp.inputs["Fac"])
+    L(ramp.outputs["Color"], bsdf.inputs["Base Color"])
     return m
 
 
-def text_mesh(body, font_file, size, spacing=1.0, name="txt"):
-    cu = bpy.data.curves.new(name, "FONT")
-    cu.body = body
-    cu.font = bpy.data.fonts.load(os.path.join(FONTS, font_file), check_existing=True)
-    cu.size = size
-    cu.space_character = spacing
-    cu.align_x = "CENTER"
-    ob = bpy.data.objects.new(name, cu)
+WOOD_MATS = []
+MATS = {}
+
+
+def plank(p0, p1, z, mat_i=None, width=PW):
+    """Box plank from p0 to p1 (2D, cap-height units) at depth z, small hand-made wobble, bevelled edges."""
+    p0, p1 = Vector((*p0, 0)), Vector((*p1, 0))
+    d = p1 - p0
+    bpy.ops.mesh.primitive_cube_add(size=1)
+    ob = bpy.context.active_object
+    ob.scale = (d.length, width, PT)
+    ob.location = (*((p0 + p1) / 2).to_tuple()[:2], z)
+    ob.rotation_euler = (0, 0, math.atan2(d.y, d.x) + math.radians(rnd.uniform(-1.2, 1.2)))
+    bpy.ops.object.transform_apply(scale=True)
+    bev = ob.modifiers.new("bev", "BEVEL")
+    bev.width = 0.012
+    bev.segments = 2
+    ob.data.materials.append(WOOD_MATS[rnd.randrange(len(WOODS)) if mat_i is None else mat_i])
+    return ob, p0, p1, z
+
+
+def nail(x, y, z):
+    bpy.ops.mesh.primitive_cylinder_add(radius=0.022, depth=0.012, vertices=12, location=(x, y, z + PT / 2 + 0.004))
+    bpy.context.active_object.data.materials.append(MATS["nail"])
+
+
+def nails_on(pl, at=(0.14, 0.86)):
+    _, p0, p1, z = pl
+    n = (p1 - p0).normalized()
+    side = Vector((-n.y, n.x, 0)) * PW * 0.22
+    for t in at:
+        q = p0.lerp(p1, t)
+        nail(*(q + side).to_tuple()[:2], z)
+        nail(*(q - side).to_tuple()[:2], z)
+
+
+def letters():
+    """K A L I from planks. x offsets by hand; z layers so crossing planks overlap cleanly."""
+    z0, z1, z2 = 0.0, PT, 2 * PT
+    nails_on(plank((0.10, -0.02), (0.13, 1.04), z0, 0), (0.08, 0.5, 0.92))           # K
+    nails_on(plank((0.17, 0.47), (0.66, 1.0), z1, 2), (0.12, 0.9))
+    nails_on(plank((0.22, 0.56), (0.68, -0.01), z2, 1), (0.88,))
+    ax = 0.86                                                                       # A
+    plank((ax + 0.02, -0.02), (ax + 0.33, 1.02), z0, 3)
+    plank((ax + 0.66, -0.02), (ax + 0.30, 1.03), z1, 0)
+    nails_on(plank((ax + 0.08, 0.37), (ax + 0.60, 0.39), z2, 2, width=PW * 0.85), (0.12, 0.88))
+    nail(ax + 0.32, 0.93, z1)
+    lx = 1.72                                                                       # L
+    nails_on(plank((lx + 0.11, 1.03), (lx + 0.09, -0.02), z0, 1), (0.1, 0.5))
+    nails_on(plank((lx + 0.02, 0.21), (lx + 0.66, 0.19), z1, 3), (0.1, 0.9))
+    ix = 2.55                                                                       # I, a touch crooked
+    nails_on(plank((ix + 0.09, -0.02), (ix + 0.14, 1.04), z0, 2), (0.1, 0.9))
+    return 0.0, ix + 0.26
+
+
+def flat_shape(name, pts, z, mat):
+    me = bpy.data.meshes.new(name)
+    me.from_pydata([(x, y, z) for x, y in pts], [], [list(range(len(pts)))])
+    ob = bpy.data.objects.new(name, me)
     bpy.context.scene.collection.objects.link(ob)
-    bpy.context.view_layer.objects.active = ob
-    for o in bpy.context.selected_objects:
-        o.select_set(False)
-    ob.select_set(True)
-    bpy.ops.object.convert(target="MESH")
-    return bpy.context.active_object
+    ob.data.materials.append(mat)
 
 
-def bounds(ob):
-    xs = [v.co.x for v in ob.data.vertices]
-    ys = [v.co.y for v in ob.data.vertices]
-    return min(xs), max(xs), min(ys), max(ys)
+def water(x0, x1):
+    """Teal river band across the feet of the letters with a foam line, in front of the planks."""
+    n, lvl, amp = 64, 0.05, 0.022
+    top = [(x0 + (x1 - x0) * i / n, lvl + amp * math.sin(i * 0.9)) for i in range(n + 1)]
+    flat_shape("water", top + [(x1, -0.16), (x0, -0.16)], 0.3, MATS["water"])
+    flat_shape("foam", [(x, y + 0.012) for x, y in top] + [(x, y - 0.018) for x, y in reversed(top)], 0.301,
+               MATS["foam"])
+    return lvl
 
 
-def build(theme, with_sub):
+def prop(prim, loc, scale, rot, hexstr, **kw):
+    getattr(bpy.ops.mesh, prim)(location=loc, **kw)
+    ob = bpy.context.active_object
+    ob.scale = scale
+    ob.rotation_euler = rot
+    ob.data.materials.append(mat_flat("p" + hexstr, hexstr, 0.4))
+    bpy.ops.object.shade_smooth()
+    return ob
+
+
+def trash(lvl):
+    """A few readable river things bobbing on the line: bottle, kresek, styrofoam, can."""
+    z, r90 = 0.32, math.radians(90)
+    prop("primitive_cylinder_add", (0.55, lvl + 0.01, z), (0.035, 0.035, 0.11), (0, r90, math.radians(-12)), "#4CAF50",
+         vertices=12)
+    prop("primitive_cylinder_add", (0.665, lvl + 0.03, z), (0.016, 0.016, 0.02), (0, r90, math.radians(-12)), "#E53935",
+         vertices=10)
+    prop("primitive_uv_sphere_add", (1.48, lvl + 0.02, z), (0.07, 0.045, 0.03), (0, 0, math.radians(15)), "#D84343",
+         segments=12, ring_count=8)
+    prop("primitive_cube_add", (2.25, lvl + 0.015, z), (0.06, 0.03, 0.02), (0, 0, math.radians(-8)), "#F4F2EC", size=1.0)
+    prop("primitive_cylinder_add", (2.42, lvl + 0.02, z), (0.025, 0.025, 0.05), (0, r90, math.radians(20)), "#1E88E5",
+         vertices=10)
+
+
+def serok(lvl):
+    """Bamboo pole from the top right down to a net scooping a bottle in front of the I."""
+    pole0, pole1 = Vector((3.25, 1.05, 0.34)), Vector((2.88, lvl + 0.02, 0.34))
+    d = pole1 - pole0
+    rot = d.to_track_quat("Z", "Y").to_euler()
+    bpy.ops.mesh.primitive_cylinder_add(radius=0.028, depth=d.length, vertices=10, location=(pole0 + pole1) / 2)
+    pole = bpy.context.active_object
+    pole.rotation_euler = rot
+    pole.data.materials.append(mat_flat("bamboo", "#C8B560", 0.6))
+    for t in (0.25, 0.55, 0.85):
+        bpy.ops.mesh.primitive_torus_add(major_radius=0.03, minor_radius=0.008, location=pole0.lerp(pole1, t))
+        r = bpy.context.active_object
+        r.rotation_euler = rot
+        r.data.materials.append(mat_flat("node", "#9C8A3C", 0.6))
+    prop("primitive_uv_sphere_add", (2.80, lvl - 0.05, 0.35), (0.13, 0.07, 0.06), (0, 0, 0), "#E8E3D3",
+         segments=12, ring_count=6)                                                 # net bag
+    prop("primitive_torus_add", (2.80, lvl + 0.02, 0.36), (1.0, 0.45, 1.0), (math.radians(70), 0, math.radians(8)),
+         "#3C3C3C", major_radius=0.13, minor_radius=0.012)                          # rim
+    prop("primitive_cylinder_add", (2.80, lvl + 0.06, 0.37), (0.03, 0.03, 0.05), (0, math.radians(90), math.radians(25)),
+         "#29B6F6", vertices=10)                                                    # bottle in the net
+
+
+def sign(x0, x1, y):
+    """A long board nailed at both ends with PENYAPU SUNGAI painted across."""
+    _, p0, p1, z = plank((x0 + 0.05, y + 0.02), (x1 - 0.05, y - 0.01), 0.0, 0, width=0.24)
+    for t in (0.03, 0.97):
+        q = p0.lerp(p1, t)
+        nail(q.x, q.y + 0.06, z)
+        nail(q.x, q.y - 0.06, z)
+    cu = bpy.data.curves.new("sub", "FONT")
+    cu.body = "PENYAPU SUNGAI"
+    cu.font = bpy.data.fonts.load(os.path.join(FONTS, "BarlowCondensed-Bold.ttf"), check_existing=True)
+    cu.size = 0.20
+    cu.space_character = 1.35
+    cu.align_x, cu.align_y = "CENTER", "CENTER"
+    t = bpy.data.objects.new("sub", cu)
+    bpy.context.scene.collection.objects.link(t)
+    t.location = ((x0 + x1) / 2, y + 0.005, PT / 2 + 0.003)
+    t.rotation_euler = (0, 0, math.atan2(-0.03, x1 - x0))
+    t.data.materials.append(MATS["ink"])
+    return y - 0.13
+
+
+def build(with_sign):
+    rnd.seed(7)
     bpy.ops.wm.read_factory_settings(use_empty=True)
-    col = THEMES[theme]
-    word = text_mesh("KALI", "BarlowCondensed-Bold.ttf", 1.0, 0.92, "word")
-    x0, x1, y0, y1 = bounds(word)
-    cap = y1 - y0
-    word.data.materials.append(river_material(col, x0, y0 + WATER_LEVEL * cap, cap))
+    WOOD_MATS.clear()
+    WOOD_MATS.extend(mat_wood(f"wood{i}", h, i) for i, h in enumerate(WOODS))
+    MATS.update(nail=mat_flat("nail", "#4A4A48", 0.35), ink=mat_flat("ink", INK, 0.9),
+                water=mat_flat("water", WATER, 0.25), foam=mat_flat("foam", FOAM, 0.6))
+    x0, _ = letters()
+    lvl = water(x0 - 0.12, 3.12)
+    trash(lvl)
+    serok(lvl)
+    bottom = sign(x0 + 0.1, 3.0, -0.36) if with_sign else -0.16
+    top, left, right = 1.12, x0 - 0.15, 3.32
 
-    top, bottom = y1, y0
-    if with_sub:
-        sub = text_mesh("PENYAPU SUNGAI", "IBMPlexMono-SemiBold.ttf", 0.2, 1.0, "sub")
-        sx0, sx1, sy0, sy1 = bounds(sub)
-        # stretch the letter spacing until the line is as wide as the word
-        cu_scale = (x1 - x0) / (sx1 - sx0)
-        sub.scale = (cu_scale, cu_scale, 1)
-        bpy.context.view_layer.objects.active = sub
-        bpy.ops.object.transform_apply(scale=True)
-        sx0, sx1, sy0, sy1 = bounds(sub)
-        sub.location.y = (y0 - 0.16 * cap) - sy1
-        sub.location.x = (x0 + x1) / 2 - (sx0 + sx1) / 2
-        sub.data.materials.append(material("M_Sub", col["sub"]))
-        bottom = sub.location.y + sy0
-
-    # orthographic camera framing the artwork with a margin, transparent background
-    w = (x1 - x0) * (1 + 2 * PAD)
-    h = (top - bottom) + (x1 - x0) * 2 * PAD
+    sc = bpy.context.scene
+    sun = bpy.data.objects.new("sun", bpy.data.lights.new("sun", "SUN"))
+    sun.data.energy = 3.2
+    sun.data.angle = math.radians(8)
+    sun.rotation_euler = Euler((math.radians(28), math.radians(-22), 0))
+    sc.collection.objects.link(sun)
+    sc.world = bpy.data.worlds.new("w")
+    sc.world.use_nodes = True
+    sc.world.node_tree.nodes["Background"].inputs["Color"].default_value = (0.55, 0.55, 0.55, 1)
     cam = bpy.data.objects.new("cam", bpy.data.cameras.new("cam"))
     cam.data.type = "ORTHO"
+    pad = 0.06
+    w, h = right - left + 2 * pad, top - bottom + 2 * pad
     cam.data.ortho_scale = w
-    cam.location = ((x0 + x1) / 2, (top + bottom) / 2, 5)
-    bpy.context.scene.collection.objects.link(cam)
-    sc = bpy.context.scene
+    cam.location = ((left + right) / 2, (top + bottom) / 2, 6)
+    sc.collection.objects.link(cam)
     sc.camera = cam
     sc.render.resolution_x = WIDTH_PX
     sc.render.resolution_y = int(round(WIDTH_PX * h / w))
@@ -164,13 +255,12 @@ def build(theme, with_sub):
 
 def main():
     os.makedirs(OUT, exist_ok=True)
-    for theme in THEMES:
-        for with_sub, tag in ((True, ""), (False, "_Mark")):
-            sc = build(theme, with_sub)
-            sc.render.filepath = os.path.join(OUT, f"T_Logo_KALI{tag}_{theme}.png")
-            bpy.ops.render.render(write_still=True)
-            print("wrote", sc.render.filepath, sc.render.resolution_x, sc.render.resolution_y)
-    build("Light", True)
+    for with_sign, name in ((True, "T_Logo_KALI.png"), (False, "T_Logo_KALI_Mark.png")):
+        sc = build(with_sign)
+        sc.render.filepath = os.path.join(OUT, name)
+        bpy.ops.render.render(write_still=True)
+        print("wrote", sc.render.filepath, sc.render.resolution_x, sc.render.resolution_y)
+    build(True)
     bpy.ops.wm.save_as_mainfile(filepath=os.path.join(ROOT, "blender/KALI_Logo.blend"), compress=True)
 
 
