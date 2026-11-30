@@ -189,14 +189,22 @@ namespace KaliRiverSweeper.Player
 
             string token = StationTokenFor(gm);
             if (token == null) return false;
+            // Several service points share a station name (drop boxes too), so take the one nearest the player.
+            Vector3 from = player.transform.position;
+            Transform best = null;
+            float bestD = float.MaxValue;
             foreach (Transform t in targets)
             {
                 if (t == null || !t.name.Contains(token)) continue;
-                pos = KaliPlayerController.ZoneCentre(t);
-                name = token == "PintuAir" ? "Pintu Air" : token;
-                return true;
+                float d = FlatSqrDistance(KaliPlayerController.ZoneCentre(t), from);
+                if (d >= bestD) continue;
+                bestD = d;
+                best = t;
             }
-            return false;
+            if (best == null) return false;
+            pos = KaliPlayerController.ZoneCentre(best);
+            name = token == "PintuAir" ? "Pintu Air" : token;
+            return true;
         }
 
         // Ground route: straight, or over the bridge deck when the ends are on opposite banks and the player is walking.
