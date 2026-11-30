@@ -4,6 +4,15 @@
 
 ---
 
+## Revisions from the 30 Nov team review (Wesley took items 2, 3 and 5)
+
+- [x] **2. Assets are solid.** Only grass, alang-alang and bushes can be walked through. Trees, houses, signposts and lamps already had solid colliders (checked in `Main.unity`). The open gap was under the rumah panggung: the new `Rumah_Kolong` box fills the space between the stilts, from the ground up to the floor, so nobody can walk or swim under a stilt house. It sits in `PF_Env_RumahPanggung`, `_B` and `_C`, so the 18 stilt houses in the scene got it straight away. To redo it, use **KALI > Environment > Make Kampung Solid**; `Build Kampung House Variants` also runs it.
+- [x] **3. A villager you hit talks back.** A left-click swing at a villager you face within 2.5 m gets a line over their head, picked at random and never the same twice in a row. Examples: "Aduh! Aku bukan sampah, Nak!", "Eh, eh! Yang diserok itu sampahnya, bukan orangnya!", "Aku bukan sampah, aku tetanggamu!". Es teh sellers have their own two lines. The scoop still happens. A hit does not count as talking, so it never starts a quest.
+- [x] **5. Villagers walk home at night instead of shrinking.** From 18:36 (staggered up to half an hour), each villager walks from their spot to the foot of the nearest house stair whose route is not blocked by another building. They climb the stair and go inside. Villagers with a long way home leave earlier, so everyone is in by 20:09. From 05:36 they come out of the door and walk back. Fishing rods and tubs stay at the spot while they walk. During a monsoon, kids and washers hurry home the same way. They no longer change size at any time. While inside they cannot be talked to or hit. All 26 villagers found a house; the longest walk is 34 m (about 27 s).
+- Files edited with Wesley's permission (Ivan's): `Scripts/Core/KaliAmbientNpc.cs` (walk home), `Scripts/Core/KaliNpcInteractable.cs` (hit lines, skip villagers who are inside), `Scripts/Player/KaliPlayerController.cs` (one line in `TryScoop`), `Scripts/Editor/KaliCoreQaTests.cs` (the night test now waits for the walk and checks the size stays the same).
+- Checked: **KALI > QA > Run Core Verification** passes 42/42 (4,671 asserts). `Main.unity` was not saved.
+- **For Ivan:** the map tree `Pohon Kota Timur 2` (`item_31`, map 940,500) stands under the corner of the stilt house `kband_east_dalam_rumah_35`. Moving it to map `940,564` puts it in free ground 4.8 m from the nearest footpath. That file is yours, so it is not changed here. Re-bake after moving it.
+
 ## New assignment (2026-11-30): village house remodel
 
 - [x] **Remodel the village houses** in `Environment/` (`SM_Env_RumahPanggung` and its prefab).
