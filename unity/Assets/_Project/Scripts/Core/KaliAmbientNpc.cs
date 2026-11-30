@@ -297,6 +297,10 @@ namespace KaliRiverSweeper.Core
         {
             mustBeHome = false;
             hurry = false;
+            // A child rescued in the evacuation quest goes home for the rest of that storm.
+            bool stormNow = RiverGameManager.Instance != null && RiverGameManager.Instance.isMonsoonStorm;
+            rescued = rescued && stormNow;
+            if (rescued) { hurry = true; return true; }
             if (KaliQuestManager.Instance != null && KaliQuestManager.Instance.KeepVisible(groupId)) return false;
 
             KaliDayNightCycle cycle = KaliDayNightCycle.Instance;
