@@ -36,8 +36,9 @@ namespace KaliRiverSweeper.Player
         private static readonly Color Greyed = new Color32(0xEC, 0xEA, 0xE2, 0xFF);
 
         private static readonly string[] WasteLabel = { "sampah normal", "limbah medis", "drum biohazard" };
+        private static readonly string[] RoleLine = { "Sampah biasa", "Limbah medis", "Limbah B3" }; // by ToolRole, same order as WasteClass
         private static readonly int[] WasteIcon = { 0, 1, 2 };
-        private const float CardW = 180f, CardH = 205f, LaneH = 300f, Gap = 18f;
+        private const float CardW = 180f, CardH = 236f, LaneH = 300f, Gap = 18f;
 
         private sealed class ToolCard
         {
@@ -45,7 +46,7 @@ namespace KaliRiverSweeper.Player
             public RectTransform root, border, dashed, strong, bar, badge, outline;
             public Image face, button, barFill;
             public RawImage icon;
-            public Text name, lift, status, note, mystery;
+            public Text name, lift, role, status, note, mystery;
             public string shownName, shownLift; // what the card says once the tool may be seen
         }
 
@@ -161,6 +162,7 @@ namespace KaliRiverSweeper.Player
             tools = Kalkir.TL(Kalkir.Node("Tools", sheet), 0f, 95f, 1840f, 925f);
             items = Kalkir.TL(Kalkir.Node("Items", sheet), 0f, 95f, 1840f, 925f);
             for (int slot = 0; slot < RiverGameManager.HotbarSize; slot++) BuildLane(slot);
+            Mono(tools, 17, Kalkir.Dim, 20f, 880f, 1800f).text = "Capit dan Ganco lebih mahal: limbahnya lebih berbahaya dan dibayar lebih tinggi.";
             for (int i = 0; i < itemCards.Length; i++) BuildItem(i);
             canvas.gameObject.SetActive(open);
         }
@@ -232,11 +234,16 @@ namespace KaliRiverSweeper.Player
             card.mystery.text = "?";
             card.lift = Kalkir.TL(Kalkir.Text("Lift", card.root, hud.monoFont, 13, Kalkir.Ink, TextAnchor.MiddleCenter), 0f, 98f, CardW, 40f);
             card.lift.supportRichText = true;
+            card.role = Kalkir.TL(Kalkir.Text("Role", card.root, hud.monoFont, 12, Kalkir.Dim, TextAnchor.UpperCenter, true), 6f, 140f, CardW - 12f, 30f);
+            card.role.text = $"{RoleLine[(int)tool.Role]} · {Kalkir.Rp(KaliStorage.PayPerBundle((WasteClass)(int)tool.Role))}/ikat";
             string suffix = tool.Role != ToolRole.Capit ? "per klik"
                 : tool.MedicalPrickChance > 0f ? $"tertusuk {Mathf.RoundToInt(tool.MedicalPrickChance * 100f)}%" : "aman"; // short: "x120 tidak tertusuk" spilled over the card
             card.shownLift = $"<size=34>×{tool.BatchCount}</size> {suffix}";
             card.button = Kalkir.TL(Kalkir.Box("Button", card.root, Kalkir.Teal), 10f, CardH - 44f, CardW - 20f, 34f);
-            card.status = Kalkir.TL(Kalkir.Text("Status", card.root, hud.headingFont, 22, Kalkir.Ink, TextAnchor.MiddleCenter), 0f, CardH - 62f, CardW, 34f);
+            card.status = Kalkir.TL(Kalkir.Text("Status", card.root, hud.headingFont, 22, Kalkir.Ink, TextAnchor.MiddleCenter, true), 0f, CardH - 62f, CardW, 34f);
+            card.status.resizeTextForBestFit = true; // "SEDANG DIPAKAI" shrinks to fit the button
+            card.status.resizeTextMinSize = 12;
+            card.status.resizeTextMaxSize = 22;
             card.bar = Kalkir.TL(Kalkir.Node("Progress", card.root), 12f, CardH - 28f, CardW - 24f, 5f);
             Kalkir.Stretch(Kalkir.Box("Track", card.bar, Kalkir.Track));
             card.barFill = Kalkir.TL(Kalkir.Box("Fill", card.bar, Kalkir.Dim), 0f, 0f, 0f, 5f);
