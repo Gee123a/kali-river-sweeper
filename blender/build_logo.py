@@ -4,8 +4,8 @@ river with floating trash and a bamboo serok scooping a bottle, "PENYAPU SUNGAI"
     blender -b --factory-startup -P blender/build_logo.py
 
 Outputs in unity/Assets/_Project/Branding/ (transparent PNG, 2048 px wide):
-    T_Logo_KALI.png        full logo (reads on light and dark backgrounds: wood and water carry their own colour)
-    T_Logo_KALI_Mark.png   planks + water only, no sign (small sizes, icons)
+    T_Logo_KALI.png        the logo (reads on light and dark backgrounds: wood and water carry their own colour)
+sign() still builds the optional "PENYAPU SUNGAI" board: call build(True) to get it back.
 Source: blender/KALI_Logo.blend (kept out of Assets so Unity does not import it as a model) + this script.
 Every shape is placed by hand below; the only jitter comes from a fixed seed, so a rebuild gives the same picture.
 """
@@ -255,12 +255,10 @@ def build(with_sign):
 
 def main():
     os.makedirs(OUT, exist_ok=True)
-    for with_sign, name in ((True, "T_Logo_KALI.png"), (False, "T_Logo_KALI_Mark.png")):
-        sc = build(with_sign)
-        sc.render.filepath = os.path.join(OUT, name)
-        bpy.ops.render.render(write_still=True)
-        print("wrote", sc.render.filepath, sc.render.resolution_x, sc.render.resolution_y)
-    build(True)
+    sc = build(False)                    # KALI only (30 Nov: no "Penyapu Sungai" board)
+    sc.render.filepath = os.path.join(OUT, "T_Logo_KALI.png")
+    bpy.ops.render.render(write_still=True)
+    print("wrote", sc.render.filepath, sc.render.resolution_x, sc.render.resolution_y)
     bpy.ops.wm.save_as_mainfile(filepath=os.path.join(ROOT, "blender/KALI_Logo.blend"), compress=True)
 
 
