@@ -1,6 +1,7 @@
 using KaliRiverSweeper.Audio;
 using KaliRiverSweeper.Core;
 using UnityEngine;
+using UnityEngine.EventSystems;
 using UnityEngine.UI;
 #if ENABLE_INPUT_SYSTEM
 using UnityEngine.InputSystem;
@@ -40,7 +41,18 @@ namespace KaliRiverSweeper.UI
             new FlyShot(new Vector3(-6.9f, 28.0f, 77.5f), new Vector3(3.8f, 0.0f, -2.5f))      // 6. Title hold establishing shot
         };
 
+        private sealed class HoverHook : MonoBehaviour, IPointerEnterHandler
+        {
+            private KaliStartMenuController owner;
+            private int index;
+            public void Init(KaliStartMenuController owner, int index) { this.owner = owner; this.index = index; }
+            public void OnPointerEnter(PointerEventData eventData) => owner?.SelectIndex(index, playCue: false);
+        }
+
         private const float SecondsPerLeg = 9f;
+        private static readonly Color Paper = new Color32(0xF4, 0xF2, 0xEC, 250);
+        private static readonly Color Cream = new Color32(0xEF, 0xEC, 0xE3, 255);
+        private static readonly Color Ink = new Color32(0x1E, 0x1F, 0x1D, 255);
 
         [SerializeField] private CanvasGroup canvasGroup;
         [SerializeField] private RectTransform menuCard;
@@ -57,6 +69,8 @@ namespace KaliRiverSweeper.UI
         private RiverGameManager subscribed;
         private Canvas rootCanvas;
         private Camera mainCam;
+        private Button[] menuButtons;
+        private int selectedIndex;
         private bool isTitleVisible;
         private float flyElapsed;
         private float introAnim;
@@ -68,12 +82,30 @@ namespace KaliRiverSweeper.UI
             if (rootCanvas != null) rootCanvas.sortingOrder = 14; // keep below KaliHud [H] guide (15)
             if (canvasGroup == null) canvasGroup = GetComponent<CanvasGroup>();
 
-            if (startButton != null) startButton.onClick.AddListener(OnStartClicked);
-            if (guideButton != null) guideButton.onClick.AddListener(() => ToggleSubCard(1));
-            if (creditsButton != null) creditsButton.onClick.AddListener(() => ToggleSubCard(2));
-            if (quitButton != null) quitButton.onClick.AddListener(OnQuitClicked);
+            menuButtons = new[] { startButton, guideButton, creditsButton, quitButton };
+            for (int i = 0; i < menuButtons.Length; i++)
+            {
+                Button b = menuButtons[i];
+                if (b == null) continue;
+                var nav = b.navigation;
+                nav.mode = Navigation.Mode.None;
+                b.navigation = nav;
+                b.gameObject.AddComponent<HoverHook>().Init(this, i);
+            }
+
+            if (startButton != null) startButton.onClick.AddListener(() => { SelectIndex(0, false); OnStartClicked(); });
+            if (guideButton != null) guideButton.onClick.AddListener(() => { SelectIndex(1, false); ToggleSubCard(1); });
+            if (creditsButton != null) creditsButton.onClick.AddListener(() => { SelectIndex(2, false); ToggleSubCard(2); });
+            if (quitButton != null) quitButton.onClick.AddListener(() => { SelectIndex(3, false); OnQuitClicked(); });
             if (subCloseButton != null) subCloseButton.onClick.AddListener(() => ToggleSubCard(0));
 
+            Transform footerT = menuCard != null ? menuCard.Find("Footer") : null;
+            if (footerT != null && footerT.TryGetComponent(out Text footerText))
+            {
+                footerText.text = "[↑/↓] pilih · [Enter] konfirmasi · [H] panduan";
+            }
+
+            UpdateButtonVisuals();
             ApplyState(RiverGameManager.Instance != null ? RiverGameManager.Instance.State : KaliGameState.Title);
         }
 
@@ -103,26 +135,40 @@ namespace KaliRiverSweeper.UI
             if (subscribed == null) TrySubscribe();
             if (!isTitleVisible) return;
 
+            bool upPressed = false;
+            bool downPressed = false;
             bool enterPressed = false;
             bool escPressed = false;
 #if ENABLE_INPUT_SYSTEM
             Keyboard k = Keyboard.current;
             if (k != null)
             {
+                upPressed = k.upArrowKey.wasPressedThisFrame;
+                downPressed = k.downArrowKey.wasPressedThisFrame;
                 enterPressed = k.enterKey.wasPressedThisFrame || k.numpadEnterKey.wasPressedThisFrame;
                 escPressed = k.escapeKey.wasPressedThisFrame;
             }
 #elif ENABLE_LEGACY_INPUT_MANAGER
+            upPressed = Input.GetKeyDown(KeyCode.UpArrow);
+            downPressed = Input.GetKeyDown(KeyCode.DownArrow);
             enterPressed = Input.GetKeyDown(KeyCode.Return) || Input.GetKeyDown(KeyCode.KeypadEnter);
             escPressed = Input.GetKeyDown(KeyCode.Escape);
 #endif
-            if (escPressed && activeSubTab != 0)
+            if (upPressed)
+            {
+                SelectIndex((selectedIndex + menuButtons.Length - 1) % menuButtons.Length, playCue: true);
+            }
+            else if (downPressed)
+            {
+                SelectIndex((selectedIndex + 1) % menuButtons.Length, playCue: true);
+            }
+            else if (escPressed && activeSubTab != 0)
             {
                 ToggleSubCard(0);
             }
             else if (enterPressed)
             {
-                OnStartClicked();
+                ActivateSelected();
             }
 
             float dt = Time.unscaledDeltaTime;
@@ -165,6 +211,8 @@ namespace KaliRiverSweeper.UI
             {
                 introAnim = 0f;
                 flyElapsed = 0f;
+                selectedIndex = 0;
+                UpdateButtonVisuals();
                 ToggleSubCard(0, playCue: false);
                 UpdateFlyoverCamera(0f);
                 Cursor.lockState = CursorLockMode.None;
@@ -208,6 +256,45 @@ namespace KaliRiverSweeper.UI
             if (dir.sqrMagnitude > 0.001f)
             {
                 camTransform.rotation = Quaternion.LookRotation(dir.normalized, Vector3.up);
+            }
+        }
+
+        private void SelectIndex(int index, bool playCue)
+        {
+            if (menuButtons == null || index < 0 || index >= menuButtons.Length) return;
+            if (selectedIndex == index) return;
+            selectedIndex = index;
+            if (playCue) KaliCues.Play(KaliCue.Tick);
+            UpdateButtonVisuals();
+        }
+
+        private void ActivateSelected()
+        {
+            switch (selectedIndex)
+            {
+                case 0: OnStartClicked(); break;
+                case 1: ToggleSubCard(1); break;
+                case 2: ToggleSubCard(2); break;
+                case 3: OnQuitClicked(); break;
+            }
+        }
+
+        private void UpdateButtonVisuals()
+        {
+            if (menuButtons == null) return;
+            for (int i = 0; i < menuButtons.Length; i++)
+            {
+                Button b = menuButtons[i];
+                if (b == null) continue;
+                bool selected = i == selectedIndex;
+                Color bg = selected ? Ink : Cream;
+                Color fg = selected ? Paper : Ink;
+
+                if (b.TryGetComponent(out Image face)) face.color = bg;
+                Transform innerT = b.transform.Find("Border/Inner");
+                if (innerT != null && innerT.TryGetComponent(out Image inner)) inner.color = bg;
+                Transform labelT = b.transform.Find("Label");
+                if (labelT != null && labelT.TryGetComponent(out Text label)) label.color = fg;
             }
         }
 
