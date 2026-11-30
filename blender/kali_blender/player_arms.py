@@ -69,44 +69,51 @@ def _hand_geom(mb, side, tool, grip_z, bone):
     def P(s, u, w):                     # point in the fist frame: s up the shaft, u to the back of the hand, w knuckles
         return origin + shaft * s + back * u + wdir * w
 
-    def tube(pts, radii, tip):
-        """Round 8-sided tube (45 deg steps stay under the 50 deg smooth angle, so no faceted stripes) through pts (no gaps between neighbours: radii are touching-size)."""
-        n = len(pts)
-        rr = []
-        for k, p in enumerate(pts):
-            d = (pts[min(k + 1, n - 1)] - pts[max(k - 1, 0)]).normalized()
-            e1 = (shaft - d * shaft.dot(d))
-            e1 = e1.normalized() if e1.length > 1e-6 else back.cross(d).normalized()
-            rr.append(rc.ring(p, d, e1, radii[k], d.cross(e1).normalized(), radii[k] * 0.92, 8))
-        mb.loft(rr, [W] * n, ["skin"] * (n - 2) + [tip], cap0="skin", cap1=tip)
+    def chain(pts, half_w, half_t, tip):
+        """Faceted finger (low-poly reference look): one 6-sided box per phalanx between the joint points, two rings
+        at every joint (end of one bone, start of the next) so each knuckle shows a crease. half_w / half_t: per
+        joint half width (along the shaft) and half thickness."""
+        rr, ww = [], []
+        for k in range(len(pts) - 1):
+            d = (pts[k + 1] - pts[k]).normalized()
+            e1 = (shaft - d * shaft.dot(d)).normalized()
+            for j in (k, k + 1):
+                rr.append(rc.ring(pts[j], d, e1, half_w[j], d.cross(e1).normalized(), half_t[j], 6, 2.0, math.pi / 6))
+                ww.append(W)
+        mb.loft(rr, ww, ["skin"] * (len(rr) - 2) + [tip], cap0="skin", cap1=tip)
 
-    # palm: rounded slab from the wrist to the knuckles, lying behind the shaft (back of the hand at +u)
+    def bent(start, lengths, bends):
+        """Joint points of a finger from the knuckle: starts along +w (knuckle direction), each joint bends further
+        toward the palm side (-u). Angles in degrees, lengths in metres (a power grip round the shaft)."""
+        pts, a, p = [start], 0.0, start
+        for L, b in zip(lengths, bends):
+            a += math.radians(b)
+            p = p + (wdir * math.cos(a) - back * math.sin(a)) * L
+            pts.append(p)
+        return pts
+
+    # palm: back of the hand behind the shaft (+u), wrist -> knuckles along +w; flat 8-sided rings like the reference
     palm = [  # (w, half width along the shaft, half thickness, centre u)
-        (-0.078, 0.029, 0.022, 0.026), (-0.055, 0.039, 0.021, 0.029), (-0.020, 0.046, 0.019, 0.031),
-        (0.012, 0.047, 0.018, 0.030), (0.030, 0.043, 0.013, 0.024),
+        (-0.080, 0.029, 0.021, 0.026), (-0.056, 0.040, 0.020, 0.028), (-0.020, 0.046, 0.017, 0.029),
+        (0.012, 0.047, 0.016, 0.028), (0.026, 0.044, 0.013, 0.025),
     ]
-    rings = [rc.ring(P(0, cu, w), wdir, shaft, a, back, b, 10, 3.0) for w, a, b, cu in palm]
+    rings = [rc.ring(P(0, cu, w), wdir, shaft, a, back, b, 8, 2.6) for w, a, b, cu in palm]
     mb.loft(rings, [W] * len(palm), ["skin"] * (len(palm) - 1), cap0="skin", cap1="skin_dark")
-    # four fingers, each three STRAIGHT phalanges (proximal, middle, distal) bent at the knuckle joints round the
-    # shaft, with a bulge at every joint and a slimmer waist mid-bone. Joints sit on a circle round the shaft at the
-    # angles below (0 deg = back of the hand, 90 deg = knuckle direction), so the finger reads as bone + joint + bone
-    # instead of one smooth coil. Index curls least, pinky most, and the tips stagger like a real fist.
-    R = 0.027
-    fingers = (  # (s along the shaft, radius, joint angles knuckle / PIP / DIP / tip)
-        (0.032, 0.0112, (45, 132, 205, 258)),
-        (0.010, 0.0118, (42, 130, 207, 263)),
-        (-0.012, 0.0112, (44, 133, 210, 266)),
-        (-0.032, 0.0098, (48, 138, 216, 270)),
+    # four fingers with real proportions (proximal : middle : distal ~ 2 : 1.2 : 1), bent 60 / 95 / 45 deg so they
+    # close round the shaft, small gaps between them so each finger reads on its own. Index -> pinky.
+    fingers = (  # (s, knuckle w, scale, half width, extra curl)
+        (0.0285, 0.024, 0.95, 0.0082, 0),
+        (0.0095, 0.028, 1.00, 0.0086, 3),
+        (-0.0095, 0.025, 0.95, 0.0080, 6),
+        (-0.0280, 0.018, 0.78, 0.0070, 10),
     )
-    for s, r, angs in fingers:
-        J = [P(s, math.cos(math.radians(a)) * R, math.sin(math.radians(a)) * R) for a in angs]
-        J[0] = J[0] + back * 0.004                                   # knuckle starts inside the palm edge
-        pts = [J[0], J[0].lerp(J[1], 0.5), J[1], J[1].lerp(J[2], 0.5), J[2], J[3]]
-        tube(pts, [r * 1.12, r * 0.94, r * 1.04, r * 0.9, r * 0.98, r * 0.8], "nail")
-    # thumb: from the heel of the palm on the index side, over the outside of the index and middle fingers
-    tube([P(0.040, 0.016, -0.058), P(0.054, -0.006, -0.040), P(0.050, -0.030, -0.018), P(0.036, -0.043, 0.002),
-          P(0.022, -0.044, 0.012)], [0.0150, 0.0135, 0.0125, 0.0112, 0.0098], "nail")
-    return P(0, 0.026, -0.078)
+    for s, kw, k, hw, curl in fingers:
+        pts = bent(P(s, 0.022, kw), [0.040 * k, 0.025 * k, 0.019 * k], [58 + curl * 0.4, 95 + curl * 0.3, 45 + curl * 0.3])
+        chain(pts, [hw * 1.15, hw * 1.05, hw * 0.95, hw * 0.82], [hw * 0.95, hw * 0.88, hw * 0.8, hw * 0.65], "nail")
+    # thumb: two bones from the heel of the palm on the index side, across the front of the index finger
+    chain([P(0.040, 0.010, -0.060), P(0.054, -0.010, -0.036), P(0.046, -0.032, -0.012), P(0.030, -0.040, 0.004)],
+          [0.0125, 0.0112, 0.0100, 0.0085], [0.0105, 0.0095, 0.0085, 0.0070], "nail")
+    return P(0, 0.026, -0.080)
 
 
 def _arm_geom(mb, side, wrist, bone, hand_bone):
