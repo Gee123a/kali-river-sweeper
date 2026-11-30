@@ -28,6 +28,7 @@ namespace KaliRiverSweeper.Player
         private CanvasGroup report;
         private bool otherStartMenu, otherPauseMenu;
         private float nextMenuScan;
+        private Text sensValue, sfxValue, musicValue;
 
         private void Update()
         {
@@ -64,12 +65,15 @@ namespace KaliRiverSweeper.Player
             MenuButton(title, "Panduan  [H]", 304f, ToggleHelp);
             MenuButton(title, "Keluar", 376f, Application.Quit);
 
-            pause = Menu(root, "Pause", 460f, 430f);
-            Head(pause, 56, Kalkir.Ink, 0f, 26f, 460f, TextAnchor.UpperCenter).text = "Jeda";
-            MenuButton(pause, "Lanjut", 110f, () => RiverGameManager.Instance?.TogglePause());
-            MenuButton(pause, "Ulang dari awal", 182f, () => RiverGameManager.Instance?.RestartRun());
-            MenuButton(pause, "Panduan", 254f, ToggleHelp);
-            MenuButton(pause, "Menu utama", 326f, () => RiverGameManager.Instance?.ReturnToTitle());
+            pause = Menu(root, "Pause", 520f, 600f);
+            Head(pause, 56, Kalkir.Ink, 0f, 26f, 520f, TextAnchor.UpperCenter).text = "Jeda";
+            sensValue = SettingRow(pause, 110f, "Sensitivitas mouse", () => StepSensitivity(-0.2f), () => StepSensitivity(0.2f));
+            sfxValue = SettingRow(pause, 172f, "Volume suara", () => StepSfx(-0.1f), () => StepSfx(0.1f));
+            musicValue = SettingRow(pause, 234f, "Volume musik", () => StepMusic(-0.1f), () => StepMusic(0.1f));
+            MenuButton(pause, "Lanjut", 312f, () => RiverGameManager.Instance?.TogglePause());
+            MenuButton(pause, "Ulang dari awal", 378f, () => RiverGameManager.Instance?.RestartRun());
+            MenuButton(pause, "Panduan", 444f, ToggleHelp);
+            MenuButton(pause, "Menu utama", 510f, () => RiverGameManager.Instance?.ReturnToTitle());
 
             ended = Kalkir.At(Kalkir.Node("Ended", root), 0.5f, 0f, 0f, 24f, 520f, 56f);
             endRestart = MenuButton(ended, "Main lagi  [R]", 0f, () => RiverGameManager.Instance?.RestartRun(), 0f, 250f);
@@ -108,6 +112,44 @@ namespace KaliRiverSweeper.Player
         {
             helpOpen = !helpOpen;
             KaliCues.Play(helpOpen ? KaliCue.PaperOpen : KaliCue.PaperClose);
+        }
+
+        // "[-] label value [+]" row on the pause sheet; returns the value text for RefreshSettingLabels.
+        private Text SettingRow(RectTransform parent, float y, string label, Action minus, Action plus)
+        {
+            Mono(parent, 18, Kalkir.Ink, 24f, y + 14f, 210f).text = label;
+            MenuButton(parent, "-", y, minus, 250f, 56f);
+            Text value = Mono(parent, 22, Kalkir.Ink, 312f, y + 12f, 72f, TextAnchor.UpperCenter);
+            MenuButton(parent, "+", y, plus, 392f, 56f);
+            return value;
+        }
+
+        private static float Step(float value, float step) => Mathf.Round((value + step) * 10f) / 10f;
+
+        private void StepSensitivity(float step)
+        {
+            KaliSettings.MouseSensitivity = Step(KaliSettings.MouseSensitivity, step);
+            RefreshSettingLabels();
+        }
+
+        private void StepSfx(float step)
+        {
+            KaliSettings.MasterVolume = Step(KaliSettings.MasterVolume, step);
+            RefreshSettingLabels();
+        }
+
+        private void StepMusic(float step)
+        {
+            KaliSettings.MusicVolume = Step(KaliSettings.MusicVolume, step);
+            if (KaliAudioDirector.Instance != null) KaliAudioDirector.Instance.ApplyMusicVolume();
+            RefreshSettingLabels();
+        }
+
+        private void RefreshSettingLabels()
+        {
+            sensValue.text = KaliSettings.MouseSensitivity.ToString("0.0").Replace('.', ',');
+            sfxValue.text = Mathf.RoundToInt(KaliSettings.MasterVolume * 100f) + "%";
+            musicValue.text = Mathf.RoundToInt(KaliSettings.MusicVolume * 100f) + "%";
         }
 
         private Button MenuButton(RectTransform parent, string label, float y, Action onClick, float x = -1f, float w = 340f)
@@ -161,6 +203,7 @@ namespace KaliRiverSweeper.Player
             bool showEnd = state == KaliGameState.Ended;
             // The pause sheet being laid on the desk / taken away.
             if (showPause != wasPaused && !helpOpen) KaliCues.Play(showPause ? KaliCue.PaperOpen : KaliCue.PaperClose);
+            if (showPause && !wasPaused) RefreshSettingLabels();
             wasPaused = showPause;
             title.gameObject.SetActive(showTitle && !helpOpen);
             pause.gameObject.SetActive(showPause && !helpOpen);

@@ -141,7 +141,7 @@ namespace KaliRiverSweeper.Audio
             }
             Instance = this;
 
-            bgmSource = CreateSource("BGM_Source", loop: true, volume: bgmVolume);
+            bgmSource = CreateSource("BGM_Source", loop: true, volume: bgmVolume * KaliSettings.MusicVolume);
             calmSource = CreateSource("AMB_CalmSource", loop: true, volume: ambienceVolume);
             stormSource = CreateSource("AMB_StormSource", loop: true, volume: 0f);
             sirenSource = CreateSource("SFX_SirenSource", loop: true, volume: 0f);
@@ -161,6 +161,12 @@ namespace KaliRiverSweeper.Audio
             StartLoop(boatSource, ambBoatEngine);
             StartLoop(trashSource, ambTrashDense);
             if (sfxSirenSiaga != null) sirenSource.clip = sfxSirenSiaga;
+        }
+
+        // Pause menu music slider; bgmVolume stays the designed level.
+        public void ApplyMusicVolume()
+        {
+            if (bgmSource != null) bgmSource.volume = bgmVolume * KaliSettings.MusicVolume;
         }
 
         private void OnEnable()
