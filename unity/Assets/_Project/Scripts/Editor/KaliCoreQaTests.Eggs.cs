@@ -87,7 +87,7 @@ namespace KaliRiverSweeper.Editor
 
                 // Swapping a treasure tool out at the shop must not destroy it for the run.
                 Assert(eggs[1].TryCollect(eggs[1].transform.position + near, 2.5f), "Restored easter egg #16 collects again");
-                gm.rupiah = 100000;
+                gm.rupiah = 200000;
                 Assert(gm.BuyTool(7) && eggs[0].gameObject.activeSelf, "Buying over the treasure net puts its egg back");
                 Assert(!eggs[1].gameObject.activeSelf, "A treasure tool still owned stays collected");
             }

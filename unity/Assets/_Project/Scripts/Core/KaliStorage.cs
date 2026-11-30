@@ -27,10 +27,10 @@ namespace KaliRiverSweeper.Core
 
         public static int Capacity(Holder holder) => holder switch
         {
-            Holder.Hands => 40,
-            Holder.Sack => 150,
-            Holder.Sampan => 600,
-            Holder.Excavator => 2000,
+            Holder.Hands => 100,
+            Holder.Sack => 500,
+            Holder.Sampan => 1200,
+            Holder.Excavator => 3000,
             _ => throw new ArgumentOutOfRangeException(nameof(holder))
         };
 
@@ -39,7 +39,7 @@ namespace KaliRiverSweeper.Core
             Holder.Hands => 0,
             Holder.Sack => 3000,
             Holder.Sampan => 166000,
-            Holder.Excavator => 1135000,
+            Holder.Excavator => 1589000,
             _ => throw new ArgumentOutOfRangeException(nameof(holder))
         };
 
