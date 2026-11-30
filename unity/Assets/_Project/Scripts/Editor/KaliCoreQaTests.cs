@@ -123,6 +123,7 @@ namespace KaliRiverSweeper.Editor
                 VerifyPayTrustFinesAndPrick,
                 VerifyBakedDropBoxes,
                 VerifyAudio,
+                VerifySettingsAndAchievements,
                 VerifyQuests,
                 VerifyEasterEggs,
                 VerifyVillagerFeet,

@@ -141,7 +141,7 @@ namespace KaliRiverSweeper.Audio
             }
             Instance = this;
 
-            bgmSource = CreateSource("BGM_Source", loop: true, volume: bgmVolume);
+            bgmSource = CreateSource("BGM_Source", loop: true, volume: bgmVolume * KaliSettings.MusicVolume);
             calmSource = CreateSource("AMB_CalmSource", loop: true, volume: ambienceVolume);
             stormSource = CreateSource("AMB_StormSource", loop: true, volume: 0f);
             sirenSource = CreateSource("SFX_SirenSource", loop: true, volume: 0f);
@@ -161,6 +161,12 @@ namespace KaliRiverSweeper.Audio
             StartLoop(boatSource, ambBoatEngine);
             StartLoop(trashSource, ambTrashDense);
             if (sfxSirenSiaga != null) sirenSource.clip = sfxSirenSiaga;
+        }
+
+        // Pause menu music slider; bgmVolume stays the designed level.
+        public void ApplyMusicVolume()
+        {
+            if (bgmSource != null) bgmSource.volume = bgmVolume * KaliSettings.MusicVolume;
         }
 
         private void OnEnable()
@@ -244,7 +250,7 @@ namespace KaliRiverSweeper.Audio
                 {
                     geigerTimer = geigerInterval;
                     sfxSource.pitch = Random.Range(0.95f, 1.08f);
-                    sfxSource.PlayOneShot(sfxBiohazardGeiger, sfxVolume * 0.65f);
+                    sfxSource.PlayOneShot(sfxBiohazardGeiger, sfxVolume * 0.325f); // half of the old level
                 }
             }
 
@@ -411,7 +417,7 @@ namespace KaliRiverSweeper.Audio
         {
             // Rate-limited beep; skipped on the same frame as a needle prick.
             if (!isDanger || Time.frameCount == lastPrickFrame) return;
-            if (Time.unscaledTime - lastDangerBeepTime < 1.5f) return;
+            if (Time.unscaledTime - lastDangerBeepTime < 8f) return;
             lastDangerBeepTime = Time.unscaledTime;
             pendingDanger = true;
         }
@@ -593,7 +599,7 @@ namespace KaliRiverSweeper.Audio
 
             kidLaughTimer -= Time.deltaTime;
             if (kidLaughTimer > 0f) return;
-            kidLaughTimer = Random.Range(8f, 15f);
+            kidLaughTimer = Random.Range(16f, 30f);
             PlayOneShot(sfxKidsLaugh, 0.55f, Random.Range(0.95f, 1.08f));
         }
 
