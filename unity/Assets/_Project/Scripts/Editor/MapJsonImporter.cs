@@ -808,7 +808,7 @@ namespace KaliRiverSweeper.Editor
             Transform root,
             KaliMapBackdropBuilder.SceneAssetCache assetCache)
         {
-            if (item.type == "kampung_row" || item.type == "npc_group")
+            if (item.type is "kampung_row" or "kampung_band" or "kampung_lane" or "npc_group")
             {
                 return;
             }

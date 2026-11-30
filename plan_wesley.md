@@ -15,6 +15,8 @@
 
 **Done (Wesley, 2026-11-30), with a new village layout Wesley asked for.** Wesley allowed edits to Ivan's `Scripts/Editor` and `Data/` for this one task; every change is listed below so Ivan can review it.
 
+*Re-baked by Ivan, 30 Nov:* `Main.unity` has the new village. One fix in `MapJsonImporter`: `kampung_band` and `kampung_lane` items no longer spawn a placeholder block each.
+
 *Houses (`Environment/`):* `PF_Env_RumahPanggung` is unchanged. Four new models from `blender/wesley_env/rumah_varian.py` (`SM_Env_RumahVarian.fbx`), built by **KALI > Environment > Build Kampung House Variants** (`EnvHouseBuilder`):
 - `PF_Env_RumahPanggung_B`: Malay gable facing the river, stair along the veranda (824 tris).
 - `PF_Env_RumahPanggung_C`: hipped roof, bamboo walls, full-width veranda (802 tris).

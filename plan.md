@@ -41,7 +41,7 @@ Assigned by Ivan. Details, files and limits are in each person's plan.
 | Village house remodel | Wesley | none (`Environment/`); Ivan places the houses | nothing; Ivan re-bakes the map afterwards |
 | Welcome screen with a map overview (animated or rendered) | Niki | replaces the title screen in Ivan's `KaliHud`; Wesley's six camera points | JC's logo (placeholder until then) |
 | Logo | JC | used on Niki's welcome screen | nothing |
-| HUD remodel: less clutter, money / cargo / waste types to the bottom left with the tools, slimmer | Niki | `KaliHud` layout in Ivan's `Scripts/` | the slot 4 decision; pull `main` first |
+| HUD remodel: less clutter, money / cargo / waste types to the bottom left with the tools, slimmer | Niki | `KaliHud` layout in Ivan's `Scripts/` | slot 4 is removed (3 cards); pull `main` first |
 
 ## 1. Core loop
 
@@ -84,20 +84,21 @@ Assigned by Ivan. Details, files and limits are in each person's plan.
 | 9 | Ember 20L | Serok | Kopdes | 30 | **60** | 45,000 | **286,000** |
 | 12 | Serokan jumbo 4.5m | Serok | Kopdes | 60 | **120** | 75,000 | **699,000** |
 | 14 | Jala lempar | Serok | Kopdes | 150 | **300** | 120,000 | **1,589,000** |
-| 3 | Centong nasi | Capit (medical) | Kopdes | 1 | **2** | 5,000 | **5,000** |
-| 4 | Garpu taman | Capit | Kopdes | 2 | **4** | 22,000 | **81,000** |
-| 10 | Capitan ular | Capit | Kopdes | 4 | **8** | 55,000 | **406,000** |
-| 8 | Ganco 1 mata | Ganco (biohazard) | Kopdes | 1 | **2** | 6,000 | **6,000** |
-| 13 | Ganco ganda winch | Ganco | Kopdes | 5 | **10** | 65,000 | **543,000** |
-| 16 | Blok magnet 50kg | Ganco | easter egg | 12 | **24** | | |
-| 17 | Senapan panah tali | Ganco | Kopdes | 16 | **32** | 210,000 | **4,231,000** |
-| 11 | Arit panjang | Garuk (jam) | Kopdes | 8 | **16** | 6,000 | **6,000** |
-| 15 | Pompa siphon | Garuk | Kopdes | 25 | **50** | 50,000 | **343,000** |
-| 18 | Pompa mesin 49cc | Garuk | Kopdes | 60 | **120** | 110,000 | **1,365,000** |
-| 19 | Gergaji ganda | Garuk | easter egg | 80 | **160** | | |
-| 20 | Skimmer hidrolik | Garuk | Kopdes | 200 | **400** | 280,000 | **6,999,000** |
+| 3 | Centong nasi | Capit (medical) | Kopdes | 1 | **4** | 5,000 | **5,000** |
+| 4 | Garpu taman | Capit | Kopdes | 2 | **8** | 22,000 | **81,000** |
+| 10 | Capitan ular | Capit | Kopdes | 4 | **16** | 55,000 | **406,000** |
+| 15 | Pompa siphon | Capit | Kopdes | 25 | **30** | 50,000 | **900,000** |
+| 18 | Pompa mesin 49cc | Capit | Kopdes | 60 | **60** | 110,000 | **2,000,000** |
+| 20 | Skimmer hidrolik | Capit | Kopdes | 200 | **120** | 280,000 | **4,500,000** |
+| 8 | Ganco 1 mata | Ganco (biohazard) | Kopdes | 1 | **4** | 6,000 | **6,000** |
+| 11 | Arit panjang | Ganco | Kopdes | 8 | **10** | 6,000 | **60,000** |
+| 13 | Ganco ganda winch | Ganco | Kopdes | 5 | **20** | 65,000 | **543,000** |
+| 16 | Blok magnet 50kg | Ganco | easter egg | 12 | **32** | | |
+| 19 | Gergaji ganda | Ganco | easter egg | 80 | **48** | | |
+| 17 | Senapan panah tali | Ganco | Kopdes | 16 | **80** | 210,000 | **4,231,000** |
 
-- One slot per role and 50% trade-in stay. Egg tools cannot be bought.
+- One slot per role and 50% trade-in stay. Egg tools cannot be bought. **[agreed, 30 Nov]** The shop shows an unfound egg tool as "?" (no name, picture or numbers).
+- **[agreed, 30 Nov]** Three slots. Slot 4 (Garuk) is gone: #15, #18 and #20 are Capit, #11 and #19 are Ganco, and both ladders lift more. The Serok takes the jammed trash at the gate. Simulator (40 runs): careful 32 min, skilled 31 min; medical clicks -25%, biohazard -45%, normal-trash clicks +40% (the rake lifted normal trash).
 - One click only sweeps a circle of at most 5 m (about 230 bundles in the jam), so the lifts of 300 and 400 will not fill in one click.
 - **[agreed]** The excavator sweeps **all classes** (trash, medical, biohazard). Tool roles still apply to hand tools.
 
@@ -196,7 +197,7 @@ Art never blocks code: Ivan ships placeholder shapes first.
 |---|---|---|
 | Villagers hover (e.g. Pak RT) | Measured in Play Mode: Pak RT 0.33 m and Mbok Nah 0.30 m above the ground; one washer 0.45 m above the sloped wall by Tangga Cuci. **Fixed 30 Nov** (humanoid avatar folded the knees; washers moved to the steps); Play Mode check left | Ivan |
 | Excavator never moves, cannot be entered | Boarding (R3-I1) is not built; owning it only raises capacity and boat reach. The model has no animation clips | Ivan (boarding), JC (clips) |
-| Slot 4 (Garuk) has no clear purpose | The Serok also takes jammed trash, and a jam has no penalty (it only changes the gate art) | Ivan (rules and HUD) |
+| Slot 4 (Garuk) has no clear purpose | The Serok also takes jammed trash, and a jam has no penalty (it only changes the gate art) | Done 30 Nov: slot removed |
 | Tool animations unfinished | Two swings (`SerokanScoop`, `GancoHookSwing`) are shared by all 20 tools | JC (clips), Ivan (wiring) |
 | Picking up and putting away trash look bad | One swing on click, trash vanishes at once, no put-away animation | JC (rig and clips), Ivan (timing and moving the trash) |
 | Too many pop-ups around the Gunung Sampah panel; HUD too cluttered | Up to two red alert cards and three toasts stack under the top-centre panel; some repeat each other | Niki (HUD remodel) |
@@ -204,7 +205,8 @@ Art never blocks code: Ivan ships placeholder shapes first.
 - Map balance (30 Nov, applied): drift 0.75 to 0.15 m/s so trash spreads along the river; drop boxes 20 to 8, paying 70% without trust or healing. Simulator (`built` preset, 40 seeds): idle flood unchanged at 1301 s; a player who only uses boxes wins about 40-60 s later.
 - **[open]** Map balance, not applied: move Bank Sampah to the north-east; a bulk bonus at main stations; the south and east are still thin.
 - **[open]** Excavator: section 5 says it stays parked. The playtest expected to see it move and to sit inside it. Keep it parked with a moving arm, or let it drive?
-- **[open]** Slot 4 (Garuk). Ivan, 30 Nov: it looks redundant, with no purpose of its own. In the code it takes only Normal waste (jammed first, otherwise one piece), which the Serok already does; it never takes medical or biohazard. Options: (1) remove the slot, (2) make jammed trash Garuk-only with a visible cost, (3) give it another job. Removing it touches five tools (#11, #15, #18, #19, #20), the #19 easter egg, the shop ladder, the HUD rack and the guide text.
+- **[open]** Both found hooks (#16, #19) now share slot 3: after finding #19 (or buying #17) the magnet #16 can only be taken by first trading down.
+- **[agreed, 30 Nov]** Slot 4 (Garuk) removed and its five tools shared between Capit and Ganco (section 3).
 
 ## 10. Phase 0 findings (2026-11-29)
 

@@ -144,6 +144,7 @@ Spec: [docs/PROGRESSION_REDESIGN.md](./docs/PROGRESSION_REDESIGN.md). Goal: rewa
 ## Playtest round 4 (2026-11-30)
 - Hold the animation work for the 4th-slot tools (#11, 15, 18, 19, 20) until Ivan decides whether the slot stays.
 - [ ] **Tool use animations** on `PF_PlayerArms`: today `SerokanScoop` and `GancoHookSwing` serve all 20 tools. Suggested families: scoop and hand nets (#1, 2, 5, 6, 7, 9, 12), thrown net (#14), tongs and grabber (#3, 4, 10), hooks (#8, 13), magnet (#16), harpoon (#17), sickle and saw (#11, 19), pumps (#15, 18), skimmer (#20). Send Ivan the clip names.
+  - 30 Nov: there is no Garuk slot any more. #15, #18 and #20 are now Capit (medical) tools; #11 and #19 are Ganco (hook) tools.
 - [ ] **Picking up trash** (arm rig quality, reported bad 30 Nov): each swing needs a clear dip into the water, a catch moment and a lift back with the load, with the hand gripping the tool properly. Give Ivan the time of the catch frame in every clip.
 - [ ] **Putting trash away**: no animation exists. Make clips for emptying into a station or drop box and for dumping on high ground (`Q`), with the release time of each.
 - [ ] **Excavator animation**: `SK_ExcavatorAmfibi.fbx` has no clips. Make an arm idle and a dig / scoop clip from the IK rig. Driving clips only if the team decides it moves (`plan.md`, Playtest round 4).
