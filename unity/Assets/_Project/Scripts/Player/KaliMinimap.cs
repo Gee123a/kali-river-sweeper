@@ -76,6 +76,7 @@ namespace KaliRiverSweeper.Player
         private readonly List<Pin> pins = new List<Pin>();
         private readonly List<Pin> questPins = new List<Pin>();
         private readonly List<Vector3> questSpots = new List<Vector3>();
+        private Pin objectivePin;
         private Canvas canvas;
         private CanvasGroup group, legend;
         private Image dim;
@@ -89,6 +90,8 @@ namespace KaliRiverSweeper.Player
         private int smallStep = 1;
         private float bigRadius = 65f, radius = 50f, radiusVelocity, open;
         private float nextPlayerLookup;
+        private float runSeconds;      // seconds of the current run in Playing; the legend stays up for LegendIntroSeconds
+        private const float LegendIntroSeconds = 60f;
 
         private void Start()
         {
@@ -432,7 +435,7 @@ namespace KaliRiverSweeper.Player
             {
                 ("B", SealNormal, "Bank Sampah"), ("M", SealMedical, "Pos Medis B3"), ("K", SealBio, "Karantina"),
                 ("P", SealPengepul, "Pengepul"), ("KD", SealKopdes, "Kopdes (toko)"), ("", SealNormal, "Kotak drop (warna kelas)"),
-                ("!", SealKopdes, "Tugas warga"), ("D", TealInk, "Dermaga"), ("A", Ink, "Mesin otomatis")
+                ("!", SealKopdes, "Tugas warga"), ("T", Teal, "Tujuan sekarang"), ("D", TealInk, "Dermaga"), ("A", Ink, "Mesin otomatis")
             };
             for (int i = 0; i < rows.Length; i++)
             {
@@ -588,6 +591,7 @@ namespace KaliRiverSweeper.Player
             }
             RiverGameManager gm = RiverGameManager.Instance;
             bool show = player != null && gm != null && gm.State == KaliGameState.Playing && !player.IsShopOpen;
+            runSeconds = gm != null && gm.State == KaliGameState.Playing ? runSeconds + Time.unscaledDeltaTime : 0f;
             group.alpha = show ? 1f : 0f;
             if (!show) { IsExpanded = false; open = 0f; return; }
 
@@ -693,12 +697,25 @@ namespace KaliRiverSweeper.Player
                 Place(questPins[i], at, spin, ppm, rim, t);
             }
 
+            // Where the running quest wants you next: one teal "T", separate from the "!" offers.
+            Vector3 objective = Vector3.zero;
+            bool hasObjective = KaliQuestManager.Instance != null && KaliQuestManager.Instance.TryGetObjective(out objective, out _);
+            if (objectivePin == null) objectivePin = NewSeal("Objective", pinLayer, Teal, "T", 30f, false);
+            objectivePin.rt.gameObject.SetActive(hasObjective);
+            if (hasObjective)
+            {
+                objectivePin.world = objective;
+                objectivePin.clamp = true;
+                objectivePin.rt.SetAsLastSibling();
+                Place(objectivePin, at, spin, ppm, rim, t);
+            }
+
             needle.localRotation = spin;
             hint.anchoredPosition = sheet.anchoredPosition + new Vector2(0f, -size.y * 0.5f - 24f);
             hintText.text = "[M] TUTUP  ·  RODA / [-] [=] ZOOM";
             hintText.enabled = IsExpanded;
             dim.color = new Color(0f, 0f, 0f, 0.55f * t);
-            legend.alpha = t;
+            legend.alpha = Mathf.Max(t, runSeconds < LegendIntroSeconds ? 1f : 0f); // shown for the first minute of a run, then with [M]
         }
 
         private static void Place(Pin p, Vector3 at, Quaternion spin, float ppm, Vector2 rim, float big)
