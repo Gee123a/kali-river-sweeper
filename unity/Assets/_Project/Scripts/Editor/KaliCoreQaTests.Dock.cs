@@ -50,6 +50,39 @@ namespace KaliRiverSweeper.Editor
                     Assert(!RiverMath.IsInRiver(go.transform.position) && go.transform.position.y - 0.9f >= deck.max.y - 0.02f, name + ": lands on dry boards, above the deck");
                 }
             }
+
+            // Kampung jetty deck: a boarding spot within JettyReach (2.5 m), named "dermaga kampung" in player text.
+            using (QaContext ctx = new QaContext())
+            {
+                GameObject jetty = ctx.Track(new GameObject("Kampung_Jetty_QA"));
+                jetty.transform.position = RiverMath.ToWorld3D(RiverMath.RiverCenterMapX(1080f) - RiverMath.RiverHalfWidthMap(1080f), 1080f, 1.4f);
+                GameObject deckGo = new GameObject("Jetty_Deck");
+                deckGo.transform.SetParent(jetty.transform, false);
+                BoxCollider deckCol = deckGo.AddComponent<BoxCollider>();
+                deckCol.center = new Vector3(0.7f, 1.4f, 0f);
+                deckCol.size = new Vector3(3.8f, 0.25f, 1.6f);
+                Physics.SyncTransforms();
+
+                GameObject go = ctx.Track(new GameObject("QA_JettyPlayer"));
+                go.AddComponent<CharacterController>();
+                KaliPlayerController player = go.AddComponent<KaliPlayerController>();
+                Bounds deck = deckCol.bounds;
+
+                go.transform.position = new Vector3(deck.center.x, deck.max.y + 1f, deck.center.z);
+                Physics.SyncTransforms();
+                player.RefreshNearbyHub();
+                Assert(player.HasNearbyDermaga && player.NearbyDermagaName == "dermaga kampung", "Kampung jetty deck offers boarding, named dermaga kampung");
+
+                go.transform.position = new Vector3(deck.max.x + 3.5f, deck.max.y + 1f, deck.center.z);
+                Physics.SyncTransforms();
+                player.RefreshNearbyHub();
+                Assert(!player.HasNearbyDermaga, "3.5 m off the kampung jetty offers nothing");
+
+                go.transform.position = new Vector3(deck.center.x, deck.max.y + 1f, deck.center.z);
+                Physics.SyncTransforms();
+                Assert((bool)toggle.Invoke(player, new object[] { ctx.Manager }) && player.isInBoat, "Boards from the kampung jetty deck");
+                Assert(RiverMath.IsInRiver(go.transform.position), "Kampung jetty boarding puts the sampan in the river");
+            }
         }
     }
 }

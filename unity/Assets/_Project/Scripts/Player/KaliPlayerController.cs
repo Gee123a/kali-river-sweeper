@@ -26,7 +26,6 @@ namespace KaliRiverSweeper.Player
         public Vector3 boatVisualEuler;
         public float boatVisualYOffset;
         public float freeCamSpeed = 18f;
-        public float mouseSensitivity = 2.2f;
         public float dockInteractRange = 8.5f;
 
         [Header("Tool Socket (Optional)")]
@@ -96,6 +95,8 @@ namespace KaliRiverSweeper.Player
         private float nextPaddleSplashTime;
         private float nextHubPollTime;
         private float climbOutAssistTimer;
+        private const float SwimHopSeconds = 0.45f, SwimHopHeight = 0.4f;
+        private float swimHopElapsed = SwimHopSeconds; // at or past SwimHopSeconds: no hop running
         private float qHoldTimer;
         private bool qHoldWarned;
         private float flushHoldTimer;
@@ -219,8 +220,9 @@ namespace KaliRiverSweeper.Player
             if (Cursor.lockState == CursorLockMode.Locked || IsRightMouseHeld())
             {
                 Vector2 look = GetLookDelta();
-                yaw += look.x * mouseSensitivity;
-                pitch = Mathf.Clamp(pitch - look.y * mouseSensitivity, -80f, 80f);
+                float sensitivity = KaliSettings.MouseSensitivity;
+                yaw += look.x * sensitivity;
+                pitch = Mathf.Clamp(pitch - look.y * sensitivity, -80f, 80f);
                 transform.rotation = Quaternion.Euler(0f, yaw, 0f);
                 if (cam != null) cam.transform.localRotation = Quaternion.Euler(pitch, 0f, 0f);
             }
@@ -383,10 +385,12 @@ namespace KaliRiverSweeper.Player
             if (wantsMove && !IsPointOnBridge(transform.position))
             {
                 Vector3 probeAhead = transform.position + dir * 1.35f;
+                // From the water, never climb onto a Dermaga: the probe ahead is on the dock or within 0.5 m of its edge.
+                bool dockAhead = RiverMath.IsInRiver(transform.position) && (IsPointOnDermaga(probeAhead) || IsNearAnyDermagaEdge(probeAhead, 0.5f));
                 bool probeLeavesRiver = !RiverMath.IsInRiver(probeAhead) || IsPointOnDermaga(probeAhead);
-                bool nearShoreOrDock = probeLeavesRiver || (movingOutward && (!RiverMath.IsInRiver(transform.position + dir * 2.0f) || IsNearAnyDermagaEdge(transform.position, 2.5f)));
-                bool canClimbFromWater = nextSwim && ((jumpPressed && nearShoreOrDock) || (hittingWall && (movingOutward || probeLeavesRiver)));
-                bool canClimbFromSubmergedEdge = !nextSwim && climbOutAssistTimer <= 0f && transform.position.y < Mathf.Max(targetSwimY + 0.1f, 1.35f) &&
+                bool nearShoreOrDock = probeLeavesRiver || (movingOutward && !RiverMath.IsInRiver(transform.position + dir * 2.0f));
+                bool canClimbFromWater = !dockAhead && nextSwim && ((jumpPressed && nearShoreOrDock) || (hittingWall && (movingOutward || probeLeavesRiver)));
+                bool canClimbFromSubmergedEdge = !dockAhead && !nextSwim && climbOutAssistTimer <= 0f && transform.position.y < Mathf.Max(targetSwimY + 0.1f, 1.35f) &&
                     ((hittingWall && (movingOutward || !RiverMath.IsInRiver(transform.position))) || (jumpPressed && !RiverMath.IsInRiver(transform.position) && transform.position.y < waterY + 0.35f));
 
                 if (canClimbFromWater || canClimbFromSubmergedEdge)
@@ -409,9 +413,14 @@ namespace KaliRiverSweeper.Player
                 Vector3 rawStep = (dir * speed + Vector3.forward * (0.35f * stormMult)) * dt;
                 Vector3 horizMove = ClampStepToWorldBounds(transform.position, rawStep);
 
+                // Space hop: a sine arc over the surface target. The swim state still drops out only above targetSwimY + 0.55.
+                if (jumpPressed && swimHopElapsed >= SwimHopSeconds) swimHopElapsed = 0f;
+                swimHopElapsed = Mathf.Min(SwimHopSeconds, swimHopElapsed + dt);
+                float hopTargetY = targetSwimY + SwimHopHeight * Mathf.Sin(Mathf.PI * swimHopElapsed / SwimHopSeconds);
+
                 // Strictly surface-only buoyancy: keep swimmer at water surface, never underwater
-                verticalVel = (targetSwimY - transform.position.y) * 10.0f;
-                float minStepY = (targetSwimY - 0.05f) - transform.position.y;
+                verticalVel = (hopTargetY - transform.position.y) * 10.0f;
+                float minStepY = (hopTargetY - 0.05f) - transform.position.y;
                 float stepY = Mathf.Max(verticalVel * dt, minStepY);
                 MoveController(horizMove + Vector3.up * stepY);
 
@@ -684,7 +693,7 @@ namespace KaliRiverSweeper.Player
             }
 
             bool foundDock = TryFindBoardingSpot(out _, out Transform dockRoot);
-            string resolvedDock = foundDock && dockRoot != null ? dockRoot.name : string.Empty;
+            string resolvedDock = foundDock && dockRoot != null ? DockLabel(dockRoot) : string.Empty;
             if (foundDock != HasNearbyDermaga ||
                 (foundDock && (isInBoat != NearbyDermagaIsInBoat || resolvedDock != NearbyDermagaName)))
             {
@@ -836,7 +845,8 @@ namespace KaliRiverSweeper.Player
         }
 
         // [E] at a jetty works only beside its moored boat (playtest 2026-11-30: anywhere within 8.5 m of the jetty was too big).
-        private const float BoardReach = 1.3f; // on foot or swimming, from the boat
+        private const float BoardReach = 1.3f; // on foot or swimming, from a Dermaga with a moored boat or a kampung moored boat
+        private const float JettyReach = 2.5f; // on foot or swimming, from a kampung jetty deck (long and low)
         private const float LandReach = 5f;    // from the sampan; reaches the water spot boarding puts it in
 
         private bool TryFindBoardingSpot(out Collider spot, out Transform dock)
@@ -846,17 +856,18 @@ namespace KaliRiverSweeper.Player
             Vector3 pos = transform.position;
             float best = float.MaxValue;
             foreach (Collider col in Physics.OverlapCapsule(new Vector3(pos.x, -2.5f, pos.z), new Vector3(pos.x, 6.0f, pos.z),
-                         isInBoat ? LandReach : BoardReach))
+                         isInBoat ? LandReach : JettyReach))
             {
-                Transform top = FindHierarchyMatch(col.transform, "Dermaga");
+                Transform top = FindBoardingRoot(col.transform);
                 if (top == null) continue;
-                while (top.parent != null && top.parent.name.Contains("Dermaga")) top = top.parent;
-                // ponytail: a dock without a moored boat (greybox) counts as a whole.
-                if (!col.name.Contains("Perahu") && System.Array.Exists(top.GetComponentsInChildren<Collider>(), c => c.name.Contains("Perahu")))
+                if (isInBoat && top.name.Contains("Kampung_MooredBoat")) continue; // the sampan lands on a jetty, never inside a moored boat
+                // ponytail: a Dermaga without a moored boat (greybox) counts as a whole.
+                if (top.name.Contains("Dermaga") && !col.name.Contains("Perahu") && System.Array.Exists(top.GetComponentsInChildren<Collider>(), c => c.name.Contains("Perahu")))
                     continue;
+                float reach = isInBoat ? LandReach : top.name.Contains("Kampung_Jetty") ? JettyReach : BoardReach;
                 Vector3 near = SafeClosestPoint(col, new Vector3(pos.x, col.bounds.center.y, pos.z));
                 float distance = new Vector2(near.x - pos.x, near.z - pos.z).sqrMagnitude;
-                if (distance >= best) continue;
+                if (distance > reach * reach || distance >= best) continue;
                 best = distance;
                 spot = col;
                 dock = top;
@@ -864,15 +875,23 @@ namespace KaliRiverSweeper.Player
             return spot != null;
         }
 
+        // Dermaga (topmost "Dermaga" parent), kampung jetty deck, or kampung moored boat.
+        private static Transform FindBoardingRoot(Transform t)
+        {
+            Transform dermaga = FindHierarchyMatch(t, "Dermaga");
+            if (dermaga == null) return FindHierarchyMatch(t, "Kampung_Jetty") ?? FindHierarchyMatch(t, "Kampung_MooredBoat");
+            while (dermaga.parent != null && dermaga.parent.name.Contains("Dermaga")) dermaga = dermaga.parent;
+            return dermaga;
+        }
+
+        // Real Dermaga names stay; kampung objects read as "dermaga kampung" in player text.
+        private static string DockLabel(Transform root) => root.name.Contains("Dermaga") ? root.name : "dermaga kampung";
+
         private bool TryToggleBoat(RiverGameManager gm)
         {
             if (!TryFindBoardingSpot(out Collider dockCol, out Transform dockRoot))
             {
-                gm?.NotifyInfo(
-                    isInBoat
-                        ? "Merapat ke perahu tambat di Dermaga Awal / Tengah untuk naik ke darat."
-                        : "Dekati perahu di Dermaga untuk naik. (Kamu tetap bisa berenang di mana saja)",
-                    true);
+                gm?.NotifyInfo("Dekati dermaga untuk naik atau turun perahu.", true);
                 return false;
             }
 
@@ -905,7 +924,7 @@ namespace KaliRiverSweeper.Player
                 verticalVel = 0f;
                 TeleportPlayer(new Vector3(waterX, waterY + boatRideHeight, dockBounds.center.z));
                 RefreshNearbyHub();
-                gm?.NotifyInfo($"Naik perahu dari {dockRoot.name}.");
+                gm?.NotifyInfo($"Naik perahu dari {DockLabel(dockRoot)}.");
                 return true;
             }
 
@@ -922,7 +941,7 @@ namespace KaliRiverSweeper.Player
             verticalVel = 0f;
             TeleportPlayer(new Vector3(landX, bankSurfaceY, dockBounds.center.z));
             RefreshNearbyHub();
-            gm?.NotifyInfo($"Naik ke darat lewat {dockRoot.name}.");
+            gm?.NotifyInfo($"Naik ke darat lewat {DockLabel(dockRoot)}.");
             return true;
         }
 

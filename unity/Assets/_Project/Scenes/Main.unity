@@ -60761,7 +60761,7 @@ MonoBehaviour:
   isMonsoonStorm: 0
   monsoonFirstStormDelay: 180
   monsoonStormDuration: 45
-  monsoonStormPeriod: 180
+  monsoonStormPeriod: 300
   stormsSurvived: 0
   monsoonCountdownRemaining: 180
   galahUnlocked: 0

@@ -454,7 +454,7 @@ namespace KaliRiverSweeper.Editor
                 Assert(gm.SecureMedicalWaste(true) && gm.medicalWasteSecured == 1 && gm.communityTrust == trustBefore + 12, "SecureMedicalWaste(true)");
                 Assert(!gm.SecureMedicalWaste(false) && gm.infectionIncidents == 1, "SecureMedicalWaste(false) causes prick");
 
-                // Spec E: prick 4 HP; biohazard 30 s grace, DoT 1.5 + 0.5 per extra drum (cap 4), paused in the boat.
+                // Spec E: prick 4 HP; biohazard 30 s grace, DoT 1.5 + 0.5 per extra drum (cap 4), running in the boat too.
                 AssertApprox(4f, gm.medicalPrickDamage, 0.001f, "medicalPrickDamage = 4");
                 AssertApprox(30f, gm.biohazardGraceSeconds, 0.001f, "biohazardGraceSeconds = 30");
                 AssertApprox(1.5f, RiverGameManager.BiohazardDotPerSecond(1), 0.001f, "DoT 1 drum = 1.5 HP/s");
@@ -466,8 +466,9 @@ namespace KaliRiverSweeper.Editor
                 AssertApprox(0.5f, gm.BiohazardGraceRemaining, 0.001f, "BiohazardGraceRemaining = 0.5s");
 
                 gm.isPlayerInBoat = true;
-                InvokeNonPublic(gm, "Tick", 5f);
-                AssertApprox(29.5f, gm.biohazardExposureTimer, 0.001f, "Grace timer paused in the boat (sealed hold)");
+                InvokeNonPublic(gm, "Tick", 0.5f);
+                AssertApprox(30f, gm.biohazardExposureTimer, 0.001f, "Grace timer runs in the boat too");
+                Assert(gm.IsBiohazardDotActive, "DoT active aboard the boat after the grace");
                 gm.isPlayerInBoat = false;
 
                 gm.biohazardExposureTimer = 30.0f;
@@ -920,6 +921,13 @@ namespace KaliRiverSweeper.Editor
                 Assert(ontoPierStep.x > 0.4f, "Walking onto Dermaga pier is permitted");
                 Assert(offPierStep.x > 3.9f, "Walking off Dermaga pier into river to swim is permitted");
 
+                // 2d. Swimming beside the pier and jumping at it must NOT lift onto the dock (playtest: "glitch naik ke dermaga")
+                playerGo.transform.position = new Vector3(dockCenter.x + 5.2f, gm.currentWaterLevelY + player.swimSurfaceOffset, dockCenter.z);
+                Physics.SyncTransforms();
+                InvokeNonPublic(player, "StepMovement", new Vector2(-1f, 0f), false, true, 0.15f);
+                Assert(player.isSwimming && playerGo.transform.position.y < dockBox.bounds.max.y,
+                    "Jumping from the water at a Dermaga does not climb onto the dock");
+
                 // 3. On Dermaga: OnNearbyDermagaChanged emits and boarding succeeds into RiverMath.IsInRiver
                 int dockEvents = 0;
                 bool lastNearDock = false;
@@ -1053,11 +1061,14 @@ namespace KaliRiverSweeper.Editor
                 Assert(playerGo.transform.position.y >= expectedSurfaceY - 0.06f,
                     "Surface-only swimming clamps swimmer up to water surface (never underwater)");
 
-                // Pressing jump mid-river must NOT launch out of water or dive below surface
+                // Pressing jump mid-river is a surface hop: up about 0.4 m, back down, never out of the water or below surface
                 float zBeforeSwim = playerGo.transform.position.z;
                 InvokeNonPublic(player, "StepMovement", Vector2.zero, false, true, 0.25f);
-                Assert(player.isSwimming && playerGo.transform.position.y <= expectedSurfaceY + 0.15f && playerGo.transform.position.y >= expectedSurfaceY - 0.06f,
-                    "Mid-river jump stays strictly surface-only");
+                Assert(player.isSwimming && playerGo.transform.position.y <= expectedSurfaceY + 0.45f && playerGo.transform.position.y >= expectedSurfaceY - 0.06f,
+                    "Mid-river Space hop arcs about 0.4 m over the surface and stays swimming");
+                InvokeNonPublic(player, "StepMovement", Vector2.zero, false, false, 0.25f);
+                Assert(player.isSwimming && playerGo.transform.position.y <= expectedSurfaceY + 0.1f,
+                    "Space hop lands back on the surface, still swimming");
                 Assert(playerGo.transform.position.z > zBeforeSwim, "River current drifts surface swimmer toward +Z downstream");
 
                 // Shore climb-out assist near bank exits swim state cleanly and lifts swimmer toward bank top
@@ -1996,7 +2007,7 @@ namespace KaliRiverSweeper.Editor
             }
         }
 
-        // Monsoon: storms start at 180 s, last 45 s, repeat every 180 s start to start. Only flood, health, mountain HP 0 or flush end a run.
+        // Monsoon: storms start at 180 s, last 45 s, repeat every 300 s start to start. Only flood, health, mountain HP 0 or flush end a run.
         private static void VerifyMonsoonStormCycle()
         {
             using (QaContext ctx = new QaContext())
@@ -2012,10 +2023,10 @@ namespace KaliRiverSweeper.Editor
                 Assert(!gm.isMonsoonStorm && gm.stormsSurvived == 1 && gm.lastStatusMessage == "Badai reda - air surut.", "First storm ends at 225 s with the end alert");
                 RunSeconds(gm, 25);
                 AssertApprox(0f, gm.rainRiseY, 0.001f, "Rain drained to 0 by ~250 s");
-                RunSeconds(gm, 110);
-                Assert(gm.isMonsoonStorm, "Second storm starts at 360 s (180 s start to start)");
+                RunSeconds(gm, 230);
+                Assert(gm.isMonsoonStorm, "Second storm starts at 480 s (300 s start to start)");
                 RunSeconds(gm, 45);
-                Assert(!gm.isMonsoonStorm && gm.stormsSurvived == 2 && gm.activeEnding == GameEnding.None, "Second storm ends at 405 s and the run continues");
+                Assert(!gm.isMonsoonStorm && gm.stormsSurvived == 2 && gm.activeEnding == GameEnding.None, "Second storm ends at 525 s and the run continues");
                 Assert(gm.currentWaterLevelY < gm.fatalFloodWaterY, "Idle low-water run survives two storms");
             }
 
