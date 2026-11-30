@@ -59,6 +59,10 @@ namespace KaliRiverSweeper.Editor
                 int paid = gm.PayDropPickup(DiscardStationType.PosMedisB3, 10);
                 Assert(paid == Mathf.RoundToInt(full * RiverGameManager.DropBoxPayShare) && gm.rupiah == rupiahWas + paid, $"Box pays 70% ({paid} of {full})");
                 Assert(gm.communityTrust == 50 && Mathf.Approximately(gm.playerHealth, 40f), "A box pickup gives no trust and no healing");
+                gm.biohazardCargo = 2;
+                gm.biohazardExposureTimer = 5f;
+                Assert(gm.TakeCargoForDrop(DiscardStationType.KarantinaBiohazard) == 2 && Mathf.Approximately(gm.biohazardExposureTimer, 5f),
+                    "A box deposit keeps the biohazard carry clock");
 
                 Assert(QaPickup(gm, WasteClass.Normal, 1) && manager.TryDeposit("QA Kotak Bank", gm), "Box can be used again");
                 int cashBefore = gm.rupiah;
