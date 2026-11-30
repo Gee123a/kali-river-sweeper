@@ -22,6 +22,7 @@
 ### New assignment (2026-11-30): shadows
 
 - [x] **Add shadows (URP & Lanterns).** Enabled Soft Shadows (`Low` PCF for 60 FPS), 4 shadow cascades, `120 m` shadow distance, and additional-light shadows (`1024` atlas) in `Settings/URP_KaliPipeline.asset`, plus `LightShadows.Soft` (`strength = 0.75`) on `PF_Lantern_Warung.prefab` and `KaliLightingPropsBuilder.cs`. *(Pending: Play Mode FPS check at 60 FPS target, notify JC on `Lighting/` change, and ask Ivan whether river trash in `KaliBundleField.cs` should cast shadows.)*
+- [x] **Badai VFX (`VFX_MonsoonRain`) readability & 60 FPS pass:** Switched `M_MonsoonRain.mat` to Transparent Alpha (`a = 0.62`), fixed the main rain emitter so droplets fall downward (`VelocityModule` world-space `(2.5, -24, 1.5)`, `startSpeed = 0`, `ShapeModule` at local `y = 0`) with `Stretched Billboard` (`startSize = 0.055`, `velocityScale = 0.08`, `lengthScale = 3.5`, `max = 900`, `rate = 650`), added concentric ring texture `Textures/T_RainRipple.png` + `Materials/M_RainRipple.mat`, and remodeled `VFX_MonsoonRain_Ripples` to Horizontal Billboard with `SizeModule` (`0.2 -> 1.0` over `0.45s` up to `0.26m` diameter), `ColorModule` alpha fade-in/out, and `rate = 220` (`max = 260`). Updated `MonsoonRainToggle.cs` so rain spawns at `Mathf.Max(followOffset.y, cam.position.y + 8f)` and ripples track `currentWaterLevelY + 0.04f`.
 
 ### New assignment (2026-11-30): welcome screen
 

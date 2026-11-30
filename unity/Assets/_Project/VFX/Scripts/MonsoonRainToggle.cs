@@ -55,8 +55,15 @@ namespace KaliRiverSweeper.VFX
             if (cam != null)
             {
                 // Follow the camera horizontally; keep the emitter above the view.
-                Vector3 target = cam.position + followOffset;
-                transform.position = new Vector3(target.x, followOffset.y, target.z);
+                float spawnY = Mathf.Max(followOffset.y, cam.position.y + 8f);
+                transform.position = new Vector3(cam.position.x + followOffset.x, spawnY, cam.position.z + followOffset.z);
+            }
+
+            if (ripples != null)
+            {
+                float waterY = subscribedManager != null ? subscribedManager.currentWaterLevelY : 0f;
+                Vector3 rp = ripples.transform.position;
+                ripples.transform.position = new Vector3(rp.x, waterY + 0.04f, rp.z);
             }
         }
 
@@ -78,6 +85,10 @@ namespace KaliRiverSweeper.VFX
 
             subscribedManager = RiverGameManager.Instance;
             subscribedManager.OnWeatherChanged += HandleWeatherChanged;
+            if (subscribedManager.isMonsoonStorm)
+            {
+                HandleWeatherChanged(true);
+            }
         }
 
         private void HandleWeatherChanged(bool isMonsoonStorm)
