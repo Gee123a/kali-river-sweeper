@@ -919,6 +919,13 @@ namespace KaliRiverSweeper.Editor
                 Assert(ontoPierStep.x > 0.4f, "Walking onto Dermaga pier is permitted");
                 Assert(offPierStep.x > 3.9f, "Walking off Dermaga pier into river to swim is permitted");
 
+                // 2d. Swimming beside the pier and jumping at it must NOT lift onto the dock (playtest: "glitch naik ke dermaga")
+                playerGo.transform.position = new Vector3(dockCenter.x + 5.2f, gm.currentWaterLevelY + player.swimSurfaceOffset, dockCenter.z);
+                Physics.SyncTransforms();
+                InvokeNonPublic(player, "StepMovement", new Vector2(-1f, 0f), false, true, 0.15f);
+                Assert(player.isSwimming && playerGo.transform.position.y < dockBox.bounds.max.y,
+                    "Jumping from the water at a Dermaga does not climb onto the dock");
+
                 // 3. On Dermaga: OnNearbyDermagaChanged emits and boarding succeeds into RiverMath.IsInRiver
                 int dockEvents = 0;
                 bool lastNearDock = false;
