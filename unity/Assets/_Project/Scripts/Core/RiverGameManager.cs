@@ -95,7 +95,8 @@ namespace KaliRiverSweeper.Core
         [Header("Player Health & Hazards")]
         public float playerHealth = 100f;
         public float maxPlayerHealth = 100f;
-        public float medicalPrickDamage = 10f;
+        // Not serialized: Main.unity still stores the old 10, which would override this.
+        [System.NonSerialized] public float medicalPrickDamage = 4f;
         public float biohazardGraceSeconds = 30f;
         public float biohazardExposureTimer;
         private bool inBoat;
@@ -140,7 +141,7 @@ namespace KaliRiverSweeper.Core
         public float sellLockWaterY = 1.85f;
         public float fatalFloodWaterY = 2.45f;
         // Phase 1: bundles live in KaliBundleField. Invariant: mountainHp / HpPerBundle == MountainStock + BundleField.Count.
-        public const int MountainHpStart = 1000000, HpPerBundle = 25, RiverCapacity = 8000, RiverStartBundles = 3000, PourFloor = 3000;
+        public const int MountainHpStart = 1000000, HpPerBundle = 20, RiverCapacity = 8000, RiverStartBundles = 3000, PourFloor = 3000;
         public const float PourPerSecond = 30f; // balance 2026-11-29: refill below the floor
         // Playtest 2026-11-29: the water rose faster than the player could get better tools. Above the floor the pour
         // now follows the scoop owned: gentle with the spoon, full pressure from a 120-lift Serok or the excavator.
@@ -493,10 +494,10 @@ namespace KaliRiverSweeper.Core
             if (field == null) return;
             field.Clear();
             mountainHp = MountainHpStart;
-            // MountainHpStart / HpPerBundle = 40,000 bundles, mixed 80 / 14 / 6.
-            stockNormal = 32000;
-            stockMedical = 5600;
-            stockBiohazard = 2400;
+            // MountainHpStart / HpPerBundle = 50,000 bundles, mixed 80 / 14 / 6.
+            stockNormal = 40000;
+            stockMedical = 7000;
+            stockBiohazard = 3000;
             field.SeedRiver(2400, 420, 180);
             stockNormal -= 2400;
             stockMedical -= 420;
@@ -739,7 +740,7 @@ namespace KaliRiverSweeper.Core
                     infectionIncidents++;
                     ApplyPlayerDamage(medicalPrickDamage, notifyImmediate: false);
                     OnMedicalPrick?.Invoke(); // before the alert, so audio skips the generic danger beep
-                    RaiseAlert($"Tertusuk limbah medis! (-{medicalPrickDamage:0} HP) Gunakan #10 Capitan Ular!", true);
+                    RaiseAlert($"Tertusuk limbah medis! (-{medicalPrickDamage:0} HP) Beli capit yang lebih baik di Kopdes!", true);
                 }
             }
             else if (wasteClass == WasteClass.Biohazard)
@@ -1699,7 +1700,7 @@ namespace KaliRiverSweeper.Core
         private string BuildEndingDiagnosis(GameEnding ending) => ending switch
         {
             GameEnding.TrueSdgVictory => "Semua target SDG tercapai: Gunung Sampah berhasil dikeruk bersih tanpa membuang limbah ke laut. Pertahankan pemilahan di 3 stasiun!",
-            GameEnding.PartialSurvival => "Badai Monsun berhasil dilewati, tetapi Gunung Sampah masih tersisa. Buka Pindad Excavator (Rp 1.135.000) atau alat #13+ untuk mengeruk Gunung Sampah hingga 0%!",
+            GameEnding.PartialSurvival => "Badai Monsun berhasil dilewati, tetapi Gunung Sampah masih tersisa. Buka Pindad Excavator (Rp 1.589.000) atau alat #13+ untuk mengeruk Gunung Sampah hingga 0%!",
             GameEnding.CompromisedOceanFlush => "Pintu Air dibuka paksa saat krisis: desa selamat dari banjir, tetapi ribuan kg sampah mengalir ke laut. Turunkan level air lebih awal dengan Trash Boom & setoran rutin!",
             GameEnding.FloodFail => "Tinggi air sungai melampaui +2.45m karena penumpukan sampah. Pasang Trash Boom / Kampung Bins dan tahan [Q] saat Sell-Lock!",
             GameEnding.HealthFail => lastDamageWasDrowning
