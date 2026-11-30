@@ -1126,8 +1126,8 @@ namespace KaliRiverSweeper.Editor
 
         /// <summary>
         /// Ivan's hand-set selling zones (30 Nov): centre and reach in metres. The centre is relative to the station, or
-        /// for a drop point to its bin (the point's parent). Drop rows are the standing spot in front of the bin, so the
-        /// trigger sits on the player (playtest 2026-11-30: the old offsets missed the standing spot by 1.7-3.6 m).
+        /// for a drop point to its bin (the point's parent). For drop rows the circle is the selling area in front of the
+        /// bin, and the point marks where a player stands (playtest 2026-11-30: the old offsets missed that spot by 1.7-3.6 m).
         /// Only the trigger sphere moves (arrows and map pins follow it). Edit this table after moving zones in the scene,
         /// or a re-bake resets them.
         /// </summary>
