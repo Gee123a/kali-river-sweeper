@@ -810,10 +810,6 @@ namespace KaliRiverSweeper.Editor
                 AttachOnTopIfPresent(go.transform, "Assets/_Project/Lighting/Prefabs/PF_WarningBeacon_PintuAir.prefab");
                 CreatePintuAirPileZone(item, infra);
             }
-            else if (item.type is "bank_sampah" or "pos_medis" or "karantina_biohazard" or "pengepul")
-            {
-                CreateStationRiverDockTrigger(item, go.transform);
-            }
 
             if (item.type is "bank_sampah" or "pos_medis" or "karantina_biohazard" or "pengepul" or "kopdes")
             {
@@ -900,23 +896,6 @@ namespace KaliRiverSweeper.Editor
             Vector3 point = kiosk.TransformPoint(pointLocal);
             point.y = BankTopY;
             AddServicePoint(bin, name, point);
-        }
-
-        private static void CreateStationRiverDockTrigger(MapItem item, Transform stationTransform)
-        {
-            float cxWorld = (RiverMath.RiverCenterMapX(item.y) - RiverMath.WorldW * 0.5f) * RiverMath.MapScale;
-            float hwWorld = RiverMath.RiverHalfWidthMap(item.y) * RiverMath.MapScale;
-            Vector3 stPos = stationTransform.position;
-            float bankEdgeX = stPos.x >= cxWorld ? (cxWorld + hwWorld - 1.5f) : (cxWorld - hwWorld + 1.5f);
-            float midX = (stPos.x + bankEdgeX) * 0.5f;
-            float spanX = Mathf.Max(6f, Mathf.Abs(stPos.x - bankEdgeX) + 5f);
-
-            GameObject dockTrigger = new GameObject($"{item.name}_RiverDockTrigger");
-            dockTrigger.transform.SetParent(stationTransform, worldPositionStays: true);
-            dockTrigger.transform.position = new Vector3(midX, 0.8f, stPos.z);
-            BoxCollider bc = dockTrigger.AddComponent<BoxCollider>();
-            bc.isTrigger = true;
-            bc.size = new Vector3(spanX, 4.5f, 8f);
         }
 
         private static GameObject SpawnEnvOrFallback(MapItem item, Transform parent, float groundY, out bool usedPrefab)
