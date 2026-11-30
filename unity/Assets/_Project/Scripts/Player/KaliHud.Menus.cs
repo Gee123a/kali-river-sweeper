@@ -85,7 +85,7 @@ namespace KaliRiverSweeper.Player
                 "E  setor, bicara, naik perahu\nTahan E  jual semua di Pengepul\nTahan Q  buang muatan\nTahan Shift+X  buka pintu air\n\nM  peta besar    N  zoom peta\nEsc  jeda");
             HelpColumn(help, 506f, "MEMILAH SAMPAH",
                 "Normal  →  Bank Sampah (B)\nMedis   →  Pos Medis (M)\nBio     →  Karantina (K)\n\nSerok  Normal, angkat banyak\nCapit  satu-satunya untuk medis\n" +
-                "Ganco  satu-satunya untuk drum\nGaruk  Normal tersangkut di Pintu Air\n\nKotak titip: dibayar saat petugas\nmengangkut. Gudang Pengepul membeli\nsemua dengan harga murah.");
+                "Ganco  satu-satunya untuk drum\nGaruk  Normal tersangkut di Pintu Air\n\nKotak titip: bayar 70% saat diangkut,\ntanpa kepercayaan warga dan obat.\nGudang Pengepul beli semua, murah.");
         }
 
         private RectTransform Menu(Transform root, string name, float w, float h)

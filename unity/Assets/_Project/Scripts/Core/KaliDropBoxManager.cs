@@ -108,7 +108,7 @@ namespace KaliRiverSweeper.Core
                 if (s.pending == 0) s.timeLeft = HoldSeconds; // later bags ride along with the pickup already due
                 s.pending += qty;
                 if (KaliQuestManager.Instance != null) KaliQuestManager.Instance.OnDropDeposit(boxes[i].station, qty);
-                gm.NotifyInfo($"{qty} sampah masuk kotak. Petugas datang dalam {Mathf.CeilToInt(s.timeLeft)} detik, bayaran saat diangkut.");
+                gm.NotifyInfo($"{qty} sampah masuk kotak. Petugas datang dalam {Mathf.CeilToInt(s.timeLeft)} detik, bayaran 70% saat diangkut, tanpa poin warga.");
                 return true;
             }
             return false;

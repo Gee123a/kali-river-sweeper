@@ -784,7 +784,7 @@ namespace KaliRiverSweeper.Player
                     WasteClass wc = mine == 1 ? WasteClass.Medical : mine == 2 ? WasteClass.Biohazard : WasteClass.Normal;
                     int pay = (int)System.Math.Round(qty * KaliStorage.PayPerBundle(wc, gm.communityTrust, gm.IsTrustAuditPenaltyActive));
                     line = qty <= 0 ? $"Tidak ada muatan {classes[mine]}."
-                        : box ? $"{qty} {classes[mine]} masuk kotak · dibayar saat diangkut"
+                        : box ? $"{qty} {classes[mine]} · kotak bayar {Kalkir.Rp(Mathf.RoundToInt(pay * RiverGameManager.DropBoxPayShare))} (70%) saat diangkut"
                         : $"{qty} {classes[mine]} · dibayar {Kalkir.Rp(pay)}";
                     for (int i = 0; i < 3; i++)
                         if (i != mine && held[i] > 0) note += (note.Length > 0 ? "\n" : "") + $"{held[i]} {classes[i]} tetap dibawa → {homes[i]}";

@@ -81,6 +81,7 @@ JAM_FULL_AT = 1000          # ASSUMPTION: below this many bundles the jam thins 
 SELL_LOCK_AT = 6776         # water 1.85 m: (river + rain) at or above this, only Gudang Pengepul buys
 OVERFLOW_AT = 5857          # water 1.40 m: no health regen at or above this
 DROP_PAY_DELAY = 15.0       # drop boxes pay when the petugas collects
+DROP_SHARE, DROP_TRUST = 1.0, 1   # map balance 2026-11-30: boxes pay 0.7 and give no trust (a player who only uses boxes)
 TRUST_START, TRUST_BONUS_AT, TRUST_AUDIT_BELOW, TRUST_AUDIT_OFF = 40, 70, 25, 30
 PAY_BONUS, PAY_AUDIT = 1.15, 0.75
 BINS_SLOW_REFILL = 1        # as built the bins also slow the refill below the floor (0 = flood relief only)
@@ -427,8 +428,8 @@ class Sim:
                 self.trust_add(-step)
             return
         mult = PAY_BONUS if self.trust >= TRUST_BONUS_AT else (PAY_AUDIT if self.audit else 1.0)
-        self.pending.append((self.t + DROP_PAY_DELAY, round(n * PAY[c] * mult)))
-        self.trust_add(step)
+        self.pending.append((self.t + DROP_PAY_DELAY, round(round(n * PAY[c] * mult) * DROP_SHARE)))
+        self.trust_add(step if DROP_TRUST else 0)
         self.delivered[c] += n
         if "belajar" in self.quests:
             self.gotong += n
