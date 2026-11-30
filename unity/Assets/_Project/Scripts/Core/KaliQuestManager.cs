@@ -460,6 +460,17 @@ namespace KaliRiverSweeper.Core
             position = Vector3.zero;
             label = null;
             if (!Playing(Gm)) return false;
+            // Evacuation wins while a child is still outside; with no child left, the other quests take over.
+            if (IsActive(Evakuasi))
+            {
+                Transform kid = FirstKid();
+                if (kid != null)
+                {
+                    position = kid.position;
+                    label = "Anak di air";
+                    return true;
+                }
+            }
             if (normalIndex == Jarum)
             {
                 if (stage == 0)
@@ -483,21 +494,15 @@ namespace KaliRiverSweeper.Core
                 label = "Bola Hanyut";
                 return true;
             }
-            if (IsActive(Evakuasi))
-            {
-                Transform kid = FirstKid();
-                if (kid == null) return false;
-                position = kid.position;
-                label = "Anak di air";
-                return true;
-            }
             return false;
         }
 
         private Transform medisPoint;
         private bool medisSearched;
+        private readonly List<Transform> medisCandidates = new List<Transform>();
 
         // The Pos Medis service point, looked up once per scene (same "_ServicePoint" naming the minimap uses).
+        // Drop boxes also match "Pos Medis", so the candidate nearest the player wins.
         private bool TryFindMedisPoint(out Vector3 position)
         {
             if (!medisSearched)
@@ -506,11 +511,20 @@ namespace KaliRiverSweeper.Core
                 foreach (SphereCollider sphere in FindObjectsOfType<SphereCollider>())
                 {
                     if (sphere.name.EndsWith(KaliPlayerController.ServicePointSuffix) && sphere.name.Contains("Pos Medis"))
-                    {
-                        medisPoint = sphere.transform;
-                        break;
-                    }
+                        medisCandidates.Add(sphere.transform);
                 }
+            }
+            medisPoint = null;
+            float bestD = float.MaxValue;
+            Vector3 from = player != null ? player.position : Vector3.zero;
+            foreach (Transform t in medisCandidates)
+            {
+                if (t == null) continue;
+                Vector3 c = KaliPlayerController.ZoneCentre(t);
+                float d = (c.x - from.x) * (c.x - from.x) + (c.z - from.z) * (c.z - from.z);
+                if (medisPoint != null && d >= bestD) continue;
+                bestD = d;
+                medisPoint = t;
             }
             position = medisPoint != null ? KaliPlayerController.ZoneCentre(medisPoint) : Vector3.zero;
             return medisPoint != null;
@@ -604,8 +618,8 @@ namespace KaliRiverSweeper.Core
             rescueKid = null;
             reachedKids.Add(near);
             progress[Evakuasi] = reachedKids.Count;
-            near.GetComponent<KaliAmbientNpc>()?.WalkHomeAfterRescue();
-            near.GetComponent<KaliNpcInteractable>()?.Speak("Makasih, Kak!");
+            if (near.TryGetComponent(out KaliAmbientNpc walker)) walker.WalkHomeAfterRescue();
+            if (near.TryGetComponent(out KaliNpcInteractable talker)) talker.Speak("Makasih, Kak!");
             OnQuestProgress?.Invoke(ProgressText(Evakuasi));
             if (reachedKids.Count >= Mathf.Min(GoalOf(Evakuasi), kids.Count))
             {

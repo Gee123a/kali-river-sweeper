@@ -379,9 +379,9 @@ namespace KaliRiverSweeper.Player
             hint.offsetMax = new Vector2(-MarginX, 36f);
 
             // Flood status sits right of the ecology sheet, above the notices (which start at y 159).
-            flood = Kalkir.TL(Kalkir.Sheet("Flood", root), 1172f, MarginY, 400f, 60f);
-            Bar(flood, 0f, 0f, 4f, 60f, Kalkir.Teal);
-            floodText = Kalkir.TL(Kalkir.Text("Line", flood, monoFont, 14, Kalkir.Ink, TextAnchor.UpperLeft, true), 14f, 9f, 378f, 44f);
+            flood = Kalkir.TL(Kalkir.Sheet("Flood", root), 1172f, MarginY, 300f, 78f);
+            Bar(flood, 0f, 0f, 4f, 78f, Kalkir.Teal);
+            floodText = Kalkir.TL(Kalkir.Text("Line", flood, monoFont, 14, Kalkir.Ink, TextAnchor.UpperLeft, true), 14f, 9f, 278f, 62f);
             flood.gameObject.SetActive(false);
 
             // Opening tutorial card: top-left of the centre, between the objective sheet (ends x 429) and ecology (starts x 759).
@@ -722,10 +722,10 @@ namespace KaliRiverSweeper.Player
         private string PromptFor(RiverGameManager gm, KaliPlayerController who)
         {
             if (gm.State != KaliGameState.Playing || who.IsInBoat) return null;
+            string egg = eggs != null ? eggs.PromptFor(who.transform.position) : null;
+            if (egg != null && egg.StartsWith("[E]")) return egg; // E handles the egg before the machine
             string machine = who.IsAboardExcavator ? "[E] Turun dari ekskavator" : who.CanBoardExcavator(gm) ? "[E] Naik ekskavator" : null;
             if (machine != null) return machine;
-            string egg = eggs != null ? eggs.PromptFor(who.transform.position) : null;
-            if (egg != null && egg.StartsWith("[E]")) return egg;
             if (!who.IsSwimming && KaliNpcInteractable.TryGetPrompt(who.transform, out string talk)) return talk;
             return egg;
         }

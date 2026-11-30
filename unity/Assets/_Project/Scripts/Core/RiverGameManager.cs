@@ -627,30 +627,34 @@ namespace KaliRiverSweeper.Core
         private int villagerHelpFrame = -1;
         private bool villagerHelpAnnounced;
 
-        // Called by each visible washer or fisher every frame; only the first call per frame drives the timer.
+        // Called by each visible washer or fisher every frame; time is added once per frame, and once the timer is due every caller may try.
         public bool TryVillagerHelp(float dt, Vector3 at)
         {
-            if (villagerHelpFrame == Time.frameCount) return false;
-            villagerHelpFrame = Time.frameCount;
             if (dt <= 0f || communityTrust < 60 || isMonsoonStorm || State != KaliGameState.Playing || activeEnding != GameEnding.None) return false;
+            if (villagerHelpFrame != Time.frameCount)
+            {
+                villagerHelpFrame = Time.frameCount;
+                villagerHelpTimer += dt;
+            }
+            if (villagerHelpTimer < VillagerHelpInterval) return false;
+            if (RemoveForVillagers(at, VillagerHelpBundles * (communityTrust >= 80 ? 2 : 1)) <= 0) return false;
+            villagerHelpTimer = 0f;
             if (!villagerHelpAnnounced)
             {
                 villagerHelpAnnounced = true;
                 NotifyInfo("Warga mulai bantu bersih-bersih!");
             }
-            villagerHelpTimer += dt;
-            if (villagerHelpTimer < VillagerHelpInterval) return false;
-            villagerHelpTimer = 0f;
-            return RemoveForVillagers(at, VillagerHelpBundles * (communityTrust >= 80 ? 2 : 1)) > 0;
+            return true;
         }
 
         // Same river removal and mountain HP rule as GrabFromRiver (SyncMountain runs the clean-breach win check).
+        // Villagers only take normal waste; quest medical waste stays for the player.
         private int RemoveForVillagers(Vector3 at, int count)
         {
             KaliBundleField field = BundleField;
-            const float radius = 1.5f, reach = 2.5f;
-            if (field == null || !field.TryFindNearest(at, out _, out WasteClass wc, null, radius, false, at, reach)) return 0;
-            int taken = field.Grab(at, radius, wc, count, false, at, reach);
+            const float radius = 4.5f, reach = 4.5f;
+            if (field == null || !field.TryFindNearest(at, out _, out _, WasteClass.Normal, radius, false, at, reach)) return 0;
+            int taken = field.Grab(at, radius, WasteClass.Normal, count, false, at, reach);
             mountainHp -= taken * HpPerBundle;
             SyncMountain(at);
             RecalculateWaterMetrics();
