@@ -38,7 +38,53 @@ BUNDLE_MODULES = [
     "bundle_04_normal_campur",
     "bundle_05_medis",
     "bundle_06_biohazard",
+    # 30 Nov: branded Normal variants (same printed labels as the Props/Trash props, see labels.py), so the river
+    # shows recognisable kampung trash. Still under 100 tris, waterline origin, M_Bundles_Atlas.
+    "bundle_07_brand_indomy",
+    "bundle_08_brand_moli",
+    "bundle_09_brand_bingo",
+    "bundle_10_brand_sari_boti",
+    "bundle_11_brand_gudang_gula",
+    "bundle_12_brand_sprit",
+    "bundle_13_brand_lifeman",
+    "bundle_14_brand_aquo",
 ]
+
+
+def brand_pack(geo, xy, size, yaw, panel=("pack", "front"), side=0, tilt=0.0):
+    """Floating flat pack / sachet / box: 6 faces, the TOP face carries the printed label (seen from the jetty)."""
+    import math
+    from mathutils import Matrix
+    from kali_blender import trash_shapes as ts
+    w, d, h = size
+    geo.xform = (Matrix.Translation((xy[0], xy[1], 0.0)) @ Matrix.Rotation(math.radians(yaw), 4, "Z")
+                 @ Matrix.Rotation(math.radians(tilt), 4, "X"))
+    x0, y0, z0, x1, y1, z1 = -w / 2, -d / 2, -h / 2, w / 2, d / 2, h / 2
+    ts.grid(geo, "label", (x0, y0, z1), (w, 0, 0), (0, d, 0), 1, 1, uv=lambda s, t: ts.panel_uv(*panel, s, t))
+    ts.grid(geo, side, (x0, y0, z0), (0, d, 0), (w, 0, 0), 1, 1)
+    ts.grid(geo, side, (x0, y0, z0), (w, 0, 0), (0, 0, h), 1, 1)
+    ts.grid(geo, side, (x1, y1, z0), (-w, 0, 0), (0, 0, h), 1, 1)
+    ts.grid(geo, side, (x0, y1, z0), (0, -d, 0), (0, 0, h), 1, 1)
+    ts.grid(geo, side, (x1, y0, z0), (0, d, 0), (0, 0, h), 1, 1)
+    geo.xform = None
+
+
+def brand_bottle(geo, xy, length, radius, yaw, uv_fn, cap=1, segs=6, flat=1.0):
+    """PET bottle lying on the water, label front facing up: base, printed body band, shoulder, cap disc.
+    uv_fn = trash_shapes.wrap_uv or pair_uv (the label's layout)."""
+    import math
+    from mathutils import Matrix
+    from kali_blender import trash_shapes as ts
+    r, L = radius, length
+    rings = [(0.0, r * 0.9, r * 0.9 * flat), (0.08 * L, r, r * flat), (0.70 * L, r, r * flat),
+             (L, r * 0.38, r * 0.38 * flat)]                    # shoulder to neck in one band (tri budget)
+    # lathe axis Z -> +X (Ry 90), label front -Y -> up (Rx -90), centred on its length, then placed
+    geo.xform = (Matrix.Translation((xy[0], xy[1], 0.0)) @ Matrix.Rotation(math.radians(yaw), 4, "Z")
+                 @ Matrix.Translation((-L / 2, 0, 0)) @ Matrix.Rotation(math.radians(-90), 4, "X")
+                 @ Matrix.Rotation(math.radians(90), 4, "Y"))
+    ts.lathe(geo, rings, segs, lambda k: "label" if k == 1 else 0,
+             uv=uv_fn(rings[1][0], rings[2][0]), cap0=0, cap1=cap)
+    geo.xform = None
 
 
 def load_bundle_module(mod_name):
