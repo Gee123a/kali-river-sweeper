@@ -239,7 +239,7 @@ namespace KaliRiverSweeper.Core
         // Spec F: first-run objective chain. Each step completes on a real event; the storm overrides.
         public static readonly string[] ObjectiveSteps =
         {
-            "Ambil sampah di sungai — klik kiri saat dekat (lihat tumpukan di depan)",
+            "Ambil sampah di sungai — klik atau tahan kiri saat dekat (lihat tumpukan di depan)",
             "Bawa ke Bank Sampah — berdiri di depan loket, tekan [E]",
             "Sampah medis → Pos Medis, biohazard → Karantina (ikuti papan arah)",
             "Beli alat lebih baik di Kopdes [E] — pilih slot 1–4",
