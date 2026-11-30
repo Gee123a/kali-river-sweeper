@@ -86,6 +86,10 @@ namespace KaliRiverSweeper.Editor
             { "npc_fisher_jetty2", new NamedVillager { name = "Pak Darto", body = VillagerFbxPath, accessory = null, palette = "T_Villager_Palette_PakDarto.png", scale = 1.0f } },
             { "npc_kids_west_jetty3", new NamedVillager { name = "Raka", body = BareFbxPath, accessory = "SM_Villager_Hat_Topi.fbx", palette = "T_Villager_Palette_Raka.png", scale = 0.64f } },
             { "npc_chatter_west_warung", new NamedVillager { name = "Mbok Nah", isEsTehSeller = true, body = SarungFbxPath, accessory = "SM_Villager_Hair_Konde.fbx", palette = "T_Villager_Palette_MbokNah.png", scale = 0.97f } },
+            // 2026-11-30: one es teh seller in front of each of the four riverside warungs (Wesley's village layout).
+            { "npc_warung_seller_west_south", new NamedVillager { name = "Bu Ijah", isEsTehSeller = true, body = BareFbxPath, accessory = "SM_Villager_Hat_Kerudung.fbx", palette = "T_Villager_Palette.png", scale = 0.98f } },
+            { "npc_warung_seller_east_mid", new NamedVillager { name = "Pak Udin", isEsTehSeller = true, body = SarungFbxPath, accessory = "SM_Villager_Hat_Peci.fbx", palette = "T_Villager_Palette.png", scale = 1.0f } },
+            { "npc_warung_seller_east_north", new NamedVillager { name = "Mak Ros", isEsTehSeller = true, body = SarungFbxPath, accessory = "SM_Villager_Hair_Konde.fbx", palette = "T_Villager_Palette.png", scale = 0.96f } },
             { PakRtGroupId, new NamedVillager { name = "Pak RT", body = SarungFbxPath, accessory = "SM_Villager_Hat_Peci.fbx", palette = "T_Villager_Palette_PakRT.png", scale = 1.0f } }
         };
 
@@ -268,6 +272,8 @@ namespace KaliRiverSweeper.Editor
                         yawDeg = toCenter.sqrMagnitude > 0.0001f
                             ? Mathf.Atan2(toCenter.x, toCenter.z) * Mathf.Rad2Deg
                             : 0f;
+                        // A lone warung seller stands in front of the counter, facing the riverside lane.
+                        if (targetCount == 1) yawDeg = ComputeRiverFacingYawZ(new Vector2(pos.x, pos.z));
 
                         bool carryLaundry = string.Equals(spec.id, "npc_chatter_east_warung", StringComparison.Ordinal) && i == 1;
                         subBehavior = carryLaundry ? AmbientNpcSubBehavior.ChatterBinCarrier : AmbientNpcSubBehavior.Standard;

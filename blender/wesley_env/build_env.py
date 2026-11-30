@@ -24,7 +24,7 @@ sys.path.insert(0, BLENDER_DIR)
 
 import bpy  # noqa: E402  (must be imported before bmesh / mathutils)
 from kali_blender.export_fbx import FBX_SETTINGS  # noqa: E402  same settings as JC's exports
-from wesley_env import bank_sampah, bukit, dropoff, dropoff_sampah, ekskavator, kampung_kit, dermaga, dressing, lampu, landmark, layanan, vegetasi, gudang_pengepul, gunung_sampah, karantina_biohazard, koperasi_desa, pos_medis_b3, rumah_panggung, jembatan, pintu_air, terrain, textures, trash_pieces, warung_madura  # noqa: E402
+from wesley_env import bank_sampah, bukit, dropoff, dropoff_sampah, ekskavator, kampung_kit, dermaga, dressing, lampu, landmark, layanan, vegetasi, gudang_pengepul, gunung_sampah, karantina_biohazard, koperasi_desa, pos_medis_b3, rumah_panggung, rumah_varian, jembatan, pintu_air, terrain, textures, trash_pieces, warung_madura  # noqa: E402
 
 ENV_DIR = os.path.join(ROOT, "unity", "Assets", "_Project", "Environment")
 MESH_DIR = os.path.join(ENV_DIR, "Meshes")
@@ -45,6 +45,7 @@ ASSETS = {
     "gudang_pengepul": gudang_pengepul,
     "dermaga": dermaga,
     "rumah_panggung": rumah_panggung,
+    "rumah_varian": rumah_varian,
     "lampu": lampu,
     "vegetasi": vegetasi,
     "landmark": landmark,

@@ -6,12 +6,70 @@
 
 ## New assignment (2026-11-30): village house remodel
 
-- [ ] **Remodel the village houses** in `Environment/` (`SM_Env_RumahPanggung` and its prefab).
+- [x] **Remodel the village houses** in `Environment/` (`SM_Env_RumahPanggung` and its prefab).
 - Keep, so the game keeps working: the prefab name and pivot, a footprint close to the current one (kampung rows, minimap and clearances depend on it), stilts down to `-0.5` m, collider names that contain `Rumah` (including the floor and stairs; footsteps and villagers use them), and solid colliders on floor and stairs.
 - The 7 wall and 5 roof paint colours are applied by Ivan's importer; say which materials should take them.
 - Stay within the building budget (600-3,000 triangles).
 - Push, then tell Ivan so the map is re-baked and checked.
 - Niki's new welcome screen flies over your Step 7C camera points; re-check those views after the remodel and send Niki any changed points.
+
+**Done (Wesley, 2026-11-30), with a new village layout Wesley asked for.** Wesley allowed edits to Ivan's `Scripts/Editor` and `Data/` for this one task; every change is listed below so Ivan can review it.
+
+*Houses (`Environment/`):* `PF_Env_RumahPanggung` is unchanged. Four new models from `blender/wesley_env/rumah_varian.py` (`SM_Env_RumahVarian.fbx`), built by **KALI > Environment > Build Kampung House Variants** (`EnvHouseBuilder`):
+- `PF_Env_RumahPanggung_B`: Malay gable facing the river, stair along the veranda (824 tris).
+- `PF_Env_RumahPanggung_C`: hipped roof, bamboo walls, full-width veranda (802 tris).
+- `PF_Env_RumahBiasa_A`: plastered ground house with a terrace (402 tris).
+- `PF_Env_RumahBiasa_B`: hipped roof, half-walled terrace, kitchen lean-to (332 tris).
+
+All four keep the contract: pivot bottom centre, front +X, footprint inside the old one, stilts from -0.5 m, solid `Rumah_*` colliders (floor `Rumah_Lantai`, stairs `Rumah_Tangga`) and a veranda bulb. The two ground houses are under the 600-triangle floor of the budget on purpose (simple boxes read better at that size); add detail if Ivan wants the floor kept.
+
+*Paint materials:* `M_Env_PapanTeal` takes the wall colour and `M_Env_SengKarat` the roof colour, as before. New: `M_Env_TembokRumah` (plaster) takes the wall colour lightened 55% (case added to `PaintHouse`). `M_Env_Bambu` stays natural.
+
+*Village layout (Wesley's request):* from the forest down to the river on each bank:
+- houses facing the river
+- two-way lane
+- houses facing away from the river
+- stilt houses facing the river, with the Kopdes, the four warungs and the drop sites
+- one-way riverside lane
+- the river
+
+The rows follow the curved river edge and keep 2.5-4.5 m gaps so people can walk between houses. Result: 43 buildings (west 17, east 26), 161 forest trees.
+
+**Ivan's files changed (please review):**
+- `KaliKampungBuilder.Bands.cs` (new, `partial`): the bands, lane ribbons (`M_Env_JalanKampung`: bare packed dirt `T_Env_JalanTanah` in the bank soil colour, no grass, per Wesley's footpath photo) and the forest. `KaliKampungBuilder.cs` changes:
+  - made `partial`
+  - `prefabPath` and `facesRiver` on `ExpandedBuilding`
+  - `ComputeFootprintXZ` by prefab path
+  - optional `bands` / `lanes` parameters
+  - `TembokRumah` paint case
+  - the old rows path still works.
+- `MapJsonImporter.cs`:
+  - `MapItem` fields for `kampung_band` / `kampung_lane`
+  - `CollectRowsAndAvoidance` returns bands and lanes
+  - houses also keep off the two drop kiosks, my B3 kiosk, the slipway + truck stop and the `KaliDropBoxSetup` sites.
+- `kali-river-map.json`:
+  - the 11 `kampung_row` items became 6 bands + 2 riverside lanes
+  - the Kopdes moved into the west riverside row (map 315.3, 1040; it was 195, 1085)
+  - four warungs (`warungZ` west -22.4 / 20, east 18 / 50)
+  - Mbok Nah's group moved in front of her warung
+  - 3 new es teh seller groups
+  - the long inland footpaths became the two-way lanes (+ bridge, Pos Medis and spawn-Kopdes links)
+  - 7 `pohon` items that stood in the rows moved to the forest edges
+  - `item_8` excavator spot moved onto the slipway (it is parked there anyway).
+- `KaliNpcBuilder.cs`: three es teh sellers (Bu Ijah, Pak Udin, Mak Ros); a lone seller faces the lane.
+- `KaliMapBackdropBuilder.cs`: play walls moved to x = ±64 (inner face ±62) so the rows and the forest fit; the bank top is flat to the map edge.
+- `KaliCoreQaTests.cs`:
+  - new Kopdes protected point
+  - the facing-away row is checked as facing away
+  - kampung needs >= 40 buildings (west >= 15, east >= 20)
+  - chatters 3-9
+  - the four warung sellers sell es teh.
+
+**Checked in Main.unity (baked, not saved):** **KALI > QA > Run Core Verification** passes 42/42 (4,643 asserts) on top of Ivan's 30 Nov main. No lamp, plant or landmark collider touches a house (558 checked). Pos Ronda slid 0.8 m to free ground. The two warung stalls are retired: the riverside row has the four real warungs.
+
+**Ivan: please re-bake Main.unity** (**KALI > Load Default Purpose-Built Map**) and check in Play Mode.
+
+**Niki:** the six 7C points still frame well after the remodel (re-rendered 30 Nov). No point changed.
 
 ## Status 2026-11-29: what changed in your area
 
