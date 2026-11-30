@@ -155,6 +155,9 @@ namespace KaliRiverSweeper.Core
             tint.SetColor("_BaseColor", new Color(1f, 0.62f, 0.2f)); // orange petugas uniform
             foreach (Renderer r in s.collector.GetComponentsInChildren<Renderer>()) r.SetPropertyBlock(tint);
             foreach (Collider c in s.collector.GetComponentsInChildren<Collider>()) c.enabled = false;
+            var hittable = s.collector.AddComponent<KaliNpcInteractable>(); // can be hit (stagger + line), not talked to
+            hittable.npcName = "Petugas";
+            hittable.hitOnly = true;
             if (carryPrefab != null)
             {
                 Transform socket = FindDeep(s.collector.transform, "Socket_Carry");

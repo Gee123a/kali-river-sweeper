@@ -915,9 +915,8 @@ namespace KaliRiverSweeper.Editor
             AddServicePoint(stationTransform, item.name, point);
         }
 
-        private static void AddServicePoint(Transform station, string stationName, Vector3 position)
+        private static void AddServicePoint(Transform station, string stationName, Vector3 position, float Radius = 2.0f)
         {
-            const float Radius = 2.0f;
             GameObject sp = new GameObject($"{stationName}_ServicePoint");
             sp.transform.SetParent(station, worldPositionStays: true);
             sp.transform.position = position;
@@ -935,11 +934,11 @@ namespace KaliRiverSweeper.Editor
             GameObject west = AttachPrefabIfPresent(infra, "Assets/_Project/Environment/Prefabs/PF_Env_DropOffB3.prefab", null, "Kios B3 Tengah");
             if (west == null) west = CreateGroup("Kios B3 Tengah", infra);
             west.transform.SetPositionAndRotation(new Vector3(-16.8f, BankTopY, -4.4f), Quaternion.Euler(0f, 180f, 0f));
-            AddKioskDropPoints(west.transform, "Tengah", -0.85f, 0.85f);
+            AddKioskDropPoints(west.transform, "Tengah");
 
-            // Wesley's east kiosk by Dermaga Tengah; offsets keep both points 1.5 m clear of the dressing lamp beside it.
+            // Wesley's east kiosk by Dermaga Tengah.
             GameObject east = FindDescendantByName(world, "DropOffB3_DermagaTengah");
-            if (east != null) AddKioskDropPoints(east.transform, "Timur", 0.18f, 1.88f);
+            if (east != null) AddKioskDropPoints(east.transform, "Timur");
 
             // Trash: Wesley's drop-off kiosk (R2-W1), turned like the B3 kiosk so its front faces the river (+X).
             const string trashName = "Kotak Bank Sampah Tengah";
@@ -950,11 +949,13 @@ namespace KaliRiverSweeper.Editor
             AddServicePoint(holder, trashName, holder.position + new Vector3(3.3f, 0f, 0f)); // 2.4 m out from the bin face
         }
 
-        // Kiosk local space: front is -X, medical bin at z -0.72, biohazard locker at z +0.72.
-        private static void AddKioskDropPoints(Transform kiosk, string side, float medicalPointZ, float biohazardPointZ)
+        // Kiosk local space: front is -X; seen from the front the medical bin is on the left (z +0.72) and the
+        // biohazard locker on the right (z -0.72), Wesley 30 Nov. Each drop point stands right in front of its bin.
+        private const float KioskPointX = -2.7f;   // 1.5 m clear of the canopy posts (QA protected spots)
+        private static void AddKioskDropPoints(Transform kiosk, string side)
         {
-            AddDropPoint(kiosk, $"Kotak Pos Medis {side}", new Vector3(0f, 0f, -0.72f), new Vector3(-2.9f, 0f, medicalPointZ));
-            AddDropPoint(kiosk, $"Kotak Karantina Biohazard {side}", new Vector3(0f, 0f, 0.72f), new Vector3(-2.9f, 0f, biohazardPointZ));
+            AddDropPoint(kiosk, $"Kotak Pos Medis {side}", new Vector3(0f, 0f, 0.72f), new Vector3(KioskPointX, 0f, 0.72f));
+            AddDropPoint(kiosk, $"Kotak Karantina Biohazard {side}", new Vector3(0f, 0f, -0.72f), new Vector3(KioskPointX, 0f, -0.72f));
         }
 
         private static void AddDropPoint(Transform kiosk, string name, Vector3 binLocal, Vector3 pointLocal)
@@ -963,7 +964,7 @@ namespace KaliRiverSweeper.Editor
             bin.position = kiosk.TransformPoint(binLocal);
             Vector3 point = kiosk.TransformPoint(pointLocal);
             point.y = BankTopY;
-            AddServicePoint(bin, name, point);
+            AddServicePoint(bin, name, point, 1.3f); // the two kiosk bins are 1.44 m apart: keep their zones apart too
         }
 
         private static GameObject SpawnEnvOrFallback(MapItem item, Transform parent, float groundY, out bool usedPrefab)
@@ -1136,10 +1137,12 @@ namespace KaliRiverSweeper.Editor
             ("Karantina Biohazard", new Vector3(2.95f, 0f, 0f), 6.32f),
             ("Pos Medis B3", new Vector3(3.72f, 0f, -0.6f), 5.32f),
             ("Kotak Bank Sampah Tengah", new Vector3(0.71f, 0f, 0f), 2.18f),
-            ("Kotak Pos Medis Tengah", new Vector3(0.36f, 0f, 0.13f), 2f),
-            ("Kotak Karantina Biohazard Tengah", new Vector3(0.94f, 0f, -0.13f), 2f),
-            ("Kotak Pos Medis Timur", new Vector3(-0.55f, 0f, -1.82f), 2.72f),
-            ("Kotak Karantina Biohazard Timur", new Vector3(-0.1f, 0f, 1.16f), 2f),
+            // B3 kiosks (Wesley 30 Nov, "service area salah"): each zone is centred on its drop point, 2.7 m straight in
+            // front of its bin (the bin groups are world-aligned: Tengah faces +X, Timur faces -X).
+            ("Kotak Pos Medis Tengah", new Vector3(2.7f, 0f, 0f), 1.3f),
+            ("Kotak Karantina Biohazard Tengah", new Vector3(2.7f, 0f, 0f), 1.3f),
+            ("Kotak Pos Medis Timur", new Vector3(-2.7f, 0f, 0f), 1.3f),
+            ("Kotak Karantina Biohazard Timur", new Vector3(-2.7f, 0f, 0f), 1.3f),
             ("Kotak Bank Sampah Utara Timur", new Vector3(-0.33f, 0f, -0.82f), 1.74f),
             ("Kotak Pos Medis Utara Timur", new Vector3(-0.53f, 0f, 0f), 1.34f),
             ("Kotak Karantina Biohazard Utara Timur", new Vector3(-0.15f, 0f, 0.51f), 2f)

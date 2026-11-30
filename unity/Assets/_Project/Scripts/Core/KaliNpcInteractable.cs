@@ -16,6 +16,11 @@ namespace KaliRiverSweeper.Core
 
         public string npcName = "Warga";
         public bool isEsTehSeller;
+        [Tooltip("Can be hit but not talked to (the walking drop-box petugas).")]
+        public bool hitOnly;
+
+        public const float HitRange = 4.2f;      // same as the tool reach on the HUD
+        public const float HitAimDot = 0.7f;     // within about 45 degrees of where the player looks
 
         public static event System.Action<KaliNpcInteractable, string> OnSpoke;
 
@@ -33,6 +38,22 @@ namespace KaliRiverSweeper.Core
         {
             Registry.Remove(this);
             speechUntil = -1f;
+        }
+
+        /// <summary>[R] at an es teh seller: buy an Extra Joss (stamina). False when no seller is in reach.</summary>
+        public static bool TryBuyExtraJossNearest(Transform playerTf)
+        {
+            RiverGameManager gm = RiverGameManager.Instance;
+            if (gm == null || gm.State != KaliGameState.Playing || playerTf == null) return false;
+            KaliNpcInteractable npc = FindNearest(playerTf);
+            if (npc == null || !npc.isEsTehSeller) return false;
+            if (gm.isMonsoonStorm)
+            {
+                npc.Say(KaliNpcDialogue.Pick(npc.npcName, "service", "es_teh_storm") ?? "Badai, Nak! Warung tutup dulu.");
+                return true;
+            }
+            npc.Say(gm.TryBuyExtraJoss() ? "Ini Extra Joss-nya, biar kuat berenang! (-Rp 4.000)" : "Uangmu kurang, Extra Joss Rp 4.000.");
+            return true;
         }
 
         public static bool TryTalkNearest(Transform playerTf)
@@ -67,6 +88,7 @@ namespace KaliRiverSweeper.Core
             for (int i = 0; i < Registry.Count; i++)
             {
                 KaliNpcInteractable npc = Registry[i];
+                if (npc.hitOnly) continue;
                 KaliAmbientNpc body = npc.GetComponent<KaliAmbientNpc>();
                 if (body != null && !body.IsShown) continue; // inside the house for the night
                 Vector3 d = npc.transform.position - from.position;
@@ -104,6 +126,19 @@ namespace KaliRiverSweeper.Core
             "Serokanmu salah sasaran tuh!",
             "Lho, lho! Mau dibawa ke Bank Sampah, aku?",
         };
+        private static readonly string[] KidHitLines =
+        {
+            "Aduh! Kakak jahat! Nanti aku bilangin Ibu!",
+            "Huaaa! Aku cuma main air, Kak!",
+            "Ih, Kakak! Aku bukan sampah!",
+            "Sakit tau! Serok sampahnya aja sana!",
+        };
+        private static readonly string[] PetugasHitLines =
+        {
+            "Woi! Aku lagi ngangkut sampahmu, lho!",
+            "Eh, eh! Petugas kok dipukul, sih?",
+            "Aku petugas, bukan kantong sampah!",
+        };
         private static readonly string[] SellerHitLines =
         {
             "Aduh! Mau beli es teh, kok penjualnya yang dipukul?",
@@ -112,22 +147,54 @@ namespace KaliRiverSweeper.Core
         private static int lastHitLine = -1;
 
         /// <summary>
-        /// Left click (tool swing) on the villager the player faces within TalkRange: they complain and turn to the player.
-        /// Returns false when no villager was in reach, so the swing just scoops as usual.
+        /// Left click (tool swing) at any character within the tool's reach that the player is aiming at: villagers,
+        /// the kids in the water and the drop-box petugas. They stagger and complain. Returns false when nobody was
+        /// in reach, so the swing just scoops as usual.
         /// </summary>
         public static bool TryHitNearest(Transform playerTf)
         {
             RiverGameManager gm = RiverGameManager.Instance;
             if (gm == null || gm.State != KaliGameState.Playing || playerTf == null) return false;
-            KaliNpcInteractable npc = FindNearest(playerTf);
+            KaliNpcInteractable npc = FindForHit(playerTf);
             if (npc == null) return false;
-            npc.Say(PickHitLine(npc.isEsTehSeller), notify: false); // not a talk: no quest start
+            KaliAmbientNpc body = npc.GetComponent<KaliAmbientNpc>();
+            bool kid = body != null && body.role == AmbientNpcRole.Kids;
+            npc.Say(PickHitLine(npc.hitOnly ? PetugasHitLines : kid ? KidHitLines : npc.isEsTehSeller ? SellerHitLines : HitLines),
+                notify: false); // not a talk: no quest start
+            KaliHitStagger stagger = npc.GetComponent<KaliHitStagger>();
+            if (stagger == null) stagger = npc.gameObject.AddComponent<KaliHitStagger>();
+            stagger.Stagger(npc.transform.position - playerTf.position, tumble: kid);
             return true;
         }
 
-        public static string PickHitLine(bool seller)
+        // Best aimed-at character within HitRange (horizontal) and 3 m up or down, scored by angle then distance.
+        private static KaliNpcInteractable FindForHit(Transform from)
         {
-            string[] pool = seller ? SellerHitLines : HitLines;
+            KaliNpcInteractable best = null;
+            float bestScore = float.MaxValue;
+            Vector3 fwd = from.forward;
+            fwd.y = 0f;
+            fwd.Normalize();
+            for (int i = 0; i < Registry.Count; i++)
+            {
+                KaliNpcInteractable npc = Registry[i];
+                KaliAmbientNpc body = npc.GetComponent<KaliAmbientNpc>();
+                if (body != null && !body.IsShown) continue;
+                Vector3 d = npc.transform.position - from.position;
+                if (Mathf.Abs(d.y) > MaxVerticalGap) continue;
+                d.y = 0f;
+                float dist = d.magnitude;
+                if (dist > HitRange) continue;
+                float dot = dist < 0.01f ? 1f : Vector3.Dot(fwd, d / dist);
+                if (dot < HitAimDot) continue;
+                float score = (1f - dot) * 10f + dist;
+                if (score < bestScore) { bestScore = score; best = npc; }
+            }
+            return best;
+        }
+
+        private static string PickHitLine(string[] pool)
+        {
             int i = Random.Range(0, pool.Length);
             if (pool.Length > 1 && i == lastHitLine) i = (i + 1) % pool.Length;
             lastHitLine = i;
@@ -173,7 +240,8 @@ namespace KaliRiverSweeper.Core
             KaliAmbientNpc ambient = npc.GetComponent<KaliAmbientNpc>();
             KaliQuestManager quests = KaliQuestManager.Instance;
             string quest = !npc.isEsTehSeller && ambient != null && quests != null ? quests.OfferTitle(ambient.groupId) : null;
-            prompt = npc.isEsTehSeller ? "[E] Beli es teh · Rp 5.000"
+            prompt = npc.isEsTehSeller
+                ? $"Warung {npc.npcName}\n[E] Es Teh · Rp 5.000 · +{RiverGameManager.EsTehHeal} HP\n[R] Extra Joss · Rp 4.000 · stamina {RiverGameManager.ExtraJossMaxStamina:0} selama 3 menit"
                 : quest != null ? "[E] Terima tugas: " + quest
                 : "[E] Bicara dengan " + npc.npcName;
             return true;
