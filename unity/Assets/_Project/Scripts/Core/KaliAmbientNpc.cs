@@ -131,6 +131,7 @@ namespace KaliRiverSweeper.Core
 
         private float awayProgress;                  // 0 at the spot .. 1 inside the house
         private bool walkingHomeward = true;
+        private bool rescued;                        // Evakuasi: pulled out of the water, heading home
         private bool homeSearched;
         private float homePathLength;
         private Vector3[] homePath;                  // spot -> (detour) -> stair foot -> stair top, or into the own warung
@@ -916,5 +917,8 @@ namespace KaliRiverSweeper.Core
             bone.localRotation = next;
             lastWritten = next;
         }
+
+        // Evakuasi: a child pulled out of the water walks home (WantsHome, storm hurry) until the storm ends.
+        public void WalkHomeAfterRescue() => rescued = true;
     }
 }
