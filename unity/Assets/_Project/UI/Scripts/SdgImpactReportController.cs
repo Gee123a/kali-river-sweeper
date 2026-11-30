@@ -36,7 +36,7 @@ namespace KaliRiverSweeper.UI
             sdg115 = Find<TMP_Text>("Card/TMP_Sdg115");
             sdg141 = Find<TMP_Text>("Card/TMP_Sdg141");
 
-            statValues = new TMP_Text[10];
+            statValues = new TMP_Text[12];
             for (int i = 0; i < statValues.Length; i++)
             {
                 statValues[i] = Find<TMP_Text>("Card/Stats/Row_" + i + "/TMP_Value");
@@ -67,6 +67,7 @@ namespace KaliRiverSweeper.UI
 
             manager.OnEndingTriggered -= HandleEnding;
             manager.OnStateChanged -= HandleStateChanged;
+            manager.OnGameStateChanged -= HandleGameStateChanged;
             manager = null;
         }
 
@@ -82,7 +83,16 @@ namespace KaliRiverSweeper.UI
             manager = RiverGameManager.Instance;
             manager.OnEndingTriggered += HandleEnding;
             manager.OnStateChanged += HandleStateChanged;
+            manager.OnGameStateChanged += HandleGameStateChanged;
             HandleStateChanged();
+        }
+
+        private void HandleGameStateChanged(KaliGameState state)
+        {
+            if (state != KaliGameState.Ended && group != null && group.alpha > 0f)
+            {
+                SetVisible(false);
+            }
         }
 
         private void HandleStateChanged()
@@ -126,11 +136,11 @@ namespace KaliRiverSweeper.UI
             {
                 case GameEnding.TrueSdgVictory:
                     SetText(headline, "SUNGAI KEMBALI BERSIH");
-                    SetText(body, "Gunung Sampah habis, atau kamu bertahan sampai monsun selesai tanpa banjir fatal.");
+                    SetText(body, "Gunung Sampah berhasil dibersihkan habis tanpa membuang limbah ke laut dan tanpa banjir fatal.");
                     break;
                 case GameEnding.PartialSurvival:
-                    SetText(headline, "BADAI TERLEWATI · GUNUNG TERSISA");
-                    SetText(body, "Kampung bertahan melewati badai monsun, tetapi Gunung Sampah di hulu masih tersisa.");
+                    SetText(headline, "KAMPUNG BERTAHAN · GUNUNG TERSISA");
+                    SetText(body, "Air sungai berhasil dijaga di bawah batas banjir fatal, tetapi tumpukan Gunung Sampah di hulu masih tersisa.");
                     break;
                 case GameEnding.CompromisedOceanFlush:
                     SetText(headline, "PINTU AIR DIBUKA");
@@ -160,6 +170,17 @@ namespace KaliRiverSweeper.UI
                 if (manager.IsToolOwned(i)) ownedTools++;
             }
 
+            int totalQuests = KaliQuestCatalog.All.Length;
+            int doneQuests = 0;
+            KaliQuestManager quests = KaliQuestManager.Instance;
+            if (quests != null)
+            {
+                for (int i = 0; i < totalQuests; i++)
+                {
+                    if (quests.IsDone(i)) doneQuests++;
+                }
+            }
+
             SetText(statValues[0], manager.recycledKg.ToString(Invariant) + " kg");
             SetText(statValues[1], manager.flushedKg.ToString(Invariant) + " kg");
             SetText(statValues[2], manager.medicalWasteSecured.ToString(Invariant));
@@ -170,6 +191,15 @@ namespace KaliRiverSweeper.UI
             SetText(statValues[7], "Rp " + FormatRupiah(manager.rupiah));
             SetText(statValues[8], ownedTools.ToString(Invariant) + " / 20");
             SetText(statValues[9], manager.infectionIncidents.ToString(Invariant));
+            SetText(statValues[10], doneQuests.ToString(Invariant) + " / " + totalQuests.ToString(Invariant) + " misi");
+            SetText(statValues[11], TrustTierLabel(manager.communityTrust));
+        }
+
+        private static string TrustTierLabel(int trust)
+        {
+            if (trust >= 70) return "Terpercaya (+15% harga)";
+            if (trust >= 30) return "Normal";
+            return "Sidak DLH (-25% penalti)";
         }
 
         private void SetVisible(bool visible)

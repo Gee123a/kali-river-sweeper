@@ -1,0 +1,58 @@
+villager_id,villager_name,group_id,category,state_or_quest,speaker_order,line_bahasa,notes
+pak_rt,Pak RT,npc_pak_rt_spawn,state,calm,1,"Pagi, Nak! Pelan-pelan aja, yang penting sampahnya kepilah bener.",Air tenang & trust normal
+pak_rt,Pak RT,npc_pak_rt_spawn,state,dirty,1,"Aduh, bau kali udah sampai pos ronda. Tolong bantu beresin ya, Nak.",waterClarity < 0.4
+pak_rt,Pak RT,npc_pak_rt_spawn,state,storm,1,"Hujan deres! Cek ketinggian air, jangan sampai warga kebanjiran!",isMonsoonStorm == true
+pak_rt,Pak RT,npc_pak_rt_spawn,state,high_trust,1,"Warga udah percaya banget sama kamu. Harga setor di stasiun juga ikut naik!",communityTrust >= 70
+pak_rt,Pak RT,npc_pak_rt_spawn,state,low_trust,1,"Warga lagi kecewa, Nak. Jangan buang limbah bahaya ke Pengepul lagi.",communityTrust < 30
+pak_rt,Pak RT,npc_pak_rt_spawn,quest,evakuasi_storm,1,"Anak-anak masih di tepi kali! Tolong tarik mereka ke darat sebelum air naik!",Reaksi saat quest Evakuasi aktif
+pak_rt,Pak RT,npc_pak_rt_spawn,quest,evakuasi_done,1,"Alhamdulillah semua selamat! Terima kasih banyak udah sigap.",Evakuasi selesai
+bu_siti,Bu Siti,npc_washer_west_mid,state,calm,1,"Lumayan seger nyuci hari ini, airnya nggak terlalu keruh.",Air tenang & trust normal
+bu_siti,Bu Siti,npc_washer_west_mid,state,dirty,1,"Nyuci baju malah bau got, Nak. Banyak plastik nyangkut di tangga.",waterClarity < 0.4
+bu_siti,Bu Siti,npc_washer_west_mid,state,storm,1,"Anginnya kenceng! Saya angkut ember dulu, kamu hati-hati di arus!",isMonsoonStorm == true
+bu_siti,Bu Siti,npc_washer_west_mid,state,high_trust,1,"Berkat kamu, tangga cuci sekarang aman buat ibu-ibu kampung.",communityTrust >= 70
+bu_siti,Bu Siti,npc_washer_west_mid,state,low_trust,1,"Duh, kok limbah medis masih keleleran sih? Takut kena anak-anak.",communityTrust < 30
+bu_siti,Bu Siti,npc_washer_west_mid,quest,jarum_tangga_cuci_offer,1,"Nak, ada jarum suntik nyangkut di tangga cuci! Tolong bawa ke Pos Medis ya.",Tawaran quest Jarum di Tangga Cuci
+bu_siti,Bu Siti,npc_washer_west_mid,quest,jarum_tangga_cuci_progress,1,"Hati-hati ambilnya, langsung setor ke Pos Medis sebelum waktunya habis!",Progress jarum_tangga_cuci
+bu_siti,Bu Siti,npc_washer_west_mid,quest,jarum_tangga_cuci_done,1,"Lega rasanya! Tangga cuci udah bersih dari jarum lagi. Makasih ya, Nak.",Selesai jarum_tangga_cuci
+bu_siti,Bu Siti,npc_washer_west_mid,quest,jarum_tangga_cuci_fail,1,"Aduh, ketusuk atau telat ya? Istirahat dulu, nanti coba beresin lagi.",Gagal jarum_tangga_cuci
+pak_darto,Pak Darto,npc_fisher_jetty2,state,calm,1,"Pagi! Ikan kecil udah mulai kelihatan lagi di pinggir dermaga.",Air tenang & trust normal
+pak_darto,Pak Darto,npc_fisher_jetty2,state,dirty,1,"Dari tadi narik pancing isinya kresek terus, bukan ikan.",waterClarity < 0.4
+pak_darto,Pak Darto,npc_fisher_jetty2,state,storm,1,"Ombaknya gede, Nak! Joran saya lipet dulu sebelum keseret arus.",isMonsoonStorm == true
+pak_darto,Pak Darto,npc_fisher_jetty2,state,high_trust,1,"Kail saya nggak sering nyangkut lagi sejak kamu rajin nyapu kali.",communityTrust >= 70
+pak_darto,Pak Darto,npc_fisher_jetty2,state,low_trust,1,"Kalau limbah dijual ke Pengepul terus, ikan di sini habis semua, Nak.",communityTrust < 30
+pak_darto,Pak Darto,npc_fisher_jetty2,quest,kail_nyangkut_offer,1,"Sampah numpuk di kolong Dermaga 2, kailku nyangkut terus. Bantu angkat 25 buah ya!",Tawaran quest Kail Nyangkut
+pak_darto,Pak Darto,npc_fisher_jetty2,quest,kail_nyangkut_progress,1,"Ayo dikit lagi, bersihin kolong dermaga sebelum 45 detiknya habis!",Progress kail_nyangkut
+pak_darto,Pak Darto,npc_fisher_jetty2,quest,kail_nyangkut_done,1,"Mantap! Dermaga 2 lega lagi, umpan saya bisa nyemplung tenang.",Selesai kail_nyangkut
+pak_darto,Pak Darto,npc_fisher_jetty2,quest,kail_nyangkut_fail,1,"Wah, kelewatan waktunya ya. Nggak apa-apa, tarik napas dulu.",Gagal kail_nyangkut
+raka,Raka,npc_kids_west_jetty3,state,calm,1,"Kak! Nanti lihat aku lomba nyebur sama temen-temen ya!",Air tenang & trust normal
+raka,Raka,npc_kids_west_jetty3,state,dirty,1,"Ih, airnya item banget, nggak jadi nyebur ah.",waterClarity < 0.4
+raka,Raka,npc_kids_west_jetty3,state,storm,1,"Kak, hujannya deres banget! Aku lari ke teras dulu ya!",isMonsoonStorm == true
+raka,Raka,npc_kids_west_jetty3,state,high_trust,1,"Keren banget Kak! Kata Pak RT, Kakak pahlawan kali kampung kita!",communityTrust >= 70
+raka,Raka,npc_kids_west_jetty3,state,low_trust,1,"Kata Ibu nggak boleh main deket sungai dulu soalnya masih banyak racun...",communityTrust < 30
+raka,Raka,npc_kids_west_jetty3,quest,bola_hanyut_offer,1,"Kak! Bola kita hanyut ke arus! Tolong tangkapin 3 bola sebelum lewat Pintu Air!",Tawaran quest Bola Hanyut
+raka,Raka,npc_kids_west_jetty3,quest,bola_hanyut_progress,1,"Cepetan Kak, bolanya makin kenceng kebawa arus!",Progress bola_hanyut
+raka,Raka,npc_kids_west_jetty3,quest,bola_hanyut_done,1,"Yeay! Bolanya balik semua! Makasih banyak ya, Kak!",Selesai bola_hanyut
+raka,Raka,npc_kids_west_jetty3,quest,bola_hanyut_fail,1,"Yah, bolanya keburu hanyut ke Pintu Air... Nanti cari lagi deh.",Gagal bola_hanyut
+mbok_nah,Mbok Nah,npc_chatter_west_warung,state,calm,1,"Mampir dulu, Nak. Es teh manis seger banget buat nemenin kerja bakti.",Air tenang & trust normal
+mbok_nah,Mbok Nah,npc_chatter_west_warung,state,dirty,1,"Kasihan yang kerja di kali, bau sampahnya nyengat sampai warung.",waterClarity < 0.4
+mbok_nah,Mbok Nah,npc_chatter_west_warung,state,storm,1,"Warung Mbok tutup bentar ya, Nak, hujan angin. Kamu berteduh juga!",isMonsoonStorm == true
+mbok_nah,Mbok Nah,npc_chatter_west_warung,state,high_trust,1,"Wah, pahlawan kampung mampir! Tetap jaga kesehatan ya, Nak.",communityTrust >= 70
+mbok_nah,Mbok Nah,npc_chatter_west_warung,state,low_trust,1,"Duh, warga lagi pada ngomel soal limbah ke Pengepul. Hati-hati ya, Nak.",communityTrust < 30
+mbok_nah,Mbok Nah,npc_chatter_west_warung,service,es_teh_buy,1,"Ini es tehnya, segar! (-Rp 5.000, +30 HP)",Sudah ada di KaliNpcInteractable.cs
+mbok_nah,Mbok Nah,npc_chatter_west_warung,service,es_teh_full_hp,1,"Kamu masih segar, Nak. Simpan uangmu.",Sudah ada di KaliNpcInteractable.cs
+mbok_nah,Mbok Nah,npc_chatter_west_warung,service,es_teh_no_money,1,"Uangmu kurang, es teh Rp 5.000.",Sudah ada di KaliNpcInteractable.cs
+mbok_nah,Mbok Nah,npc_chatter_west_warung,service,es_teh_storm,1,"Hujan begini jangan minum es dulu, Nak, berteduh aja!",isEsTehSeller && isMonsoonStorm
+warga_warung_timur,Warga Warung Timur,npc_chatter_east_warung,quest,belajar_memilah_offer,1,"Biar nggak kena denda, coba setor 5 ke Bank Sampah, 5 ke Pos Medis, dan 5 ke Karantina!",Tawaran quest Belajar Memilah
+warga_warung_timur,Warga Warung Timur,npc_chatter_east_warung,quest,belajar_memilah_progress,1,"Inget ya: plastik ke Bank Sampah, jarum ke Pos Medis, oli/kimia ke Karantina!",Progress belajar_memilah
+warga_warung_timur,Warga Warung Timur,npc_chatter_east_warung,quest,belajar_memilah_done,1,"Nah gitu dong! Kalau kepilah rapi, kampung juga ikut untung.",Selesai belajar_memilah
+warga_warung_timur,Warga Warung Timur,npc_chatter_east_warung,quest,gotong_royong_offer,1,"Sebelum badai datang lagi, ayo sortir 60 sampah dengan benar bareng warga!",Tawaran quest Gotong Royong
+warga_warung_timur,Warga Warung Timur,npc_chatter_east_warung,quest,gotong_royong_progress,1,"Terus lanjut, jangan sampai salah stasiun biar setorannya sah!",Progress gotong_royong
+warga_warung_timur,Warga Warung Timur,npc_chatter_east_warung,quest,gotong_royong_done,1,"Luar biasa! Warga makin kompak bersihin kali sebelum badai turun.",Selesai gotong_royong
+gossip_pair_1,Warga A & B (Warung),npc_chatter_west_warung,gossip,calm,1,"Eh, lihat deh, air kali minggu ini lebih bening dari bulan lalu.",Pasangan gosip 1 - line A
+gossip_pair_1,Warga A & B (Warung),npc_chatter_west_warung,gossip,calm,2,"Iya! Katanya karena petugas baru itu rajin pilah sampah di Bank Sampah.",Pasangan gosip 1 - line B
+gossip_pair_2,Warga A & B (Warung Timur),npc_chatter_east_warung,gossip,dirty,1,"Bau limbahnya bikin pusing. Jangan sampai ada yang buang ke Pengepul lagi deh.",Pasangan gosip 2 - line A
+gossip_pair_2,Warga A & B (Warung Timur),npc_chatter_east_warung,gossip,dirty,2,"Bener, nanti malah kena Sidak DLH terus harga jual kita dipotong lagi.",Pasangan gosip 2 - line B
+gossip_pair_3,Ibu Tangga Cuci,npc_washer_west_mid,gossip,high_trust,1,"Sekarang anak-anak berani main di pinggir lagi, nggak takut ketusuk jarum.",Pasangan gosip 3 - line A
+gossip_pair_3,Ibu Tangga Cuci,npc_washer_west_mid,gossip,high_trust,2,"Alhamdulillah, Kopdes juga makin ramai bantu alat bersih-bersih.",Pasangan gosip 3 - line B
+gossip_pair_4,Pemancing & Anak,npc_fisher_jetty2,gossip,storm,1,"Langit udah gelap banget, bentar lagi air naik nih!",Pasangan gosip 4 - line A
+gossip_pair_4,Pemancing & Anak,npc_fisher_jetty2,gossip,storm,2,"Ayo beresin barang, jangan sampai ada yang kejebak di pinggir kali!",Pasangan gosip 4 - line B
