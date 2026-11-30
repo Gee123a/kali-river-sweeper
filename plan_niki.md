@@ -96,10 +96,10 @@ Your UI & VFX components subscribe cleanly to these public members in `RiverGame
   - [x] Medical needle-prick warning SFX (`OnHazardOrAlert` / prick), Biohazard Geiger warning ticks (`IsBiohazardDotActive` / `BiohazardGraceRemaining`), and `Siaga 2 / 1` flood siren.
   - [x] Wet scoop splashes (`OnWaterSplash`), wrong-station fine buzzer (`OnStationAuditReceipt`), and tool unlock chime (`OnToolUnlocked`).
   - *Dependency*: Subscribes to Ivan's `RiverGameManager` events + optional kid-zone anchors from Ivan's Ambient NPC system (`plan_ivan.md`).
-- [ ] **Task 4A: `Canvas_SDGImpactReport` — `PartialSurvival` + `"Main Lagi"` Button (`UI/Scripts/SdgImpactReportController.cs`, `UI/Prefabs/Canvas_SDGImpactReport.prefab`)** *(partial: `PartialSurvival` copy, `Btn_PlayAgain`, auto-hide, `GraphicRaycaster`, scorecard rank, Tools X/20 and infection parity done; left word wrap and `Row_6` overlap visual check)*:
-  - [x] Add `GameEnding.PartialSurvival` headline/body/SDG verdict in `FillCopy()` (currently handles only 4 endings).
-  - [x] Add `GraphicRaycaster` + `"Main Lagi"` button wired to `RiverGameManager.Instance.RestartRun()`, and auto-hide modal when `activeEnding == GameEnding.None` (fixes stuck overlay on `[R]` / retry).
-  - [ ] Fix `TMP_EndingBody` word wrap and `Row_6` / `TMP_Sdg63` `2px` overlap; surface `ComputeSdgScorecard()` rank (`S/A/B/C/F`), `Rupiah`, `Tools Unlocked / 20`, and `infectionIncidents` parity. (partial: done rank, Tools X/20, infectionIncidents in SdgImpactReportController; left word wrap and Row_6 overlap, needs visual check)
+- [x] **Task 4A: `Canvas_SDGImpactReport` — `PartialSurvival` + `"Main Lagi"` Button (`UI/Scripts/SdgImpactReportController.cs`, `UI/Prefabs/Canvas_SDGImpactReport.prefab`)**:
+  - [x] Add `GameEnding.PartialSurvival` headline/body/SDG verdict in `FillCopy()` and update stale `"sampai monsun selesai"` copy for the repeating-monsoon loop.
+  - [x] Add `GraphicRaycaster` + `"Main Lagi"` button wired to `RiverGameManager.Instance.RestartRun()`, auto-hide on `activeEnding == GameEnding.None` and `OnGameStateChanged != Ended`.
+  - [x] Fix `TMP_EndingBody` word wrap/auto-sizing and `Row_6` / `TMP_Sdg63` spacing; surface `ComputeSdgScorecard()` rank (`S/A/B/C/F`), `Rupiah`, `Tools Unlocked / 20`, and `infectionIncidents` parity.
   - *Dependency*: Consumes Ivan's `RestartRun()` & `ComputeSdgScorecard()` (already on `main`).
 
 ### Priority 3: HUD P0 Fixes & Sidang Demo Flow
@@ -135,9 +135,10 @@ Phases 1 and 2 are built in code. Numbers are in [plan.md](./plan.md).
 Spec: [docs/PROGRESSION_REDESIGN.md](./docs/PROGRESSION_REDESIGN.md). Goal: rewards are EARNED (trust tiers + quests), the village reacts and talks, and the SDG win is reachable for good play.
 - [ ] **Task 6A: Dialogue UI (`UI/`)**: world-space speech bubble + `[E] Bicara` prompt, 1–2 lines, auto-hide after 4 s; subscribes to Ivan's `KaliNpcInteractable` events (no per-frame polling). **[now Ivan's]** speech bubbles are in `KaliHud`.
 - [ ] **Task 6B: Quest HUD**: quest tracker pill (title + progress `2/3` + timer), "!" marker sync, Quest Complete / Failed stamp, **one** "Tier Baru Terbuka!" banner per tier (replaces 20 tool toasts), Kepercayaan Warga bar with tier ticks 30/50/70/85, combo "Setoran Bersih ×N" chip. **[now Ivan's]** a quest line is in `KaliHud`; the tier banner and combo chip were dropped with those features.
-- [ ] **Task 6C: Bahasa script (`KaliNpcDialogue` line table, deliver as text/CSV for Ivan)**: 5 named villagers (Pak RT, Bu Siti, Pak Darto, Raka, Mbok Nah) × states (calm, dirty, storm, high trust, low trust) × quest offer/progress/done lines + chatter gossip pairs; short, natural kampung Bahasa.
+- [x] **Task 6C: Bahasa script (`KaliNpcDialogue` line table, deliver as text/CSV for Ivan)**: delivered at `docs/NPC_DIALOGUE_KALI.csv` covering all 5 named villagers (`Pak RT`, `Bu Siti`, `Pak Darto`, `Raka`, `Mbok Nah`) × 5 states (`calm`, `dirty`, `storm`, `high_trust`, `low_trust`) + quest offer/progress/done/fail lines (including `npc_chatter_east_warung` & `evakuasi`), Es Teh service lines, and 4 chatter gossip pairs.
 - **Task 6D: Village audio** *(moved to Ivan on 2026-11-29, R5-I3 and R5-I5)* **[now Ivan's]**
-- [ ] **Task 6E: SDG report**: add "Misi Warga" section (quests done, trust tier reached, best combo) to `Canvas_SDGImpactReport`.
+- [x] **Task 6E: SDG report**: add "Misi Warga" section (quests done, trust tier) to `Canvas_SDGImpactReport` (`Row_10` `"Misi Warga selesai"` from `KaliQuestManager.Instance.IsDone(i)` / `KaliQuestCatalog.All.Length`, `Row_11` `"Status kepercayaan warga"` from `communityTrust` tiers; note: best combo was dropped with the combo chip).
+- [x] **Low-Health Red Border Vignette (`UI/Scripts/LowHealthVignette.cs`)**: runtime ScreenSpaceOverlay red border vignette (`sortingOrder = 15`, `raycastTarget = false`) that fades in below 40% HP, pulses below 25% HP or while drowning, and briefly flashes on sharp damage hits without touching `Main.unity` or `Scripts/`.
 
 ### Status After Playtest-2 Sync (history from 28 Nov, outdated: see "Read this first")
 - Done in code: Task 1B (report `PartialSurvival`), Task 4A copy/Main Lagi/auto-hide/raycaster/scorecard rank, HUD dock keys, alert strip and biohazard strip (4B), Task 2 shop subscription and calls, Task 3 ambience/siren/Geiger/prick/splash/buzzer/unlock SFX.
