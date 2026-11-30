@@ -30,7 +30,8 @@ R = {k: pm.px(*v) for k, v in {
 }.items()}
 
 PAD_TOP = 0.12
-DROP_SPOTS = {"Medis": (-1.6, 0.0, -0.72), "Biohazard": (-1.6, 0.0, 0.72)}
+# Read left to right from the front (-X): Medis, then Biohazard, like every other bin trio (playtest 30 Nov).
+DROP_SPOTS = {"Medis": (-1.6, 0.0, 0.72), "Biohazard": (-1.6, 0.0, -0.72)}
 
 
 def solid(k, x0, x1, y0, y1, z0, z1, swatch):
@@ -56,18 +57,18 @@ def kiosk():
     u0, v0, u1, v1 = R["header"]
     k.uvs[s + pm.FACE["+x"]] = [(u1, v0), (u0, v0), (u0, v1), (u1, v1)]
     # yellow medical bin: feet, body with label, lid, needle slot
-    for z in (-1.15, -0.3):
+    for z in (1.15, 0.3):
         solid(k, -0.35, 0.35, PAD_TOP, PAD_TOP + 0.08, z - 0.05, z + 0.05, "slot")
-    pm.board(k, -0.4, 0.4, PAD_TOP + 0.08, 1.1, -1.25, -0.2, PAPAN, "-x", R["medis"], R["kuning"])
-    solid(k, -0.45, 0.45, 1.1, 1.18, -1.3, -0.15, "kuning")
-    solid(k, -0.46, -0.3, 1.12, 1.19, -0.95, -0.5, "slot")
+    pm.board(k, -0.4, 0.4, PAD_TOP + 0.08, 1.1, 0.2, 1.25, PAPAN, "-x", R["medis"], R["kuning"])
+    solid(k, -0.45, 0.45, 1.1, 1.18, 0.15, 1.3, "kuning")
+    solid(k, -0.46, -0.3, 1.12, 1.19, 0.5, 0.95, "slot")
     # purple biohazard locker: hazard band, label, lid, padlock
     s = len(k.faces)
-    k.box(-0.42, 0.42, PAD_TOP, PAD_TOP + 0.16, 0.18, 1.27, PAPAN)
+    k.box(-0.42, 0.42, PAD_TOP, PAD_TOP + 0.16, -1.27, -0.18, PAPAN)
     pm.stretch(k, s, R["hazard"])
-    pm.board(k, -0.4, 0.4, PAD_TOP + 0.16, 1.26, 0.2, 1.25, PAPAN, "-x", R["bio"], R["ungu"])
-    solid(k, -0.43, 0.43, 1.26, 1.32, 0.17, 1.28, "ungu")
-    k.box(-0.47, -0.41, 0.95, 1.07, 0.67, 0.77, BESI)                              # padlock hasp
+    pm.board(k, -0.4, 0.4, PAD_TOP + 0.16, 1.26, -1.25, -0.2, PAPAN, "-x", R["bio"], R["ungu"])
+    solid(k, -0.43, 0.43, 1.26, 1.32, -1.28, -0.17, "ungu")
+    k.box(-0.47, -0.41, 0.95, 1.07, -0.77, -0.67, BESI)                            # padlock hasp
     return k
 
 

@@ -298,6 +298,14 @@ namespace KaliRiverSweeper.Core
             hurry = false;
             if (KaliQuestManager.Instance != null && KaliQuestManager.Instance.KeepVisible(groupId)) return false;
 
+            // Warung Madura is open 24 hours (Wesley 30 Nov): the es teh seller only closes up during a flood.
+            if (TryGetComponent(out KaliNpcInteractable shop) && shop.isEsTehSeller)
+            {
+                RiverGameManager flood = RiverGameManager.Instance;
+                hurry = flood != null && flood.isMonsoonStorm;
+                return hurry;
+            }
+
             KaliDayNightCycle cycle = KaliDayNightCycle.Instance;
             if (cycle != null)
             {

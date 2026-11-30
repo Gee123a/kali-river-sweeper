@@ -468,8 +468,7 @@ namespace KaliRiverSweeper.EnvEditor
             // Pak RT's pos ronda + notice board
             root = new GameObject("PF_Env_PosRonda");
             Child(root, LandmarkFbx, "SM_Env_PosRonda");
-            Box(root, "PosRonda_BaleBale", new Vector3(0f, 0.3f, 0f), new Vector3(2.0f, 0.6f, 2.4f));
-            Box(root, "PosRonda_PapanPengumuman", new Vector3(0.3f, 1.0f, 2.85f), new Vector3(0.2f, 2.0f, 1.7f));
+            foreach (var r in EnvSolidColliders.PosRondaBoxes) Box(root, r.name, r.centre, r.size);
             AddBohlam(root, bohlam, new Vector3(1.06f, 1.95f, -1.14f), 0f, 0.03f);
             map["PF_Env_PosRonda"] = Save(root, "PF_Env_PosRonda");
 
@@ -489,12 +488,13 @@ namespace KaliRiverSweeper.EnvEditor
             // Step 6C / playtest P2-7: B3 drop-off kiosk by Dermaga Tengah. Front = -X. The two triggers are for
             // Ivan's gameplay (Medical / Biohazard deposit), nothing here sells anything by itself.
             root = MeshObject(DropOffFbx, "SM_Env_DropOffB3", "PF_Env_DropOffB3");
-            Box(root, "DropOff_BinMedis", new Vector3(0f, 0.66f, -0.72f), new Vector3(0.9f, 1.1f, 1.15f));
-            Box(root, "DropOff_LockerBio", new Vector3(0f, 0.72f, 0.72f), new Vector3(0.86f, 1.2f, 1.1f));
+            Box(root, "DropOff_BinMedis", new Vector3(0f, 0.66f, 0.72f), new Vector3(0.9f, 1.1f, 1.15f));
+            Box(root, "DropOff_LockerBio", new Vector3(0f, 0.72f, -0.72f), new Vector3(0.86f, 1.2f, 1.1f));
             foreach (var pz in new[] { -1.48f, 1.48f })
                 foreach (var px in new[] { -1.15f, 1.15f })
                     Box(root, "DropOff_Post", new Vector3(px, 1.3f, pz), new Vector3(0.1f, 2.4f, 0.1f));
-            foreach (var t in new[] { ("DropOff_Medis_Trigger", -0.72f), ("DropOff_Biohazard_Trigger", 0.72f) })
+            // Medis on the left (+Z), Biohazard on the right seen from the front, like the other bin trios (30 Nov).
+            foreach (var t in new[] { ("DropOff_Medis_Trigger", 0.72f), ("DropOff_Biohazard_Trigger", -0.72f) })
             {
                 var trig = new GameObject(t.Item1);
                 trig.transform.SetParent(root.transform, false);

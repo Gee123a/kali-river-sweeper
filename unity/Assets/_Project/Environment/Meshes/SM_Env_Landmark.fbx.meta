@@ -42,6 +42,11 @@ ModelImporter:
   - first:
       type: UnityEngine:Material
       assembly: UnityEngine.CoreModule
+      name: M_Env_SengGalvanis
+    second: {fileID: 2100000, guid: 04a215d90fe0342afa288a6ab22476ef, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
       name: M_Env_SengKarat
     second: {fileID: 2100000, guid: ba8c35f1187e5470ca155ec6a7530097, type: 2}
   - first:

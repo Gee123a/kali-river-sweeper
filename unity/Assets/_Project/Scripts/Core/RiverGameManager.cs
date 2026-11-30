@@ -194,7 +194,7 @@ namespace KaliRiverSweeper.Core
         public bool IsSellLocked => currentWaterLevelY >= sellLockWaterY;
         public bool IsBiohazardDotActive => biohazardCargo > 0 && !isPlayerInBoat && biohazardExposureTimer >= biohazardGraceSeconds;
         public float BiohazardGraceRemaining => biohazardCargo > 0 ? Mathf.Max(0f, biohazardGraceSeconds - biohazardExposureTimer) : biohazardGraceSeconds;
-        public float SwimStaminaNormalized => maxSwimStamina > 0f ? Mathf.Clamp01(swimStamina / maxSwimStamina) : 0f;
+        public float SwimStaminaNormalized => SwimStaminaMax > 0f ? Mathf.Clamp01(swimStamina / SwimStaminaMax) : 0f;
         public bool IsSwimming => isPlayerSwimming;
         public bool IsDrowning => isPlayerSwimming && swimStamina <= 0f && activeEnding == GameEnding.None;
         public ToolDefinition EquippedTool => ToolCatalog.GetTool(equippedToolIndex);
@@ -425,6 +425,7 @@ namespace KaliRiverSweeper.Core
                 }
             }
 
+            if (swimStamina > SwimStaminaMax) swimStamina = SwimStaminaMax; // Extra Joss ceiling fading out
             // 3b. Surface swimming stamina & drowning damage
             if (drowningAlertCooldown > 0f) drowningAlertCooldown = Mathf.Max(0f, drowningAlertCooldown - dt);
             if (isPlayerSwimming)
@@ -458,9 +459,9 @@ namespace KaliRiverSweeper.Core
                     if (activeEnding != GameEnding.None) return;
                 }
             }
-            else if (swimStamina < maxSwimStamina)
+            else if (swimStamina < SwimStaminaMax)
             {
-                swimStamina = Mathf.Min(maxSwimStamina, swimStamina + swimStaminaRegenPerSecond * dt);
+                swimStamina = Mathf.Min(SwimStaminaMax, swimStamina + swimStaminaRegenPerSecond * dt);
                 if (SwimStaminaNormalized >= 0.35f) lowSwimStaminaWarned = false;
                 MarkStateDirty();
             }
@@ -786,6 +787,38 @@ namespace KaliRiverSweeper.Core
             playerHealth = Mathf.Min(maxPlayerHealth, playerHealth + EsTehHeal);
             NotifyInfo($"Es Teh diminum: +{EsTehHeal} HP (Rp {EsTehPrice:N0}).");
             OnPurchase?.Invoke("Es Teh");
+            return true;
+        }
+
+        // Extra Joss (warung, Wesley 30 Nov): the swim stamina ceiling jumps to 150 and you start full, then the extra
+        // 50 fades out evenly over 3 minutes (125 with 1:30 left, back to 100 at 0:00). Stamina above the falling
+        // ceiling is trimmed with it. Cheaper than es teh because it does not heal; worth it before a long swim.
+        public const int ExtraJossPrice = 4000;
+        public const float ExtraJossSeconds = 180f;
+        public const float ExtraJossMaxStamina = 150f;
+        private float extraJossUntil = -1f;
+
+        public bool ExtraJossActive => Time.time < extraJossUntil;
+        public float ExtraJossSecondsLeft => Mathf.Max(0f, extraJossUntil - Time.time);
+
+        /// <summary>Current swim stamina ceiling: maxSwimStamina, raised while an Extra Joss is fading out.</summary>
+        public float SwimStaminaMax =>
+            maxSwimStamina + Mathf.Max(0f, ExtraJossMaxStamina - maxSwimStamina) * Mathf.Clamp01(ExtraJossSecondsLeft / ExtraJossSeconds);
+
+        public bool TryBuyExtraJoss()
+        {
+            if (State != KaliGameState.Playing) return false;
+            if (rupiah < ExtraJossPrice)
+            {
+                NotifyInfo($"Rupiah kurang untuk Extra Joss (Rp {ExtraJossPrice:N0}).", true);
+                return false;
+            }
+            rupiah -= ExtraJossPrice;
+            extraJossUntil = Time.time + ExtraJossSeconds;
+            swimStamina = SwimStaminaMax;
+            lowSwimStaminaWarned = false;
+            NotifyInfo($"Extra Joss diminum: stamina renang {ExtraJossMaxStamina:0}, turun pelan ke {maxSwimStamina:0} dalam 3 menit (Rp {ExtraJossPrice:N0}).");
+            OnPurchase?.Invoke("Extra Joss");
             return true;
         }
 
@@ -1796,6 +1829,7 @@ namespace KaliRiverSweeper.Core
             SetWeather(monsoon);
             playerHealth = maxPlayerHealth;
             swimStamina = maxSwimStamina;
+            extraJossUntil = -1f;
             isPlayerSwimming = false;
             isPlayerMovingInWater = false;
             isPlayerSprintingInWater = false;

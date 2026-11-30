@@ -25,11 +25,28 @@ namespace KaliRiverSweeper.EnvEditor
         // the highest board), so the player cannot slip under a board and have the camera cut it.
         public const float PanahDrop = 2.1f;
 
+        // PF_Env_PosRonda (landmark.py pos_ronda, remodelled 30 Nov): raised floor, plank walls, posts, the
+        // kentongan (boxed to the ground so the camera cannot clip it) and the RT notice board.
+        public static readonly (string name, Vector3 centre, Vector3 size)[] PosRondaBoxes =
+        {
+            ("PosRonda_BaleBale", new Vector3(0f, 0.25f, 0f), new Vector3(2.2f, 0.5f, 2.6f)),
+            ("PosRonda_DindingBelakang", new Vector3(-1.07f, 0.675f, 0f), new Vector3(0.12f, 1.35f, 2.6f)),
+            ("PosRonda_DindingKiri", new Vector3(0f, 0.675f, -1.27f), new Vector3(2.2f, 1.35f, 0.12f)),
+            ("PosRonda_DindingKanan", new Vector3(0f, 0.675f, 1.27f), new Vector3(2.2f, 1.35f, 0.12f)),
+            ("PosRonda_TiangDepanKiri", new Vector3(1.1f, 1.15f, -1.3f), new Vector3(0.16f, 2.7f, 0.16f)),
+            ("PosRonda_TiangDepanKanan", new Vector3(1.1f, 1.15f, 1.3f), new Vector3(0.16f, 2.7f, 0.16f)),
+            ("PosRonda_Kentongan", new Vector3(1.1f, 1.02f, 1.85f), new Vector3(0.22f, 2.05f, 0.22f)),
+            ("PosRonda_PapanPengumuman", new Vector3(0.28f, 1.0f, 3.15f), new Vector3(0.2f, 2.1f, 1.7f)),
+        };
+
         // Loose props inside building meshes that had no box (the plain blue water drums, playtest 30 Nov).
         private static readonly (string prefab, string name, Vector3 centre, Vector3 size)[] PropBoxes =
         {
             ("PF_Env_RumahBiasa_B", "Rumah_Drum", new Vector3(3.1f, 0.2f, 3.05f), new Vector3(0.6f, 1.4f, 0.6f)),   // = rumah_varian.json
             ("PF_Env_WarungMadura", "Warung_Drum", new Vector3(-2.9f, 0.6f, -2.0f), new Vector3(0.64f, 0.8f, 0.64f)), // warung_madura.py back drum
+            ("PF_Env_KarantinaBiohazard", "Karantina_Tugu", new Vector3(1.5f, 3.3f, 6.4f), new Vector3(0.3f, 7.0f, 2.9f)), // karantina_biohazard.py pylon (after TURN_180)
+            ("PF_Env_KarantinaBiohazard", "Karantina_ShowerKiri", new Vector3(-4.3f, 1.4f, 1.3f), new Vector3(0.14f, 2.4f, 0.14f)),   // decon arch posts
+            ("PF_Env_KarantinaBiohazard", "Karantina_ShowerKanan", new Vector3(-4.3f, 1.4f, -1.3f), new Vector3(0.14f, 2.4f, 0.14f)),
             ("PF_Env_WarungMadura", "Warung_Kursi", new Vector3(2.7f, 0.41f, -0.8f), new Vector3(0.3f, 0.42f, 0.9f)),     // two red stools
             ("PF_Env_WarungMadura", "Warung_Krat", new Vector3(2.5f, 0.55f, 0.975f), new Vector3(0.5f, 0.7f, 0.45f)),    // bottle crate, tall enough not to step on
             ("PF_Env_RumahPanggung", "Rumah_JemuranTeras", new Vector3(2.25f, 3.0f, -2.5f), new Vector3(1.9f, 0.6f, 0.24f)), // rumah_panggung.py veranda laundry
@@ -73,7 +90,9 @@ namespace KaliRiverSweeper.EnvEditor
                 }
             }
             int props = 0;
-            foreach (var p in PropBoxes)
+            var all = new System.Collections.Generic.List<(string prefab, string name, Vector3 centre, Vector3 size)>(PropBoxes);
+            foreach (var r in PosRondaBoxes) all.Add(("PF_Env_PosRonda", r.name, r.centre, r.size));
+            foreach (var p in all)
             {
                 string path = Prefabs + p.prefab + ".prefab";
                 if (AssetDatabase.LoadAssetAtPath<GameObject>(path) == null) continue;
