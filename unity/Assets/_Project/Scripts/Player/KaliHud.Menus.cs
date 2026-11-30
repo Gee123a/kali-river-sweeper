@@ -202,9 +202,6 @@ namespace KaliRiverSweeper.Player
                 nextMenuScan = Time.unscaledTime + 1f;
                 otherStartMenu = GameObject.Find("Canvas_StartMenu") != null;
                 otherPauseMenu = GameObject.Find("Canvas_PauseMenu") != null;
-                // KaliPlayerController reads its own field, not KaliSettings: push the saved value here.
-                KaliPlayerController player = FindObjectOfType<KaliPlayerController>();
-                if (player != null) player.mouseSensitivity = KaliSettings.MouseSensitivity;
                 if (report == null)
                 {
                     GameObject found = GameObject.Find("Canvas_SDGImpactReport");
