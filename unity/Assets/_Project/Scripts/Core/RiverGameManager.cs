@@ -100,7 +100,7 @@ namespace KaliRiverSweeper.Core
         public float biohazardGraceSeconds = 30f;
         public float biohazardExposureTimer;
         private bool inBoat;
-        // Set by KaliPlayerController. Switches to / from the sampan hold; the sealed hold also pauses biohazard exposure.
+        // Set by KaliPlayerController. Switches to / from the sampan hold.
         public bool isPlayerInBoat
         {
             get => inBoat;
@@ -192,7 +192,7 @@ namespace KaliRiverSweeper.Core
         public int TotalTrashInRiver => BundleField != null ? BundleField.Count : 0;
         public bool IsBankOverflowing => currentWaterLevelY >= bankOverflowWaterY;
         public bool IsSellLocked => currentWaterLevelY >= sellLockWaterY;
-        public bool IsBiohazardDotActive => biohazardCargo > 0 && !isPlayerInBoat && biohazardExposureTimer >= biohazardGraceSeconds;
+        public bool IsBiohazardDotActive => biohazardCargo > 0 && biohazardExposureTimer >= biohazardGraceSeconds;
         public float BiohazardGraceRemaining => biohazardCargo > 0 ? Mathf.Max(0f, biohazardGraceSeconds - biohazardExposureTimer) : biohazardGraceSeconds;
         public float SwimStaminaNormalized => maxSwimStamina > 0f ? Mathf.Clamp01(swimStamina / maxSwimStamina) : 0f;
         public bool IsSwimming => isPlayerSwimming;
@@ -399,15 +399,12 @@ namespace KaliRiverSweeper.Core
             // 3. Biohazard cargo Damage Over Time (DoT) & passive safe recovery
             if (biohazardCargo > 0)
             {
-                // ponytail: the sealed boat hold pauses both the grace timer and the DoT.
-                if (!isPlayerInBoat)
+                // Aboard too: biohazardCargo is then the sampan hold's load (the foot holder's when no sampan is owned).
+                biohazardExposureTimer += dt;
+                if (biohazardExposureTimer >= biohazardGraceSeconds)
                 {
-                    biohazardExposureTimer += dt;
-                    if (biohazardExposureTimer >= biohazardGraceSeconds)
-                    {
-                        ApplyPlayerDamage(BiohazardDotPerSecond(biohazardCargo) * dt, notifyImmediate: false);
-                        if (activeEnding != GameEnding.None) return;
-                    }
+                    ApplyPlayerDamage(BiohazardDotPerSecond(biohazardCargo) * dt, notifyImmediate: false);
+                    if (activeEnding != GameEnding.None) return;
                 }
                 MarkStateDirty();
             }

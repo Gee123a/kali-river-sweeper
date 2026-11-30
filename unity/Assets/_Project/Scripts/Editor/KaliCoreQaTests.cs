@@ -453,7 +453,7 @@ namespace KaliRiverSweeper.Editor
                 Assert(gm.SecureMedicalWaste(true) && gm.medicalWasteSecured == 1 && gm.communityTrust == trustBefore + 12, "SecureMedicalWaste(true)");
                 Assert(!gm.SecureMedicalWaste(false) && gm.infectionIncidents == 1, "SecureMedicalWaste(false) causes prick");
 
-                // Spec E: prick 4 HP; biohazard 30 s grace, DoT 1.5 + 0.5 per extra drum (cap 4), paused in the boat.
+                // Spec E: prick 4 HP; biohazard 30 s grace, DoT 1.5 + 0.5 per extra drum (cap 4), running in the boat too.
                 AssertApprox(4f, gm.medicalPrickDamage, 0.001f, "medicalPrickDamage = 4");
                 AssertApprox(30f, gm.biohazardGraceSeconds, 0.001f, "biohazardGraceSeconds = 30");
                 AssertApprox(1.5f, RiverGameManager.BiohazardDotPerSecond(1), 0.001f, "DoT 1 drum = 1.5 HP/s");
@@ -465,8 +465,9 @@ namespace KaliRiverSweeper.Editor
                 AssertApprox(0.5f, gm.BiohazardGraceRemaining, 0.001f, "BiohazardGraceRemaining = 0.5s");
 
                 gm.isPlayerInBoat = true;
-                InvokeNonPublic(gm, "Tick", 5f);
-                AssertApprox(29.5f, gm.biohazardExposureTimer, 0.001f, "Grace timer paused in the boat (sealed hold)");
+                InvokeNonPublic(gm, "Tick", 0.5f);
+                AssertApprox(30f, gm.biohazardExposureTimer, 0.001f, "Grace timer runs in the boat too");
+                Assert(gm.IsBiohazardDotActive, "DoT active aboard the boat after the grace");
                 gm.isPlayerInBoat = false;
 
                 gm.biohazardExposureTimer = 30.0f;
