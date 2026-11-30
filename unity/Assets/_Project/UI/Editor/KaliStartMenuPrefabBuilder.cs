@@ -92,8 +92,8 @@ namespace KaliRiverSweeper.UI.Editor
             Image rule = Box("Rule", card, Ink);
             TL(rule.rectTransform, 36f, 206f, 428f, 1.5f);
 
-            Button btnStart = MenuButton(card, "Btn_Start", "Mulai  [Enter]", headingFont, 236f, 428f, true);
-            Button btnGuide = MenuButton(card, "Btn_Guide", "Panduan  [H]", headingFont, 310f, 428f, false);
+            Button btnStart = MenuButton(card, "Btn_Start", "Mulai", headingFont, 236f, 428f, true);
+            Button btnGuide = MenuButton(card, "Btn_Guide", "Panduan", headingFont, 310f, 428f, false);
             Button btnCredits = MenuButton(card, "Btn_Credits", "Kredit", headingFont, 384f, 428f, false);
             Button btnQuit = MenuButton(card, "Btn_Quit", "Keluar", headingFont, 458f, 428f, false);
 
@@ -112,7 +112,7 @@ namespace KaliRiverSweeper.UI.Editor
             TL(subTitle.rectTransform, 28f, 24f, 380f, 44f);
             subTitle.text = "PANDUAN SINGKAT";
 
-            Button subClose = SmallButton(subCard, "Btn_Close", "Tutup [Esc]", monoFont, 412f, 26f, 120f, 36f);
+            Button subClose = SmallButton(subCard, "Btn_Close", "Tutup", monoFont, 412f, 26f, 120f, 36f);
 
             Image subRule = Box("SubRule", subCard, Line);
             TL(subRule.rectTransform, 28f, 74f, 504f, 1.5f);
