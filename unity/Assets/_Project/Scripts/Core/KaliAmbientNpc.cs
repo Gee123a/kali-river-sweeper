@@ -361,7 +361,7 @@ namespace KaliRiverSweeper.Core
             }
 
             // Nearest house on the same bank that can be reached straight or with one detour point without
-            // walking through another building; if none, the nearest one straight.
+            // walking through another building; if none, no home path at all.
             var near = new System.Collections.Generic.List<(float d, Transform house, Vector3 foot, Vector3 top)>();
             foreach (var kv in stairs)
             {
@@ -386,9 +386,8 @@ namespace KaliRiverSweeper.Core
                     return SetHomePath(anchorWorldPos, via, foot, top);
                 }
             }
-            homeFoot = near[0].foot + Vector3.up * 0.05f;
-            homeDoor = near[0].top + Vector3.up * 0.05f;
-            return SetHomePath(anchorWorldPos, homeFoot, homeDoor);
+            // No clear route: no path, so the villager goes inside at once instead of walking through geometry.
+            return false;
         }
 
         private bool SetHomePath(params Vector3[] pts)
@@ -435,21 +434,28 @@ namespace KaliRiverSweeper.Core
             return SideOf(a) == SideOf(b);
         }
 
-        // Body-height sweep along the straight walk. Ground, terrain and the bank (any collider wider than 25 m),
-        // villagers and the target house itself do not count.
+        // Knee, body and head sweeps along the straight walk. Ground, terrain and the bank (any collider wider than 25 m),
+        // up-facing tops (ground, steps, roof tops), stair boxes, villagers and the target house itself do not count.
+        private static readonly float[] WalkSweepHeights = { 0.35f, 1.0f, 1.6f };
+
         private bool WalkBlocked(Vector3 from, Vector3 to, Transform house)
         {
-            Vector3 a = from + Vector3.up * 1.0f, b = to + Vector3.up * 1.0f;
-            Vector3 dir = b - a;
-            float len = dir.magnitude;
-            if (len < 0.1f) return false;
-            foreach (RaycastHit h in Physics.SphereCastAll(a, 0.3f, dir / len, len, ~0, QueryTriggerInteraction.Ignore))
+            foreach (float height in WalkSweepHeights)
             {
-                Bounds hb = h.collider.bounds;
-                if (hb.size.x > 25f || hb.size.z > 25f) continue;
-                if (h.distance < 0.8f) continue;   // props right at the villager's own spot
-                if (h.collider.transform.IsChildOf(house) || h.collider.GetComponentInParent<KaliAmbientNpc>() != null) continue;
-                return true;
+                Vector3 a = from + Vector3.up * height, b = to + Vector3.up * height;
+                Vector3 dir = b - a;
+                float len = dir.magnitude;
+                if (len < 0.1f) return false;
+                foreach (RaycastHit h in Physics.SphereCastAll(a, 0.3f, dir / len, len, ~0, QueryTriggerInteraction.Ignore))
+                {
+                    Bounds hb = h.collider.bounds;
+                    if (hb.size.x > 25f || hb.size.z > 25f) continue;
+                    if (h.distance < 0.8f) continue;   // props right at the villager's own spot
+                    if (h.normal.y > 0.5f) continue;   // walkable tops: ground, steps, roofs seen from above
+                    if (h.collider.name.StartsWith("Rumah_Tangga", StringComparison.Ordinal)) continue; // stairs
+                    if (h.collider.transform.IsChildOf(house) || h.collider.GetComponentInParent<KaliAmbientNpc>() != null) continue;
+                    return true;
+                }
             }
             return false;
         }
