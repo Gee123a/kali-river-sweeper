@@ -35,7 +35,7 @@
 
 ### New assignment (2026-11-30): HUD remodel, less clutter
 
-- [ ] **Slim down the in-game HUD.** Move money, the cargo bar and the waste-type counts (today the top-right ledger) to the bottom left, joined with the tool rack, with less detail in both. Ask Ivan whether the community-trust line stays.
+- [/] **Slim down the in-game HUD.** Merged the top-right `Ledger` (Kas, Warga trust, Muatan bar, and Normal/Medis/Bio counts) into the bottom-left `Rack` (`Rak alat`) sheet, removed the water level / Siaga gauge from `Survival` so it focuses on HP + swim stamina (stamina stacked above HP), moved `Survival` to the bottom-right, shifted `Objective` + `[H] Panduan` up to the top-left, and increased outer HUD safe-area margins (`52 px` all sides) in `Scripts/Player/KaliHud.cs`. *(Next: check in Play Mode / get Ivan's OK, confirm whether the trust line stays, reduce pop-ups, and run `KALI QA` HUD suite.)*
   - 30 Nov: the slot 4 decision is made. The tool rack now has 3 cards and is 657 wide (was 872).
 - [ ] **Reduce pop-ups**: up to two red alert cards and three toasts stack under the Gunung Sampah panel. One alert (the most urgent) and one toast off the centre; no toast for what a card, the rack or the money already shows. Hide panels with nothing to say.
 - Show Ivan a mockup and get a yes before building.
