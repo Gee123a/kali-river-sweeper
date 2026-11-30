@@ -27,8 +27,8 @@ namespace KaliRiverSweeper.Core
 
     /// <summary>
     /// Drives ambient kampung villager loops (PlayableGraph on SK_VillagerNPC + subtle procedural motion)
-    /// with zero per-frame allocations, AnimatorCullUpdateTransforms safety, day/night fade (20:00..05:30),
-    /// and monsoon storm water evacuation for kids and washers.
+    /// with zero per-frame allocations, AnimatorCullUpdateTransforms safety, day/night walk home (leave 18:36..19:06, inside 20:09..05:36),
+    /// and monsoon storm water evacuation for kids and washers (they hurry home too).
     /// </summary>
     [ExecuteAlways]
     public sealed class KaliAmbientNpc : MonoBehaviour
@@ -118,8 +118,24 @@ namespace KaliRiverSweeper.Core
         private float talkUntil;
 
         private float animTimer;
-        private float currentVisibility = 1f;
         private bool visualsActive = true;
+        private bool propsShown = true;
+
+        private const float WalkSpeed = 1.25f;       // m/s, an unhurried stroll home
+        private const float StormWalkSpeed = 2.4f;   // kids and washers hurry out of the water
+        private const float WalkStepRate = 7.5f;     // rad/s of the leg swing at WalkSpeed
+        private const float MaxHomeDistance = 70f;   // farther than this: no house, the villager just is not out at night
+        private const float EveningLeave = 18.6f;    // first villagers head home (plus up to 0.5 h stagger)
+        private const float NightDeadline = 20.15f;  // everybody inside
+        private const float MorningStart = 5.6f;     // first villagers come out (plus up to 0.5 h stagger)
+
+        private float awayProgress;                  // 0 at the spot .. 1 inside the house
+        private bool walkingHomeward = true;
+        private bool homeSearched;
+        private float homePathLength;
+        private float homeLegA;
+        private Vector3 homeFoot;
+        private Vector3 homeDoor;
         private Quaternion rodBaseLocalRot = Quaternion.identity;
         private bool hasRodBaseRot;
 
@@ -225,17 +241,27 @@ namespace KaliRiverSweeper.Core
             if (dt < 0f) dt = 0f;
             animTimer += dt;
 
-            float targetVis = EvaluateTargetVisibility();
-            currentVisibility = dt > 0f
-                ? Mathf.MoveTowards(currentVisibility, targetVis, dt * 1.4f)
-                : targetVis;
+            // Evening and storm: walk home along anchor -> stair foot -> stair top, then go inside (hidden).
+            // Morning: come out of the door and walk back. Never scaled down (playtest 30 Nov).
+            bool wantHome = WantsHome(out bool mustBeHome, out bool hurry);
+            float prevAway = awayProgress;
+            if (!HasHomePath() || mustBeHome || dt <= 0f)
+            {
+                awayProgress = wantHome ? 1f : 0f;
+            }
+            else
+            {
+                float metresPerSec = hurry ? StormWalkSpeed : WalkSpeed;
+                awayProgress = Mathf.MoveTowards(awayProgress, wantHome ? 1f : 0f, dt * metresPerSec / homePathLength);
+            }
+            if (awayProgress != prevAway) walkingHomeward = awayProgress > prevAway;
 
-            bool shouldShow = currentVisibility > 0.02f;
+            bool shouldShow = awayProgress < 0.999f;
             SetVisualsActive(shouldShow);
             if (!shouldShow) return;
 
-            float visScale = baseUniformScale * Mathf.SmoothStep(0.05f, 1f, Mathf.Clamp01(currentVisibility));
-            transform.localScale = new Vector3(visScale, visScale, visScale);
+            transform.localScale = new Vector3(baseUniformScale, baseUniformScale, baseUniformScale);
+            SetPropsShown(!IsWalking);
 
             AnimationClip wanted = animTimer < talkUntil ? talkClip : SelectActiveClip();
             if (graphInitialized && wanted != graphClip) SetupPlayableGraph(wanted);
@@ -246,7 +272,154 @@ namespace KaliRiverSweeper.Core
                 clipPlayable.SetTime(ComputeClipTime(speed));
             }
 
-            ApplyAnchoredTransform(animTimer + phaseOffset);
+            if (IsWalking) ApplyWalkTransform();
+            else ApplyAnchoredTransform(animTimer + phaseOffset);
+        }
+
+        /// <summary>True while the villager is on the way home or back (not at its spot, not inside).</summary>
+        public bool IsWalking => awayProgress > 0.001f && awayProgress < 0.999f;
+
+        /// <summary>False while the villager is inside the house; nobody to talk to or hit then.</summary>
+        public bool IsShown => visualsActive;
+
+        // Evening leave time is staggered per villager so the kampung empties over about half an hour of game time.
+        private float Stagger
+        {
+            get
+            {
+                float s = Mathf.Sin(anchorWorldPos.x * 12.9898f + anchorWorldPos.z * 78.233f) * 43758.5453f;
+                return (s - Mathf.Floor(s)) * 0.5f;
+            }
+        }
+
+        private bool WantsHome(out bool mustBeHome, out bool hurry)
+        {
+            mustBeHome = false;
+            hurry = false;
+            if (KaliQuestManager.Instance != null && KaliQuestManager.Instance.KeepVisible(groupId)) return false;
+
+            KaliDayNightCycle cycle = KaliDayNightCycle.Instance;
+            if (cycle != null)
+            {
+                float h = cycle.CurrentHour;
+                // Everyone is inside from 20:09 until 05:36 (also after the player sleeps through the night).
+                if (h >= NightDeadline || h < MorningStart) { mustBeHome = true; return true; }
+                // A villager with a long way home sets off early enough to be inside by the deadline.
+                float walkHours = HasHomePath() ? homePathLength / WalkSpeed / Mathf.Max(1f, cycle.dayLengthSeconds) * 24f : 0f;
+                float leave = Mathf.Min(EveningLeave + Stagger, NightDeadline - walkHours - 0.1f);
+                if (h >= leave || h < MorningStart + Stagger) return true;
+            }
+
+            RiverGameManager gm = RiverGameManager.Instance;
+            if (gm != null && gm.isMonsoonStorm && (role == AmbientNpcRole.Kids || role == AmbientNpcRole.Washer))
+            {
+                hurry = true;
+                return true;
+            }
+            return false;
+        }
+
+        // Nearest kampung house within reach, found once from its stair colliders (Rumah_Tangga, all house prefabs).
+        private bool HasHomePath()
+        {
+            if (homeSearched) return homePathLength > 0.5f;
+            homeSearched = true;
+            homePathLength = 0f;
+
+            var stairs = new System.Collections.Generic.Dictionary<Transform, (Vector3 foot, Vector3 top)>();
+            foreach (BoxCollider box in FindObjectsOfType<BoxCollider>())
+            {
+                if (!box.name.StartsWith("Rumah_Tangga", StringComparison.Ordinal) || box.transform.parent == null) continue;
+                Vector3 p = box.transform.TransformPoint(box.center);
+                Transform house = box.transform.parent;
+                if (!stairs.TryGetValue(house, out var s)) s = (p, p);
+                if (p.y < s.foot.y) s.foot = p;
+                if (p.y > s.top.y) s.top = p;
+                stairs[house] = s;
+            }
+
+            // Nearest house whose walk from the spot to the stair foot is not blocked by another building;
+            // if every route is blocked, the nearest house anyway.
+            var near = new System.Collections.Generic.List<(float d, Transform house, Vector3 foot, Vector3 top)>();
+            foreach (var kv in stairs)
+            {
+                Vector3 d = kv.Value.foot - anchorWorldPos;
+                d.y = 0f;
+                if (d.sqrMagnitude < MaxHomeDistance * MaxHomeDistance) near.Add((d.sqrMagnitude, kv.Key, kv.Value.foot, kv.Value.top));
+            }
+            if (near.Count == 0) return false;
+            near.Sort((a, b) => a.d.CompareTo(b.d));
+            int pick = 0;
+            for (int i = 0; i < near.Count; i++)
+            {
+                if (!WalkBlocked(anchorWorldPos, near[i].foot, near[i].house)) { pick = i; break; }
+            }
+            homeFoot = near[pick].foot;
+            homeDoor = near[pick].top;
+
+            homeFoot.y += 0.05f;
+            homeDoor.y += 0.05f;
+            homeLegA = Vector3.Distance(anchorWorldPos, homeFoot);
+            homePathLength = homeLegA + Vector3.Distance(homeFoot, homeDoor);
+            return homePathLength > 0.5f;
+        }
+
+        // Body-height sweep along the straight walk. Ground, terrain and the bank (any collider wider than 25 m),
+        // villagers and the target house itself do not count.
+        private bool WalkBlocked(Vector3 from, Vector3 to, Transform house)
+        {
+            Vector3 a = from + Vector3.up * 1.0f, b = to + Vector3.up * 1.0f;
+            Vector3 dir = b - a;
+            float len = dir.magnitude;
+            if (len < 0.1f) return false;
+            foreach (RaycastHit h in Physics.SphereCastAll(a, 0.3f, dir / len, len, ~0, QueryTriggerInteraction.Ignore))
+            {
+                Bounds hb = h.collider.bounds;
+                if (hb.size.x > 25f || hb.size.z > 25f) continue;
+                if (h.collider.transform.IsChildOf(house) || h.collider.GetComponentInParent<KaliAmbientNpc>() != null) continue;
+                return true;
+            }
+            return false;
+        }
+
+        private void ApplyWalkTransform()
+        {
+            float d = awayProgress * homePathLength;
+            Vector3 from, to;
+            float u;
+            if (d <= homeLegA)
+            {
+                from = anchorWorldPos; to = homeFoot; u = homeLegA > 0.01f ? d / homeLegA : 1f;
+            }
+            else
+            {
+                from = homeFoot; to = homeDoor;
+                float leg = homePathLength - homeLegA;
+                u = leg > 0.01f ? (d - homeLegA) / leg : 1f;
+            }
+            Vector3 pos = Vector3.Lerp(from, to, u);
+
+            // Follow the bank and steps under the straight line, but never climb onto a roof or a wall.
+            if (Physics.Raycast(new Vector3(pos.x, pos.y + 1.2f, pos.z), Vector3.down, out RaycastHit hit, 3.5f, ~0, QueryTriggerInteraction.Ignore)
+                && hit.point.y < pos.y + 0.7f && hit.collider.GetComponentInParent<KaliAmbientNpc>() == null)
+            {
+                pos.y = hit.point.y;
+            }
+            pos.y += Mathf.Abs(Mathf.Sin(animTimer * WalkStepRate)) * 0.035f;
+
+            Vector3 dir = (walkingHomeward ? to - from : from - to);
+            dir.y = 0f;
+            Quaternion rot = dir.sqrMagnitude > 0.0001f ? Quaternion.LookRotation(dir.normalized, Vector3.up) : transform.rotation;
+            transform.SetPositionAndRotation(pos, Quaternion.Slerp(transform.rotation, rot, 0.25f));
+        }
+
+        // Fishing rods, bins and tubs stay at the spot while the villager walks.
+        private void SetPropsShown(bool shown)
+        {
+            if (propsShown == shown) return;
+            propsShown = shown;
+            if (propRoot != null) propRoot.gameObject.SetActive(shown);
+            if (rodPivot != null) rodPivot.gameObject.SetActive(shown);
         }
 
         /// <summary>Plays talkClip once (its full length), then the ambient clip resumes.</summary>
@@ -349,6 +522,7 @@ namespace KaliRiverSweeper.Core
 
         private AnimationClip SelectActiveClip()
         {
+            if (IsWalking && idleClip != null) return idleClip; // upright base; legs and arms swing on top
             if (poseClip != null) return poseClip;
             if (subBehavior == AmbientNpcSubBehavior.KidChaser && carryBinClip != null)
             {
@@ -399,42 +573,6 @@ namespace KaliRiverSweeper.Core
             graphInitialized = false;
         }
 
-        private float EvaluateTargetVisibility()
-        {
-            if (KaliQuestManager.Instance != null && KaliQuestManager.Instance.KeepVisible(groupId)) return 1f;
-            float dayVis = 1f;
-            KaliDayNightCycle cycle = KaliDayNightCycle.Instance;
-            if (cycle != null)
-            {
-                float h = cycle.CurrentHour;
-                if (h < 5.5f || h >= 20.15f)
-                {
-                    dayVis = 0f;
-                }
-                else if (h < 6.25f)
-                {
-                    dayVis = Mathf.SmoothStep(0f, 1f, (h - 5.5f) / 0.75f);
-                }
-                else if (h > 19.5f)
-                {
-                    dayVis = 1f - Mathf.SmoothStep(0f, 1f, (h - 19.5f) / 0.65f);
-                }
-            }
-
-            if (dayVis <= 0f) return 0f;
-
-            RiverGameManager gm = RiverGameManager.Instance;
-            if (gm != null && gm.isMonsoonStorm)
-            {
-                if (role == AmbientNpcRole.Kids || role == AmbientNpcRole.Washer)
-                {
-                    return 0f;
-                }
-            }
-
-            return dayVis;
-        }
-
         private void SetVisualsActive(bool active)
         {
             if (visualsActive == active) return;
@@ -453,10 +591,9 @@ namespace KaliRiverSweeper.Core
                 cachedAnimator.enabled = active;
             }
 
-            if (propRoot != null)
-            {
-                propRoot.gameObject.SetActive(active);
-            }
+            if (propRoot != null) propRoot.gameObject.SetActive(active);
+            if (rodPivot != null) rodPivot.gameObject.SetActive(active);
+            propsShown = active;
         }
 
         private void ApplyAnchoredTransform(float t)
@@ -645,6 +782,11 @@ namespace KaliRiverSweeper.Core
 
         private void ApplyBonePostureOffsets(bool forceApply)
         {
+            if (IsWalking)
+            {
+                ApplyWalkCycle(forceApply);
+                return;
+            }
             // Role clip already holds the pose; offsets are fallback only when it is missing.
             if (poseClip != null) return;
             if (subBehavior == AmbientNpcSubBehavior.SeatedFisher)
@@ -688,6 +830,20 @@ namespace KaliRiverSweeper.Core
                 if (leftLowerArm != null) leftLowerArm.localRotation = Quaternion.Euler(0f, 0f, 54f);
                 if (rightLowerArm != null) rightLowerArm.localRotation = Quaternion.Euler(0f, 0f, -54f);
             }
+        }
+
+        // Procedural stride over the upright idle clip: legs swing opposite, arms counter-swing, knees bend on the lift.
+        private void ApplyWalkCycle(bool forceApply)
+        {
+            float phase = animTimer * WalkStepRate;
+            float swing = Mathf.Sin(phase) * 26f;
+            ApplyBoneDelta(leftUpperLeg, Quaternion.Euler(-swing, 0f, 0f), ref lastLeftUpperLegRot, forceApply);
+            ApplyBoneDelta(rightUpperLeg, Quaternion.Euler(swing, 0f, 0f), ref lastRightUpperLegRot, forceApply);
+            ApplyBoneDelta(leftLowerLeg, Quaternion.Euler(Mathf.Max(0f, swing) * 1.3f, 0f, 0f), ref lastLeftLowerLegRot, forceApply);
+            ApplyBoneDelta(rightLowerLeg, Quaternion.Euler(Mathf.Max(0f, -swing) * 1.3f, 0f, 0f), ref lastRightLowerLegRot, forceApply);
+            if (leftUpperArm != null) leftUpperArm.localRotation = LeftArmRestRot * Quaternion.Euler(0f, 0f, swing * 0.8f);
+            if (rightUpperArm != null) rightUpperArm.localRotation = RightArmRestRot * Quaternion.Euler(0f, 0f, swing * 0.8f);
+            hasAppliedBonePose = true;
         }
 
         private void ApplyBoneDelta(Transform bone, Quaternion localOffset, ref Quaternion lastWritten, bool forceApply)
