@@ -22,6 +22,7 @@
 ### New assignment (2026-11-30): shadows
 
 - [x] **Add shadows (URP & Lanterns).** Enabled Soft Shadows (`Low` PCF for 60 FPS), 4 shadow cascades, `120 m` shadow distance, and additional-light shadows (`1024` atlas) in `Settings/URP_KaliPipeline.asset`, plus `LightShadows.Soft` (`strength = 0.75`) on `PF_Lantern_Warung.prefab` and `KaliLightingPropsBuilder.cs`. *(Pending: Play Mode FPS check at 60 FPS target, notify JC on `Lighting/` change, and ask Ivan whether river trash in `KaliBundleField.cs` should cast shadows.)*
+  - 30 Nov (Ivan): merged into `main`. `PF_Lantern_Warung` is not placed in the map (the warung prefab has its own bulb), so the lantern shadows have no visible effect.
 
 ### New assignment (2026-11-30): welcome screen
 

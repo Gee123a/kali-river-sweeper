@@ -68,6 +68,7 @@
 - [x] **Before JC starts on quests:** `balance_45min` pushed on 30 Nov (it changes `KaliQuestCatalog.cs`, `KaliQuestManager.cs` and the quest tests).
 - [ ] Hand the quest files to JC (list in `plan_jc.md`); stop editing them without telling JC. The quest line in `KaliHud` stays Ivan's.
 - [ ] Agree with Niki which shadows are wanted; check the frame rate after the change.
+  - 30 Nov: merged Niki's change. Rough Edit Mode timing on Ivan's Mac (1920x1080, forced GPU wait), before to after: village view 18.1 to 21.8 ms, river view 31.9 to 32.6 ms. Still to check in Play Mode against 60 FPS.
 - [ ] Niki's `Canvas_StartMenu`: place it from `MapJsonImporter`, check start (button and Enter), the `H` guide and returning to the title.
 - [ ] After Wesley's house remodel: re-bake, check minimap, villagers on house stairs, footstep sounds and drop box clearances.
   - 30 Nov: re-baked (42/42 test groups pass); fixed grey blocks the village band and lane items spawned in the map corner. The Play Mode checks above are still open.
