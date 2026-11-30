@@ -49,6 +49,7 @@ WALL_TOP, ROOF_TOP, CHAMFER = 4.0, 4.6, 0.5
 AX1, AZ = 3.4, 1.5                     # airlock front / half width
 FX = 5.0                               # fence line
 FENCE_Z = (-5.4, -3.6, -1.8, 1.8, 3.6, 5.4)
+MAST_XZ = (-3.8, -5.2)                  # slab back corner: clear of the airlock, the gate lane and the fence
 
 
 def _sub(rect, fu, fv):
@@ -151,6 +152,21 @@ def _extras(k):
             k.beam((FX, 2.3 + 0.18 * (i % 2), z0), (FX, 2.3 + 0.18 * ((i + 1) % 2), z1), 0.02, ZINC)
 
 
+def _beacon(k):
+    """Tall lime beacon: mast to 8.8 m, lime lamp on top (9.2 m). Four lime panels, one per side."""
+    mx, mz = MAST_XZ
+    k.box(mx - 0.4, mx + 0.4, Y0, Y0 + 0.5, mz - 0.4, mz + 0.4, BETON)                # footing
+    k.box(mx - 0.07, mx + 0.07, Y0 + 0.5, 8.8, mz - 0.07, mz + 0.07, BESI)            # mast
+    pm.board(k, mx + 0.07, mx + 0.12, 6.0, 7.6, mz - 0.8, mz + 0.8, PAPAN, "+x", UV_LIME, UV_DARK)
+    pm.board(k, mx - 0.12, mx - 0.07, 6.0, 7.6, mz - 0.8, mz + 0.8, PAPAN, "-x", UV_LIME, UV_DARK)
+    pm.board(k, mx - 0.8, mx + 0.8, 6.0, 7.6, mz + 0.07, mz + 0.12, PAPAN, "+z", UV_LIME, UV_DARK)
+    pm.board(k, mx - 0.8, mx + 0.8, 6.0, 7.6, mz - 0.12, mz - 0.07, PAPAN, "-z", UV_LIME, UV_DARK)
+    k.cylinder(mx, mz, 0.2, 8.8, 8.95, BESI, seg=8)                                    # lamp housing
+    s = len(k.faces)
+    k.cylinder(mx, mz, 0.15, 8.95, 9.2, PAPAN, seg=8)                                  # lime lamp
+    pm.flat(k, s, UV_LIME)
+
+
 def build():
     k = MeshKit(uv_tile=2.0)
     k.box(-4.8, 5.6, -0.5, Y0, -5.8, 5.8, BETON)                                      # slab
@@ -159,6 +175,7 @@ def build():
     _dropoff(k)
     _fence(k)
     _extras(k)
+    _beacon(k)                                                                         # built pre-turn: lands at (3.8, 5.2) in Unity
     if TURN_180:                                                                       # face the river (-X)
         k.verts = [(-x, y, -z) for x, y, z in k.verts]
     return k.build(NAME, MATERIALS)
