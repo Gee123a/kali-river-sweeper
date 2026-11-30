@@ -503,7 +503,7 @@ namespace KaliRiverSweeper.Player
             if (quests.Count > 0)
             {
                 KaliQuestManager.QuestStatus q = quests[quests.Count - 1]; // the storm quest, when running, is the urgent one
-                questLabel.text = q.Offer ? "TUGAS TERDEKAT" : "TUGAS WARGA";
+                questLabel.text = q.Offer ? "TUGAS TERDEKAT" : q.Title == "Evakuasi" ? "EVAKUASI DARURAT" : "TUGAS WARGA";
                 questTitle.text = q.Title;
                 questLine.text = q.Seconds >= 0f ? $"{q.Detail}  ·  {Mathf.CeilToInt(q.Seconds)} dtk" : q.Detail;
                 bottom = 32f + textHeight + 10f + 36f + Mathf.Clamp(questLine.preferredHeight, 18f, 40f) + 12f;
