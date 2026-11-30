@@ -2243,7 +2243,8 @@ namespace KaliRiverSweeper.Editor
                     }
                     Assert(count == 1, $"Baked scene has exactly one service point for {box.name} (got {count})");
                     SphereCollider sphere = point.GetComponent<SphereCollider>();
-                    Assert(sphere != null && sphere.isTrigger && Mathf.Abs(sphere.radius * point.lossyScale.x - 2f) < 0.01f, $"{box.name}: 2 m trigger sphere");
+                    float want = Array.Find(MapJsonImporter.ServiceZones, z => z.station == box.name).reach;
+                    Assert(sphere != null && sphere.isTrigger && want > 0f && Mathf.Abs(sphere.radius * point.lossyScale.x - want) < 0.01f, $"{box.name}: {want} m trigger sphere");
                     Vector3 p = point.position;
                     Assert(!RiverMath.IsInRiver(p), $"{box.name} is on land");
                     bool ground = false;
@@ -2253,10 +2254,24 @@ namespace KaliRiverSweeper.Editor
                     foreach (Collider c in Physics.OverlapCapsule(p + Vector3.up * 0.6f, p + Vector3.up * 1.6f, 0.45f, ~0, QueryTriggerInteraction.Ignore))
                         Assert(c.name.Contains("Terrain") || c.name.Contains("Ground") || c.GetComponentInParent<KaliPlayerController>() != null, $"{box.name}: {c.name} blocks the service point");
 
-                    playerGo.transform.SetPositionAndRotation(p + Vector3.up, Quaternion.LookRotation(Vector3.ProjectOnPlane(point.parent.position - p, Vector3.up)));
-                    Physics.SyncTransforms();
-                    object[] args = { DiscardStationType.GudangPengepul, true };
-                    Assert((bool)findHub.Invoke(player, args) && (DiscardStationType)args[0] == box.station && !(bool)args[1], $"{box.name} is usable as {box.station}");
+                    // Ivan's zones (30 Nov) may sit against the bin, so look for any clear spot inside the circle to use it from.
+                    Vector3 centre = point.TransformPoint(sphere.center);
+                    bool usable = false;
+                    for (float r = 0f; r <= want && !usable; r += 0.3f)
+                        for (int turn = 0; turn < 24 && !usable; turn++)
+                        {
+                            Vector3 q = centre + Quaternion.Euler(0f, turn * 15f, 0f) * Vector3.forward * r;
+                            Vector3 face = Vector3.ProjectOnPlane(point.parent.position - q, Vector3.up);
+                            if (face.sqrMagnitude < 0.01f || Array.Exists(
+                                    Physics.OverlapCapsule(q + Vector3.up * 0.6f, q + Vector3.up * 1.6f, 0.45f, ~0, QueryTriggerInteraction.Ignore),
+                                    c => !c.name.Contains("Terrain") && !c.name.Contains("Ground") && c.GetComponentInParent<KaliPlayerController>() == null))
+                                continue;
+                            playerGo.transform.SetPositionAndRotation(q + Vector3.up, Quaternion.LookRotation(face));
+                            Physics.SyncTransforms();
+                            object[] args = { DiscardStationType.GudangPengepul, true };
+                            usable = (bool)findHub.Invoke(player, args) && (DiscardStationType)args[0] == box.station && !(bool)args[1];
+                        }
+                    Assert(usable, $"{box.name}: there is a clear spot to stand and use it as {box.station}");
 
                     if (!box.west) continue;
                     float mapY = p.z / RiverMath.MapScale + RiverMath.WorldH * 0.5f;
@@ -2285,6 +2300,16 @@ namespace KaliRiverSweeper.Editor
                     }
                 }
                 Assert(solid >= 3, $"West drop boxes are solid (got {solid} colliders)");
+            }
+
+            // Ivan's hand-set zones survive a re-bake.
+            foreach (var zone in MapJsonImporter.ServiceZones)
+            {
+                GameObject placed = GameObject.Find(zone.station + KaliPlayerController.ServicePointSuffix);
+                SphereCollider ring = placed != null ? placed.GetComponent<SphereCollider>() : null;
+                Assert(ring != null && Vector3.Distance(placed.transform.TransformPoint(ring.center), placed.transform.parent.TransformPoint(zone.local)) < 0.01f
+                    && Mathf.Abs(ring.radius * placed.transform.lossyScale.x - zone.reach) < 0.01f,
+                    $"{zone.station}: zone sits where Ivan set it, reach {zone.reach} m");
             }
 
             // Wesley's floor marks must stay at the stations, not jump to a drop box.
