@@ -10,6 +10,8 @@ namespace KaliRiverSweeper.Editor
         // Playtest 2026-11-29: crosshair advice matches the pickup rules, and box pickup timing shows only at the box.
         private static void VerifyHudAdviceAndStationSheet()
         {
+            VerifyTutorialSteps();
+
             // Tap once or hold to keep scooping.
             bool holding = false;
             bool Wants(bool pressed, bool held, bool blocked = false, bool full = false) =>
@@ -118,6 +120,56 @@ namespace KaliRiverSweeper.Editor
                 {
                     instance.GetSetMethod(true).Invoke(null, new[] { previous });
                 }
+            }
+        }
+
+        // Opening tutorial: the five steps in order, skip and finish both set the saved key, and a new run restarts it.
+        private static void VerifyTutorialSteps()
+        {
+            bool hadKey = PlayerPrefs.HasKey(KaliTutorial.PrefKey);
+            int saved = PlayerPrefs.GetInt(KaliTutorial.PrefKey, 0);
+            try
+            {
+                PlayerPrefs.DeleteKey(KaliTutorial.PrefKey);
+                var t = new KaliTutorial();
+                Assert(t.Visible && t.Step == 0 && t.Counter == "Tutorial 1/5", "A new player starts at tutorial 1/5");
+                t.Tick(2f, false, 0.1f);
+                Assert(t.Step == 0, "Two metres of walking is not yet step 1");
+                t.Tick(1.5f, false, 0.1f);
+                Assert(t.Step == 1, "Three metres of walking completes step 1");
+                t.Notify(KaliTutorial.Milestone.Grabbed);
+                t.Tick(5f, false, 0.1f);
+                Assert(t.Step == 1, "Walking without Shift does not complete the sprint step");
+                t.Tick(3f, true, 0.1f);
+                Assert(t.Step == 2 && t.Line.StartsWith("Arahkan"), "Three metres with Shift completes step 2");
+                t.Notify(KaliTutorial.Milestone.Deposited);
+                Assert(t.Step == 2, "A deposit before a grab does not skip ahead");
+                t.Notify(KaliTutorial.Milestone.Grabbed);
+                t.Notify(KaliTutorial.Milestone.Deposited);
+                Assert(t.Step == 4 && t.Line.StartsWith("Beli alat"), "A grab then a deposit reaches the shop step");
+                t.Notify(KaliTutorial.Milestone.Shop);
+                Assert(t.Finished && t.Line == "Selesai!" && t.Counter == "Tutorial 5/5", "Opening the shop finishes the tutorial");
+                Assert(PlayerPrefs.GetInt(KaliTutorial.PrefKey, 0) == 1, "Finishing saves the key at once");
+                t.Tick(KaliTutorial.FinishedSeconds + 0.1f, false, KaliTutorial.FinishedSeconds + 0.1f);
+                Assert(!t.Visible, "The Selesai card goes away after a few seconds");
+                Assert(!new KaliTutorial().Visible, "A later session with the key set does not show the tutorial");
+
+                PlayerPrefs.DeleteKey(KaliTutorial.PrefKey);
+                var skipped = new KaliTutorial();
+                skipped.Skip();
+                Assert(!skipped.Visible && PlayerPrefs.GetInt(KaliTutorial.PrefKey, 0) == 1, "Backspace skips and saves the key");
+
+                PlayerPrefs.DeleteKey(KaliTutorial.PrefKey);
+                var restart = new KaliTutorial();
+                restart.Notify(KaliTutorial.Milestone.Walked);
+                restart.Reset();
+                Assert(restart.Visible && restart.Step == 0, "A new run starts the unfinished tutorial over");
+            }
+            finally
+            {
+                if (hadKey) PlayerPrefs.SetInt(KaliTutorial.PrefKey, saved);
+                else PlayerPrefs.DeleteKey(KaliTutorial.PrefKey);
+                PlayerPrefs.Save();
             }
         }
 
