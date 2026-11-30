@@ -92,8 +92,11 @@ namespace KaliRiverSweeper.Player
         private RectTransform bubbleLayer;
         private readonly List<KaliQuestManager.QuestStatus> quests = new List<KaliQuestManager.QuestStatus>();
         private KaliEasterEggKeeper eggs;
-        private Text keyHint, floodText;
-        private RectTransform flood;
+        private Text keyHint, floodText, tutorialTitle, tutorialLine;
+        private RectTransform flood, tutorialCard;
+        private KaliTutorial tutorial;
+        private Vector3 tutorialPrev;
+        private bool tutorialPrevSet;
         private const float FloodShowY = 0.5f; // metres: the flood line appears above this, or in a storm
 
         private void Start() => Build();
@@ -107,6 +110,9 @@ namespace KaliRiverSweeper.Player
             {
                 subscribed.OnHazardOrAlert -= PushToast;
                 subscribed.OnRunReset -= ClearToasts;
+                subscribed.OnRunReset -= RestartTutorial;
+                subscribed.OnBundlesGrabbed -= TutorialGrabbed;
+                subscribed.OnWasteDeposited -= TutorialDeposited;
             }
             subscribed = gm;
             shownRupiah = int.MinValue;
@@ -114,6 +120,9 @@ namespace KaliRiverSweeper.Player
             {
                 gm.OnHazardOrAlert += PushToast;
                 gm.OnRunReset += ClearToasts;
+                gm.OnRunReset += RestartTutorial;
+                gm.OnBundlesGrabbed += TutorialGrabbed;
+                gm.OnWasteDeposited += TutorialDeposited;
             }
         }
 
@@ -127,6 +136,7 @@ namespace KaliRiverSweeper.Player
                 nextPlayerLookup = Time.unscaledTime + 1f;
             }
             Subscribe(RiverGameManager.Instance);
+            TickTutorial(subscribed, player);
             pending += Time.unscaledDeltaTime;
             if (pending < RefreshSeconds) return; // 30 Hz is smooth for bars and spares per-frame text work
             Refresh(subscribed, player, pending);
@@ -138,6 +148,7 @@ namespace KaliRiverSweeper.Player
         public void Build()
         {
             if (canvas != null) return;
+            tutorial = new KaliTutorial();
             Font fallback = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
             if (headingFont == null) headingFont = fallback;
             if (subheadFont == null) subheadFont = headingFont;
@@ -372,6 +383,45 @@ namespace KaliRiverSweeper.Player
             Bar(flood, 0f, 0f, 4f, 60f, Kalkir.Teal);
             floodText = Kalkir.TL(Kalkir.Text("Line", flood, monoFont, 14, Kalkir.Ink, TextAnchor.UpperLeft, true), 14f, 9f, 378f, 44f);
             flood.gameObject.SetActive(false);
+
+            // Opening tutorial card: top-left of the centre, between the objective sheet (ends x 429) and ecology (starts x 759).
+            tutorialCard = Kalkir.TL(Kalkir.Sheet("Tutorial", root, 0.95f), 440f, MarginY, 310f, 104f);
+            Bar(tutorialCard, 0f, 0f, 4f, 104f, Kalkir.Teal);
+            tutorialTitle = Mono(tutorialCard, 14, Kalkir.Teal, 16f, 8f, 280f);
+            tutorialLine = Kalkir.TL(Kalkir.Text("Line", tutorialCard, headingFont, 22, Kalkir.Ink, TextAnchor.UpperLeft, true), 16f, 26f, 280f, 52f);
+            tutorialLine.lineSpacing = 0.9f;
+            Mono(tutorialCard, 13, Kalkir.Dim, 16f, 80f, 280f).text = "[Backspace] Lewati";
+            tutorialCard.gameObject.SetActive(false);
+        }
+
+        // Per frame, before the 30 Hz refresh: walking, Shift and Backspace are read as they happen.
+        private void TickTutorial(RiverGameManager gm, KaliPlayerController who)
+        {
+            Vector3 here = who != null ? who.transform.position : Vector3.zero;
+            float moved = who != null && tutorialPrevSet
+                ? Vector2.Distance(new Vector2(here.x, here.z), new Vector2(tutorialPrev.x, tutorialPrev.z)) : 0f;
+            tutorialPrev = here;
+            tutorialPrevSet = who != null;
+            if (who != null && who.IsShopOpen) tutorial.Notify(KaliTutorial.Milestone.Shop);
+            if (gm == null || who == null || gm.State != KaliGameState.Playing || who.IsShopOpen) return;
+            if (moved > 1f) moved = 0f; // a respawn or teleport is not walking
+            tutorial.Tick(moved, KaliTutorial.ShiftHeld(), Time.unscaledDeltaTime);
+            if (KaliTutorial.SkipPressed()) tutorial.Skip();
+        }
+
+        private void TutorialGrabbed(WasteClass waste, int count, Vector3 aimPoint) => tutorial.Notify(KaliTutorial.Milestone.Grabbed);
+
+        private void TutorialDeposited(WasteClass waste, int count) => tutorial.Notify(KaliTutorial.Milestone.Deposited);
+
+        private void RestartTutorial() => tutorial.Reset();
+
+        private void RefreshTutorial(RiverGameManager gm)
+        {
+            bool show = tutorial.Visible && gm.State == KaliGameState.Playing;
+            tutorialCard.gameObject.SetActive(show);
+            if (!show) return;
+            tutorialTitle.text = tutorial.Counter;
+            tutorialLine.text = tutorial.Line;
         }
 
         private void BuildMessages(Transform root, Transform over)
@@ -462,6 +512,7 @@ namespace KaliRiverSweeper.Player
             RefreshSurvival(gm);
             RefreshEcology(gm);
             RefreshFlood(gm);
+            RefreshTutorial(gm);
             RefreshLedger(gm, dt);
             aimAge += dt;
             AimAdvice advice = RefreshCentre(gm, who);
