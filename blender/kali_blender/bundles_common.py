@@ -60,7 +60,7 @@ def brand_pack(geo, xy, size, yaw, panel=("pack", "front"), side=0, tilt=0.0):
     geo.xform = (Matrix.Translation((xy[0], xy[1], 0.0)) @ Matrix.Rotation(math.radians(yaw), 4, "Z")
                  @ Matrix.Rotation(math.radians(tilt), 4, "X"))
     x0, y0, z0, x1, y1, z1 = -w / 2, -d / 2, -h / 2, w / 2, d / 2, h / 2
-    ts.grid(geo, "label", (x0, y0, z1), (w, 0, 0), (0, d, 0), 1, 1, uv=lambda s, t: ts.panel_uv(*panel, s, t))
+    ts.grid(geo, "label", (x0, y0, z1), (w, 0, 0), (0, d, 0), 1, 1, uv=lambda s, t: ts.panel_uv(*panel, 1 - s, 1 - t))   # label space is rotated 180 deg against this face: flip both so it reads from above
     ts.grid(geo, side, (x0, y0, z0), (0, d, 0), (w, 0, 0), 1, 1)
     ts.grid(geo, side, (x0, y0, z0), (w, 0, 0), (0, 0, h), 1, 1)
     ts.grid(geo, side, (x1, y1, z0), (-w, 0, 0), (0, 0, h), 1, 1)
