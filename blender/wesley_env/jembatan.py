@@ -10,14 +10,23 @@ Contract (MapJsonImporter / RiverMath): node "Jembatan Utama" map (551, 740) -> 
 greybox: walking deck top ~3.8 m (>= 3.6 boat clearance) over a 28.75 m span, 8.5 m
 plank ramps down to the +1.40 banks. Timber pile bents stand at +-7.2 m, so the centre
 14.4 m (>= 12 m) stays free for boats.
+
+Drawbridge: the centre span between the piers is two leaves, Jembatan_Daun_Barat (hinge
+x = -PIER_X) and Jembatan_Daun_Timur (hinge x = +PIER_X). Each leaf is its own object whose
+origin is its hinge on the deck underside, so KaliDrawbridge rotates it about its pivot.
+Closed, the leaves meet at x = 0 and the bridge looks as before. The fixed deck stops
+DECK_GAP short of each pier so a raised leaf's free end clears it. Nothing fixed sits over
+the opening: the middle rope span is gone and each leaf carries its own rope rail.
 """
 import math
 import random
 
 from wesley_env import papan_mesh as pm
 from wesley_env.meshkit import MeshKit
+from wesley_env.terrain import unity_to_blender
 
 NAME = "SM_Env_JembatanUtama"
+LEAF_BARAT, LEAF_TIMUR = "Jembatan_Daun_Barat", "Jembatan_Daun_Timur"
 TRI_BUDGET = (1200, 2200)
 
 WOOD, WOOD_DARK, POST, ROPE, PAPAN = range(5)
@@ -40,6 +49,9 @@ GATE_POST_H = 5.2       # tall "JEMBATAN UTAMA" gapura posts (Wesley 2026-11-30:
 GATE_W = 1.3            # gapura posts/caps 30% thicker so the taller gate keeps its proportions
 PIER_X, BANK_BENT_X = 7.2, 12.0
 PLANK_W = 0.9
+HINGE_Y = DECK_TOP - PLANK_T            # hinge line = deck underside
+DECK_GAP = 0.2                          # fixed deck stops this far short of a pier; raised leaf tips clear it
+RAIL_H = 1.15
 
 
 def _plank_row(k, rng, x0, x1, y0, y1, n):
@@ -87,23 +99,44 @@ def _rope_span(k, p0, p1, sag, segs, half=0.075):
     return pts
 
 
+def _pivot(k, origin):
+    """Shift k's vertices so `origin` becomes the object origin (the hinge)."""
+    ox, oy, oz = origin
+    k.verts = [(x - ox, y - oy, z - oz) for x, y, z in k.verts]
+
+
 def build():
+    """Returns [fixed object, leaf west, leaf east]. The fixed object is at the origin; the
+    leaves sit at their hinges (object location), so the FBX keeps each leaf's pivot."""
     rng = random.Random(740)
     k = MeshKit(uv_tile=1.5)
+    hinges = ((-PIER_X, LEAF_BARAT), (PIER_X, LEAF_TIMUR))
+    leaves = {name: MeshKit(uv_tile=1.5) for _, name in hinges}
+    west, east = leaves[LEAF_BARAT], leaves[LEAF_TIMUR]
+    end = PIER_X + DECK_GAP
 
-    # ---- deck + ramps (planks across the width) ----
-    _plank_row(k, rng, -HALF_SPAN, HALF_SPAN, DECK_TOP, DECK_TOP, int(round(2 * HALF_SPAN / PLANK_W)))
+    # ---- fixed deck: end spans outside the piers, ramps ----
     for s in (-1, 1):
+        x0, x1 = sorted((s * end, s * HALF_SPAN))
+        _plank_row(k, rng, x0, x1, DECK_TOP, DECK_TOP, int(round((HALF_SPAN - end) / PLANK_W)))
         _plank_row(k, rng, s * HALF_SPAN, s * (HALF_SPAN + RAMP_LEN), DECK_TOP, BANK_Y, int(round(RAMP_LEN / PLANK_W)))
 
+    # ---- leaf planks: hinge to x = 0 ----
+    n_leaf = int(round(PIER_X / PLANK_W))
+    _plank_row(west, rng, -PIER_X, 0.0, DECK_TOP, DECK_TOP, n_leaf)
+    _plank_row(east, rng, 0.0, PIER_X, DECK_TOP, DECK_TOP, n_leaf)
+
     # ---- stringers under the planks ----
-    deck_under = DECK_TOP - PLANK_T
+    deck_under = HINGE_Y
     for z in (-HALF_W + 0.35, HALF_W - 0.35):
-        k.box(-HALF_SPAN, HALF_SPAN, deck_under - 0.3, deck_under, z - 0.15, z + 0.15, POST)
         for s in (-1, 1):
+            x0, x1 = sorted((s * end, s * HALF_SPAN))
+            k.box(x0, x1, deck_under - 0.3, deck_under, z - 0.15, z + 0.15, POST)
             a = (s * HALF_SPAN, deck_under, z)
             b = (s * (HALF_SPAN + RAMP_LEN), BANK_Y - PLANK_T, z)
             k.beam((a[0], a[1] - 0.15, z), (b[0], b[1] - 0.15, z), 0.15, POST)
+        west.box(-PIER_X, 0.0, deck_under - 0.3, deck_under, z - 0.15, z + 0.15, POST)
+        east.box(0.0, PIER_X, deck_under - 0.3, deck_under, z - 0.15, z + 0.15, POST)
 
     # ---- pile bents: in the river (+-7.2), on the banks (+-12), under the ramps ----
     for s in (-1, 1):
@@ -113,20 +146,26 @@ def build():
         _bent(k, rx, (DECK_TOP + BANK_Y) * 0.5 - PLANK_T - 0.55, 0.6)
 
     # ---- posts, rope rails and hangers ----
-    rail_h = 1.15
+    rope_y = DECK_TOP + RAIL_H
     for zs in (-1, 1):
         z = zs * (HALF_W + 0.25)
         for x in (-HALF_SPAN, HALF_SPAN):
             _big_post(k, x, z, DECK_TOP - 0.6, GATE_POST_H, fancy=True, w=GATE_W)
         for x in (-PIER_X, PIER_X):
             _big_post(k, x, z, DECK_TOP - 0.4, 1.6, fancy=False)
-        xs = (-HALF_SPAN, -PIER_X, PIER_X, HALF_SPAN)
-        for (xa, xb), segs, sag in zip(zip(xs, xs[1:]), (4, 8, 4), (0.25, 0.55, 0.25)):
-            top_a = DECK_TOP + (rail_h + 0.35 if abs(xa) == HALF_SPAN else rail_h)
-            top_b = DECK_TOP + (rail_h + 0.35 if abs(xb) == HALF_SPAN else rail_h)
-            pts = _rope_span(k, (xa, top_a, z), (xb, top_b, z), sag, segs)
+        # fixed rails: end posts to the river pier posts (the opening has no rope)
+        for xa, xb in ((-HALF_SPAN, -PIER_X), (PIER_X, HALF_SPAN)):
+            top_a = DECK_TOP + (RAIL_H + 0.35 if abs(xa) == HALF_SPAN else RAIL_H)
+            top_b = DECK_TOP + (RAIL_H + 0.35 if abs(xb) == HALF_SPAN else RAIL_H)
+            pts = _rope_span(k, (xa, top_a, z), (xb, top_b, z), 0.25, 4)
             for p in pts[1:-1]:                               # vertical hangers down to the deck edge
                 k.beam(p, (p[0], DECK_TOP - 0.05, z * 0.97), 0.045, ROPE)
+        # leaf rails: rope from the hinge to the free end, rigid with its leaf
+        for hx, name in hinges:
+            leaf = leaves[name]
+            pts = _rope_span(leaf, (hx, rope_y, z), (0.0, rope_y, z), 0.55, 4)
+            for p in pts[1:-1]:
+                leaf.beam(p, (p[0], DECK_TOP - 0.05, z * 0.97), 0.045, ROPE)
         # guy ropes from the end posts down to stakes on the banks
         for s in (-1, 1):
             stake = (s * (HALF_SPAN + RAMP_LEN + 1.2), BANK_Y, z * 1.6)
@@ -149,11 +188,19 @@ def build():
         u0, v0, u1, v1 = UV_NAME                              # name on the back face too: readable from the deck
         k.uvs[s0 + pm.FACE["+x" if face == "-x" else "-x"]] = [(u0, v0), (u1, v0), (u1, v1), (u0, v1)]
 
-    return k.build(NAME, MATERIALS)
+    objs = [k.build(NAME, MATERIALS)]
+    for hx, name in hinges:
+        leaf = leaves[name]
+        _pivot(leaf, (hx, HINGE_Y, 0.0))
+        ob = leaf.build(name, MATERIALS)
+        ob.location = unity_to_blender(hx, HINGE_Y, 0.0)
+        objs.append(ob)
+    return objs
 
 
-def stats(ob):
-    me = ob.data
-    tris = sum(len(p.vertices) - 2 for p in me.polygons)
+def stats(obs):
+    obs = obs if isinstance(obs, list) else [obs]
+    verts = sum(len(ob.data.vertices) for ob in obs)
+    tris = sum(len(p.vertices) - 2 for ob in obs for p in ob.data.polygons)
     lo, hi = TRI_BUDGET
-    return {"name": ob.name, "verts": len(me.vertices), "tris": tris, "in_budget": lo <= tris <= hi}
+    return {"name": NAME, "verts": verts, "tris": tris, "in_budget": lo <= tris <= hi}
