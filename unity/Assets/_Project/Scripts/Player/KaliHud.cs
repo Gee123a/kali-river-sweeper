@@ -623,7 +623,7 @@ namespace KaliRiverSweeper.Player
             materialLine.text = $"Plastik {gm.plastik} · APD {gm.apd} · Logam {gm.logam}";
             crewLine.enabled = gm.crewLevel > 0;
             crewLine.text = $"Regu Lv {gm.crewLevel}: {gm.CrewStatusLabel}";
-            crewLine.color = gm.CrewActive ? Kalkir.Ink : Kalkir.Alarm;
+            crewLine.color = gm.CrewStatusLabel == "aktif" ? Kalkir.Ink : Kalkir.Alarm; // CrewActive is false while paused, so it read red
             KaliStorage.Holder holder = gm.CargoHolder;
             cargoLabel.text = "MUATAN · " + (holder == KaliStorage.Holder.Sack ? "KARUNG" : holder == KaliStorage.Holder.Sampan ? "SAMPAN"
                 : holder == KaliStorage.Holder.Hands ? "TANGAN" : "EKSKAVATOR");
