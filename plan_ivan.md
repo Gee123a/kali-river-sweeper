@@ -4,6 +4,27 @@
 
 ---
 
+## Update 1 December 2026: read this first
+
+`main` on GitHub is at `677ae9f` and holds everything built so far (materials, Regu Warga crew, excavator driving, drawbridge, re-baked `Main.unity`). It compiles and passes 59/59 test groups, but **nobody has played it yet**. **Pull `main`, let Unity re-import, and play once before you build on it.** The master plan [plan.md](./plan.md) wins over anything older below; the tasks here are copied from it (everyone carries 13 points, **[open]** until you confirm).
+
+**Done:** I1 (compiled, tested, merged, pushed). **Built, not driven:** excavator (X1, X2), drawbridge (X7). The balance simulator now matches the game (careful run about 32 minutes, a slow new player wins), so I3 is a play-and-tune task.
+
+**Housekeeping:** the six feature branches are inside `main` and can be deleted; a headless Unity run needs Unity Hub signed in; re-bake `Main.unity` after any map or shop-icon change (the last bake is commit `677ae9f`). Docs to bring in line (I4): `PRD.md`, `MECHANICS_SPEC.md`, `ARCHITECTURE.md`, `AGENTS.md`.
+
+| ID | Task | Size |
+|---|---|---|
+| I1 | **Done 1 Dec:** compiled, tested (59/59, official check), merged into `main` and pushed | S |
+| I2 | Excavator driving and scooping (X1, X2): built; drive it, fix what breaks, finish X6 | L |
+| I3 | Balance: the simulator now matches the game (careful run about 32 min, new player wins); confirm by playing and tune from what you see | M |
+| I4 | Update `PRD.md`, `MECHANICS_SPEC.md`, `ARCHITECTURE.md`, `AGENTS.md` to section 2 | M |
+| I5 | Frame rate on the demo laptop (8,000 bundles, 60 FPS) and the Unity version decision | S |
+| I6 | Report: core systems and balance | M |
+| I7 | Play check: money, materials, crew, boat, flood | S |
+| I8 | Drawbridge in the game: lift, close, the hinge gap, the collision with the leaves, villagers on a leaf (X7 code) | S |
+
+---
+
 ## 1. Identity & Scope Boundaries
 
 - **Owner**: Stevanus Ivan Santoso (Ivan)

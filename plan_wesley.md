@@ -4,6 +4,26 @@
 
 ---
 
+## Update 1 December 2026: read this first
+
+`main` on GitHub is at `677ae9f` and holds everything built so far (materials, Regu Warga crew, excavator driving, drawbridge, re-baked `Main.unity`). It compiles and passes 59/59 test groups, but **nobody has played it yet**. **Pull `main`, let Unity re-import, and play once before you build on it.** The master plan [plan.md](./plan.md) wins over anything older below; the tasks here are copied from it (everyone carries 13 points, **[open]** until you confirm).
+
+**Your files were edited, please review:** for the drawbridge, `blender/wesley_env/jembatan.py` and `build_env.py` and `SM_Env_JembatanUtama.fbx` changed (the centre span is now two leaves, `Jembatan_Daun_Barat` and `_Timur`, children of the fixed bridge, hinged at x = ±7.2 m on the deck underside; the fixed deck stops 0.2 m short of each pier; `export()` in `build_env.py` keeps a child's location because its origin is a pivot). `SM_Env_Pack.blend` was not re-saved: re-run `build_env` when you want it refreshed. **Open model points (X7):** loose rope rails when the leaves are up, the river pier posts overlapping the leaves' edges, and the 0.2 m gap at each hinge. Change anything you like; the code finds the leaves by name.
+
+| ID | Task | Size |
+|---|---|---|
+| W1 | Excavator landing, ramp and collision (X4) | M |
+| W2 | Drop-box officers at Utara Timur walk over the water | S |
+| W3 | Place the merged hills, jetties, trees, fences and paths in the map | M |
+| W4 | Karantina marker readable from far; final look at pos ronda | M |
+| W5 | Check in the scene: seller behind the counter, B3 kiosk zones, drum order | S |
+| W6 | River and jam readability when very full (water, foam, jam art) | S |
+| W7 | Transforms, lightmap UVs and `.meta` check for every environment prefab | S |
+| W8 | Report: environment and shaders | M |
+| W9 | Play check: walk every jetty, stilt house and the bridge; open the drawbridge and report the three model points under X7 | S |
+
+---
+
 ## Fourth playtest list (30 Nov evening): Wesley's items
 
 - [x] **Pos Ronda remodel** (Wesley's reference): four dark wooden posts, a grey zinc gable roof whose gable carries the POS RONDA board, plank half walls on the back and both sides, a raised floor with a woven mat, an open front, and a kentongan hanging from the tie beam past the front-right post (`landmark.py`, 566 tris). It is solid: floor, walls, posts and kentongan (`EnvSolidColliders.PosRondaBoxes`, also used by `EnvDressingBuilder`). The RT notice board stays beside it.
