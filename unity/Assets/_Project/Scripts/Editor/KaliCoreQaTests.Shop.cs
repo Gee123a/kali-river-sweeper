@@ -95,7 +95,8 @@ namespace KaliRiverSweeper.Editor
                 Assert(!gm.IsToolOwned(18) && gm.rupiah == matsMoney, "A tool short of materials is refused and charges nothing");
                 gm.plastik = 800; gm.logam = 240;
                 shop.Refresh(gm);
-                Assert(Said(18, "Status").StartsWith("BELI ") && Said(18, "Materials") == "P 800 · L 240", "With the materials in stock the card says BELI again");
+                Assert(gm.GetTradeInCredit(18) > 0 && Said(18, "Status").StartsWith("TUKAR ") && Said(18, "Materials") == "P 800 · L 240",
+                    "With the materials in stock the card offers the trade-in (TUKAR), since owned Capit #3 gives credit");
 
                 int before = gm.rupiah;
                 shop.ShowPage(true);
