@@ -516,7 +516,6 @@ namespace KaliRiverSweeper.Editor
                 Assert(gm.IsToolUnlocked(7) && !gm.IsToolUnlocked(9) && gm.equippedToolIndex == 1 && gm.galahUnlocked, "140k unlocks up to #07 + galah without auto-equip");
                 Assert(unlockedCount == 8 && equipChangedCount == 0, $"OnToolUnlocked fires once per tool whose price was crossed (got {unlockedCount})");
 
-                gm.plastik = 240; // tool #06 costs 240 plastik on top of Rupiah
                 Assert(gm.BuyTool(6) && gm.equippedToolIndex == 6 && gm.hotbar[0] == 6 && gm.activeSlot == 0, "BuyTool #06 (Serok) replaces #01 in slot 1");
                 Assert(gm.rupiah == 140000 - 57000, "Trading in #01 (Rp 0) credits nothing");
                 Assert(!gm.BuyTool(6), "BuyTool blocks duplicate purchase");
