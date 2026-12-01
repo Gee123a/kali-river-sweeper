@@ -391,6 +391,7 @@ namespace KaliRiverSweeper.Core
             else if (!IsBankOverflowing) overflowAlerted = false;
             TickRiver(dt);
             MarkStateDirty();
+            TickCrew(dt);
 
             if (objDeposit && !objHazard)
             {
@@ -621,46 +622,160 @@ namespace KaliRiverSweeper.Core
             return taken;
         }
 
-        // Villager help (trust >= 60, never in a storm): washers and fishers pull bundles out of the river like a player
-        // pickup, with no cargo, money or trust change. One helper per 4 s takes 2 bundles; trust >= 80 has two helpers.
-        public const float VillagerHelpInterval = 4f;
-        public const int VillagerHelpBundles = 2;
-        private float villagerHelpTimer;
-        private int villagerHelpFrame = -1;
-        private bool villagerHelpAnnounced;
-
-        // Called by each visible washer or fisher every frame; time is added once per frame, and once the timer is due every caller may try.
-        public bool TryVillagerHelp(float dt, Vector3 at)
+        // Regu Warga: hired in order at Kopdes. Removes Normal bundles from the river while running (not in a storm,
+        // trust at or above the level's minimum, upkeep paid). Player share pays money and plastik.
+        public readonly struct CrewLevelDef
         {
-            if (dt <= 0f || communityTrust < 60 || isMonsoonStorm || State != KaliGameState.Playing || activeEnding != GameEnding.None) return false;
-            if (villagerHelpFrame != Time.frameCount)
+            public readonly string Name;
+            public readonly int Price, Upkeep, MinTrust;
+            public readonly float BundlesPerSecond, PlayerShare;
+
+            public CrewLevelDef(string name, int price, int upkeep, int minTrust, float bundlesPerSecond, float playerShare)
             {
-                villagerHelpFrame = Time.frameCount;
-                villagerHelpTimer += dt;
+                Name = name;
+                Price = price;
+                Upkeep = upkeep;
+                MinTrust = minTrust;
+                BundlesPerSecond = bundlesPerSecond;
+                PlayerShare = playerShare;
             }
-            if (villagerHelpTimer < VillagerHelpInterval) return false;
-            if (RemoveForVillagers(at, VillagerHelpBundles * (communityTrust >= 80 ? 2 : 1)) <= 0) return false;
-            villagerHelpTimer = 0f;
-            if (!villagerHelpAnnounced)
+        }
+
+        public static readonly CrewLevelDef[] CrewLevels =
+        {
+            new CrewLevelDef("Ronda Kali", 150000, 20000, 40, 1f, 0f),
+            new CrewLevelDef("Gotong Royong", 750000, 50000, 60, 3f, 0.30f),
+            new CrewLevelDef("Armada Warga", 2500000, 150000, 75, 6f, 0.50f)
+        };
+
+        public const float CrewUpkeepSeconds = 300f;
+        public int crewLevel; // 0 = no crew; 1..3 = levels hired
+        private float crewUpkeepTimer, crewWorkTimer, crewBundleCarry, crewMoneyCarry, crewPlasticCarry;
+        private bool crewUpkeepUnpaid;
+        private string crewBlockAlert = string.Empty; // "trust" or "upkeep" while alerted; empty when running
+
+        public bool CrewTrustOk => crewLevel > 0 && communityTrust >= CrewLevels[crewLevel - 1].MinTrust;
+        public bool CrewActive => crewLevel > 0 && !isMonsoonStorm && CrewTrustOk && !crewUpkeepUnpaid
+            && State == KaliGameState.Playing && activeEnding == GameEnding.None;
+
+        /// <summary>Shown on the HUD as "Regu Lv N: ..." : "aktif" or "berhenti (alasan)".</summary>
+        public string CrewStatusLabel
+        {
+            get
             {
-                villagerHelpAnnounced = true;
-                NotifyInfo("Warga mulai bantu bersih-bersih!");
+                if (crewLevel <= 0) return string.Empty;
+                if (crewUpkeepUnpaid) return "berhenti (upkeep belum dibayar)";
+                if (!CrewTrustOk) return "berhenti (trust di bawah " + CrewLevels[crewLevel - 1].MinTrust + ")";
+                if (isMonsoonStorm) return "berhenti (badai)";
+                return "aktif";
             }
+        }
+
+        public bool BuyCrew()
+        {
+            if (crewLevel >= CrewLevels.Length)
+            {
+                RaiseAlert("Regu Warga sudah penuh (Lv 3).", false);
+                return false;
+            }
+            CrewLevelDef next = CrewLevels[crewLevel];
+            if (rupiah < next.Price)
+            {
+                RaiseAlert($"Regu Warga {next.Name} butuh {Rp(next.Price)} (punya {Rp(rupiah)}).", true);
+                return false;
+            }
+            if (communityTrust < next.MinTrust)
+            {
+                RaiseAlert($"Regu Warga {next.Name} butuh kepercayaan warga {next.MinTrust} (sekarang {communityTrust}).", true);
+                return false;
+            }
+            rupiah -= next.Price;
+            crewLevel++;
+            RaiseAlert($"Regu Warga Lv {crewLevel} {next.Name} direkrut! Upkeep {Rp(next.Upkeep)} tiap 5 menit main.", false);
+            NotifyState();
+            OnPurchase?.Invoke(next.Name);
             return true;
         }
 
-        // Same river removal and mountain HP rule as GrabFromRiver (SyncMountain runs the clean-breach win check).
-        // Villagers only take normal waste; quest medical waste stays for the player.
-        private int RemoveForVillagers(Vector3 at, int count)
+        private static int TakeWhole(ref float carry, float add)
+        {
+            carry += add;
+            int whole = Mathf.FloorToInt(carry);
+            carry -= whole;
+            return whole;
+        }
+
+        private void TickCrew(float dt)
+        {
+            if (crewLevel <= 0) return;
+            CrewLevelDef def = CrewLevels[crewLevel - 1];
+            if (crewUpkeepUnpaid && rupiah >= def.Upkeep)
+            {
+                // The period that came due while unpaid is settled now; the crew resumes by itself.
+                rupiah -= def.Upkeep;
+                crewUpkeepTimer -= CrewUpkeepSeconds;
+                crewUpkeepUnpaid = false;
+            }
+
+            bool running = !isMonsoonStorm && communityTrust >= def.MinTrust && !crewUpkeepUnpaid;
+            if (running)
+            {
+                crewUpkeepTimer += dt;
+                if (crewUpkeepTimer >= CrewUpkeepSeconds)
+                {
+                    if (rupiah >= def.Upkeep)
+                    {
+                        rupiah -= def.Upkeep;
+                        crewUpkeepTimer -= CrewUpkeepSeconds;
+                    }
+                    else
+                    {
+                        crewUpkeepUnpaid = true;
+                        running = false;
+                    }
+                }
+            }
+
+            // One alert per change of trust or upkeep block. Storms are left out: they already warn the player.
+            string block = communityTrust < def.MinTrust ? "trust" : crewUpkeepUnpaid ? "upkeep" : string.Empty;
+            if (block != crewBlockAlert)
+            {
+                crewBlockAlert = block;
+                if (block == "trust") RaiseAlert($"Regu Warga berhenti: kepercayaan warga di bawah {def.MinTrust}.", true);
+                else if (block == "upkeep") RaiseAlert($"Regu Warga berhenti: upkeep {Rp(def.Upkeep)} belum terbayar. Regu lanjut sendiri kalau uang cukup.", true);
+                else RaiseAlert("Regu Warga kembali bekerja.", false);
+            }
+            if (!running) return;
+
+            crewBundleCarry += def.BundlesPerSecond * dt;
+            crewWorkTimer += dt;
+            if (crewWorkTimer < 1f) return; // whole bundles leave the river about once per second
+            crewWorkTimer -= 1f;
+            int taken = RemoveForCrew(Mathf.FloorToInt(crewBundleCarry));
+            crewBundleCarry -= Mathf.FloorToInt(crewBundleCarry);
+            if (taken <= 0) return;
+
+            if (def.PlayerShare > 0f)
+            {
+                float perBundle = (float)KaliStorage.PayPerBundle(WasteClass.Normal, communityTrust, isTrustAuditPenaltyActive);
+                AddEarnings(TakeWhole(ref crewMoneyCarry, def.PlayerShare * taken * perBundle));
+                plastik += TakeWhole(ref crewPlasticCarry, def.PlayerShare * taken);
+            }
+            MarkStateDirty();
+        }
+
+        // Same mountain HP rule as Trash Boom: jammed Normal bundles at the gate first, then the nearest anywhere.
+        private int RemoveForCrew(int count)
         {
             KaliBundleField field = BundleField;
-            const float radius = 4.5f, reach = 4.5f;
-            if (field == null || !field.TryFindNearest(at, out _, out _, WasteClass.Normal, radius, false, at, reach)) return 0;
-            int taken = field.Grab(at, radius, WasteClass.Normal, count, false, at, reach);
+            if (field == null || count <= 0) return 0;
+            Vector3 gate = GateCenter(currentWaterLevelY);
+            int taken = field.Grab(gate, float.PositiveInfinity, WasteClass.Normal, count, jammedOnly: true);
+            if (taken < count) taken += field.Grab(gate, float.PositiveInfinity, WasteClass.Normal, count - taken);
+            if (taken <= 0) return 0;
             mountainHp -= taken * HpPerBundle;
-            SyncMountain(at);
+            SyncMountain(gate);
             RecalculateWaterMetrics();
-            NotifyState();
             return taken;
         }
 
@@ -1976,8 +2091,10 @@ namespace KaliRiverSweeper.Core
             boomTimer = 0f;
             stormWarned = false;
             stormsSurvived = 0;
-            villagerHelpAnnounced = false;
-            villagerHelpTimer = 0f;
+            crewLevel = 0;
+            crewUpkeepTimer = crewWorkTimer = crewBundleCarry = crewMoneyCarry = crewPlasticCarry = 0f;
+            crewUpkeepUnpaid = false;
+            crewBlockAlert = string.Empty;
             nextEmergencyTriageTime = 0f;
 
             cumulativeEarnings = targetCumulativeRupiah;
