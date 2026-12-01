@@ -84,6 +84,7 @@ namespace KaliRiverSweeper.Core
         public int cargoCapacity = 40; // the cargo fields mirror the ACTIVE holder (SyncHolder)
         public int totalScooped;
         public int recycledKg;
+        public int plastik, kainSteril, logam; // recycled materials: Normal, Medical and Biohazard clean deliveries; spent by BuyTool
         public int flushedKg;
         public int medicalWasteSecured;
         public int biohazardWasteSecured;
@@ -910,6 +911,30 @@ namespace KaliRiverSweeper.Core
         // Map balance 2026-11-30: a drop box saves the walk, so the station keeps the better deal.
         public const float DropBoxPayShare = 0.7f;
 
+        private void AddMaterial(WasteClass wc, int amount)
+        {
+            if (wc == WasteClass.Medical) kainSteril += amount;
+            else if (wc == WasteClass.Biohazard) logam += amount;
+            else plastik += amount;
+        }
+
+        private static string MaterialName(WasteClass wc) => wc switch
+        {
+            WasteClass.Medical => "Kain",
+            WasteClass.Biohazard => "Logam",
+            _ => "Plastik"
+        };
+
+        // Names what is short for a material cost; empty when the stock covers it.
+        public string MaterialShortText(int costPlastik, int costKain, int costLogam)
+        {
+            string s = string.Empty;
+            if (plastik < costPlastik) s += "Plastik kurang " + (costPlastik - plastik);
+            if (kainSteril < costKain) s += (s.Length > 0 ? ", " : string.Empty) + "Kain kurang " + (costKain - kainSteril);
+            if (logam < costLogam) s += (s.Length > 0 ? ", " : string.Empty) + "Logam kurang " + (costLogam - logam);
+            return s;
+        }
+
         private int PayCleanDelivery(DiscardStationType station, WasteClass wasteClass, int qty, bool fromBox = false)
         {
             int grossPayout = StationPayout(wasteClass, qty);
@@ -941,13 +966,15 @@ namespace KaliRiverSweeper.Core
                 biohazardWasteSecured += qty;
                 if (!fromBox) biohazardExposureTimer = 0f;
             }
+            int materials = fromBox ? Mathf.FloorToInt(qty * DropBoxPayShare + 0.0001f) : qty; // epsilon: float product can land just under a whole number
+            AddMaterial(wasteClass, materials);
             objDeposit = true;
             if (wasteClass != WasteClass.Normal) objHazard = true;
             RefreshObjective();
 
             string modTag = debtPaid > 0 ? $" (potong utang denda Rp {debtPaid:N0})" :
                 (rate > KaliStorage.PayPerBundle(wasteClass) ? " (Bonus Terpercaya +15%)" : (rate < KaliStorage.PayPerBundle(wasteClass) ? " (Penalti Sidak DLH -25%)" : string.Empty));
-            string msg = $"{(fromBox ? "Kotak titip diangkut" : "Setor")} {qty}x {wasteClass} bersih: +Rp {netPayout:N0}{modTag}";
+            string msg = $"{(fromBox ? "Kotak titip diangkut" : "Setor")} {qty}x {wasteClass} bersih: +Rp {netPayout:N0}{modTag}" + (materials > 0 ? $" · +{materials} {MaterialName(wasteClass)}" : string.Empty);
             RaiseAlert(msg, false);
             OnStationAuditReceipt?.Invoke(new StationAuditReceipt(station, true, "LOLOS SORTIR", netPayout, communityTrust - prevTrust));
             NotifyState();
@@ -1390,8 +1417,20 @@ namespace KaliRiverSweeper.Core
                 return false;
             }
 
+            var (costPlastik, costKain, costLogam) = ToolCatalog.MaterialCost(toolIndex);
+            string missing = MaterialShortText(costPlastik, costKain, costLogam);
+            if (missing.Length > 0)
+            {
+                RaiseAlert($"Bahan kurang untuk #{tool.Index:00} {tool.DisplayName}: {missing}.", true);
+                return false;
+            }
+
             int oldTool = hotbar[slot];
             rupiah -= cost;
+            // Materials are consumed in full: trade-in credit covers Rupiah only.
+            plastik -= costPlastik;
+            kainSteril -= costKain;
+            logam -= costLogam;
             hotbar[slot] = toolIndex;
             if (tool.Tier >= 1) galahUnlocked = true;
 
@@ -1922,6 +1961,7 @@ namespace KaliRiverSweeper.Core
             RefreshObjective();
 
             totalScooped = 0;
+            plastik = kainSteril = logam = 0;
             recycledKg = 0;
             flushedKg = 0;
             medicalWasteSecured = 0;
