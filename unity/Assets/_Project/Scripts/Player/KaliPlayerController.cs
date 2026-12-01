@@ -55,7 +55,8 @@ namespace KaliRiverSweeper.Player
             {
                 float rem = nextScoopTime - Time.time;
                 if (rem <= 0f) return 1f;
-                float cd = RiverGameManager.Instance != null ? Mathf.Max(0.05f, RiverGameManager.Instance.EquippedTool.Cooldown) : 0.45f;
+                float cd = isAboardExcavator ? RiverGameManager.ExcavatorScoopCooldown
+                    : RiverGameManager.Instance != null ? Mathf.Max(0.05f, RiverGameManager.Instance.EquippedTool.Cooldown) : 0.45f;
                 return Mathf.Clamp01(1f - (rem / cd));
             }
         }
@@ -137,6 +138,7 @@ namespace KaliRiverSweeper.Player
             CloseShop();
             isInBoat = false;
             isAboardExcavator = false; // the manager's flag is cleared by RestartRun
+            RestoreExcavatorPose();
             climbOutAssistTimer = 0f;
             SetSwimmingState(RiverGameManager.Instance, false, false, false);
             isFreeCam = false;
@@ -345,11 +347,15 @@ namespace KaliRiverSweeper.Player
 
             if (isAboardExcavator)
             {
-                // Locked in the cab: no walking, jumping or swimming. Looking and scooping still work from here.
+                // Aboard: no walking, jumping or swimming. W/S drive and A/D turn the machine; looking and scooping still work.
                 SetSwimmingState(gm, false, false, false);
                 ResetJumpAndRide();
                 Transform parked = ParkedExcavator();
-                if (parked != null) transform.position = ExcavatorCab(parked);
+                if (parked != null)
+                {
+                    DriveExcavator(parked, moveAxis, gm, dt);
+                    transform.position = ExcavatorCab(parked);
+                }
                 return;
             }
 
@@ -912,11 +918,22 @@ namespace KaliRiverSweeper.Player
         // Real Dermaga names stay; kampung objects read as "dermaga kampung" in player text.
         private static string DockLabel(Transform root) => root.name.Contains("Dermaga") ? root.name : "dermaga kampung";
 
-        // Parked excavator, found by its map name; the importer parks it on the Wesley landing. It never drives.
-        private const float ExcavatorReach = 5f;     // [E] within this many metres of the machine
+        // Parked excavator, found by its map name; the importer parks it on the Wesley landing. Aboard, W/S drive and A/D turn it.
+        private const float ExcavatorBoardReach = 2.5f;      // [E] within this many metres of the machine's collider surface
         // Above the whole model (its collider tops out 5.1 m over the pivot): at 1.2 m the camera sat inside the machine.
         private const float ExcavatorCabHeight = 6f;
+        private const float ExcavatorLandSpeed = 3.5f, ExcavatorWaterSpeed = 2.5f, ExcavatorTurnSpeed = 45f; // m/s, deg/s
+        private const float ExcavatorGroundClearance = 0.6f; // the collider bottom sits 0.6 m under the pivot
+        private const float ExcavatorFloatOffset = 0.2f;     // pivot above the water level while floating in the channel
+        private const float ExcavatorHeightRate = 8f;        // height eases toward its target at this rate (1/s)
+        private const float ExcavatorRayTop = 3f, ExcavatorRayDepth = 12f; // height probe starts this far above the pivot
         private Transform parkedExcavator;
+        private Vector3 parkedStartPos;
+        private Quaternion parkedStartRot;
+        private bool parkedPoseSaved;
+        // Reused by the per-frame machine checks so they allocate nothing. ponytail: 32 is plenty for a player-sized capsule.
+        private static Collider[] machineNow = new Collider[64], machineNext = new Collider[64], exitHits = new Collider[32];
+        private static RaycastHit[] groundHits = new RaycastHit[16];
 
         private Transform ParkedExcavator()
         {
@@ -924,30 +941,211 @@ namespace KaliRiverSweeper.Player
             {
                 GameObject found = GameObject.Find("Landasan Ekskavator");
                 parkedExcavator = found != null ? found.transform : null;
+                if (parkedExcavator != null && !parkedPoseSaved)
+                {
+                    parkedStartPos = parkedExcavator.position;
+                    parkedStartRot = parkedExcavator.rotation;
+                    parkedPoseSaved = true;
+                }
             }
             return parkedExcavator;
         }
 
+        // Restart and return to title put the machine back where the map parked it.
+        private void RestoreExcavatorPose()
+        {
+            Transform parked = ParkedExcavator();
+            if (parked != null && parkedPoseSaved) parked.SetPositionAndRotation(parkedStartPos, parkedStartRot);
+        }
+
         private static Vector3 ExcavatorCab(Transform parked) => parked.position + Vector3.up * ExcavatorCabHeight;
+
+        /// <summary>One drive step along the machine's flat forward. Pure, so the QA tests can check speed and direction.</summary>
+        public static Vector3 ExcavatorDriveStep(Vector3 flatForward, float throttle, bool afloat, float dt) =>
+            flatForward * (throttle * (afloat ? ExcavatorWaterSpeed : ExcavatorLandSpeed) * dt);
+
+        /// <summary>Yaw change for one frame; positive turns right (D).</summary>
+        public static float ExcavatorTurnStep(float turn, float dt) => turn * ExcavatorTurnSpeed * dt;
+
+        /// <summary>
+        /// The overlap rule: a pose is blocked only by a collider it does not already touch, so a machine that starts
+        /// inside something can still drive out of it.
+        /// </summary>
+        public static bool HasNewBlocker(Collider[] before, int beforeCount, Collider[] after, int afterCount)
+        {
+            for (int i = 0; i < afterCount; i++)
+            {
+                bool known = false;
+                for (int j = 0; j < beforeCount && !known; j++) known = before[j] == after[i];
+                if (!known) return true;
+            }
+            return false;
+        }
+
+        // The machine's own parts and the player never block it or count as ground.
+        private bool IsSelfOrPlayer(Collider c, Transform parked) =>
+            c.isTrigger || c.transform.IsChildOf(parked) || c.transform.IsChildOf(transform);
+
+        // Terrain, ground and water are not walls: the height probe reads them, the footprint ignores them.
+        private static bool IsGroundOrWater(Collider c) =>
+            c is TerrainCollider || c.name.Contains("Terrain") || c.name.Contains("Ground") || c.name.Contains("Water");
+
+        // Non-allocating footprint query at a pose; returns how many solid colliders it touches.
+        private int CollectMachineBlockers(ref Collider[] buf, Transform parked, BoxCollider box, Vector3 pivot, Quaternion rot)
+        {
+            Vector3 scale = parked.lossyScale;
+            Vector3 centre = pivot + rot * Vector3.Scale(box.center, scale);
+            Vector3 half = Vector3.Scale(box.size, scale) * 0.5f;
+            int count;
+            while ((count = Physics.OverlapBoxNonAlloc(centre, half, buf, rot, ~0, QueryTriggerInteraction.Ignore)) == buf.Length)
+                buf = new Collider[count * 2];
+            int kept = 0;
+            for (int i = 0; i < count; i++)
+            {
+                Collider c = buf[i];
+                if (IsSelfOrPlayer(c, parked) || IsGroundOrWater(c)) continue;
+                buf[kept++] = c;
+            }
+            return kept;
+        }
+
+        // Machine pose blocked by a collider it does not touch now (machineNow holds the blockers at the frame's start).
+        private bool PoseBlocked(Transform parked, BoxCollider box, Vector3 pivot, Quaternion rot, int nowCount)
+        {
+            int nextCount = CollectMachineBlockers(ref machineNext, parked, box, pivot, rot);
+            return HasNewBlocker(machineNow, nowCount, machineNext, nextCount);
+        }
+
+        // Highest surface under p, probed from ExcavatorRayTop above it. The machine's own parts, the player and water are skipped.
+        private bool TryGroundBelow(Transform parked, Vector3 p, out float groundY)
+        {
+            groundY = 0f;
+            int count;
+            Vector3 origin = p + Vector3.up * ExcavatorRayTop;
+            while ((count = Physics.RaycastNonAlloc(origin, Vector3.down, groundHits, ExcavatorRayTop + ExcavatorRayDepth, ~0, QueryTriggerInteraction.Ignore)) == groundHits.Length)
+                groundHits = new RaycastHit[count * 2];
+            bool found = false;
+            for (int i = 0; i < count; i++)
+            {
+                Collider c = groundHits[i].collider;
+                if (IsSelfOrPlayer(c, parked) || c.name.Contains("Water")) continue;
+                if (!found || groundHits[i].point.y > groundY) groundY = groundHits[i].point.y;
+                found = true;
+            }
+            return found;
+        }
+
+        // Ground follow on land. In the channel the hull floats at the water level when the bed is deeper. Returns the pivot height.
+        private float ExcavatorTargetY(Transform parked, Vector3 pos, float waterY, out bool afloat)
+        {
+            bool inRiver = RiverMath.IsInRiver(pos);
+            float groundTarget;
+            if (TryGroundBelow(parked, pos, out float groundY)) groundTarget = groundY + ExcavatorGroundClearance;
+            else groundTarget = inRiver ? float.NegativeInfinity : pos.y; // no bed under it: a river has no floor, so it floats
+            float floatTarget = waterY + ExcavatorFloatOffset;
+            afloat = inRiver && floatTarget >= groundTarget;
+            return inRiver ? Mathf.Max(groundTarget, floatTarget) : groundTarget;
+        }
+
+        // Aboard: A/D turn the machine (and the view with it), W/S drive it along its nose. Turns and moves obey the overlap rule.
+        private void DriveExcavator(Transform parked, Vector2 axis, RiverGameManager gm, float dt)
+        {
+            BoxCollider box = parked.GetComponent<BoxCollider>();
+            float waterY = gm != null ? gm.currentWaterLevelY : 0f;
+            Vector3 pos = parked.position;
+            Quaternion rot = parked.rotation;
+            float targetY = ExcavatorTargetY(parked, pos, waterY, out bool afloat);
+            int nowCount = box != null ? CollectMachineBlockers(ref machineNow, parked, box, pos, rot) : 0;
+
+            float turn = ExcavatorTurnStep(axis.x, dt);
+            if (turn != 0f)
+            {
+                Quaternion turned = Quaternion.AngleAxis(turn, Vector3.up) * rot;
+                if (box == null || !PoseBlocked(parked, box, pos, turned, nowCount))
+                {
+                    rot = turned;
+                    yaw += turn;
+                    transform.rotation = Quaternion.Euler(0f, yaw, 0f);
+                }
+            }
+
+            Vector3 flatForward = Vector3.ProjectOnPlane(rot * Vector3.forward, Vector3.up).normalized;
+            Vector3 step = ClampStepToWorldBounds(pos, ExcavatorDriveStep(flatForward, axis.y, afloat, dt));
+            if (box != null && step.sqrMagnitude > 0f && PoseBlocked(parked, box, pos + step, rot, nowCount)) step = Vector3.zero;
+
+            float y = Mathf.Lerp(pos.y, targetY, 1f - Mathf.Exp(-ExcavatorHeightRate * dt));
+            parked.SetPositionAndRotation(new Vector3(pos.x + step.x, y, pos.z + step.z), rot);
+        }
+
+        // Leaving tries left, right, back, then front of the collider; the first spot with ground or water and free room for the player wins.
+        private bool TryFindExitSpot(Transform parked, out Vector3 spot)
+        {
+            spot = default;
+            BoxCollider box = parked.GetComponent<BoxCollider>();
+            Vector3 half = box != null ? Vector3.Scale(box.size, parked.lossyScale) * 0.5f : new Vector3(2.4f, 2.8f, 4.7f);
+            Vector3 centre = box != null ? parked.position + parked.rotation * Vector3.Scale(box.center, parked.lossyScale) : parked.position;
+            Vector3 right = Vector3.ProjectOnPlane(parked.right, Vector3.up).normalized;
+            Vector3 forward = Vector3.ProjectOnPlane(parked.forward, Vector3.up).normalized;
+            float waterY = RiverGameManager.Instance != null ? RiverGameManager.Instance.currentWaterLevelY : 0f;
+            float height = controller != null ? controller.height : 1.8f;
+            Vector3[] sides = { -right, right, -forward, forward };
+            foreach (Vector3 side in sides)
+            {
+                float reach = Mathf.Abs(Vector3.Dot(side, right)) * half.x + Mathf.Abs(Vector3.Dot(side, forward)) * half.z + footRadius + 0.8f;
+                Vector3 candidate = centre + side * reach;
+                bool water = RiverMath.IsInRiver(candidate);
+                bool ground = TryGroundBelow(parked, new Vector3(candidate.x, parked.position.y, candidate.z), out float groundY);
+                if (!ground && !water) continue;
+                float baseY = ground && (!water || groundY > waterY) ? groundY : waterY;
+                Vector3 feet = new Vector3(candidate.x, baseY + 1f, candidate.z);
+                if (!PlayerRoomFree(feet, height)) continue;
+                spot = feet;
+                return true;
+            }
+            return false;
+        }
+
+        // Free room for the player's capsule. Ground and water do not count; the machine does.
+        private bool PlayerRoomFree(Vector3 feet, float height)
+        {
+            int count = Physics.OverlapCapsuleNonAlloc(feet + Vector3.up * footRadius, feet + Vector3.up * (height - footRadius), footRadius, exitHits);
+            for (int i = 0; i < count; i++)
+            {
+                if (!exitHits[i].transform.IsChildOf(transform) && !IsGroundOrWater(exitHits[i])) return false;
+            }
+            return true;
+        }
 
         public bool CanBoardExcavator(RiverGameManager gm)
         {
             Transform parked = ParkedExcavator();
-            return gm != null && gm.excavatorUnlocked && !isAboardExcavator && !isInBoat && !isSwimming && !isFreeCam
-                && parked != null && Vector3.Distance(transform.position, parked.position) <= ExcavatorReach;
+            return gm != null && gm.excavatorUnlocked && !isAboardExcavator && !isInBoat && !isFreeCam
+                && parked != null && DistanceToMachine(parked) <= ExcavatorBoardReach;
         }
 
-        // Aboard: [E] steps off onto the landing. On foot: [E] empties the machine into your own holder first, then boards.
+        // Feet to the machine's collider surface; the pivot sits deep inside the hull, so it is no measure.
+        private float DistanceToMachine(Transform parked)
+        {
+            BoxCollider box = parked.GetComponent<BoxCollider>();
+            if (box == null) return Vector3.Distance(transform.position, parked.position);
+            return Vector3.Distance(transform.position, SafeClosestPoint(box, transform.position));
+        }
+
+        // Aboard: [E] steps off (or says so and stays). On foot: [E] empties the machine into your own holder first, then boards.
         private bool TryToggleExcavator(RiverGameManager gm)
         {
             if (isAboardExcavator)
             {
                 Transform parkedOut = ParkedExcavator();
-                Vector3 side = parkedOut.position - parkedOut.forward * 4.5f + Vector3.up * 1.7f;
+                if (parkedOut == null || !TryFindExitSpot(parkedOut, out Vector3 exit))
+                {
+                    gm.NotifyInfo("Tidak ada tempat turun di sekeliling ekskavator. Tetap di kabin.", true);
+                    return true;
+                }
                 isAboardExcavator = false;
                 gm.isPlayerAboardExcavator = false;
                 verticalVel = 0f;
-                TeleportPlayer(side);
+                TeleportPlayer(exit);
                 RefreshNearbyHub();
                 gm.NotifyInfo("Turun dari ekskavator.");
                 return true;
@@ -1196,7 +1394,7 @@ namespace KaliRiverSweeper.Player
             if (gm == null || Time.time < nextScoopTime) return;
 
             ToolDefinition tool = gm.EquippedTool;
-            nextScoopTime = Time.time + tool.Cooldown;
+            nextScoopTime = Time.time + (isAboardExcavator ? RiverGameManager.ExcavatorScoopCooldown : tool.Cooldown);
             if (toolAnimator != null && toolAnimator.runtimeAnimatorController != null)
             {
                 // README: Ganco (hooks, sickle, saw) uses GancoHookSwing; Serok and Capit use SerokanScoop.
@@ -1347,7 +1545,7 @@ namespace KaliRiverSweeper.Player
 
             bool hasTarget = gm.TryGetScoopTarget(aim, gm.ScoopRadius, transform.position, isInBoat, out WasteClass targetClass);
             AimHint = !hasTarget ? gm.GetScoopHazardHint(aim, gm.ScoopRadius, transform.position, isInBoat) ?? string.Empty
-                : targetClass == WasteClass.Normal && gm.EquippedTool.Role != ToolRole.Serok
+                : !isAboardExcavator && targetClass == WasteClass.Normal && gm.EquippedTool.Role != ToolRole.Serok
                     ? "Sampah biasa: 1 per serok — SEROK [1] lebih cepat" : string.Empty;
         }
 
