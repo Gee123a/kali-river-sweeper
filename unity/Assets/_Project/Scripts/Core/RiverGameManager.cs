@@ -750,7 +750,8 @@ namespace KaliRiverSweeper.Core
 
             // One alert per change of trust or upkeep block. Storms are left out: they already warn the player.
             string block = communityTrust < def.MinTrust ? "trust" : crewUpkeepUnpaid ? "upkeep" : string.Empty;
-            if (block != crewBlockAlert)
+            // "back at work" waits for the storm to pass: until then the block state is kept, so it is said later.
+            if (block != crewBlockAlert && (block.Length > 0 || !isMonsoonStorm))
             {
                 crewBlockAlert = block;
                 if (block == "trust") RaiseAlert($"Regu Warga berhenti: kepercayaan warga di bawah {def.MinTrust}.", true);
