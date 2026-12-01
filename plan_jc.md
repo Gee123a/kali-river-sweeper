@@ -4,6 +4,24 @@
 
 ---
 
+## Update 1 December 2026: read this first
+
+`main` on GitHub is at `677ae9f` and holds everything built so far (materials, Regu Warga crew, excavator driving, drawbridge, re-baked `Main.unity`). It compiles and passes 59/59 test groups, but **nobody has played it yet**. **Pull `main`, let Unity re-import, and play once before you build on it.** The master plan [plan.md](./plan.md) wins over anything older below; the tasks here are copied from it (everyone carries 13 points, **[open]** until you confirm).
+
+**What changed in your area:** your pull requests are in `main`. Tool prices were doubled and the six strongest tools now cost materials (Plastik, Logam), so quest prizes of cash only no longer match the economy: J4 proposes material rewards, mostly Logam **[default]**. The excavator now drives, so it needs an arm and movement clips (J1). Untracked `.meta` files for the branded bundles and `Branding/` exist on Ivan's machine but are not in the repo: commit them (J5). Quest numbers are in [plan.md](./plan.md) section 2.
+
+| ID | Task | Size |
+|---|---|---|
+| J1 | Excavator arm and movement clips (X3) | M |
+| J2 | Tool use clips by family (scoop, thrown net, tongs, pump, hooks); today two swings serve 20 tools | L |
+| J3 | Pick-up and put-away clips (station, drop box, `Q` dump) | M |
+| J4 | Quests: material rewards **[default]**, mostly Logam; a waypoint for Belajar and Gotong; play Evakuasi to the end | M |
+| J5 | Put the branded bundles into the river; commit the missing `.meta` files for bundles and `Branding/` | S |
+| J6 | Report: props, rigging, lighting | M |
+| J7 | Play check: quests, tools, villager skin with clothing tints | S |
+
+---
+
 ## New assignment (2026-11-30): quests
 
 - [ ] **Quests are yours.** You may edit these files in `Scripts/`: `Core/KaliQuestCatalog.cs`, `Core/KaliQuestManager.cs`, `Editor/KaliQuestSetup.cs`, `Editor/KaliCoreQaTests.Quests.cs`. Everything else in `Scripts/` is still Ivan's.

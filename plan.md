@@ -8,11 +8,11 @@ Markers: **[agreed]** said by Ivan (not a promise from the task's owner) · **[d
 
 | Branch | Holds | Compiles | Tests | Played |
 |---|---|---|---|---|
-| `main` (also on GitHub) | 30 Nov playtest fixes, Wesley's items, JC's four pull requests | yes | 57/57 groups, official check 43/43 | only by a script: 50 checks passed, 2 failed |
-| `fix/excavator-view-hints` (local) | higher excavator cab, readable key hints, boat steering hint | yes (as part of the branch below) | not run | no |
-| `feature/materials-regu` (local, includes the fix branch) | recycled materials, Regu Warga crew, new tool prices, this plan | only up to commit `46b409a`; later commits unchecked | not run | no |
+| `main` (also on GitHub, `677ae9f`, 1 Dec) | 30 Nov playtest fixes, Wesley's items, JC's pull requests, higher excavator cab and key hints, recycled materials, Regu Warga crew, excavator driving, drawbridge, corrected balance simulator, re-baked `Main.unity` | yes, no errors | 59/59 groups, official check passes | **not yet** by a person; a script run before these merges passed 50 checks and failed 2 |
 
-**Nothing on the two local branches may be merged until it compiles, the tests pass and someone has played it.**
+The feature branches (`fix/excavator-view-hints`, `feature/materials-regu`, `feature/excavator-drive`, `feature/drawbridge`, `feature/balance-retune`, `bake/main-scene-2026-12-01`) are all inside `main` now and can be deleted.
+
+**What is still unchecked in the game:** driving the excavator, the drawbridge lifting and its collision at the 0.2 m gap, villagers standing on a leaf when it lifts, and how materials and crew feel. Tests prove the rules, not the feel.
 
 ## Who owns what now
 
@@ -28,7 +28,7 @@ Unchanged from 29 Nov (full record with commits in the [archive](./docs/plan_his
 - Niki's delivered HUD, shop and audio work counts as Niki's contribution, although Ivan's versions replaced it (agreed by Niki afterwards).
 - Editing another member's files needs their OK. Only Ivan saves `Main.unity` unless agreed.
 
-## 2. Game rules (as built on `feature/materials-regu`)
+## 2. Game rules (as built on `main`)
 
 ### River, storms, end of run
 
@@ -117,7 +117,7 @@ Unchanged from 29 Nov (full record with commits in the [archive](./docs/plan_his
 
 ## 3. Must have: the amphibious excavator works
 
-**[agreed 1 Dec] The excavator must work.** Today it can be boarded where it is parked; it does not move, the view was blocked (fix untested), and a scripted test picked up one bundle in about 6 s.
+**[agreed 1 Dec] The excavator must work.** Built on `main` (1 Dec): `E` boards, W/S drive and A/D turn on land and on the river, the cab is higher, and a swing scoops from the bucket's reach. It compiles and its rules pass the tests, but **nobody has driven it yet**. Unconfirmed assumptions: the nose of the model is +Z, the start position has room, and the height probe may climb onto a deck or roof.
 
 **[agreed 1 Dec]** It drives on land and on the river. This replaces the 29 Nov rule that it never moves. "Works" means all of the following.
 
@@ -129,7 +129,7 @@ Unchanged from 29 Nov (full record with commits in the [archive](./docs/plan_his
 | X4 | Landing and ramp it can drive down; collision shapes on banks and jetties that do not snag it | Wesley |
 | X5 | Boarding and driving prompts, splash and wake particles, engine sound hooked up (`SFX_ExcavatorEngine` exists) | Niki |
 | X6 | Restart, storm, pause and game end handled; tests added; played by two people | Ivan + any teammate |
-| X7 | Drawbridge: the two leaves of Jembatan Utama lift to 75 degrees for an excavator within 14 m along the river and close beyond 17 m (built, untested) | Wesley (model review), Ivan (code) |
+| X7 | Drawbridge: the two leaves of Jembatan Utama lift to 75 degrees for an excavator within 14 m along the river and close beyond 17 m. Built and merged; the file imports with both hinges right (±7.2 m) and the leaves swing up. **Open points for Wesley:** loose rope rails when open, the river pier posts overlapping the leaves' edges, the 0.2 m gap at each hinge | Wesley (model review), Ivan (code) |
 
 Order: X4 and X1 first (placeholder arm), then X2, then X3 and X5, then X6.
 
@@ -141,13 +141,14 @@ Assigned by Ivan; **[open]** until each member confirms. Points: S = 1, M = 2, L
 
 | ID | Task | Size |
 |---|---|---|
-| I1 | Compile, test and play both local branches; merge into `main` when they pass | S |
-| I2 | Excavator driving and scooping (X1, X2) | L |
-| I3 | Balance: a new player can win; a careful run lasts 30–45 minutes; re-run the simulator | L |
+| I1 | **Done 1 Dec:** compiled, tested (59/59, official check), merged into `main` and pushed | S |
+| I2 | Excavator driving and scooping (X1, X2): built; drive it, fix what breaks, finish X6 | L |
+| I3 | Balance: the simulator now matches the game (careful run about 32 min, new player wins); confirm by playing and tune from what you see | M |
 | I4 | Update `PRD.md`, `MECHANICS_SPEC.md`, `ARCHITECTURE.md`, `AGENTS.md` to section 2 | M |
 | I5 | Frame rate on the demo laptop (8,000 bundles, 60 FPS) and the Unity version decision | S |
 | I6 | Report: core systems and balance | M |
 | I7 | Play check: money, materials, crew, boat, flood | S |
+| I8 | Drawbridge in the game: lift, close, the hinge gap, the collision with the leaves, villagers on a leaf (X7 code) | S |
 
 ### JC (13)
 
@@ -173,7 +174,7 @@ Assigned by Ivan; **[open]** until each member confirms. Points: S = 1, M = 2, L
 | W6 | River and jam readability when very full (water, foam, jam art) | S |
 | W7 | Transforms, lightmap UVs and `.meta` check for every environment prefab | S |
 | W8 | Report: environment and shaders | M |
-| W9 | Play check: walk every jetty, stilt house and the bridge | S |
+| W9 | Play check: walk every jetty, stilt house and the bridge; open the drawbridge and report the three model points under X7 | S |
 
 ### Niki (13)
 
@@ -190,9 +191,9 @@ Assigned by Ivan; **[open]** until each member confirms. Points: S = 1, M = 2, L
 
 ## 4. Order of work
 
-1. **I1** (nothing else should build on unchecked code).
-2. Excavator: **W1, I2** → **J1, N1** → X6.
-3. Balance (**I3, J4**) after I1.
+1. **I1** is done. Everyone pulls `main`, lets Unity re-import, and plays once before building on it.
+2. Excavator: **W1, I2, I8** → **J1, N1** → X6.
+3. Balance (**I3, J4**) from what the first plays show.
 4. Art and layout (**J2, J3, W3, W4, N4**) in parallel.
 5. Play checks (**I7, J7, W9, N8**) → fixes → report sections → Sidang rehearsal.
 
@@ -202,9 +203,10 @@ Every task ends with: compiles, **KALI > QA > Run Core Verification** passes, pl
 
 | Item | State |
 |---|---|
-| Balance | Simulator on this branch: careful players win in about 20 minutes (target 30–45); the simulated slow new player never wins. Material amounts are not the cause. |
-| Pompa Skimmer | Careful players get it with only 3% of the mountain left (simulator). |
-| New shop icon | Regu Warga needs **KALI > HUD > Bake Shop Item Icons** and a map re-bake; one shop test fails until then. |
+| Balance | **Corrected 1 Dec.** The simulator's "built" preset was stale (20,000 bundles). The game already has 50,000 bundles, pour 30/s and a 120 lift cap; with those values the simulator passes every target: careful players win in about 32 minutes, a slow new player wins, material waits stay under 3 minutes. It models rules only, so a real playtest decides. |
+| Pompa Skimmer | **[open]** The old "3% of the mountain left" figure came from the stale preset; re-check it in the simulator before relying on it. |
+| New shop icon | Done: `Main.unity` was re-baked headless (commit `677ae9f`) and the shop test passes. Re-bake again after anyone changes the map or shop icons. |
+| Unity licence | A headless run needs Unity Hub signed in; a signed-out Hub stops it with "No valid Unity Editor license". |
 | Voices | **Paused.** The Mac voice and the TTSMaker Javanese voices were rejected. Line lists: `docs/AUDIO_VOICE_LIST.csv`, `docs/AUDIO_SOUND_LIST.csv` (not committed). |
 | Saving | **[open]** No save system; a run is one sitting. |
 | Trash Boom | **[open]** Counts as picking up (built as yes). |

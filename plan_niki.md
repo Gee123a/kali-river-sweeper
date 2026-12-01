@@ -1,5 +1,24 @@
 # AI Implementation Plan: Niki (VFX, UI & Narrative Lead)
 
+## Update 1 December 2026: read this first
+
+`main` on GitHub is at `677ae9f` and holds everything built so far (materials, Regu Warga crew, excavator driving, drawbridge, re-baked `Main.unity`). It compiles and passes 59/59 test groups, but **nobody has played it yet**. **Pull `main`, let Unity re-import, and play once before you build on it.** The master plan [plan.md](./plan.md) wins over anything older below; the tasks here are copied from it (everyone carries 13 points, **[open]** until you confirm).
+
+**What changed in your area:** the HUD gained a materials line and the shop a Regu Warga crew card (both need the 16:9 and 16:10 layout pass, N4); the excavator now drives, so it needs prompts, splash and wake, and its engine sound (N1, `SFX_ExcavatorEngine` exists); the drawbridge shows the messages "Jembatan angkat dibuka" and "Jembatan angkat ditutup" through the normal notice line. Voices are paused: the Mac voice and the TTSMaker Javanese voices were rejected. Line lists for later: `docs/AUDIO_VOICE_LIST.csv`, `docs/AUDIO_SOUND_LIST.csv`.
+
+| ID | Task | Size |
+|---|---|---|
+| N1 | Excavator prompts, splash and wake effects, engine sound (X5) | M |
+| N2 | SDG report leftovers: word wrap, `Row_6` overlap, old copy, "Misi Warga" | M |
+| N3 | Sidang script for the 3-minute demo, matching the new rules | M |
+| N4 | Screen layout at 16:9 and 16:10: tutorial, key hints, materials line, crew card, help sheet, flood panel | M |
+| N5 | Logo on the welcome screen; shadow frame-rate check | S |
+| N6 | On-screen text for the B3 Geiger tick and flood siren | S |
+| N7 | Report: VFX, UI and narrative | M |
+| N8 | Play check: a first-time player run; note every confusing moment | S |
+
+---
+
 ## Read this first (2026-11-29)
 
 **Ivan took over parts of your plan without asking you first**: the in-game HUD, menus, minimap, Kopdes shop and audio. **You then agreed (29 Nov) to use Ivan's versions.** No file of yours was deleted, but your audio package was changed in place, including five overwritten clips (`AMB_RiverCalm`, `BGM_KalimasTheme`, `SFX_EquipClick`, `SFX_StationFineBuzzer`, `SFX_StationPass`; your originals are in git history). What follows is the agreed state. *(30 Nov: the HUD layout and the welcome screen are yours again.)*
