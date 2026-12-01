@@ -101,7 +101,7 @@ namespace KaliRiverSweeper.Player
             HelpColumn(help, 506f, "MEMILAH SAMPAH",
                 "Normal  →  Bank Sampah (B)\nMedis   →  Pos Medis (M)\nBio     →  Karantina (K)\n\nSerok  Normal, juga yang tersangkut\nCapit  satu-satunya untuk medis\n" +
                 "Ganco  satu-satunya untuk drum\n\nKotak titip: bayar 70% saat diangkut,\ntanpa kepercayaan warga dan obat.\nGudang Pengepul beli semua, murah.\n\n" +
-                "Setor sampah benar: dapat bahan 1 per ikat\n(Plastik, Kain, Logam). Pengepul tidak memberi bahan.\nAlat di Kopdes butuh bahan selain Rupiah.");
+                "Setor sampah benar: dapat bahan 1 per ikat\n(Plastik, Kain, Logam). Pengepul tidak memberi bahan.\nHanya alat terkuat di Kopdes butuh bahan selain Rupiah.");
         }
 
         private RectTransform Menu(Transform root, string name, float w, float h)
