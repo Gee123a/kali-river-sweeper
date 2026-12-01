@@ -936,12 +936,13 @@ namespace KaliRiverSweeper.Core
         public void WalkHomeAfterRescue() => rescued = true;
 
         // Washers and fishers say they help lift bundles now and then, only while the Regu Warga crew is working.
-        private float crewSpeakTimer;
+        private float crewSpeakTimer = -1f; // -1 until started; the first line comes at a random time so villagers do not speak together
 
         private void TickVillagerHelp(float dt)
         {
             RiverGameManager gm = RiverGameManager.Instance;
-            if (gm == null || !gm.CrewActive) return;
+            if (dt <= 0f || gm == null || !gm.CrewActive) return;
+            if (crewSpeakTimer < 0f) crewSpeakTimer = UnityEngine.Random.Range(0f, 15f);
             crewSpeakTimer -= dt;
             if (crewSpeakTimer > 0f) return;
             crewSpeakTimer = UnityEngine.Random.Range(15f, 25f);
