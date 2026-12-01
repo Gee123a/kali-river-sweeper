@@ -92,7 +92,7 @@ BINS_PRICE, BINS_POUR, BINS_TRUST = 30000, 0.8, 25
 # bundle at its own station; none from Gudang Pengepul. Only these tools cost materials, on top of Rupiah. Tool costs
 # doubled (approved 2026-12-01); no tool costs APD any more.
 MAT_KEY = {"N": "P", "M": "A", "B": "L"}
-MAT_COST = {9: (600, 0, 0), 12: (1600, 0, 80), 14: (4000, 0, 160), 17: (1000, 0, 360), 18: (800, 0, 240), 20: (1800, 0, 440)}   # (plastik, APD, logam)
+MAT_COST = {9: (600, 0, 0), 12: (1600, 0, 80), 14: (4000, 0, 160), 17: (1000, 0, 360), 18: (800, 0, 240), 20: (1800, 0, 260)}   # (plastik, APD, logam)
 GATED = (9, 12, 14, 17, 18, 20)
 # Regu Warga (RiverGameManager.CrewLevels): (price, upkeep per 300 s active, trust gate, bundles/s, player share)
 CREW_LEVELS = [(150000, 20000, 40, 1.0, 0.0), (750000, 50000, 60, 3.0, 0.30), (2500000, 150000, 75, 6.0, 0.50)]
