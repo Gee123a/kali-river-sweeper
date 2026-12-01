@@ -11,8 +11,9 @@ namespace KaliRiverSweeper.Editor
         private static void VerifyShop()
         {
             KaliShop baked = UnityEngine.Object.FindObjectOfType<KaliShop>();
-            Assert(baked != null && baked.upgradeIcons.Length == KaliShop.Items.Length && System.Array.TrueForAll(baked.upgradeIcons, t => t != null),
-                "Baked scene has the shop with an icon per boat and machine");
+            bool icons = baked != null && baked.upgradeIcons.Length == KaliShop.Items.Length;
+            for (int i = 0; icons && i < KaliShop.Items.Length; i++) icons = KaliShop.Items[i].crew || baked.upgradeIcons[i] != null; // Regu Warga icon bakes later; its card works without it
+            Assert(icons, "Baked scene has the shop with an icon per boat and machine");
             Assert(GameObject.Find("Canvas_ShopBankSampah") == null, "The old shop canvas is switched off");
 
             GameObject zone = GameObject.Find("Koperasi Desa (Kopdes)" + KaliPlayerController.ServicePointSuffix);
@@ -68,6 +69,7 @@ namespace KaliRiverSweeper.Editor
 
                 // Best tool from the start, if the money is there.
                 gm.rupiah = 2000000;
+                gm.plastik = 8400; gm.kainSteril = 500; gm.logam = 330; // tool #14 materials
                 shop.Choose(14);
                 Assert(gm.IsToolOwned(14), "No earnings lock: the best net can be bought at once");
 
@@ -81,6 +83,18 @@ namespace KaliRiverSweeper.Editor
                 gm.rupiah = 2000000;
                 shop.Refresh(gm);
                 Assert(Said(2, "Status").StartsWith("tukar ") && Said(2, "Note") == "lebih kecil", "A smaller net is offered quietly, not as the next buy");
+
+                // Materials: money is enough but plastik is short, so the card says KURANG BAHAN and nothing is charged.
+                gm.rupiah = 2000000;
+                gm.plastik = gm.kainSteril = gm.logam = 0;
+                shop.Refresh(gm);
+                Assert(Said(7, "Status") == "KURANG BAHAN" && Said(7, "Materials") == "P 840" && !Card(7).Find("Button").GetComponent<Image>().enabled, "A tool short of materials says KURANG BAHAN, not BELI");
+                int matsMoney = gm.rupiah;
+                shop.Choose(7);
+                Assert(!gm.IsToolOwned(7) && gm.rupiah == matsMoney, "A tool short of materials is refused and charges nothing");
+                gm.plastik = 840;
+                shop.Refresh(gm);
+                Assert(Said(7, "Status").StartsWith("BELI ") && Said(7, "Materials") == "P 840", "With the plastik in stock the card says BELI again");
 
                 int before = gm.rupiah;
                 shop.ShowPage(true);
@@ -98,6 +112,92 @@ namespace KaliRiverSweeper.Editor
                     if (KaliShop.Items[i].bins) shop.BuyItem(i);
                 }
                 Assert(gm.kampungBinsInstalled, "Village bins can be bought from the second page");
+            }
+        }
+
+        // Recycled materials and the Regu Warga crew: earned on clean delivery, spent on tools, crew pauses and pays upkeep.
+        private static void VerifyMaterialsAndCrew()
+        {
+            using (QaContext ctx = new QaContext())
+            {
+                RiverGameManager gm = ctx.Manager;
+                gm.communityTrust = 50;
+
+                // Own station: one material per bundle of its class. Gudang Pengepul and wrong stations: none.
+                Assert(QaPickup(gm, WasteClass.Normal, 3) && gm.DiscardWasteAtStation(DiscardStationType.BankSampah, WasteClass.Normal) > 0 && gm.plastik == 3,
+                    "Bank Sampah pays 1 plastik per bundle");
+                Assert(gm.lastStatusMessage.Contains("· +3 Plastik"), "The station message names the materials: " + gm.lastStatusMessage);
+                Assert(QaPickup(gm, WasteClass.Normal, 2), "Two bundles for the Pengepul");
+                gm.DiscardWasteAtStation(DiscardStationType.GudangPengepul, WasteClass.Normal);
+                Assert(gm.plastik == 3, "Gudang Pengepul earns no materials");
+                Assert(QaPickup(gm, WasteClass.Normal, 1), "One bundle for the wrong station");
+                gm.DiscardWasteAtStation(DiscardStationType.PosMedisB3, WasteClass.Normal);
+                Assert(gm.plastik == 3, "A wrong station earns no materials");
+                Assert(gm.PayDropPickup(DiscardStationType.BankSampah, 10) > 0 && gm.plastik == 3 + 7, "A drop box keeps 70%: 10 bundles give 7 plastik");
+                Assert(QaPickup(gm, WasteClass.Medical, 2) && gm.DiscardWasteAtStation(DiscardStationType.PosMedisB3, WasteClass.Medical) > 0 && gm.kainSteril == 2,
+                    "Pos Medis pays kain steril per medical bundle");
+                Assert(QaPickup(gm, WasteClass.Biohazard, 1) && gm.DiscardWasteAtStation(DiscardStationType.KarantinaBiohazard, WasteClass.Biohazard) > 0 && gm.logam == 1,
+                    "Karantina pays logam per biohazard bundle");
+
+                // Buying: short materials are refused with the missing part named and no Rupiah charged; enough is consumed.
+                gm.plastik = 239;
+                gm.rupiah = 1000000;
+                Assert(!gm.BuyTool(6) && gm.rupiah == 1000000 && gm.plastik == 239 && gm.lastStatusMessage.Contains("Plastik kurang 1"),
+                    "BuyTool refuses short materials, naming the missing part, and charges nothing");
+                gm.plastik = 240;
+                Assert(gm.BuyTool(6) && gm.plastik == 0 && gm.rupiah == 1000000 - 57000, "BuyTool consumes 240 plastik and the Rupiah price");
+
+                // Regu Warga: hire needs Rupiah and trust; Ronda Kali removes 1 bundle a second (5 bundles in 5 s, 20 HP each).
+                gm.rupiah = 1000000;
+                gm.communityTrust = 30;
+                Assert(!gm.BuyCrew() && gm.crewLevel == 0 && gm.rupiah == 1000000, "Regu Warga refuses hire below trust 40");
+                gm.communityTrust = 50;
+                Assert(gm.BuyCrew() && gm.crewLevel == 1 && gm.rupiah == 1000000 - 150000, "Ronda Kali is hired for Rp 150.000");
+                gm.monsoonCountdownRemaining = 100000f; // no storm during the QA ticks
+                int hp = gm.mountainHp;
+                InvokeNonPublic(gm, "Tick", 5f);
+                Assert(hp - gm.mountainHp == 5 * RiverGameManager.HpPerBundle, "Ronda Kali lifts 1 bundle per second");
+
+                // Gotong Royong: 30% share of 3 bundles a second gives 0.9 plastik a second; fractions carry until whole.
+                gm.communityTrust = 70;
+                gm.crewLevel = 2;
+                gm.plastik = 0;
+                InvokeNonPublic(gm, "Tick", 1f);
+                InvokeNonPublic(gm, "Tick", 1f);
+                Assert(gm.plastik == 1, "Gotong Royong shares 30% as plastik, fractions carried");
+
+                // A storm pauses the crew: nothing removed.
+                int hpStorm = gm.mountainHp;
+                gm.SetWeather(true);
+                InvokeNonPublic(gm, "Tick", 5f);
+                Assert(gm.mountainHp == hpStorm && gm.CrewStatusLabel == "berhenti (badai)", "A storm pauses the crew");
+                gm.SetWeather(false);
+
+                // Trust below the level minimum (60) pauses it, with one alert; back above it resumes.
+                gm.communityTrust = 50;
+                int hpTrust = gm.mountainHp;
+                InvokeNonPublic(gm, "Tick", 5f);
+                Assert(gm.mountainHp == hpTrust && gm.lastStatusMessage.Contains("kepercayaan warga"), "Trust under 60 pauses the crew with an alert");
+                gm.communityTrust = 70;
+                InvokeNonPublic(gm, "Tick", 1f);
+                Assert(gm.CrewStatusLabel == "aktif" && gm.lastStatusMessage.Contains("kembali bekerja"), "The crew resumes when trust is back");
+
+                // Unpaid upkeep (Ronda Kali, no share so no money comes in): 300 active seconds with no Rupiah stops the crew; paying restarts it and charges then.
+                gm.crewLevel = 1;
+                gm.rupiah = 0;
+                for (int s = 0; s < 600; s++) InvokeNonPublic(gm, "Tick", 0.5f);
+                Assert(gm.CrewStatusLabel == "berhenti (upkeep belum dibayar)" && gm.lastStatusMessage.Contains("upkeep"), "Unpaid upkeep stops the crew with an alert");
+                int hpUnpaid = gm.mountainHp;
+                InvokeNonPublic(gm, "Tick", 2f);
+                Assert(gm.mountainHp == hpUnpaid, "An unpaid crew removes nothing");
+                gm.rupiah = 50000;
+                InvokeNonPublic(gm, "Tick", 0.5f);
+                Assert(gm.CrewStatusLabel == "aktif" && gm.rupiah == 50000 - 20000, "Paying the Rp 20.000 upkeep restarts the crew by itself");
+
+                // A new run clears the crew and the materials.
+                gm.RestartRun();
+                Assert(gm.crewLevel == 0 && gm.plastik == 0 && gm.kainSteril == 0 && gm.logam == 0 && gm.CrewStatusLabel == string.Empty,
+                    "A new run hires no crew and clears the materials");
             }
         }
     }
