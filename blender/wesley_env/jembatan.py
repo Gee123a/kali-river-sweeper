@@ -12,8 +12,9 @@ plank ramps down to the +1.40 banks. Timber pile bents stand at +-7.2 m, so the 
 14.4 m (>= 12 m) stays free for boats.
 
 Drawbridge: the centre span between the piers is two leaves, Jembatan_Daun_Barat (hinge
-x = -PIER_X) and Jembatan_Daun_Timur (hinge x = +PIER_X). Each leaf is its own object whose
-origin is its hinge on the deck underside, so KaliDrawbridge rotates it about its pivot.
+x = -PIER_X) and Jembatan_Daun_Timur (hinge x = +PIER_X). Each leaf is a child object of the
+fixed bridge whose origin is its hinge on the deck underside, so KaliDrawbridge rotates it about
+its pivot.
 Closed, the leaves meet at x = 0 and the bridge looks as before. The fixed deck stops
 DECK_GAP short of each pier so a raised leaf's free end clears it. Nothing fixed sits over
 the opening: the middle rope span is gone and each leaf carries its own rope rail.
@@ -193,6 +194,7 @@ def build():
         leaf = leaves[name]
         _pivot(leaf, (hx, HINGE_Y, 0.0))
         ob = leaf.build(name, MATERIALS)
+        ob.parent = objs[0]   # one root node in the FBX, so the scene's bridge object, collider and transform stay valid
         ob.location = unity_to_blender(hx, HINGE_Y, 0.0)
         objs.append(ob)
     return objs
