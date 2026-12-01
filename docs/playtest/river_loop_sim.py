@@ -184,7 +184,10 @@ PRESETS = {
     "adopted": {**DROP_NEAR, "STORM_RISE": 1100, "EXC_ALL": 1}, "rec": {**DROP_NEAR, "STORM_RISE": 1100, "EXC_ALL": 1, "SAMPAN_PRICE": 25000, "SAMPAN_CAP": 1000},
     "built": {**DROP_NEAR, "BUILT": 1, "STORM_RISE": 1122, "POUR_ABOVE": 0.5, "STATION.kopdes.z": 5, "STATION.kopdes.l": 25,
               "HANDS_CAP": 100, "SACK_CAP": 500, "SAMPAN_CAP": 1200, "EXC_CAP": 3000, "SAMPAN_PRICE": 166000,
-              "EXC_PRICE": 1589000, **GAME_TOOLS},
+              "EXC_PRICE": 1589000, **GAME_TOOLS,
+              # RiverGameManager 2026-12-01: 1,000,000 HP at 20 HP a bundle = 50,000 bundles, pour 30/s, medical prick 4 HP.
+              "TOTAL_BUNDLES": 50000, "POUR_BASE": 30, "PRICK_DMG": 4, "POUR_START": 0.102, "POUR_ABOVE": 0.28333,
+              "POUR_FULL_LIFT": 120, "RUN_CAP": 5400},
     # 2026-11-29 proposal for a 30-45 minute game: 40,000 bundles (25 HP each), tools lift twice as much, 30/s refill,
     # and prices above Rp 6,000 stretched to 6000 * (price / 6000) ** 1.75 so upgrades last the whole run.
     # POUR_START / POUR_ABOVE keep the pour at the floor (and so the flood speed) as it is today.
