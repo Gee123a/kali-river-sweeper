@@ -988,7 +988,7 @@ namespace KaliRiverSweeper.Player
 
         // Terrain, ground and water are not walls: the height probe reads them, the footprint ignores them.
         private static bool IsGroundOrWater(Collider c) =>
-            c is TerrainCollider || c.name.Contains("Terrain") || c.name.Contains("Ground") || c.name.Contains("Water");
+            c.GetType().Name == "TerrainCollider" || c.name.Contains("Terrain")  // the project has no Terrain Physics module reference || c.name.Contains("Ground") || c.name.Contains("Water");
 
         // Non-allocating footprint query at a pose; returns how many solid colliders it touches.
         private int CollectMachineBlockers(ref Collider[] buf, Transform parked, BoxCollider box, Vector3 pivot, Quaternion rot)
