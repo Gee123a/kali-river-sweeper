@@ -185,6 +185,18 @@ namespace KaliRiverSweeper.Editor
                 InvokeNonPublic(gm, "Tick", 1f);
                 Assert(gm.CrewStatusLabel == "aktif" && gm.lastStatusMessage.Contains("kembali bekerja"), "The crew resumes when trust is back");
 
+                // Trust drops, then recovers during a storm: "kembali bekerja" waits until the storm is over.
+                gm.communityTrust = 50;
+                InvokeNonPublic(gm, "Tick", 1f);
+                gm.SetWeather(true);
+                gm.communityTrust = 70;
+                string stormMsg = gm.lastStatusMessage;
+                InvokeNonPublic(gm, "Tick", 1f);
+                Assert(gm.lastStatusMessage == stormMsg && !gm.lastStatusMessage.Contains("kembali bekerja"), "Back at work is not said during a storm");
+                gm.SetWeather(false);
+                InvokeNonPublic(gm, "Tick", 1f);
+                Assert(gm.lastStatusMessage.Contains("kembali bekerja"), "Back at work is said once the storm is over");
+
                 // Unpaid upkeep (Ronda Kali, no share so no money comes in): 300 active seconds with no Rupiah stops the crew; paying restarts it and charges then.
                 gm.crewLevel = 1;
                 gm.rupiah = 0;
