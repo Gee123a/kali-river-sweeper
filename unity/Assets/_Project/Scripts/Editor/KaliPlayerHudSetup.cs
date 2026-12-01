@@ -34,7 +34,8 @@ namespace KaliRiverSweeper.Editor
             string[] waste = { "Normal", "Medical", "Bio", "Jammed" };
             KaliShop shop = holder.GetComponent<KaliShop>();
             if (shop == null) shop = holder.gameObject.AddComponent<KaliShop>();
-            if (!System.IO.File.Exists(KaliToolIconBaker.UpgradePath(0))) KaliToolIconBaker.BakeUpgrades();
+            // Check the last item: a newer item (the crew card) has no icon file yet while the first one exists.
+            if (!System.IO.File.Exists(KaliToolIconBaker.UpgradePath(KaliShop.Items.Length - 1))) KaliToolIconBaker.BakeUpgrades();
             shop.upgradeIcons = new Texture2D[KaliShop.Items.Length];
             for (int i = 0; i < shop.upgradeIcons.Length; i++)
                 shop.upgradeIcons[i] = AssetDatabase.LoadAssetAtPath<Texture2D>(KaliToolIconBaker.UpgradePath(i));
