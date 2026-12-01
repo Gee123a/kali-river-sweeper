@@ -935,14 +935,17 @@ namespace KaliRiverSweeper.Core
         // Evakuasi: a child pulled out of the water walks home (WantsHome, storm hurry) until the storm ends.
         public void WalkHomeAfterRescue() => rescued = true;
 
-        // Washers and fishers help clean the river once trust is high enough; every third help they say so.
-        private int helpCount;
+        // Washers and fishers say they help lift bundles now and then, only while the Regu Warga crew is working.
+        private float crewSpeakTimer;
 
         private void TickVillagerHelp(float dt)
         {
             RiverGameManager gm = RiverGameManager.Instance;
-            if (gm == null || !gm.TryVillagerHelp(dt, transform.position)) return;
-            if (helpCount++ % 3 == 0 && TryGetComponent(out KaliNpcInteractable talker)) talker.Speak("Aku bantu angkat, Nak!");
+            if (gm == null || !gm.CrewActive) return;
+            crewSpeakTimer -= dt;
+            if (crewSpeakTimer > 0f) return;
+            crewSpeakTimer = UnityEngine.Random.Range(15f, 25f);
+            if (TryGetComponent(out KaliNpcInteractable talker)) talker.Speak("Aku bantu angkat, Nak!");
         }
     }
 }
