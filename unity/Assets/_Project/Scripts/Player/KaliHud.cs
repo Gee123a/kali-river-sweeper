@@ -67,7 +67,7 @@ namespace KaliRiverSweeper.Player
         private Text mountain, monsoonLabel, monsoon, monsoonNote, clock;
         private RawImage mountainFill;
         // ledger
-        private Text money, moneyDelta, cargoLabel, cargo, trust;
+        private Text money, moneyDelta, cargoLabel, cargo, trust, materialLine, crewLine;
         private Image cargoFill;
         private readonly Text[] classCount = new Text[3];
         private readonly Text[] classLabel = new Text[3];
@@ -241,7 +241,7 @@ namespace KaliRiverSweeper.Player
 
         private void BuildRack(Transform root)
         {
-            RectTransform rack = Kalkir.At(Kalkir.Sheet("Rack", root), 0f, 0f, MarginX, MarginY, 657f, 214f);
+            RectTransform rack = Kalkir.At(Kalkir.Sheet("Rack", root), 0f, 0f, MarginX, MarginY, 657f, 266f); // 52 px taller: two lines under the tool slots (slots are top-anchored)
             Kalkir.Tape(rack, 0f, 1f, 42f, 0f, 6f);
 
             // Inventory & ledger row merged above the tool rack
@@ -270,6 +270,9 @@ namespace KaliRiverSweeper.Player
             }
 
             Bar(rack, 13f, 68f, 631f, 1f, Kalkir.Line);
+
+            materialLine = Mono(rack, 14, Kalkir.Ink, 13f, 216f, 631f); // slots end at y 204
+            crewLine = Mono(rack, 14, Kalkir.Ink, 13f, 240f, 631f);
 
             Head(rack, 22, Kalkir.Ink, 13f, 73f, 120f).text = "Rak alat";
             ready = Mono(rack, 14, Kalkir.Teal, 135f, 77f, 140f, TextAnchor.UpperRight);
@@ -616,6 +619,10 @@ namespace KaliRiverSweeper.Player
             deltaLeft -= dt;
             moneyDelta.canvasRenderer.SetAlpha(Mathf.Clamp01(deltaLeft / 0.5f));
             money.text = Kalkir.Rp(gm.rupiah);
+            materialLine.text = $"Plastik {gm.plastik} · Kain {gm.kainSteril} · Logam {gm.logam}";
+            crewLine.enabled = gm.crewLevel > 0;
+            crewLine.text = $"Regu Lv {gm.crewLevel}: {gm.CrewStatusLabel}";
+            crewLine.color = gm.CrewActive ? Kalkir.Ink : Kalkir.Alarm;
             KaliStorage.Holder holder = gm.CargoHolder;
             cargoLabel.text = "MUATAN · " + (holder == KaliStorage.Holder.Sack ? "KARUNG" : holder == KaliStorage.Holder.Sampan ? "SAMPAN"
                 : holder == KaliStorage.Holder.Hands ? "TANGAN" : "EKSKAVATOR");
