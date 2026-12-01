@@ -346,6 +346,7 @@ namespace KaliRiverSweeper.Player
             if (canvas == null || gm == null) return;
             refreshIn = 0.25f;
             money.text = Kalkir.Rp(gm.rupiah);
+            stock.enabled = gm.MaterialsMatter;
             stock.text = $"Plastik {gm.plastik} · Kain {gm.kainSteril} · Logam {gm.logam}";
             tools.gameObject.SetActive(!showItems);
             items.gameObject.SetActive(showItems);
@@ -358,9 +359,10 @@ namespace KaliRiverSweeper.Player
         }
 
         // Compact material cost for a tool card, only the non-zero parts: "P 840 · K 0 · L 0" becomes "P 840".
+        // Cards without a material cost show no material line at all.
         private static string MatText((int Plastik, int Kain, int Logam) mc)
         {
-            if (mc.Plastik + mc.Kain + mc.Logam == 0) return "tanpa bahan";
+            if (mc.Plastik + mc.Kain + mc.Logam == 0) return string.Empty;
             var parts = new List<string>(3);
             if (mc.Plastik > 0) parts.Add("P " + mc.Plastik);
             if (mc.Kain > 0) parts.Add("K " + mc.Kain);
