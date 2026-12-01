@@ -29,7 +29,7 @@ namespace KaliRiverSweeper.Player
         {
             new Item { tier = UpgradeTier.Sack, name = "Karung Angkut", effect = "Muatan 500. Tangan kosong hanya 100. Gerobak menggantikannya." },
             new Item { tier = UpgradeTier.WoodenSampan, name = "Sampan Kayu", effect = "Muatan 1.200 di perahu. Ambil muatannya di dermaga dengan [E]." },
-            new Item { tier = UpgradeTier.AmphibiousExcavator, name = "Ekskavator Amfibi", effect = "Muatan 3.000 di kabin, hanya saat naik. Naik dengan [E] dekat ekskavator." },
+            new Item { tier = UpgradeTier.AmphibiousExcavator, name = "Ekskavator Amfibi", effect = "Kemudi WASD, keruk dari kabin. Muatan 3.000, hanya saat naik. [E] naik dekat ekskavator." },
             new Item { tier = UpgradeTier.TrashBoom, name = "Trash Boom", effect = "Mesin otomatis: +Rp 1.500 dan angkat sumbatan tiap 5 dtk." },
             new Item { bins = true, name = "Tempat Sampah Kampung", effect = "Sampah masuk sungai 20% lebih pelan, selamanya. Kepercayaan warga +25." },
             new Item { tier = UpgradeTier.Gerobak, name = "Gerobak", effect = "Muatan 1.000. Menggantikan karung dan tangan kosong. Butuh karung dulu." },

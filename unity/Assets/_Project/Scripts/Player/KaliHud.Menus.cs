@@ -96,8 +96,8 @@ namespace KaliRiverSweeper.Player
             Mono(help, 14, Kalkir.Dim, 648f, 40f, 300f, TextAnchor.UpperRight).text = "[H] tutup";
             Bar(help, 32f, 82f, 916f, 1f, Kalkir.Ink);
             HelpColumn(help, 32f, "GERAK DAN ALAT",
-                "WASD  jalan\nShift  lari\nSpace  lompat (berturut = bunny hop)\nKlik kanan  kunci kamera\nKlik / tahan kiri  pakai alat\n1-3 / roda / [ ]  ganti alat\n" +
-                "E  setor, bicara, perahu (ambil muatan)\nTahan E  jual semua di Pengepul\nTahan Q  buang muatan\nTahan Shift+X  buka pintu air\n\nM  peta besar    N  zoom peta\nEsc  jeda");
+                "WASD  jalan / kemudi ekskavator\nShift  lari\nSpace  lompat (berturut = bunny hop)\nKlik kanan  kunci kamera\nKlik / tahan kiri  pakai alat\n1-3 / roda / [ ]  ganti alat\n" +
+                "E  setor, bicara, naik perahu/ekskavator\nTahan E  jual semua di Pengepul\nTahan Q  buang muatan\nTahan Shift+X  buka pintu air\n\nM  peta besar    N  zoom peta\nEsc  jeda");
             HelpColumn(help, 506f, "MEMILAH SAMPAH",
                 "Normal  →  Bank Sampah (B)\nMedis   →  Pos Medis (M)\nBio     →  Karantina (K)\n\nSerok  Normal, juga yang tersangkut\nCapit  satu-satunya untuk medis\n" +
                 "Ganco  satu-satunya untuk drum\n\nKotak titip: bayar 70% saat diangkut,\ntanpa kepercayaan warga dan obat.\nGudang Pengepul beli semua, murah.\n\n" +

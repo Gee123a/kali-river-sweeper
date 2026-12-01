@@ -2151,7 +2151,8 @@ namespace KaliRiverSweeper.Editor
                 float footReach = gm.ScoopReach(false);
                 gm.isPlayerAboardExcavator = true;
                 Assert(gm.CargoHolder == KaliStorage.Holder.Excavator && gm.cargoCapacity == 3000 && gm.cargoCount == 0, "Aboard, the empty 3000 excavator hold is active");
-                Assert(gm.ScoopReach(false) == footReach + 3.5f, "Aboard the scoop reach gets the excavator boom");
+                Assert(gm.ScoopReach(false) == RiverGameManager.ExcavatorScoopReach && gm.ScoopRadius == RiverGameManager.ExcavatorScoopRadius,
+                    "Aboard the scoop reaches 12 m with a 6 m radius");
                 gm.isPlayerAboardExcavator = false;
                 Assert(gm.CargoHolder == KaliStorage.Holder.Sack && gm.cargoCount == 500 && gm.ScoopReach(false) == footReach, "Stepping off restores the sack load and the normal reach");
                 gm.isPlayerInBoat = true;
@@ -2231,6 +2232,46 @@ namespace KaliRiverSweeper.Editor
                 gm.RestartRun();
                 Assert(!gm.isPlayerAboardExcavator && gm.cargoCount == 0 && gm.cargoCapacity == 100, "RestartRun gets out of the excavator and empties every holder");
             }
+
+            // Cab scoop: Normal, then Medical, then Biohazard, up to max(300, lift) per swing, reach 12 m, no needle prick.
+            using (QaContext ctx = new QaContext(isolateSceneGunungNodes: true))
+            {
+                RiverGameManager gm = ctx.Manager;
+                KaliBundleField field = QaField;
+                field.Clear();
+                Vector3 at = QaCenter(20f);
+                field.AddAt(WasteClass.Normal, at, 200);
+                field.AddAt(WasteClass.Medical, at, 100);
+                field.AddAt(WasteClass.Biohazard, at, 100);
+                field.AddAt(WasteClass.Normal, at + Vector3.right * 13f, 50); // beyond the 12 m boom
+                gm.hotbar[0] = 14; gm.SelectSlot(0); // lift 300
+                gm.rupiah = 2000000;
+                Assert(gm.BuyUpgrade(UpgradeTier.AmphibiousExcavator), "Excavator bought for the cab scoop");
+                gm.isPlayerAboardExcavator = true;
+                Assert(gm.GrabFromRiver(at, gm.ScoopRadius, at, false) == 300 && gm.normalCargo == 200 && gm.medicalCargo == 100 && gm.biohazardCargo == 0,
+                    "A cab swing takes Normal first, then Medical, up to max(300, lift)");
+                Assert(gm.GrabFromRiver(at, gm.ScoopRadius, at, false) == 100 && gm.biohazardCargo == 100 && gm.cargoCount == 400,
+                    "The next swing takes the Biohazard left in reach, and nothing beyond the boom");
+                gm.isPlayerAboardExcavator = false;
+            }
+
+            // Driving: 3.5 m/s on land, 2.5 m/s in water, 45 deg/s turning, clamped to the map; a move is blocked only by new overlaps.
+            Assert(KaliPlayerController.ExcavatorDriveStep(Vector3.forward, 1f, false, 1f) == new Vector3(0f, 0f, 3.5f), "Land: W drives 3.5 m/s along the nose");
+            Assert(KaliPlayerController.ExcavatorDriveStep(Vector3.forward, -1f, true, 1f) == new Vector3(0f, 0f, -2.5f), "Water: S reverses at 2.5 m/s");
+            Assert(Mathf.Approximately(KaliPlayerController.ExcavatorTurnStep(1f, 1f), 45f) && Mathf.Approximately(KaliPlayerController.ExcavatorTurnStep(-1f, 0.5f), -22.5f),
+                "A/D turn 45 deg/s, D right, A left");
+            MethodInfo clampStep = typeof(KaliPlayerController).GetMethod("ClampStepToWorldBounds", BindingFlags.NonPublic | BindingFlags.Static);
+            Vector3 clamped = (Vector3)clampStep.Invoke(null, new object[] { new Vector3(RiverMath.MaxWorldX, 0f, 0f), new Vector3(5f, 0f, 0f) });
+            Assert(RiverMath.MaxWorldX + clamped.x <= RiverMath.MaxWorldX - 1f + 0.001f, "The machine cannot step past the east map edge");
+            GameObject wallGo = new GameObject("QaExcavatorWall");
+            GameObject otherGo = new GameObject("QaExcavatorHouse");
+            Collider wall = wallGo.AddComponent<BoxCollider>();
+            Collider house = otherGo.AddComponent<BoxCollider>();
+            Assert(!KaliPlayerController.HasNewBlocker(new[] { wall }, 1, new[] { wall }, 1), "A pose that only touches what it already touched is allowed");
+            Assert(KaliPlayerController.HasNewBlocker(new[] { wall }, 1, new[] { wall, house }, 2), "A pose that newly touches a house is blocked");
+            Assert(!KaliPlayerController.HasNewBlocker(new Collider[0], 0, new Collider[0], 0), "No blockers, no block");
+            UnityEngine.Object.DestroyImmediate(wallGo);
+            UnityEngine.Object.DestroyImmediate(otherGo);
         }
 
         // R2-I2: pay, trust, fines, Pengepul in high water and one prick roll per click.
