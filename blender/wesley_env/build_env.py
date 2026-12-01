@@ -65,16 +65,16 @@ def reset_scene():
 
 
 def export(obs, name):
-    """Export one object (or a list of objects, the first is the root) into <name>.fbx.
+    """Export one object (or a list of objects) into <name>.fbx.
 
-    Ctrl+A > All Transforms on the root only: the other objects keep their location, since
-    their origin is a pivot (the drawbridge leaves turn about their hinge)."""
+    Ctrl+A > All Transforms, except that a child keeps its location: its origin is a pivot
+    (the drawbridge leaves turn about their hinge)."""
     obs = obs if isinstance(obs, list) else [obs]
-    for i, ob in enumerate(obs):
+    for ob in obs:
         bpy.ops.object.select_all(action="DESELECT")
         ob.select_set(True)
         bpy.context.view_layer.objects.active = ob
-        bpy.ops.object.transform_apply(location=(i == 0), rotation=True, scale=True)
+        bpy.ops.object.transform_apply(location=ob.parent is None, rotation=True, scale=True)
     bpy.ops.object.select_all(action="DESELECT")
     for ob in obs:
         ob.select_set(True)

@@ -5,8 +5,8 @@ namespace KaliRiverSweeper.Player
 {
     // Jembatan angkat on Jembatan Utama. The centre span is two leaves (Jembatan_Daun_Barat / _Timur) that turn about
     // their hinges at the river piers to 75 degrees in about 3 s. They open while the player is aboard the excavator
-    // within 14 m along the river, and close beyond 17 m or when nobody is aboard. They hold still while the excavator
-    // footprint or the player is under or on a leaf.
+    // within 14 m along the river, and close beyond 17 m or when nobody is aboard. They never close while the excavator
+    // footprint or the player is under or on a leaf. Lifting is never held back: it only moves away from what is below.
     public class KaliDrawbridge : MonoBehaviour
     {
         public const float OpenAngleDeg = 75f;
@@ -14,7 +14,7 @@ namespace KaliRiverSweeper.Player
         public const float OpenWithinM = 14f;
         public const float CloseBeyondM = 17f;
         public const float LeafHalfWidth = 2.25f;        // leaf is 4.44 m wide (bounds +-2.22)
-        public const float ExcavatorHalfLength = 4.65f;  // 9.3 m long, nose along its forward
+        public const float ExcavatorHalfLength = 5.75f;  // 9.34 m box centred 1.07 m ahead of the pivot: the nose reaches 5.74
         public const float ExcavatorHalfWidth = 2.4f;    // 4.8 m wide
         public const float PlayerRadius = 0.5f;
         public const string BridgeName = "Jembatan Utama";
@@ -49,7 +49,7 @@ namespace KaliRiverSweeper.Player
                 enabled = false;
                 return;
             }
-            RebuildColliders();
+            AddLeafColliders();
             hingeAxis = new Vector3[2];
             closedRot = new Quaternion[2];
             for (int i = 0; i < 2; i++)
@@ -91,7 +91,7 @@ namespace KaliRiverSweeper.Player
                 gm.NotifyInfo(commandOpen ? MsgOpened : MsgClosed);
             }
 
-            if (blocked) return;
+            if (blocked && !commandOpen) return; // a closing leaf waits; an opening one keeps rising
             float a = StepAngle(angle, commandOpen, Time.deltaTime);
             if (a != angle)
             {
@@ -114,13 +114,12 @@ namespace KaliRiverSweeper.Player
         public static float StepAngle(float current, bool open, float dt) =>
             Mathf.MoveTowards(current, open ? OpenAngleDeg : 0f, OpenAngleDeg / SwingSeconds * dt);
 
-        // Blocked holds the current state. Otherwise open needs the excavator aboard within 14 m (or 17 m once open),
-        // and anything else is closed.
+        // Open with the excavator aboard within 14 m (17 m once open), even while it is already at the leaves.
+        // Otherwise close, except that an open bridge stays open while blocked.
         public static bool ShouldOpen(bool isOpen, bool aboard, float alongRiverM, bool blocked)
         {
-            if (blocked) return isOpen;
-            if (!aboard) return false;
-            return alongRiverM <= (isOpen ? CloseBeyondM : OpenWithinM);
+            if (aboard && alongRiverM <= (isOpen ? CloseBeyondM : OpenWithinM)) return true;
+            return isOpen && blocked;
         }
 
         public static float AlongRiverM(Vector3 from, Vector3 bridgeCenter) => Mathf.Abs(from.z - bridgeCenter.z);
@@ -205,22 +204,16 @@ namespace KaliRiverSweeper.Player
             return axis;
         }
 
-        // The scene holds one baked MeshCollider over the whole span, which would still block the river under the open
-        // leaves. Replace every collider under the bridge with one per part; the leaves are kinematic so they can move.
-        private void RebuildColliders()
+        // The scene's baked collider uses the root mesh, which is now the fixed deck only. The leaves get their own,
+        // on kinematic bodies so they can move.
+        private void AddLeafColliders()
         {
-            foreach (Collider c in GetComponentsInChildren<Collider>(true)) DestroyImmediate(c);
-            foreach (MeshFilter mf in GetComponentsInChildren<MeshFilter>(true))
+            foreach (Transform leaf in leaves)
             {
-                if (mf.sharedMesh == null) continue;
-                MeshCollider mc = mf.gameObject.AddComponent<MeshCollider>();
-                mc.convex = false;
-                mc.sharedMesh = mf.sharedMesh;
-                if (System.Array.IndexOf(leaves, mf.transform) < 0) continue;
-                Rigidbody rb = mf.gameObject.AddComponent<Rigidbody>();
-                rb.isKinematic = true;
-                rb.useGravity = false;
-                mf.gameObject.isStatic = false;
+                // Body first: Unity rejects a non-kinematic body on a concave mesh collider.
+                if (leaf.GetComponent<Rigidbody>() == null) leaf.gameObject.AddComponent<Rigidbody>().isKinematic = true;
+                if (leaf.GetComponent<Collider>() == null)
+                    leaf.gameObject.AddComponent<MeshCollider>().sharedMesh = leaf.GetComponent<MeshFilter>().sharedMesh;
             }
         }
 

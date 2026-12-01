@@ -14,8 +14,9 @@ namespace KaliRiverSweeper.Editor
             Assert(KaliDrawbridge.ShouldOpen(true, true, 15f, false), "Drawbridge: open holds at 15 m");
             Assert(!KaliDrawbridge.ShouldOpen(true, true, 18f, false), "Drawbridge: open closes beyond 17 m");
             Assert(!KaliDrawbridge.ShouldOpen(true, false, 5f, false), "Drawbridge: nobody aboard closes it");
-            Assert(!KaliDrawbridge.ShouldOpen(false, true, 5f, true), "Drawbridge: blocked holds closed");
-            Assert(KaliDrawbridge.ShouldOpen(true, true, 5f, true), "Drawbridge: blocked holds open");
+            Assert(KaliDrawbridge.ShouldOpen(false, true, 5f, true), "Drawbridge: lifting is not held back by the excavator");
+            Assert(KaliDrawbridge.ShouldOpen(true, false, 5f, true), "Drawbridge: does not close on what is under it");
+            Assert(!KaliDrawbridge.ShouldOpen(false, false, 5f, true), "Drawbridge: blocked and nobody aboard stays closed");
             Assert(Mathf.Approximately(KaliDrawbridge.AlongRiverM(new Vector3(1f, 0f, -12f), new Vector3(3.875f, 0f, 2.5f)), 14.5f),
                 "Drawbridge: distance along the river is measured on Z");
 
@@ -32,7 +33,7 @@ namespace KaliRiverSweeper.Editor
                 "Drawbridge: excavator at the leaf's inner end overlaps");
             Assert(!KaliDrawbridge.OverlapXZ(leafC, leafH, new Vector2(10f, 0f), Vector2.up, 4.65f, Vector2.right, 2.4f),
                 "Drawbridge: excavator 10 m out clears the leaf");
-            Assert(!KaliDrawbridge.OverlapXZ(leafC, leafH, new Vector2(0f, 7.5f), Vector2.up, 4.65f, Vector2.right, 2.4f),
+            Assert(!KaliDrawbridge.OverlapXZ(leafC, leafH, new Vector2(0f, 8.5f), Vector2.up, 4.65f, Vector2.right, 2.4f),
                 "Drawbridge: excavator beside the leaf end clears it");
             Assert(KaliDrawbridge.OverlapXZ(leafC, leafH, Vector2.zero, Vector2.right, 4.65f, Vector2.up, 2.4f),
                 "Drawbridge: rotated excavator still overlaps");
