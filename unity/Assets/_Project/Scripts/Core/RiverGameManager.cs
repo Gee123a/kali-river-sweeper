@@ -1040,6 +1040,11 @@ namespace KaliRiverSweeper.Core
             _ => "Plastik"
         };
 
+        // Materials matter once the player holds a top-tier tool (Serok #7+, Capit #15+, Ganco #13+) or hires the crew.
+        // Hotbar slots are per role, so the slot index is the role's ladder value.
+        public bool MaterialsMatter => hotbar[(int)ToolRole.Serok] >= 7 || hotbar[(int)ToolRole.Capit] >= 15
+            || hotbar[(int)ToolRole.Ganco] >= 13 || crewLevel > 0;
+
         // Names what is short for a material cost; empty when the stock covers it.
         public string MaterialShortText(int costPlastik, int costKain, int costLogam)
         {
