@@ -1097,18 +1097,20 @@ namespace KaliRiverSweeper.Player
                 bool ground = TryGroundBelow(parked, new Vector3(candidate.x, parked.position.y, candidate.z), out float groundY);
                 if (!ground && !water) continue;
                 float baseY = ground && (!water || groundY > waterY) ? groundY : waterY;
-                Vector3 feet = new Vector3(candidate.x, baseY + 1f, candidate.z);
-                if (!PlayerRoomFree(feet, height)) continue;
-                spot = feet;
+                Vector3 stand = new Vector3(candidate.x, baseY + 1f, candidate.z);
+                if (!PlayerRoomFree(stand, height)) continue;
+                spot = stand;
                 return true;
             }
             return false;
         }
 
-        // Free room for the player's capsule. Ground and water do not count; the machine does.
-        private bool PlayerRoomFree(Vector3 feet, float height)
+        // Free room for the player's capsule around the spot it will stand at (the capsule is centred on the transform).
+        // Ground and water do not count; the machine does.
+        private bool PlayerRoomFree(Vector3 centre, float height)
         {
-            int count = Physics.OverlapCapsuleNonAlloc(feet + Vector3.up * footRadius, feet + Vector3.up * (height - footRadius), footRadius, exitHits);
+            Vector3 half = Vector3.up * Mathf.Max(0f, height * 0.5f - footRadius);
+            int count = Physics.OverlapCapsuleNonAlloc(centre - half, centre + half, footRadius, exitHits);
             for (int i = 0; i < count; i++)
             {
                 if (!exitHits[i].transform.IsChildOf(transform) && !IsGroundOrWater(exitHits[i])) return false;
