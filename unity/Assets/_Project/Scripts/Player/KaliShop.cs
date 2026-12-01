@@ -20,6 +20,7 @@ namespace KaliRiverSweeper.Player
         {
             public UpgradeTier tier;
             public bool bins; // village bins are not an UpgradeTier
+            public bool crew; // Regu Warga: hired level by level from RiverGameManager.CrewLevels
             public string name, effect;
         }
 
@@ -31,7 +32,8 @@ namespace KaliRiverSweeper.Player
             new Item { tier = UpgradeTier.AmphibiousExcavator, name = "Ekskavator Amfibi", effect = "Muatan 3.000 di kabin, hanya saat naik. Naik dengan [E] dekat ekskavator." },
             new Item { tier = UpgradeTier.TrashBoom, name = "Trash Boom", effect = "Mesin otomatis: +Rp 1.500 dan angkat sumbatan tiap 5 dtk." },
             new Item { bins = true, name = "Tempat Sampah Kampung", effect = "Sampah masuk sungai 20% lebih pelan, selamanya. Kepercayaan warga +25." },
-            new Item { tier = UpgradeTier.Gerobak, name = "Gerobak", effect = "Muatan 1.000. Menggantikan karung dan tangan kosong. Butuh karung dulu." }
+            new Item { tier = UpgradeTier.Gerobak, name = "Gerobak", effect = "Muatan 1.000. Menggantikan karung dan tangan kosong. Butuh karung dulu." },
+            new Item { crew = true, name = "Regu Warga", effect = "Warga ikut mengangkat sampah sungai. Butuh upkeep tiap 5 menit." }
         };
 
         private static readonly Color Greyed = new Color32(0xEC, 0xEA, 0xE2, 0xFF);
@@ -39,7 +41,8 @@ namespace KaliRiverSweeper.Player
         private static readonly string[] WasteLabel = { "sampah normal", "limbah medis", "drum biohazard" };
         private static readonly string[] RoleLine = { "Sampah biasa", "Limbah medis", "Limbah B3" }; // by ToolRole, same order as WasteClass
         private static readonly int[] WasteIcon = { 0, 1, 2 };
-        private const float CardW = 180f, CardH = 236f, LaneH = 300f, Gap = 18f;
+        private const float CardW = 180f, CardH = 262f, LaneH = 300f, Gap = 18f;
+        private const float ItemW = 430f, ItemH = 420f; // four columns: seven item cards fit the 925 px page
 
         private sealed class ToolCard
         {
@@ -47,7 +50,7 @@ namespace KaliRiverSweeper.Player
             public RectTransform root, border, dashed, strong, bar, badge, outline;
             public Image face, button, barFill;
             public RawImage icon;
-            public Text name, lift, role, status, note, mystery;
+            public Text name, lift, role, status, note, mystery, mat;
             public string shownName, shownLift; // what the card says once the tool may be seen
         }
 
@@ -62,11 +65,11 @@ namespace KaliRiverSweeper.Player
         private KaliHud hud;
         private Canvas canvas;
         private RectTransform tools, items;
-        private Text money;
+        private Text money, stock;
         private Image toolsTab, itemsTab;
         private Text toolsTabText, itemsTabText;
         private readonly List<ToolCard> toolCards = new List<ToolCard>();
-        private readonly ItemCard[] itemCards = new ItemCard[6];
+        private readonly ItemCard[] itemCards = new ItemCard[7];
         private readonly Text[] holding = new Text[RiverGameManager.HotbarSize];
         private KaliPlayerController player;
         private bool open, showItems;
@@ -155,6 +158,7 @@ namespace KaliRiverSweeper.Player
             itemsTabText.text = "Kapal & mesin";
             Mono(sheet, 14, Kalkir.Dim, 1300f, 12f, 350f, TextAnchor.UpperRight).text = "UANGMU";
             money = Head(sheet, 54, 1300f, 26f, 350f, TextAnchor.UpperRight);
+            stock = Mono(sheet, 18, Kalkir.Ink, 700f, 30f, 580f, TextAnchor.UpperRight);
             Image close = Button(sheet, 1698f, 28f, 112f, 38f, () => player?.CloseShop(), out Text closeText, 15);
             closeText.font = hud.monoFont;
             closeText.text = "[E] tutup";
@@ -163,7 +167,7 @@ namespace KaliRiverSweeper.Player
             tools = Kalkir.TL(Kalkir.Node("Tools", sheet), 0f, 95f, 1840f, 925f);
             items = Kalkir.TL(Kalkir.Node("Items", sheet), 0f, 95f, 1840f, 925f);
             for (int slot = 0; slot < RiverGameManager.HotbarSize; slot++) BuildLane(slot);
-            Mono(tools, 17, Kalkir.Dim, 20f, 880f, 1800f).text = "Capit dan Ganco lebih mahal: limbahnya lebih berbahaya dan dibayar lebih tinggi.";
+            Mono(tools, 17, Kalkir.Dim, 20f, 892f, 1800f).text = "Capit dan Ganco lebih mahal: limbahnya lebih berbahaya dan dibayar lebih tinggi.";
             for (int i = 0; i < itemCards.Length; i++) BuildItem(i);
             canvas.gameObject.SetActive(open);
         }
@@ -230,6 +234,8 @@ namespace KaliRiverSweeper.Player
             card.name.resizeTextMinSize = 14;
             card.name.resizeTextMaxSize = 22;
             card.name.verticalOverflow = VerticalWrapMode.Truncate;
+            card.mat = Mono(card.root, 12, Kalkir.Dim, 0f, 172f, CardW, TextAnchor.UpperCenter);
+            card.mat.name = "Materials";
             card.shownName = tool.DisplayName;
             card.mystery = Kalkir.TL(Kalkir.Text("Mystery", card.root, hud.headingFont, 54, Kalkir.Dim, TextAnchor.MiddleCenter), 55f, 5f, 70f, 68f);
             card.mystery.text = "?";
@@ -260,8 +266,8 @@ namespace KaliRiverSweeper.Player
 
         private void BuildItem(int i)
         {
-            const float w = 580f, h = 420f;
-            float x = 30f + (i % 3) * (w + 20f), y = 26f + (i / 3) * (h + 20f);
+            const float w = ItemW, h = ItemH;
+            float x = 30f + (i % 4) * (w + 20f), y = 26f + (i / 4) * (h + 20f);
             var card = itemCards[i] = new ItemCard();
             RectTransform root = Kalkir.TL(Kalkir.Node("Item" + i, items), x, y, w, h);
             card.face = Kalkir.Box("Face", root, Kalkir.Cream);
@@ -277,6 +283,9 @@ namespace KaliRiverSweeper.Player
             card.title.text = Items[i].name;
             card.effect = Kalkir.TL(Kalkir.Text("Effect", root, hud.subheadFont, 23, Kalkir.Dim, TextAnchor.UpperCenter, true), 30f, 262f, w - 60f, 62f);
             card.effect.text = Items[i].effect;
+            card.effect.resizeTextForBestFit = true; // the crew card lists three lines
+            card.effect.resizeTextMinSize = 14;
+            card.effect.resizeTextMaxSize = 23;
             card.button = Kalkir.TL(Kalkir.Box("Button", root, Kalkir.Teal), 40f, h - 78f, w - 80f, 54f);
             card.status = Kalkir.TL(Kalkir.Text("Status", root, hud.headingFont, 34, Kalkir.Ink, TextAnchor.MiddleCenter), 0f, h - 96f, w, 54f);
             card.bar = Kalkir.TL(Kalkir.Node("Progress", root), 60f, h - 40f, w - 120f, 7f);
@@ -323,8 +332,9 @@ namespace KaliRiverSweeper.Player
         public void BuyItem(int i)
         {
             RiverGameManager gm = RiverGameManager.Instance;
-            if (gm == null || (Items[i].bins ? gm.kampungBinsInstalled : gm.IsUpgradeOwned(Items[i].tier))) return;
-            bool bought = Items[i].bins ? gm.BuyKampungBins() : gm.BuyUpgrade(Items[i].tier);
+            if (gm == null) return;
+            if (!Items[i].crew && (Items[i].bins ? gm.kampungBinsInstalled : gm.IsUpgradeOwned(Items[i].tier))) return;
+            bool bought = Items[i].crew ? gm.BuyCrew() : Items[i].bins ? gm.BuyKampungBins() : gm.BuyUpgrade(Items[i].tier);
             KaliCues.Play(bought ? KaliCue.Stamp : KaliCue.Refuse);
             Refresh(gm);
         }
@@ -336,6 +346,7 @@ namespace KaliRiverSweeper.Player
             if (canvas == null || gm == null) return;
             refreshIn = 0.25f;
             money.text = Kalkir.Rp(gm.rupiah);
+            stock.text = $"Plastik {gm.plastik} · Kain {gm.kainSteril} · Logam {gm.logam}";
             tools.gameObject.SetActive(!showItems);
             items.gameObject.SetActive(showItems);
             toolsTab.color = showItems ? Kalkir.Paper : Kalkir.Ink;
@@ -344,6 +355,17 @@ namespace KaliRiverSweeper.Player
             itemsTabText.color = showItems ? Kalkir.Paper : Kalkir.Ink;
             if (showItems) RefreshItems(gm);
             else RefreshTools(gm);
+        }
+
+        // Compact material cost for a tool card, only the non-zero parts: "P 840 · K 0 · L 0" becomes "P 840".
+        private static string MatText((int Plastik, int Kain, int Logam) mc)
+        {
+            if (mc.Plastik + mc.Kain + mc.Logam == 0) return "tanpa bahan";
+            var parts = new List<string>(3);
+            if (mc.Plastik > 0) parts.Add("P " + mc.Plastik);
+            if (mc.Kain > 0) parts.Add("K " + mc.Kain);
+            if (mc.Logam > 0) parts.Add("L " + mc.Logam);
+            return string.Join(" · ", parts);
         }
 
         private void RefreshTools(RiverGameManager gm)
@@ -363,7 +385,10 @@ namespace KaliRiverSweeper.Player
                 bool equipped = owned && gm.equippedToolIndex == card.index;
                 bool sold = ToolCatalog.SourceOf(card.index) == ToolSource.Shop;
                 int price = gm.GetToolPrice(card.index);
-                bool canBuy = !owned && sold && gm.rupiah >= price;
+                var mc = ToolCatalog.MaterialCost(card.index);
+                string matShort = !owned && sold ? gm.MaterialShortText(mc.Plastik, mc.Kain, mc.Logam) : string.Empty;
+                bool matLack = matShort.Length > 0;
+                bool canBuy = !owned && sold && gm.rupiah >= price && !matLack;
                 bool next = !nextShown[slot] && !owned && sold && (held <= 0 || tool.BatchCount > ToolCatalog.GetTool(held).BatchCount);
                 nextShown[slot] |= next;
                 bool treasure = !owned && !sold;
@@ -393,12 +418,16 @@ namespace KaliRiverSweeper.Player
                 Kalkir.TL(card.status, 0f, low ? CardH - 44f : CardH - 62f, CardW, 34f);
                 card.status.color = owned ? Kalkir.Ink : offer ? Color.white : treasure ? Kalkir.Alarm : Kalkir.Dim;
                 string cost = price >= 0 ? Kalkir.Rp(price) : "+" + Kalkir.Rp(-price);
+                card.mat.text = treasure ? string.Empty : MatText(mc);
+                card.mat.color = owned ? Kalkir.Paper : matLack ? Kalkir.Alarm : Kalkir.Dim;
                 card.status.text = equipped ? "SEDANG DIPAKAI" : owned ? "GANTI KE INI" : treasure ? "HARTA KARUN"
+                    : matLack && gm.rupiah >= price ? "KURANG BAHAN"
                     : canBuy ? (smaller ? "tukar " : gm.GetTradeInCredit(card.index) > 0 ? "TUKAR " : "BELI ") + cost
                     : cost;
-                card.bar.gameObject.SetActive(poor);
-                if (poor) Kalkir.TL(card.barFill, 0f, 0f, (CardW - 24f) * Mathf.Clamp01(gm.rupiah / Mathf.Max(1f, price)), 5f);
-                card.note.text = treasure ? "cari di kaki gunung" : poor ? "kurang " + Kalkir.Rp(price - gm.rupiah)
+                bool moneyShort = poor && gm.rupiah < price;
+                card.bar.gameObject.SetActive(moneyShort);
+                if (moneyShort) Kalkir.TL(card.barFill, 0f, 0f, (CardW - 24f) * Mathf.Clamp01(gm.rupiah / Mathf.Max(1f, price)), 5f);
+                card.note.text = treasure ? "cari di kaki gunung" : moneyShort ? "kurang " + Kalkir.Rp(price - gm.rupiah) : matLack ? matShort
                     : smaller ? "lebih kecil" : string.Empty;
             }
         }
@@ -409,6 +438,11 @@ namespace KaliRiverSweeper.Player
             {
                 ItemCard card = itemCards[i];
                 Item item = Items[i];
+                if (item.crew)
+                {
+                    RefreshCrew(gm, card);
+                    continue;
+                }
                 bool owned = item.bins ? gm.kampungBinsInstalled : gm.IsUpgradeOwned(item.tier);
                 bool locked = !owned && !item.bins && item.tier == UpgradeTier.Gerobak && !gm.sackOwned;
                 int price = item.bins ? RiverGameManager.KampungBinsCost : RiverGameManager.GetUpgradeCost(item.tier);
@@ -421,13 +455,42 @@ namespace KaliRiverSweeper.Player
                 card.button.enabled = owned || canBuy;
                 card.button.color = owned ? Kalkir.Paper : Kalkir.Teal;
                 bool low = owned || canBuy || locked;
-                Kalkir.TL(card.status, 0f, low ? 420f - 78f : 420f - 96f, 580f, 54f);
+                Kalkir.TL(card.status, 0f, low ? ItemH - 78f : ItemH - 96f, ItemW, 54f);
                 card.status.color = owned ? Kalkir.Ink : canBuy ? Color.white : Kalkir.Dim;
                 card.status.text = owned ? "DIMILIKI" : locked ? "BELI KARUNG DULU" : canBuy ? "BELI " + Kalkir.Rp(price) : Kalkir.Rp(price);
                 card.bar.gameObject.SetActive(poor);
-                if (poor) Kalkir.TL(card.barFill, 0f, 0f, 460f * Mathf.Clamp01(gm.rupiah / (float)price), 7f);
+                if (poor) Kalkir.TL(card.barFill, 0f, 0f, (ItemW - 120f) * Mathf.Clamp01(gm.rupiah / (float)price), 7f);
                 card.note.text = poor ? "kurang " + Kalkir.Rp(price - gm.rupiah) : string.Empty;
             }
+        }
+
+        // Regu Warga card: the next level (or the last one once full). Works without its icon (icon stays empty).
+        private void RefreshCrew(RiverGameManager gm, ItemCard card)
+        {
+            bool full = gm.crewLevel >= RiverGameManager.CrewLevels.Length;
+            RiverGameManager.CrewLevelDef shown = full ? RiverGameManager.CrewLevels[gm.crewLevel - 1] : RiverGameManager.CrewLevels[gm.crewLevel];
+            int level = full ? gm.crewLevel : gm.crewLevel + 1;
+            bool trustOk = gm.communityTrust >= shown.MinTrust;
+            bool canBuy = !full && gm.rupiah >= shown.Price && trustOk;
+            bool moneyShort = !full && gm.rupiah < shown.Price;
+
+            card.face.color = full ? Kalkir.Ink : canBuy ? Kalkir.Cream : Greyed;
+            card.icon.color = full ? Kalkir.Paper : Kalkir.Fade(Kalkir.Ink, canBuy ? 1f : 0.55f);
+            card.title.color = full ? Kalkir.Paper : Kalkir.Ink;
+            card.effect.color = full ? Kalkir.Track : Kalkir.Dim;
+            card.effect.text = $"Lv {level} {shown.Name}{(full ? " (penuh)" : string.Empty)}\n"
+                + $"{Kalkir.Rp(shown.Price)} · upkeep {Kalkir.Rp(shown.Upkeep)} / 5 mnt · trust min {shown.MinTrust}\n"
+                + $"{shown.BundlesPerSecond:0} ikat/dtk · bagi {Mathf.RoundToInt(shown.PlayerShare * 100f)}%";
+            card.button.enabled = canBuy;
+            card.button.color = full ? Kalkir.Paper : Kalkir.Teal;
+            bool low = full || canBuy;
+            Kalkir.TL(card.status, 0f, low ? ItemH - 78f : ItemH - 96f, ItemW, 54f);
+            card.status.color = full ? Kalkir.Ink : canBuy ? Color.white : Kalkir.Dim;
+            card.status.text = full ? "PENUH" : canBuy ? "BELI " + Kalkir.Rp(shown.Price) : Kalkir.Rp(shown.Price);
+            card.bar.gameObject.SetActive(moneyShort);
+            if (moneyShort) Kalkir.TL(card.barFill, 0f, 0f, (ItemW - 120f) * Mathf.Clamp01(gm.rupiah / (float)shown.Price), 7f);
+            card.note.text = moneyShort ? "kurang " + Kalkir.Rp(shown.Price - gm.rupiah)
+                : !full && !trustOk ? "trust warga kurang " + (shown.MinTrust - gm.communityTrust) : string.Empty;
         }
     }
 }
