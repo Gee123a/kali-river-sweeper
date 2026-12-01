@@ -709,7 +709,7 @@ namespace KaliRiverSweeper.Core
         {
             if (crewLevel <= 0) return;
             CrewLevelDef def = CrewLevels[crewLevel - 1];
-            if (crewUpkeepUnpaid && rupiah >= def.Upkeep)
+            if (crewUpkeepUnpaid && rupiah >= def.Upkeep && !isMonsoonStorm && communityTrust >= def.MinTrust)
             {
                 // The period that came due while unpaid is settled now; the crew resumes by itself.
                 rupiah -= def.Upkeep;
