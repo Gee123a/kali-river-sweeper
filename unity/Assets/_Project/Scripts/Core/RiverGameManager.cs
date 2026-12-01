@@ -392,6 +392,7 @@ namespace KaliRiverSweeper.Core
             TickRiver(dt);
             MarkStateDirty();
             TickCrew(dt);
+            if (activeEnding != GameEnding.None) return;
 
             if (objDeposit && !objHazard)
             {
@@ -764,6 +765,7 @@ namespace KaliRiverSweeper.Core
             crewWorkTimer = 0f;
             int taken = RemoveForCrew(Mathf.FloorToInt(crewBundleCarry));
             crewBundleCarry -= Mathf.FloorToInt(crewBundleCarry);
+            if (activeEnding != GameEnding.None) return; // the crew's last bundles can end the run
             if (taken <= 0) return;
 
             if (def.PlayerShare > 0f)
