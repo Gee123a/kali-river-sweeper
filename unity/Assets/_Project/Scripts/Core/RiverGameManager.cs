@@ -750,7 +750,7 @@ namespace KaliRiverSweeper.Core
             crewBundleCarry += def.BundlesPerSecond * dt;
             crewWorkTimer += dt;
             if (crewWorkTimer < 1f) return; // whole bundles leave the river about once per second
-            crewWorkTimer -= 1f;
+            crewWorkTimer = 0f;
             int taken = RemoveForCrew(Mathf.FloorToInt(crewBundleCarry));
             crewBundleCarry -= Mathf.FloorToInt(crewBundleCarry);
             if (taken <= 0) return;
