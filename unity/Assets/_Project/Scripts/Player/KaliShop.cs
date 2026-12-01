@@ -168,7 +168,7 @@ namespace KaliRiverSweeper.Player
             items = Kalkir.TL(Kalkir.Node("Items", sheet), 0f, 95f, 1840f, 925f);
             for (int slot = 0; slot < RiverGameManager.HotbarSize; slot++) BuildLane(slot);
             Mono(tools, 17, Kalkir.Dim, 20f, 892f, 1800f).text = "Capit dan Ganco lebih mahal: limbahnya lebih berbahaya dan dibayar lebih tinggi.";
-            Mono(tools, 14, Kalkir.Dim, 20f, 914f, 1800f).text = "Plastik: setor di Bank Sampah · Logam: drum B3 bersih di Karantina · APD: jatah dari Pos Medis";
+            Mono(tools, 14, Kalkir.Dim, 20f, 914f, 1800f).text = "Plastik: setor di Bank Sampah · Logam: drum B3 bersih di Karantina · APD: jatah dari Pos Medis, dipakai untuk Regu Warga Lv 2 dan 3";
             for (int i = 0; i < itemCards.Length; i++) BuildItem(i);
             canvas.gameObject.SetActive(open);
         }
@@ -282,7 +282,9 @@ namespace KaliRiverSweeper.Player
             card.icon.enabled = card.icon.texture != null;
             card.title = Head(root, 38, 0f, 214f, w, TextAnchor.UpperCenter);
             card.title.text = Items[i].name;
-            card.effect = Kalkir.TL(Kalkir.Text("Effect", root, hud.subheadFont, 23, Kalkir.Dim, TextAnchor.UpperCenter, true), 30f, 262f, w - 60f, 62f);
+            card.effect = Kalkir.TL(Kalkir.Text("Effect", root, hud.subheadFont, 23, Kalkir.Dim, TextAnchor.UpperCenter, true), 30f, 262f, w - 60f, 78f); // ends above the button at h-78
+            card.effect.supportRichText = true; // the crew card colours its APD cost when short
+            card.effect.verticalOverflow = VerticalWrapMode.Truncate;
             card.effect.text = Items[i].effect;
             card.effect.resizeTextForBestFit = true; // the crew card lists three lines
             card.effect.resizeTextMinSize = 14;
@@ -430,7 +432,7 @@ namespace KaliRiverSweeper.Player
                 bool moneyShort = poor && gm.rupiah < price;
                 card.bar.gameObject.SetActive(moneyShort);
                 if (moneyShort) Kalkir.TL(card.barFill, 0f, 0f, (CardW - 24f) * Mathf.Clamp01(gm.rupiah / Mathf.Max(1f, price)), 5f);
-                card.note.text = treasure ? "cari di kaki gunung" : moneyShort ? "kurang " + Kalkir.Rp(price - gm.rupiah) : matLack ? matShort
+                card.note.text = treasure ? "cari di kaki gunung" : moneyShort ? "kurang " + Kalkir.Rp(price - gm.rupiah) : matLack ? "kurang bahan"
                     : smaller ? "lebih kecil" : string.Empty;
             }
         }
@@ -474,25 +476,33 @@ namespace KaliRiverSweeper.Player
             RiverGameManager.CrewLevelDef shown = full ? RiverGameManager.CrewLevels[gm.crewLevel - 1] : RiverGameManager.CrewLevels[gm.crewLevel];
             int level = full ? gm.crewLevel : gm.crewLevel + 1;
             bool trustOk = gm.communityTrust >= shown.MinTrust;
-            bool canBuy = !full && gm.rupiah >= shown.Price && trustOk;
             bool moneyShort = !full && gm.rupiah < shown.Price;
+            bool apdShort = !full && gm.apd < shown.Apd;
+            bool canBuy = !full && !moneyShort && trustOk && !apdShort;
 
+            // APD is the hire's second price: its warning colour marks a shortfall, same as the tool cards' materials.
+            string apdText = shown.Apd > 0 ? "APD " + shown.Apd : "tanpa APD";
+            if (apdShort) apdText = $"<color=#{ColorUtility.ToHtmlStringRGB(Kalkir.Alarm)}>{apdText}</color>";
             card.face.color = full ? Kalkir.Ink : canBuy ? Kalkir.Cream : Greyed;
             card.icon.color = full ? Kalkir.Paper : Kalkir.Fade(Kalkir.Ink, canBuy ? 1f : 0.55f);
             card.title.color = full ? Kalkir.Paper : Kalkir.Ink;
             card.effect.color = full ? Kalkir.Track : Kalkir.Dim;
             card.effect.text = $"Lv {level} {shown.Name}{(full ? " (penuh)" : string.Empty)}\n"
-                + $"{Kalkir.Rp(shown.Price)} · upkeep {Kalkir.Rp(shown.Upkeep)} / 5 mnt · trust min {shown.MinTrust}\n"
+                + $"{Kalkir.Rp(shown.Price)} · {apdText} · trust {shown.MinTrust}\n"
+                + $"upkeep {Kalkir.Rp(shown.Upkeep)} / 5 mnt\n"
                 + $"{shown.BundlesPerSecond:0} ikat/dtk · bagi {Mathf.RoundToInt(shown.PlayerShare * 100f)}%";
-            card.button.enabled = canBuy;
+            card.button.enabled = full || canBuy; // PENUH keeps the paper button so its ink label stays readable
             card.button.color = full ? Kalkir.Paper : Kalkir.Teal;
             bool low = full || canBuy;
             Kalkir.TL(card.status, 0f, low ? ItemH - 78f : ItemH - 96f, ItemW, 54f);
             card.status.color = full ? Kalkir.Ink : canBuy ? Color.white : Kalkir.Dim;
-            card.status.text = full ? "PENUH" : canBuy ? "BELI " + Kalkir.Rp(shown.Price) : Kalkir.Rp(shown.Price);
+            card.status.text = full ? "PENUH" : canBuy ? "BELI " + Kalkir.Rp(shown.Price)
+                : apdShort && !moneyShort && trustOk ? "KURANG BAHAN" : Kalkir.Rp(shown.Price);
             card.bar.gameObject.SetActive(moneyShort);
             if (moneyShort) Kalkir.TL(card.barFill, 0f, 0f, (ItemW - 120f) * Mathf.Clamp01(gm.rupiah / (float)shown.Price), 7f);
+            card.note.color = apdShort && !moneyShort ? Kalkir.Alarm : Kalkir.Dim;
             card.note.text = moneyShort ? "kurang " + Kalkir.Rp(shown.Price - gm.rupiah)
+                : apdShort ? "kurang bahan"
                 : !full && !trustOk ? "trust warga kurang " + (shown.MinTrust - gm.communityTrust) : string.Empty;
         }
     }

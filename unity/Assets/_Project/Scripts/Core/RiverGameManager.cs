@@ -623,18 +623,20 @@ namespace KaliRiverSweeper.Core
         }
 
         // Regu Warga: hired in order at Kopdes. Removes Normal bundles from the river while running (not in a storm,
-        // trust at or above the level's minimum, upkeep paid). Player share pays money and plastik.
+        // trust at or above the level's minimum, upkeep paid). Player share pays money and plastik. Hiring also costs APD
+        // (consumed on hire); upkeep stays money only.
         public readonly struct CrewLevelDef
         {
             public readonly string Name;
-            public readonly int Price, Upkeep, MinTrust;
+            public readonly int Price, Upkeep, Apd, MinTrust;
             public readonly float BundlesPerSecond, PlayerShare;
 
-            public CrewLevelDef(string name, int price, int upkeep, int minTrust, float bundlesPerSecond, float playerShare)
+            public CrewLevelDef(string name, int price, int upkeep, int apd, int minTrust, float bundlesPerSecond, float playerShare)
             {
                 Name = name;
                 Price = price;
                 Upkeep = upkeep;
+                Apd = apd;
                 MinTrust = minTrust;
                 BundlesPerSecond = bundlesPerSecond;
                 PlayerShare = playerShare;
@@ -643,9 +645,9 @@ namespace KaliRiverSweeper.Core
 
         public static readonly CrewLevelDef[] CrewLevels =
         {
-            new CrewLevelDef("Ronda Kali", 150000, 20000, 40, 1f, 0f),
-            new CrewLevelDef("Gotong Royong", 750000, 50000, 60, 3f, 0.30f),
-            new CrewLevelDef("Armada Warga", 2500000, 150000, 75, 6f, 0.50f)
+            new CrewLevelDef("Ronda Kali", 150000, 20000, 0, 40, 1f, 0f),
+            new CrewLevelDef("Gotong Royong", 750000, 50000, 200, 60, 3f, 0.30f),
+            new CrewLevelDef("Armada Warga", 2500000, 150000, 600, 75, 6f, 0.50f)
         };
 
         public const float CrewUpkeepSeconds = 300f;
@@ -689,7 +691,13 @@ namespace KaliRiverSweeper.Core
                 RaiseAlert($"Regu Warga {next.Name} butuh kepercayaan warga {next.MinTrust} (sekarang {communityTrust}).", true);
                 return false;
             }
+            if (apd < next.Apd)
+            {
+                RaiseAlert($"APD kurang {next.Apd - apd} untuk merekrut {next.Name}. APD dapat dari jatah Pos Medis.", true);
+                return false;
+            }
             rupiah -= next.Price;
+            apd -= next.Apd;
             crewLevel++;
             RaiseAlert($"Regu Warga Lv {crewLevel} {next.Name} direkrut! Upkeep {Rp(next.Upkeep)} tiap 5 menit main.", false);
             NotifyState();

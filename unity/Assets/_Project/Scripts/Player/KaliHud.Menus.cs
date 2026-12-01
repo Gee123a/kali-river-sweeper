@@ -90,7 +90,7 @@ namespace KaliRiverSweeper.Player
             endRestart = MenuButton(ended, "Main lagi  [R]", 0f, () => RiverGameManager.Instance?.RestartRun(), 0f, 250f);
             MenuButton(ended, "Menu utama", 0f, () => RiverGameManager.Instance?.ReturnToTitle(), 270f, 250f);
 
-            help = Kalkir.At(Kalkir.Sheet("Help", root, 0.98f), 0.5f, 0.5f, 0f, 0f, 980f, 560f);
+            help = Kalkir.At(Kalkir.Sheet("Help", root, 0.98f), 0.5f, 0.5f, 0f, 0f, 980f, 700f);
             Kalkir.Tape(help, 0f, 1f, 42f, 0f, 6f);
             Head(help, 40, Kalkir.Ink, 32f, 22f, 600f).text = "Panduan";
             Mono(help, 14, Kalkir.Dim, 648f, 40f, 300f, TextAnchor.UpperRight).text = "[H] tutup";
@@ -101,7 +101,7 @@ namespace KaliRiverSweeper.Player
             HelpColumn(help, 506f, "MEMILAH SAMPAH",
                 "Normal  →  Bank Sampah (B)\nMedis   →  Pos Medis (M)\nBio     →  Karantina (K)\n\nSerok  Normal, juga yang tersangkut\nCapit  satu-satunya untuk medis\n" +
                 "Ganco  satu-satunya untuk drum\n\nKotak titip: bayar 70% saat diangkut,\ntanpa kepercayaan warga dan obat.\nGudang Pengepul beli semua, murah.\n\n" +
-                "Setor sampah benar: dapat bahan 1 per ikat\n(Plastik, APD, Logam). Pengepul tidak memberi bahan.\nHanya alat terkuat di Kopdes butuh bahan selain Rupiah.\nPlastik: setor di Bank Sampah · Logam: drum B3 bersih di Karantina · APD: jatah dari Pos Medis");
+                "Setor sampah benar: dapat bahan 1 per ikat\n(Plastik, APD, Logam). Pengepul tidak\nmemberi bahan.\nHanya alat terkuat di Kopdes butuh bahan\nselain Rupiah.\nPlastik: setor di Bank Sampah.\nLogam: drum B3 bersih di Karantina.\nAPD: jatah dari Pos Medis, dipakai\nuntuk Regu Warga Lv 2 dan 3.");
         }
 
         private RectTransform Menu(Transform root, string name, float w, float h)
@@ -115,7 +115,7 @@ namespace KaliRiverSweeper.Player
         private void HelpColumn(Transform parent, float x, string heading, string body)
         {
             Head(parent, 24, Kalkir.Ink, x, 100f, 440f).text = heading;
-            Text text = Kalkir.TL(Kalkir.Text("Body", parent, monoFont, 17, Kalkir.Ink), x, 144f, 442f, 400f);
+            Text text = Kalkir.TL(Kalkir.Text("Body", parent, monoFont, 17, Kalkir.Ink), x, 144f, 442f, 520f);
             text.lineSpacing = 1.15f;
             text.text = body;
         }
