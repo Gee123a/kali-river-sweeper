@@ -619,6 +619,7 @@ namespace KaliRiverSweeper.Player
             deltaLeft -= dt;
             moneyDelta.canvasRenderer.SetAlpha(Mathf.Clamp01(deltaLeft / 0.5f));
             money.text = Kalkir.Rp(gm.rupiah);
+            materialLine.enabled = gm.MaterialsMatter;
             materialLine.text = $"Plastik {gm.plastik} · Kain {gm.kainSteril} · Logam {gm.logam}";
             crewLine.enabled = gm.crewLevel > 0;
             crewLine.text = $"Regu Lv {gm.crewLevel}: {gm.CrewStatusLabel}";
