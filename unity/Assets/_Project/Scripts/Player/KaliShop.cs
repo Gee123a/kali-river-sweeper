@@ -168,6 +168,7 @@ namespace KaliRiverSweeper.Player
             items = Kalkir.TL(Kalkir.Node("Items", sheet), 0f, 95f, 1840f, 925f);
             for (int slot = 0; slot < RiverGameManager.HotbarSize; slot++) BuildLane(slot);
             Mono(tools, 17, Kalkir.Dim, 20f, 892f, 1800f).text = "Capit dan Ganco lebih mahal: limbahnya lebih berbahaya dan dibayar lebih tinggi.";
+            Mono(tools, 14, Kalkir.Dim, 20f, 914f, 1800f).text = "Plastik: setor di Bank Sampah · Logam: drum B3 bersih di Karantina · APD: jatah dari Pos Medis";
             for (int i = 0; i < itemCards.Length; i++) BuildItem(i);
             canvas.gameObject.SetActive(open);
         }
@@ -347,7 +348,7 @@ namespace KaliRiverSweeper.Player
             refreshIn = 0.25f;
             money.text = Kalkir.Rp(gm.rupiah);
             stock.enabled = gm.MaterialsMatter;
-            stock.text = $"Plastik {gm.plastik} · Kain {gm.kainSteril} · Logam {gm.logam}";
+            stock.text = $"Plastik {gm.plastik} · APD {gm.apd} · Logam {gm.logam}";
             tools.gameObject.SetActive(!showItems);
             items.gameObject.SetActive(showItems);
             toolsTab.color = showItems ? Kalkir.Paper : Kalkir.Ink;
@@ -360,12 +361,12 @@ namespace KaliRiverSweeper.Player
 
         // Compact material cost for a tool card, only the non-zero parts: "P 840 · K 0 · L 0" becomes "P 840".
         // Cards without a material cost show no material line at all.
-        private static string MatText((int Plastik, int Kain, int Logam) mc)
+        private static string MatText((int Plastik, int Apd, int Logam) mc)
         {
-            if (mc.Plastik + mc.Kain + mc.Logam == 0) return string.Empty;
+            if (mc.Plastik + mc.Apd + mc.Logam == 0) return string.Empty;
             var parts = new List<string>(3);
             if (mc.Plastik > 0) parts.Add("P " + mc.Plastik);
-            if (mc.Kain > 0) parts.Add("K " + mc.Kain);
+            if (mc.Apd > 0) parts.Add("APD " + mc.Apd);
             if (mc.Logam > 0) parts.Add("L " + mc.Logam);
             return string.Join(" · ", parts);
         }
@@ -388,7 +389,7 @@ namespace KaliRiverSweeper.Player
                 bool sold = ToolCatalog.SourceOf(card.index) == ToolSource.Shop;
                 int price = gm.GetToolPrice(card.index);
                 var mc = ToolCatalog.MaterialCost(card.index);
-                string matShort = !owned && sold ? gm.MaterialShortText(mc.Plastik, mc.Kain, mc.Logam) : string.Empty;
+                string matShort = !owned && sold ? gm.MaterialShortText(mc.Plastik, mc.Apd, mc.Logam) : string.Empty;
                 bool matLack = matShort.Length > 0;
                 bool canBuy = !owned && sold && gm.rupiah >= price && !matLack;
                 bool next = !nextShown[slot] && !owned && sold && (held <= 0 || tool.BatchCount > ToolCatalog.GetTool(held).BatchCount);

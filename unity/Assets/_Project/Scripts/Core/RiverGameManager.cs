@@ -84,7 +84,7 @@ namespace KaliRiverSweeper.Core
         public int cargoCapacity = 40; // the cargo fields mirror the ACTIVE holder (SyncHolder)
         public int totalScooped;
         public int recycledKg;
-        public int plastik, kainSteril, logam; // recycled materials: Normal, Medical and Biohazard clean deliveries; spent by BuyTool
+        public int plastik, apd, logam; // recycled materials: Normal, Medical and Biohazard clean deliveries; spent by BuyTool
         public int flushedKg;
         public int medicalWasteSecured;
         public int biohazardWasteSecured;
@@ -1028,14 +1028,14 @@ namespace KaliRiverSweeper.Core
 
         private void AddMaterial(WasteClass wc, int amount)
         {
-            if (wc == WasteClass.Medical) kainSteril += amount;
+            if (wc == WasteClass.Medical) apd += amount;
             else if (wc == WasteClass.Biohazard) logam += amount;
             else plastik += amount;
         }
 
         private static string MaterialName(WasteClass wc) => wc switch
         {
-            WasteClass.Medical => "Kain",
+            WasteClass.Medical => "APD",
             WasteClass.Biohazard => "Logam",
             _ => "Plastik"
         };
@@ -1046,11 +1046,11 @@ namespace KaliRiverSweeper.Core
             || hotbar[(int)ToolRole.Ganco] >= 13 || crewLevel > 0;
 
         // Names what is short for a material cost; empty when the stock covers it.
-        public string MaterialShortText(int costPlastik, int costKain, int costLogam)
+        public string MaterialShortText(int costPlastik, int costApd, int costLogam)
         {
             string s = string.Empty;
             if (plastik < costPlastik) s += "Plastik kurang " + (costPlastik - plastik);
-            if (kainSteril < costKain) s += (s.Length > 0 ? ", " : string.Empty) + "Kain kurang " + (costKain - kainSteril);
+            if (apd < costApd) s += (s.Length > 0 ? ", " : string.Empty) + "APD kurang " + (costApd - apd);
             if (logam < costLogam) s += (s.Length > 0 ? ", " : string.Empty) + "Logam kurang " + (costLogam - logam);
             return s;
         }
@@ -1537,11 +1537,11 @@ namespace KaliRiverSweeper.Core
                 return false;
             }
 
-            var (costPlastik, costKain, costLogam) = ToolCatalog.MaterialCost(toolIndex);
-            string missing = MaterialShortText(costPlastik, costKain, costLogam);
+            var (costPlastik, costApd, costLogam) = ToolCatalog.MaterialCost(toolIndex);
+            string missing = MaterialShortText(costPlastik, costApd, costLogam);
             if (missing.Length > 0)
             {
-                RaiseAlert($"Bahan kurang untuk #{tool.Index:00} {tool.DisplayName}: {missing}.", true);
+                RaiseAlert($"Bahan kurang untuk #{tool.Index:00} {tool.DisplayName}: {missing}. Untuk {ToolCatalog.MaterialReason(toolIndex)}.", true);
                 return false;
             }
 
@@ -1549,7 +1549,7 @@ namespace KaliRiverSweeper.Core
             rupiah -= cost;
             // Materials are consumed in full: trade-in credit covers Rupiah only.
             plastik -= costPlastik;
-            kainSteril -= costKain;
+            apd -= costApd;
             logam -= costLogam;
             hotbar[slot] = toolIndex;
             if (tool.Tier >= 1) galahUnlocked = true;
@@ -2081,7 +2081,7 @@ namespace KaliRiverSweeper.Core
             RefreshObjective();
 
             totalScooped = 0;
-            plastik = kainSteril = logam = 0;
+            plastik = apd = logam = 0;
             recycledKg = 0;
             flushedKg = 0;
             medicalWasteSecured = 0;
