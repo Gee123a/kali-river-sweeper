@@ -89,12 +89,14 @@ BINS_SLOW_REFILL = 1        # as built the bins also slow the refill below the f
 BOOM_PRICE, BOOM_PAY, BOOM_EVERY, BOOM_GRAB = 75000, 1500, 5.0, 5
 BINS_PRICE, BINS_POUR, BINS_TRUST = 30000, 0.8, 25
 # Recycled materials (game 2026-12-01, KaliStorage/RiverGameManager): one plastik (N), APD (M) or logam (B) per clean
-# bundle at its own station; none from Gudang Pengepul. Only these tools cost materials, on top of Rupiah.
+# bundle at its own station; none from Gudang Pengepul. Only these tools cost materials, on top of Rupiah. Tool costs
+# doubled (approved 2026-12-01); no tool costs APD any more.
 MAT_KEY = {"N": "P", "M": "A", "B": "L"}
-MAT_COST = {9: (300, 0, 0), 12: (800, 0, 40), 14: (2000, 0, 80), 17: (500, 80, 180), 18: (400, 150, 120), 20: (900, 350, 220)}   # (plastik, APD, logam)
+MAT_COST = {9: (600, 0, 0), 12: (1600, 0, 80), 14: (4000, 0, 160), 17: (1000, 0, 360), 18: (800, 0, 240), 20: (1800, 0, 440)}   # (plastik, APD, logam)
 GATED = (9, 12, 14, 17, 18, 20)
 # Regu Warga (RiverGameManager.CrewLevels): (price, upkeep per 300 s active, trust gate, bundles/s, player share)
 CREW_LEVELS = [(150000, 20000, 40, 1.0, 0.0), (750000, 50000, 60, 3.0, 0.30), (2500000, 150000, 75, 6.0, 0.50)]
+CREW_APD = (0, 200, 600)    # APD consumed on hire of Lv 1, 2, 3 (RiverGameManager.CrewLevelDef.Apd); upkeep stays money only
 CREW_UPKEEP_S = 300.0
 # New-player model: slower, misses some clicks, shops now and then, sells some Normal at Gudang Pengepul (ASSUMPTION).
 NEWCOMER_SLOW, NEWCOMER_MISS, NEWCOMER_SHOP_EVERY, NEWCOMER_PENGEPUL = 1.5, 0.2, 300.0, 0.3
@@ -274,16 +276,26 @@ def price_of(s, tgt):
     return TOOLS[tgt][6] - trade
 
 
+def is_crew(tgt):
+    return isinstance(tgt, str) and tgt.startswith("crew")
+
+
 def mats_ok(s, tgt):
+    if is_crew(tgt):                     # the hire's APD (Lv 2 and 3); not built, no APD is tracked
+        return not BUILT or s.mat["A"] >= CREW_APD[int(tgt[4:]) - 1]
     return all(s.mat[k] >= amt for k, amt in zip("PAL", MAT_COST.get(tgt, (0, 0, 0))))
 
 
+def trust_ok(s, tgt):
+    return s.trust >= CREW_LEVELS[int(tgt[4:]) - 1][2] if is_crew(tgt) else True
+
+
 def affordable(s, tgt):
-    """Rupiah, the material cost (built only) and the crew's trust gate."""
+    """Rupiah, the material cost (built only), the crew's APD (built only) and the crew's trust gate."""
     if price_of(s, tgt) > s.rp:
         return False
-    if isinstance(tgt, str) and tgt.startswith("crew"):
-        return s.trust >= CREW_LEVELS[int(tgt[4:]) - 1][2]
+    if is_crew(tgt):
+        return trust_ok(s, tgt) and mats_ok(s, tgt)
     return mats_ok(s, tgt) if BUILT and isinstance(tgt, int) else True
 
 
@@ -292,6 +304,8 @@ def buy(s, tgt):
     if BUILT and isinstance(tgt, int):   # materials are consumed in full; trade-in credit covers Rupiah only
         for k, amt in zip("PAL", MAT_COST.get(tgt, (0, 0, 0))):
             s.mat[k] -= amt
+    if BUILT and is_crew(tgt):
+        s.mat["A"] -= CREW_APD[int(tgt[4:]) - 1]
     s.buy_t.setdefault(tgt, s.t)
     s.buy_pct.setdefault(tgt, 1 - s.hp_units / TOTAL_BUNDLES)
     if isinstance(tgt, str) and tgt.startswith("crew"):
@@ -851,7 +865,7 @@ def run(kind, seed, flood_on=True, bench=None, cap=None):
             s.mark = (s.t, s.paid_units)
         if s.t >= s.next_decide:
             tgt = p.next_buy(s) if BUILT else None
-            waiting = isinstance(tgt, int) and tgt in MAT_COST and s.rp >= price_of(s, tgt) and not mats_ok(s, tgt)
+            waiting = BUILT and tgt is not None and s.rp >= price_of(s, tgt) and trust_ok(s, tgt) and not mats_ok(s, tgt)
             dur, k = p.decide(s)
             if kind == "newcomer":
                 dur *= NEWCOMER_SLOW
@@ -1041,6 +1055,10 @@ def print_gated(res, seeds):
                   f"{(f'{st.median(waits):.1f}' if waits else '-'):>9}")
         lv = [sum(1 for r in res[kind] if f"crew{n}" in r.buy_t) / seeds for n in (1, 2, 3)]
         print(f"  {kind:<10} Regu Warga bought Lv1 {lv[0]:.0%}  Lv2 {lv[1]:.0%}  Lv3 {lv[2]:.0%}")
+        if BUILT:   # minutes a hire waited with Rupiah and trust ready but APD short (median of runs that hired it)
+            apd = {n: [r.mat_wait.get(f"crew{n}", 0.0) / 60 for r in res[kind] if f"crew{n}" in r.buy_t] for n in (2, 3)}
+            print("  " + f"{kind:<10} APD delay Lv2 " + (f"{st.median(apd[2]):.1f}" if apd[2] else "-") + " min, Lv3 "
+                  + (f"{st.median(apd[3]):.1f}" if apd[3] else "-") + " min")
 
 
 def collect(seeds):
