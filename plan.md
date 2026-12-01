@@ -119,7 +119,7 @@ Unchanged from 29 Nov (full record with commits in the [archive](./docs/plan_his
 
 **[agreed 1 Dec] The excavator must work.** Today it can be boarded where it is parked; it does not move, the view was blocked (fix untested), and a scripted test picked up one bundle in about 6 s.
 
-**[default]** "Works" means all of the following. This replaces the 29 Nov rule that it never moves; Ivan confirms before coding starts.
+**[agreed 1 Dec]** It drives on land and on the river. This replaces the 29 Nov rule that it never moves. "Works" means all of the following.
 
 | ID | Done when | Owner |
 |---|---|---|
