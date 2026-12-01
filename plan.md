@@ -144,7 +144,7 @@ Assigned by Ivan; **[open]** until each member confirms. Points: S = 1, M = 2, L
 | I1 | **Done 1 Dec:** compiled, tested (59/59, official check), merged into `main` and pushed | S |
 | I2 | Excavator driving and scooping (X1, X2): built; drive it, fix what breaks, finish X6 | L |
 | I3 | Balance: the simulator now matches the game (careful run about 32 min, new player wins); confirm by playing and tune from what you see | M |
-| I4 | Update `PRD.md`, `MECHANICS_SPEC.md`, `ARCHITECTURE.md`, `AGENTS.md` to section 2 | M |
+| I4 | **Done 2 Dec:** `PRD.md`, `MECHANICS_SPEC.md`, `ARCHITECTURE.md`, `AGENTS.md` match section 2 (prices, materials, crew, storms every 300 s, quest prizes, drawbridge and excavator name contracts) | M |
 | I5 | Frame rate on the demo laptop (8,000 bundles, 60 FPS) and the Unity version decision | S |
 | I6 | Report: core systems and balance | M |
 | I7 | Play check: money, materials, crew, boat, flood | S |
@@ -206,6 +206,8 @@ Every task ends with: compiles, **KALI > QA > Run Core Verification** passes, pl
 | Balance | **Corrected 1 Dec.** The simulator's "built" preset was stale (20,000 bundles). The game already has 50,000 bundles, pour 30/s and a 120 lift cap; with those values the simulator passes every target: careful players win in about 32 minutes, a slow new player wins, material waits stay under 3 minutes. It models rules only, so a real playtest decides. |
 | Pompa Skimmer | **[open]** The old "3% of the mountain left" figure came from the stale preset; re-check it in the simulator before relying on it. |
 | New shop icon | Done: `Main.unity` was re-baked headless (commit `677ae9f`) and the shop test passes. Re-bake again after anyone changes the map or shop icons. |
+| Evakuasi (rescue kids) | **2 Dec, not played:** players did not understand it. It only starts at a storm and needs standing within 3 m of each child for 3 s. Children now call out within 10 m and count down (`fbad98a`). JC owns the quest files: tell JC. Still **[open]:** a marker or arrow on the child. |
+| HUD intro (tutorial) | It shows once and is then saved as done (`kali_tutorial_done`). A tester who finished or skipped it, or an earlier test run, hides it for good on that machine. Delete that setting to see it again. |
 | Unity licence | A headless run needs Unity Hub signed in; a signed-out Hub stops it with "No valid Unity Editor license". |
 | Voices | **Paused.** The Mac voice and the TTSMaker Javanese voices were rejected. Line lists: `docs/AUDIO_VOICE_LIST.csv`, `docs/AUDIO_SOUND_LIST.csv` (not committed). |
 | Saving | **[open]** No save system; a run is one sitting. |
