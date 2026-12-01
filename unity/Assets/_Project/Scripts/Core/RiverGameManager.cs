@@ -565,11 +565,16 @@ namespace KaliRiverSweeper.Core
             RecalculateWaterMetrics();
         }
 
-        public float ScoopReach(bool inBoat) => EquippedTool.Reach + (excavatorUnlocked && (inBoat || aboardExcavator) ? 3.5f : 0f);
+        // Cab scoop: the machine's boom reaches 12 m and its bucket sweeps radius 6, one swing every 0.8 s.
+        public const float ExcavatorScoopReach = 12f, ExcavatorScoopRadius = 6f, ExcavatorScoopCooldown = 0.8f;
+        public const int ExcavatorScoopMinLift = 300; // a swing takes max(this, the equipped tool's lift)
+
+        public float ScoopReach(bool inBoat) => aboardExcavator ? ExcavatorScoopReach
+            : EquippedTool.Reach + (excavatorUnlocked && inBoat ? 3.5f : 0f);
 
         // A bigger lift sweeps a wider patch so one click can actually fill it. Aim preview and grab share it.
         public static float ScoopRadiusFor(int lift) => Mathf.Clamp(1.5f + Mathf.Sqrt(lift) * 0.25f, 2f, 5f);
-        public float ScoopRadius => ScoopRadiusFor(EquippedTool.BatchCount);
+        public float ScoopRadius => aboardExcavator ? ExcavatorScoopRadius : ScoopRadiusFor(EquippedTool.BatchCount);
 
         public bool TryGetScoopTarget(Vector3 aimPoint, float radius, Vector3 player, bool inBoat,
             out WasteClass wc)
@@ -585,6 +590,15 @@ namespace KaliRiverSweeper.Core
             ToolRole role = EquippedTool.Role;
             wc = role == ToolRole.Capit ? WasteClass.Medical : role == ToolRole.Ganco ? WasteClass.Biohazard : WasteClass.Normal;
             if (field == null || activeEnding != GameEnding.None) return false;
+            if (aboardExcavator) // the cab takes every class, so the preview shows any of them in reach
+            {
+                for (int i = (int)WasteClass.Normal; i <= (int)WasteClass.Biohazard; i++)
+                {
+                    wc = (WasteClass)i;
+                    if (field.TryFindNearest(aimPoint, out _, out _, wc, radius, false, player, reach)) return true;
+                }
+                return false;
+            }
             if (field.TryFindNearest(aimPoint, out _, out _, wc, radius, false, player, reach)) return true;
             if (role == ToolRole.Serok) return false;
             wc = WasteClass.Normal;
@@ -602,6 +616,8 @@ namespace KaliRiverSweeper.Core
                 NotifyState();
                 return 0;
             }
+
+            if (aboardExcavator) return GrabFromExcavator(field, aimPoint, radius, player, space);
 
             float reach = ScoopReach(inBoat);
             if (!TryGetScoopTarget(field, aimPoint, radius, player, reach, out WasteClass wc))
@@ -621,6 +637,28 @@ namespace KaliRiverSweeper.Core
             NotifyState();
             if (taken > 0) OnBundlesGrabbed?.Invoke(wc, taken, aimPoint);
             return taken;
+        }
+
+        // From the cab: Normal first, then Medical, then Biohazard, no role gate. Up to max(300, lift), limited by the hold.
+        // Same HP, achievements and splash as hand scooping; the needle prick is not rolled inside the cab.
+        private int GrabFromExcavator(KaliBundleField field, Vector3 aimPoint, float radius, Vector3 player, int space)
+        {
+            int cap = KaliStorage.GrabAmount(Math.Max(ExcavatorScoopMinLift, EquippedTool.BatchCount), space, int.MaxValue);
+            int total = 0;
+            for (int i = (int)WasteClass.Normal; i <= (int)WasteClass.Biohazard && total < cap; i++)
+            {
+                WasteClass wc = (WasteClass)i;
+                int taken = field.Grab(aimPoint, radius, wc, cap - total, false, player, ExcavatorScoopReach);
+                if (taken <= 0) continue;
+                total += taken;
+                mountainHp -= taken * HpPerBundle;
+                ApplyCargoGainAndMedicalCheck(wc, taken);
+                OnBundlesGrabbed?.Invoke(wc, taken, aimPoint);
+            }
+            SyncMountain(aimPoint);
+            RecalculateWaterMetrics();
+            NotifyState();
+            return total;
         }
 
         // Regu Warga: hired in order at Kopdes. Removes Normal bundles from the river while running (not in a storm,
@@ -856,7 +894,7 @@ namespace KaliRiverSweeper.Core
         public string GetScoopHazardHint(Vector3 aim, float radius, Vector3 player, bool inBoat)
         {
             KaliBundleField field = BundleField;
-            if (field == null) return null;
+            if (field == null || aboardExcavator) return null; // the cab has no role gate, so there is no hazard to name
             float reach = ScoopReach(inBoat);
             for (int i = (int)WasteClass.Medical; i <= (int)WasteClass.Biohazard; i++)
             {
@@ -934,7 +972,7 @@ namespace KaliRiverSweeper.Core
             {
                 // One prick roll per click, however many bundles the lift took.
                 float prickChance = GetEffectiveMedicalPrickChance();
-                if (added > 0 && prickChance > 0f && UnityEngine.Random.value < prickChance)
+                if (added > 0 && !aboardExcavator && prickChance > 0f && UnityEngine.Random.value < prickChance)
                 {
                     infectionIncidents++;
                     ApplyPlayerDamage(medicalPrickDamage, notifyImmediate: false);
