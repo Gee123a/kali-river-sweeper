@@ -162,25 +162,15 @@ namespace KaliRiverSweeper.Core
         };
 
         // Recycled materials a shop tool consumes on top of its Rupiah price: (plastik, kain steril, logam).
-        // Trade-in credit never refunds them. Starters and egg tools (1, 5, 16, 19) cost none.
+        // Trade-in credit never refunds them. Only the strongest tools cost materials; all others cost Rupiah only.
         public static (int Plastik, int Kain, int Logam) MaterialCost(int index) => index switch
         {
-            2 => (0, 0, 0),
-            3 => (0, 0, 0),
-            4 => (0, 66, 0),
-            6 => (240, 0, 0),
-            7 => (840, 0, 0),
-            8 => (0, 0, 0),
-            9 => (1800, 65, 0),
-            10 => (480, 275, 0),
-            11 => (0, 0, 33),
-            12 => (4200, 220, 110),
-            13 => (600, 0, 165),
-            14 => (8400, 500, 330),
-            15 => (1080, 550, 0),
-            17 => (3000, 400, 770),
-            18 => (1800, 1000, 110),
-            20 => (3000, 1650, 275),
+            9 => (300, 0, 0),
+            12 => (800, 60, 0),
+            14 => (2000, 150, 60),
+            17 => (800, 0, 150),
+            18 => (500, 200, 0),
+            20 => (1000, 450, 60),
             _ => (0, 0, 0)
         };
     }
