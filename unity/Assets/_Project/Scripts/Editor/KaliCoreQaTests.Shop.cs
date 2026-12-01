@@ -69,7 +69,7 @@ namespace KaliRiverSweeper.Editor
 
                 // Best tool from the start, if the money is there.
                 gm.rupiah = 2000000;
-                gm.plastik = 2000; gm.logam = 80; // tool #14 materials (plastik and logam only)
+                gm.plastik = 4000; gm.logam = 160; // tool #14 materials (plastik and logam only)
                 shop.Choose(14);
                 Assert(gm.IsToolOwned(14), "No earnings lock: the best net can be bought at once");
 
