@@ -27,7 +27,8 @@ namespace KaliRiverSweeper.Editor
             "Assets/_Project/Rigging/PF_ExcavatorAmfibi.prefab",
             "Assets/_Project/Props/Equipment/Prefabs/PF_Prop_TrashBoomSegment.prefab",
             "Assets/_Project/Props/Equipment/Prefabs/PF_Prop_TongSampahKampung.prefab",
-            "Assets/_Project/Props/Equipment/Prefabs/PF_Prop_Gerobak.prefab"
+            "Assets/_Project/Props/Equipment/Prefabs/PF_Prop_Gerobak.prefab",
+            "Assets/_Project/Rigging/SK_VillagerNPC.fbx" // Regu Warga (7th shop card)
         };
 
         [MenuItem("KALI/HUD/Bake Shop Item Icons")]
