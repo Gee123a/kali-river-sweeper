@@ -699,6 +699,9 @@ namespace KaliRiverSweeper.Core
             rupiah -= next.Price;
             apd -= next.Apd;
             crewLevel++;
+            crewUpkeepTimer = 0f; // a hire starts a fresh upkeep period and clears an unpaid stop
+            crewUpkeepUnpaid = false;
+            crewBlockAlert = string.Empty;
             RaiseAlert($"Regu Warga Lv {crewLevel} {next.Name} direkrut! Upkeep {Rp(next.Upkeep)} tiap 5 menit main.", false);
             NotifyState();
             OnPurchase?.Invoke(next.Name);

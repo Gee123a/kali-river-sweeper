@@ -200,12 +200,16 @@ namespace KaliRiverSweeper.Editor
                 // Hiring level 2 and 3 consumes APD (200 and 600); short APD is refused with nothing charged. Upkeep stays money only.
                 gm.crewLevel = 1;
                 gm.communityTrust = 70;
+                gm.rupiah = 0;
+                for (int s = 0; s < 600; s++) InvokeNonPublic(gm, "Tick", 0.5f); // unpaid upkeep stops Ronda Kali
+                Assert(gm.CrewStatusLabel == "berhenti (upkeep belum dibayar)", "Ronda Kali is unpaid before the hire");
                 gm.rupiah = 1000000;
                 gm.apd = 199;
                 Assert(!gm.BuyCrew() && gm.crewLevel == 1 && gm.rupiah == 1000000 && gm.apd == 199 && gm.lastStatusMessage.Contains("APD kurang 1"),
                     "Gotong Royong refuses short APD, names how much, and charges nothing");
                 gm.apd = 200;
                 Assert(gm.BuyCrew() && gm.crewLevel == 2 && gm.rupiah == 1000000 - 750000 && gm.apd == 0, "Gotong Royong costs Rp 750.000 and 200 APD");
+                Assert(gm.CrewStatusLabel == "aktif", "A hire clears the unpaid upkeep stop and restarts the crew");
                 gm.communityTrust = 80;
                 gm.rupiah = 2500000;
                 gm.apd = 599;
