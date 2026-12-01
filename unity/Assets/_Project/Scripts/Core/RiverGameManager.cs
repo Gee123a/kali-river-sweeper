@@ -769,7 +769,11 @@ namespace KaliRiverSweeper.Core
             if (def.PlayerShare > 0f)
             {
                 float perBundle = (float)KaliStorage.PayPerBundle(WasteClass.Normal, communityTrust, isTrustAuditPenaltyActive);
-                AddEarnings(TakeWhole(ref crewMoneyCarry, def.PlayerShare * taken * perBundle));
+                int share = TakeWhole(ref crewMoneyCarry, def.PlayerShare * taken * perBundle);
+                int debtPaid = Mathf.Min(unpaidFineDebt, share); // the fine debt comes first, as at the stations
+                unpaidFineDebt -= debtPaid;
+                totalFinesPaid += debtPaid;
+                AddEarnings(share - debtPaid);
                 plastik += TakeWhole(ref crewPlasticCarry, def.PlayerShare * taken);
             }
             MarkStateDirty();

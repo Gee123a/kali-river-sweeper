@@ -210,6 +210,13 @@ namespace KaliRiverSweeper.Editor
                 gm.apd = 200;
                 Assert(gm.BuyCrew() && gm.crewLevel == 2 && gm.rupiah == 1000000 - 750000 && gm.apd == 0, "Gotong Royong costs Rp 750.000 and 200 APD");
                 Assert(gm.CrewStatusLabel == "aktif", "A hire clears the unpaid upkeep stop and restarts the crew");
+
+                // The crew's money share pays an unpaid fine first, as the stations do.
+                gm.unpaidFineDebt = 1000000;
+                int debtBefore = gm.unpaidFineDebt, rpBefore = gm.rupiah;
+                gm.communityTrust = 70;
+                InvokeNonPublic(gm, "Tick", 5f);
+                Assert(gm.unpaidFineDebt < debtBefore && gm.rupiah == rpBefore, "The crew's share pays the fine debt before any Rupiah is kept");
                 gm.communityTrust = 80;
                 gm.rupiah = 2500000;
                 gm.apd = 599;
