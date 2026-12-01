@@ -69,7 +69,7 @@ namespace KaliRiverSweeper.Editor
 
                 // Best tool from the start, if the money is there.
                 gm.rupiah = 2000000;
-                gm.plastik = 2000; gm.kainSteril = 150; gm.logam = 60; // tool #14 materials
+                gm.plastik = 2000; gm.logam = 80; // tool #14 materials (plastik and logam only)
                 shop.Choose(14);
                 Assert(gm.IsToolOwned(14), "No earnings lock: the best net can be bought at once");
 
@@ -86,16 +86,16 @@ namespace KaliRiverSweeper.Editor
 
                 // Materials: money is enough but plastik is short, so the card says KURANG BAHAN and nothing is charged.
                 gm.rupiah = 2000000;
-                gm.plastik = gm.kainSteril = gm.logam = 0;
+                gm.plastik = gm.apd = gm.logam = 0;
                 shop.Refresh(gm);
-                Assert(Said(18, "Status") == "KURANG BAHAN" && Said(18, "Materials") == "P 500 · K 200" && !Card(18).Find("Button").GetComponent<Image>().enabled, "A tool short of materials says KURANG BAHAN, not BELI");
+                Assert(Said(18, "Status") == "KURANG BAHAN" && Said(18, "Materials") == "P 400 · APD 150 · L 120" && !Card(18).Find("Button").GetComponent<Image>().enabled, "A tool short of materials says KURANG BAHAN, not BELI");
                 Assert(Said(3, "Materials") == "", "A tool without a material cost shows no material line");
                 int matsMoney = gm.rupiah;
                 shop.Choose(18);
                 Assert(!gm.IsToolOwned(18) && gm.rupiah == matsMoney, "A tool short of materials is refused and charges nothing");
-                gm.plastik = 500; gm.kainSteril = 200;
+                gm.plastik = 400; gm.apd = 150; gm.logam = 120;
                 shop.Refresh(gm);
-                Assert(Said(18, "Status").StartsWith("BELI ") && Said(18, "Materials") == "P 500 · K 200", "With the materials in stock the card says BELI again");
+                Assert(Said(18, "Status").StartsWith("BELI ") && Said(18, "Materials") == "P 400 · APD 150 · L 120", "With the materials in stock the card says BELI again");
 
                 int before = gm.rupiah;
                 shop.ShowPage(true);
@@ -135,8 +135,8 @@ namespace KaliRiverSweeper.Editor
                 gm.DiscardWasteAtStation(DiscardStationType.PosMedisB3, WasteClass.Normal);
                 Assert(gm.plastik == 3, "A wrong station earns no materials");
                 Assert(gm.PayDropPickup(DiscardStationType.BankSampah, 10) > 0 && gm.plastik == 3 + 7, "A drop box keeps 70%: 10 bundles give 7 plastik");
-                Assert(QaPickup(gm, WasteClass.Medical, 2) && gm.DiscardWasteAtStation(DiscardStationType.PosMedisB3, WasteClass.Medical) > 0 && gm.kainSteril == 2,
-                    "Pos Medis pays kain steril per medical bundle");
+                Assert(QaPickup(gm, WasteClass.Medical, 2) && gm.DiscardWasteAtStation(DiscardStationType.PosMedisB3, WasteClass.Medical) > 0 && gm.apd == 2,
+                    "Pos Medis pays APD per medical bundle");
                 Assert(QaPickup(gm, WasteClass.Biohazard, 1) && gm.DiscardWasteAtStation(DiscardStationType.KarantinaBiohazard, WasteClass.Biohazard) > 0 && gm.logam == 1,
                     "Karantina pays logam per biohazard bundle");
 
@@ -199,7 +199,7 @@ namespace KaliRiverSweeper.Editor
 
                 // A new run clears the crew and the materials.
                 gm.RestartRun();
-                Assert(gm.crewLevel == 0 && gm.plastik == 0 && gm.kainSteril == 0 && gm.logam == 0 && gm.CrewStatusLabel == string.Empty,
+                Assert(gm.crewLevel == 0 && gm.plastik == 0 && gm.apd == 0 && gm.logam == 0 && gm.CrewStatusLabel == string.Empty,
                     "A new run hires no crew and clears the materials");
             }
         }

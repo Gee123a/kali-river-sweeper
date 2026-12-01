@@ -161,17 +161,29 @@ namespace KaliRiverSweeper.Core
             _ => ToolRole.Serok
         };
 
-        // Recycled materials a shop tool consumes on top of its Rupiah price: (plastik, kain steril, logam).
-        // Trade-in credit never refunds them. Only the strongest tools cost materials; all others cost Rupiah only.
-        public static (int Plastik, int Kain, int Logam) MaterialCost(int index) => index switch
+        // Recycled materials a shop tool consumes on top of its Rupiah price: (plastik, APD, logam). Trade-in credit never
+        // refunds them. Plastik from Bank Sampah, logam from Karantina drums, APD rations from Pos Medis. Only six tools cost any.
+        public static (int Plastik, int Apd, int Logam) MaterialCost(int index) => index switch
         {
             9 => (300, 0, 0),
-            12 => (800, 60, 0),
-            14 => (2000, 150, 60),
-            17 => (800, 0, 150),
-            18 => (500, 200, 0),
-            20 => (1000, 450, 60),
+            12 => (800, 0, 40),
+            14 => (2000, 0, 80),
+            17 => (500, 80, 180),
+            18 => (400, 150, 120),
+            20 => (900, 350, 220),
             _ => (0, 0, 0)
+        };
+
+        // Why a gated tool needs its materials; shown in the missing-material alert.
+        public static string MaterialReason(int index) => index switch
+        {
+            9 => "Plastik: ember, tali",
+            12 => "Plastik: jaring · Logam: cincin",
+            14 => "Plastik: jaring, tali · Logam: cincin, pemberat",
+            17 => "Logam: mata tombak · Plastik: tali · APD: petugas",
+            18 => "Logam: mesin · Plastik: selang · APD: petugas",
+            20 => "Logam: rangka · Plastik: pelampung, selang · APD: petugas",
+            _ => string.Empty
         };
     }
 }

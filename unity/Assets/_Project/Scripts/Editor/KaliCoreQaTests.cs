@@ -1699,7 +1699,7 @@ namespace KaliRiverSweeper.Editor
                 Assert(gm.lastStatusMessage.Contains("GANCO (slot 3)"), "Biohazard hint names GANCO slot 3: " + gm.lastStatusMessage);
 
                 // Buy Capit: a Normal grab takes one at most; Medical is picked up.
-                gm.plastik = gm.kainSteril = gm.logam = 100000; // materials granted so these buys test Rupiah and the trade-in
+                gm.plastik = gm.apd = gm.logam = 100000; // materials granted so these buys test Rupiah and the trade-in
                 InvokeNonPublic(gm, "AddEarnings", 200000);
                 Assert(gm.BuyTool(3) && gm.hotbar[1] == 3 && gm.equippedToolIndex == 3, "#03 Capit -> slot 2");
                 Vector3 normalAt = QaNearest(QaCenter(30f), WasteClass.Normal);
