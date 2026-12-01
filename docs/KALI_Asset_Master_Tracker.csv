@@ -350,3 +350,5 @@ KaliAchievements.cs,Core Code,KaliAchievements,Ivan (Lead),Assets/_Project/Scrip
 KaliSettings.cs,Core Code,KaliSettings,Ivan (Lead),Assets/_Project/Scripts/Core/,CS,Auto,DONE (In main),Auto-Discovered,Detected at unity/Assets/_Project/Scripts/Core/KaliSettings.cs
 KaliCoreQaTests.Settings.cs,Core Code,KaliCoreQaTests.Settings,Ivan (Lead),Assets/_Project/Scripts/Editor/,CS,Auto,DONE (In main),Auto-Discovered,Detected at unity/Assets/_Project/Scripts/Editor/KaliCoreQaTests.Settings.cs
 KaliTutorial.cs,Core Code,KaliTutorial,Ivan (Lead),Assets/_Project/Scripts/Player/,CS,Auto,DONE (In main),Auto-Discovered,Detected at unity/Assets/_Project/Scripts/Player/KaliTutorial.cs
+KaliCoreQaTests.Drawbridge.cs,Core Code,KaliCoreQaTests.Drawbridge,Ivan (Lead),Assets/_Project/Scripts/Editor/,CS,Auto,DONE (In main),Auto-Discovered,Detected at unity/Assets/_Project/Scripts/Editor/KaliCoreQaTests.Drawbridge.cs
+KaliDrawbridge.cs,Core Code,KaliDrawbridge,Ivan (Lead),Assets/_Project/Scripts/Player/,CS,Auto,DONE (In main),Auto-Discovered,Detected at unity/Assets/_Project/Scripts/Player/KaliDrawbridge.cs
