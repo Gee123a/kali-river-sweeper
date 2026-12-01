@@ -65,13 +65,20 @@ def reset_scene():
 
 
 def export(obs, name):
-    """Export one object (or a list of objects) into <name>.fbx."""
+    """Export one object (or a list of objects, the first is the root) into <name>.fbx.
+
+    Ctrl+A > All Transforms on the root only: the other objects keep their location, since
+    their origin is a pivot (the drawbridge leaves turn about their hinge)."""
     obs = obs if isinstance(obs, list) else [obs]
+    for i, ob in enumerate(obs):
+        bpy.ops.object.select_all(action="DESELECT")
+        ob.select_set(True)
+        bpy.context.view_layer.objects.active = ob
+        bpy.ops.object.transform_apply(location=(i == 0), rotation=True, scale=True)
     bpy.ops.object.select_all(action="DESELECT")
     for ob in obs:
         ob.select_set(True)
     bpy.context.view_layer.objects.active = obs[0]
-    bpy.ops.object.transform_apply(location=True, rotation=True, scale=True)  # Ctrl+A > All Transforms
     os.makedirs(MESH_DIR, exist_ok=True)
     path = os.path.join(MESH_DIR, name + ".fbx")
     bpy.ops.export_scene.fbx(filepath=path, **FBX_SETTINGS)
