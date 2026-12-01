@@ -69,7 +69,7 @@ namespace KaliRiverSweeper.Editor
 
                 // Best tool from the start, if the money is there.
                 gm.rupiah = 2000000;
-                gm.plastik = 8400; gm.kainSteril = 500; gm.logam = 330; // tool #14 materials
+                gm.plastik = 2000; gm.kainSteril = 150; gm.logam = 60; // tool #14 materials
                 shop.Choose(14);
                 Assert(gm.IsToolOwned(14), "No earnings lock: the best net can be bought at once");
 
@@ -88,13 +88,14 @@ namespace KaliRiverSweeper.Editor
                 gm.rupiah = 2000000;
                 gm.plastik = gm.kainSteril = gm.logam = 0;
                 shop.Refresh(gm);
-                Assert(Said(7, "Status") == "KURANG BAHAN" && Said(7, "Materials") == "P 840" && !Card(7).Find("Button").GetComponent<Image>().enabled, "A tool short of materials says KURANG BAHAN, not BELI");
+                Assert(Said(18, "Status") == "KURANG BAHAN" && Said(18, "Materials") == "P 500 · K 200" && !Card(18).Find("Button").GetComponent<Image>().enabled, "A tool short of materials says KURANG BAHAN, not BELI");
+                Assert(Said(3, "Materials") == "", "A tool without a material cost shows no material line");
                 int matsMoney = gm.rupiah;
-                shop.Choose(7);
-                Assert(!gm.IsToolOwned(7) && gm.rupiah == matsMoney, "A tool short of materials is refused and charges nothing");
-                gm.plastik = 840;
+                shop.Choose(18);
+                Assert(!gm.IsToolOwned(18) && gm.rupiah == matsMoney, "A tool short of materials is refused and charges nothing");
+                gm.plastik = 500; gm.kainSteril = 200;
                 shop.Refresh(gm);
-                Assert(Said(7, "Status").StartsWith("BELI ") && Said(7, "Materials") == "P 840", "With the plastik in stock the card says BELI again");
+                Assert(Said(18, "Status").StartsWith("BELI ") && Said(18, "Materials") == "P 500 · K 200", "With the materials in stock the card says BELI again");
 
                 int before = gm.rupiah;
                 shop.ShowPage(true);
@@ -140,12 +141,14 @@ namespace KaliRiverSweeper.Editor
                     "Karantina pays logam per biohazard bundle");
 
                 // Buying: short materials are refused with the missing part named and no Rupiah charged; enough is consumed.
-                gm.plastik = 239;
+                Assert(!gm.MaterialsMatter, "A new player sees no material line");
+                gm.plastik = 299;
                 gm.rupiah = 1000000;
-                Assert(!gm.BuyTool(6) && gm.rupiah == 1000000 && gm.plastik == 239 && gm.lastStatusMessage.Contains("Plastik kurang 1"),
+                Assert(!gm.BuyTool(9) && gm.rupiah == 1000000 && gm.plastik == 299 && gm.lastStatusMessage.Contains("Plastik kurang 1"),
                     "BuyTool refuses short materials, naming the missing part, and charges nothing");
-                gm.plastik = 240;
-                Assert(gm.BuyTool(6) && gm.plastik == 0 && gm.rupiah == 1000000 - 57000, "BuyTool consumes 240 plastik and the Rupiah price");
+                gm.plastik = 300;
+                Assert(gm.BuyTool(9) && gm.plastik == 0 && gm.rupiah == 1000000 - 286000, "BuyTool consumes 300 plastik and the Rupiah price");
+                Assert(gm.MaterialsMatter, "Serok #9 makes the material line matter");
 
                 // Regu Warga: hire needs Rupiah and trust; Ronda Kali removes 1 bundle a second (5 bundles in 5 s, 20 HP each).
                 gm.rupiah = 1000000;
