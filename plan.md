@@ -129,6 +129,7 @@ Unchanged from 29 Nov (full record with commits in the [archive](./docs/plan_his
 | X4 | Landing and ramp it can drive down; collision shapes on banks and jetties that do not snag it | Wesley |
 | X5 | Boarding and driving prompts, splash and wake particles, engine sound hooked up (`SFX_ExcavatorEngine` exists) | Niki |
 | X6 | Restart, storm, pause and game end handled; tests added; played by two people | Ivan + any teammate |
+| X7 | Drawbridge: the two leaves of Jembatan Utama lift to 75 degrees for an excavator within 14 m along the river and close beyond 17 m (built, untested) | Wesley (model review), Ivan (code) |
 
 Order: X4 and X1 first (placeholder arm), then X2, then X3 and X5, then X6.
 
