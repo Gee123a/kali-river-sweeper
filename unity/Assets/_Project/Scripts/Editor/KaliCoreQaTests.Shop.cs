@@ -88,14 +88,14 @@ namespace KaliRiverSweeper.Editor
                 gm.rupiah = 2000000;
                 gm.plastik = gm.apd = gm.logam = 0;
                 shop.Refresh(gm);
-                Assert(Said(18, "Status") == "KURANG BAHAN" && Said(18, "Materials") == "P 400 · APD 150 · L 120" && !Card(18).Find("Button").GetComponent<Image>().enabled, "A tool short of materials says KURANG BAHAN, not BELI");
+                Assert(Said(18, "Status") == "KURANG BAHAN" && Said(18, "Materials") == "P 800 · L 240" && !Card(18).Find("Button").GetComponent<Image>().enabled, "A tool short of materials says KURANG BAHAN, not BELI");
                 Assert(Said(3, "Materials") == "", "A tool without a material cost shows no material line");
                 int matsMoney = gm.rupiah;
                 shop.Choose(18);
                 Assert(!gm.IsToolOwned(18) && gm.rupiah == matsMoney, "A tool short of materials is refused and charges nothing");
-                gm.plastik = 400; gm.apd = 150; gm.logam = 120;
+                gm.plastik = 800; gm.logam = 240;
                 shop.Refresh(gm);
-                Assert(Said(18, "Status").StartsWith("BELI ") && Said(18, "Materials") == "P 400 · APD 150 · L 120", "With the materials in stock the card says BELI again");
+                Assert(Said(18, "Status").StartsWith("BELI ") && Said(18, "Materials") == "P 800 · L 240", "With the materials in stock the card says BELI again");
 
                 int before = gm.rupiah;
                 shop.ShowPage(true);
@@ -142,12 +142,12 @@ namespace KaliRiverSweeper.Editor
 
                 // Buying: short materials are refused with the missing part named and no Rupiah charged; enough is consumed.
                 Assert(!gm.MaterialsMatter, "A new player sees no material line");
-                gm.plastik = 299;
+                gm.plastik = 599;
                 gm.rupiah = 1000000;
-                Assert(!gm.BuyTool(9) && gm.rupiah == 1000000 && gm.plastik == 299 && gm.lastStatusMessage.Contains("Plastik kurang 1"),
+                Assert(!gm.BuyTool(9) && gm.rupiah == 1000000 && gm.plastik == 599 && gm.lastStatusMessage.Contains("Plastik kurang 1"),
                     "BuyTool refuses short materials, naming the missing part, and charges nothing");
-                gm.plastik = 300;
-                Assert(gm.BuyTool(9) && gm.plastik == 0 && gm.rupiah == 1000000 - 286000, "BuyTool consumes 300 plastik and the Rupiah price");
+                gm.plastik = 600;
+                Assert(gm.BuyTool(9) && gm.plastik == 0 && gm.rupiah == 1000000 - 286000, "BuyTool consumes 600 plastik and the Rupiah price");
                 Assert(gm.MaterialsMatter, "Serok #9 makes the material line matter");
 
                 // Regu Warga: hire needs Rupiah and trust; Ronda Kali removes 1 bundle a second (5 bundles in 5 s, 20 HP each).
@@ -196,6 +196,22 @@ namespace KaliRiverSweeper.Editor
                 gm.rupiah = 50000;
                 InvokeNonPublic(gm, "Tick", 0.5f);
                 Assert(gm.CrewStatusLabel == "aktif" && gm.rupiah == 50000 - 20000, "Paying the Rp 20.000 upkeep restarts the crew by itself");
+
+                // Hiring level 2 and 3 consumes APD (200 and 600); short APD is refused with nothing charged. Upkeep stays money only.
+                gm.crewLevel = 1;
+                gm.communityTrust = 70;
+                gm.rupiah = 1000000;
+                gm.apd = 199;
+                Assert(!gm.BuyCrew() && gm.crewLevel == 1 && gm.rupiah == 1000000 && gm.apd == 199 && gm.lastStatusMessage.Contains("APD kurang 1"),
+                    "Gotong Royong refuses short APD, names how much, and charges nothing");
+                gm.apd = 200;
+                Assert(gm.BuyCrew() && gm.crewLevel == 2 && gm.rupiah == 1000000 - 750000 && gm.apd == 0, "Gotong Royong costs Rp 750.000 and 200 APD");
+                gm.communityTrust = 80;
+                gm.rupiah = 2500000;
+                gm.apd = 599;
+                Assert(!gm.BuyCrew() && gm.crewLevel == 2 && gm.rupiah == 2500000 && gm.apd == 599, "Armada Warga refuses short APD and charges nothing");
+                gm.apd = 600;
+                Assert(gm.BuyCrew() && gm.crewLevel == 3 && gm.rupiah == 0 && gm.apd == 0, "Armada Warga costs Rp 2.500.000 and 600 APD");
 
                 // A new run clears the crew and the materials.
                 gm.RestartRun();
