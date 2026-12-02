@@ -456,10 +456,10 @@ namespace KaliRiverSweeper.Player
 
             // Single off-center toast tucked under the top-right minimap (minimap ends at y = 272).
             toast = new Toast();
-            toast.root = Kalkir.At(Kalkir.Sheet("Toast0", over, 0.95f), 1f, 1f, -36f, -284f, 360f, 48f);
+            toast.root = Kalkir.At(Kalkir.Sheet("Toast0", over, 0.95f), 1f, 1f, -36f, -292f, 360f, 56f);
             toast.group = toast.root.gameObject.AddComponent<CanvasGroup>();
-            toast.edge = Bar(toast.root, 0f, 0f, 4f, 48f, Kalkir.Teal);
-            toast.text = Kalkir.TL(Kalkir.Text("Message", toast.root, monoFont, 14, Kalkir.Ink, TextAnchor.MiddleLeft, true), 14f, 2f, 336f, 44f);
+            toast.edge = Bar(toast.root, 0f, 0f, 4f, 56f, Kalkir.Teal);
+            toast.text = Kalkir.TL(Kalkir.Text("Message", toast.root, monoFont, 14, Kalkir.Ink, TextAnchor.MiddleLeft, true), 16f, 10f, 330f, 36f);
             toast.root.gameObject.SetActive(false);
         }
 
@@ -488,6 +488,11 @@ namespace KaliRiverSweeper.Player
             if (toast.left <= 0f || toast.message != message) toast.group.alpha = 0f;
             toast.message = message;
             toast.text.text = message;
+            float textH = Mathf.Max(24f, toast.text.preferredHeight);
+            float boxH = Mathf.Max(52f, textH + 20f);
+            toast.text.rectTransform.sizeDelta = new Vector2(330f, textH);
+            toast.root.sizeDelta = new Vector2(360f, boxH);
+            toast.edge.rectTransform.sizeDelta = new Vector2(4f, boxH);
             toast.edge.color = danger ? Kalkir.Alarm : Kalkir.Teal;
             toast.left = danger ? 5.5f : 4f;
             toast.root.gameObject.SetActive(true);
@@ -525,13 +530,12 @@ namespace KaliRiverSweeper.Player
             if (!visible)
             {
                 // The shop covers the HUD, but its messages (why a purchase failed) still have to be read.
-                RefreshToasts(who != null && who.IsShopOpen ? 28f : 284f, dt);
+                RefreshToasts(who != null && who.IsShopOpen ? 28f : 292f, dt);
                 return;
             }
 
             // The boat line lives here, not on the aim card: on the river there is nearly always trash to aim at.
-            keyHint.text = who.IsScoopHeld ? "Tahan terus untuk menyerok"
-                : who.IsInBoat && !who.HasNearbyDermaga ? "WASD kemudikan · dekati dermaga mana saja untuk turun"
+            keyHint.text = who.IsInBoat && !who.HasNearbyDermaga ? "WASD kemudikan · dekati dermaga mana saja untuk turun"
                 : who.IsAboardExcavator ? "[W/S] maju/mundur · [A/D] belok · Klik: keruk · [E] turun" : KeyHintText;
             RefreshSurvival(gm);
             RefreshEcology(gm);
@@ -542,7 +546,7 @@ namespace KaliRiverSweeper.Player
             AimAdvice advice = RefreshCentre(gm, who);
             RefreshRack(gm, who, advice);
             RefreshAlerts(gm, who);
-            RefreshToasts(284f, dt);
+            RefreshToasts(292f, dt);
             RefreshSpeech(who);
         }
 
