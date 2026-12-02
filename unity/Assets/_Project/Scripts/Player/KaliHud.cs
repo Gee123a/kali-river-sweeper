@@ -94,8 +94,9 @@ namespace KaliRiverSweeper.Player
         private RectTransform bubbleLayer;
         private readonly List<KaliQuestManager.QuestStatus> quests = new List<KaliQuestManager.QuestStatus>();
         private KaliEasterEggKeeper eggs;
-        private Text keyHint, floodText, tutorialTitle, tutorialLine;
-        private RectTransform flood, tutorialCard;
+        private Text keyHint, floodText, geigerText, tutorialTitle, tutorialLine;
+        private Image floodBar;
+        private RectTransform flood, geigerChip, tutorialCard;
         private KaliTutorial tutorial;
         private Vector3 tutorialPrev;
         private bool tutorialPrevSet;
@@ -226,7 +227,7 @@ namespace KaliRiverSweeper.Player
         private void BuildEcology(Transform root)
         {
             // Water clarity is not shown (playtest 30 Nov): it still drives the water colour, sky, villagers and report.
-            RectTransform sheet = Kalkir.TL(Kalkir.Sheet("Ecology", root), 759.5f, MarginY, 401f, 95f);
+            RectTransform sheet = Kalkir.At(Kalkir.Sheet("Ecology", root), 0.5f, 1f, 0f, -MarginY, 401f, 95f);
             Bar(sheet, 207f, 0f, 1f, 95f, Kalkir.Line);
             Mono(sheet, 14, Kalkir.Dim, 16f, 9f, 180f).text = "GUNUNG SAMPAH";
             mountain = Mono(sheet, 25, Kalkir.Ink, 16f, 28f, 180f);
@@ -390,19 +391,25 @@ namespace KaliRiverSweeper.Player
             keyHint.text = KeyHintText;
             Kalkir.Stretch(keyHint.rectTransform);
 
-            // Flood status sits right of the ecology sheet, above the notices (which start at y 159).
-            flood = Kalkir.TL(Kalkir.Sheet("Flood", root), 1172f, MarginY, 300f, 78f);
-            Bar(flood, 0f, 0f, 4f, 78f, Kalkir.Teal);
+            // Flood status sits left of the top-right minimap (minimap is 300 wide at -36) so it clears Ecology at 16:10.
+            flood = Kalkir.At(Kalkir.Sheet("Flood", root), 1f, 1f, -356f, -MarginY, 300f, 78f);
+            floodBar = Bar(flood, 0f, 0f, 4f, 78f, Kalkir.Teal);
             floodText = Kalkir.TL(Kalkir.Text("Line", flood, monoFont, 14, Kalkir.Ink, TextAnchor.UpperLeft, true), 14f, 9f, 278f, 62f);
             flood.gameObject.SetActive(false);
 
-            // Opening tutorial card: top-left of the centre, between the objective sheet (ends x 429) and ecology (starts x 759).
-            tutorialCard = Kalkir.TL(Kalkir.Sheet("Tutorial", root, 0.95f), 440f, MarginY, 310f, 104f);
+            // On-screen Geiger indicator sits above Survival (bottom-right) whenever biohazard cargo is carried.
+            geigerChip = Kalkir.At(Kalkir.Sheet("GeigerChip", root, 0.95f), 1f, 0f, -MarginX, MarginY + 66f, 377f, 34f);
+            Bar(geigerChip, 0f, 0f, 4f, 34f, Kalkir.Alarm);
+            geigerText = Kalkir.TL(Kalkir.Text("Line", geigerChip, monoFont, 13, Kalkir.Alarm, TextAnchor.MiddleLeft), 14f, 2f, 353f, 30f);
+            geigerChip.gameObject.SetActive(false);
+
+            // Opening tutorial card: under Objective + HelpChip on the left so it never collides with centered Ecology at 16:10.
+            tutorialCard = Kalkir.TL(Kalkir.Sheet("Tutorial", root, 0.95f), MarginX, MarginY + 200f, 377f, 104f);
             Bar(tutorialCard, 0f, 0f, 4f, 104f, Kalkir.Teal);
-            tutorialTitle = Mono(tutorialCard, 14, Kalkir.Teal, 16f, 8f, 280f);
-            tutorialLine = Kalkir.TL(Kalkir.Text("Line", tutorialCard, headingFont, 22, Kalkir.Ink, TextAnchor.UpperLeft, true), 16f, 26f, 280f, 52f);
+            tutorialTitle = Mono(tutorialCard, 14, Kalkir.Teal, 16f, 8f, 345f);
+            tutorialLine = Kalkir.TL(Kalkir.Text("Line", tutorialCard, headingFont, 22, Kalkir.Ink, TextAnchor.UpperLeft, true), 16f, 26f, 345f, 52f);
             tutorialLine.lineSpacing = 0.9f;
-            Mono(tutorialCard, 13, Kalkir.Dim, 16f, 80f, 280f).text = "[Backspace] Lewati";
+            Mono(tutorialCard, 13, Kalkir.Dim, 16f, 80f, 345f).text = "[Backspace] Lewati";
             tutorialCard.gameObject.SetActive(false);
         }
 
@@ -439,7 +446,7 @@ namespace KaliRiverSweeper.Player
         private void BuildMessages(Transform root, Transform over)
         {
             alert = new Alert();
-            alert.root = Kalkir.TL(Kalkir.Sheet("Alert0", root, 0.97f), 656f, NoticeTop, 608f, 96f);
+            alert.root = Kalkir.At(Kalkir.Sheet("Alert0", root, 0.97f), 0.5f, 1f, 0f, -NoticeTop, 608f, 96f);
             Kalkir.Tint((RectTransform)alert.root.Find("Border"), Kalkir.Alarm);
             RawImage strip = Kalkir.TL(Kalkir.Raw("Hatch", alert.root, Kalkir.Hatch, Kalkir.Fade(Kalkir.Alarm, 0.45f)), 1f, 1f, 8f, 94f);
             strip.uvRect = new Rect(0f, 0f, 8f / 6f, 94f / 6f);
@@ -562,6 +569,7 @@ namespace KaliRiverSweeper.Player
                 swimFill.color = low ? Kalkir.Alarm : Kalkir.Ink;
             }
             vital.sizeDelta = new Vector2(377f, swimming ? 106f : 54f);
+            geigerChip.anchoredPosition = new Vector2(-MarginX, MarginY + (swimming ? 118f : 66f));
 
             objectiveText.text = gm.CurrentObjective;
             float textHeight = Mathf.Clamp(objectiveText.preferredHeight, 28f, 96f); // the longest objectives wrap to three lines
@@ -581,6 +589,7 @@ namespace KaliRiverSweeper.Player
             objective.anchoredPosition = new Vector2(MarginX, -MarginY);
             objective.sizeDelta = new Vector2(377f, bottom);
             helpChip.anchoredPosition = new Vector2(MarginX, -(MarginY + bottom + 14f));
+            tutorialCard.anchoredPosition = new Vector2(MarginX, -(MarginY + bottom + 56f));
         }
 
         private void RefreshEcology(RiverGameManager gm)
@@ -600,11 +609,26 @@ namespace KaliRiverSweeper.Player
 
         private void RefreshFlood(RiverGameManager gm)
         {
-            bool show = gm.currentWaterLevelY >= FloodShowY || gm.isMonsoonStorm;
+            bool siren = gm.SiagaLevel <= 2;
+            bool show = gm.currentWaterLevelY >= FloodShowY || gm.isMonsoonStorm || siren;
             flood.gameObject.SetActive(show);
-            if (!show) return;
-            floodText.text = $"Air +{Kalkir.Metres(gm.currentWaterLevelY, "0.0")} m · jual tutup di {Kalkir.Metres(gm.sellLockWaterY)} m · jebol di {Kalkir.Metres(gm.fatalFloodWaterY)} m. Serok sampah!";
-            floodText.color = gm.IsSellLocked ? Kalkir.Alarm : Kalkir.Ink;
+            if (show)
+            {
+                bool alarm = siren || gm.IsSellLocked;
+                string sirenPrefix = siren ? $"SIAGA {gm.SiagaLevel} · SIRINE BANJIR · " : string.Empty;
+                floodText.text = sirenPrefix + $"Air +{Kalkir.Metres(gm.currentWaterLevelY, "0.0")} m · jual tutup di {Kalkir.Metres(gm.sellLockWaterY)} m · jebol di {Kalkir.Metres(gm.fatalFloodWaterY)} m. Serok sampah!";
+                floodText.color = alarm ? Kalkir.Alarm : Kalkir.Ink;
+                floodBar.color = alarm ? Kalkir.Alarm : Kalkir.Teal;
+            }
+
+            bool geiger = gm.biohazardCargo > 0;
+            geigerChip.gameObject.SetActive(geiger);
+            if (geiger)
+            {
+                geigerText.text = gm.IsBiohazardDotActive
+                    ? $"GEIGER B3 AKTIF · -{Kalkir.Metres(RiverGameManager.BiohazardDotPerSecond(gm.biohazardCargo), "0.0")} HP/dtk"
+                    : $"GEIGER B3 AKTIF · aman {Kalkir.Clock(gm.BiohazardGraceRemaining)} → Karantina (K)";
+            }
         }
 
         private void RefreshLedger(RiverGameManager gm, float dt)
@@ -909,7 +933,7 @@ namespace KaliRiverSweeper.Player
                 alert.line.text = line;
                 alert.note.text = note ?? string.Empty;
                 alert.root.sizeDelta = new Vector2(608f, string.IsNullOrEmpty(note) ? 76f : 96f);
-                alert.root.anchoredPosition = new Vector2(656f, -NoticeTop);
+                alert.root.anchoredPosition = new Vector2(0f, -NoticeTop);
                 alert.root.gameObject.SetActive(true);
             }
 
