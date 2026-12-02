@@ -578,6 +578,7 @@ namespace KaliRiverSweeper.Core
                 marker = extraMarkers[slot - 1];
             }
             if (!marker.activeSelf) marker.SetActive(true);
+            EnsureFloatingExclamation(marker);
             marker.transform.position = target.position + Vector3.up * MarkerHeight;
             // The "!" is a flat board: turn it to the player's camera (yaw only) so it reads from every side (30 Nov).
             Camera cam = Camera.main;
@@ -588,6 +589,83 @@ namespace KaliRiverSweeper.Core
                 toCamera.y = 0f;
                 if (toCamera.sqrMagnitude > 0.01f) marker.transform.rotation = Quaternion.LookRotation(toCamera, Vector3.up);
             }
+        }
+
+        private static Mesh floatingExclamationMesh;
+        private static Material floatingExclamationMat;
+
+        private static void EnsureFloatingExclamation(GameObject marker)
+        {
+            if (marker == null) return;
+            if (marker.TryGetComponent(out MeshFilter mf))
+            {
+                if (floatingExclamationMesh == null) floatingExclamationMesh = BuildExclamationMesh();
+                if (mf.sharedMesh != floatingExclamationMesh) mf.sharedMesh = floatingExclamationMesh;
+            }
+            if (marker.TryGetComponent(out MeshRenderer mr))
+            {
+                if (floatingExclamationMat == null) floatingExclamationMat = BuildExclamationMaterial(mr.sharedMaterial);
+                if (floatingExclamationMat != null && mr.sharedMaterial != floatingExclamationMat) mr.sharedMaterial = floatingExclamationMat;
+            }
+        }
+
+        private static Mesh BuildExclamationMesh()
+        {
+            var mesh = new Mesh { name = "FloatingExclamation" };
+            var verts = new List<Vector3>(48);
+            var tris = new List<int>(72);
+
+            void AddTaperedBox(float y0, float y1, float hw0, float hw1, float hd)
+            {
+                int b = verts.Count;
+                Vector3[] p =
+                {
+                    new Vector3(-hw0, y0, -hd), new Vector3(hw0, y0, -hd), new Vector3(hw1, y1, -hd), new Vector3(-hw1, y1, -hd),
+                    new Vector3(-hw0, y0,  hd), new Vector3(hw0, y0,  hd), new Vector3(hw1, y1,  hd), new Vector3(-hw1, y1,  hd)
+                };
+                int[][] faces =
+                {
+                    new[] { 0, 3, 2, 1 }, // -Z
+                    new[] { 4, 5, 6, 7 }, // +Z
+                    new[] { 0, 4, 7, 3 }, // -X
+                    new[] { 1, 2, 6, 5 }, // +X
+                    new[] { 3, 7, 6, 2 }, // +Y
+                    new[] { 0, 1, 5, 4 }  // -Y
+                };
+                foreach (int[] f in faces)
+                {
+                    int v0 = verts.Count;
+                    verts.Add(p[f[0]]); verts.Add(p[f[1]]); verts.Add(p[f[2]]); verts.Add(p[f[3]]);
+                    tris.Add(v0); tris.Add(v0 + 1); tris.Add(v0 + 2);
+                    tris.Add(v0); tris.Add(v0 + 2); tris.Add(v0 + 3);
+                }
+            }
+
+            AddTaperedBox(0.02f, 0.10f, 0.042f, 0.042f, 0.03f); // dot
+            AddTaperedBox(0.15f, 0.48f, 0.030f, 0.052f, 0.03f); // tapered bar
+            mesh.SetVertices(verts);
+            mesh.SetTriangles(tris, 0);
+            mesh.RecalculateNormals();
+            mesh.RecalculateBounds();
+            return mesh;
+        }
+
+        private static Material BuildExclamationMaterial(Material template)
+        {
+            Shader shader = template != null ? template.shader : Shader.Find("Universal Render Pipeline/Lit");
+            if (shader == null) shader = Shader.Find("Standard");
+            if (shader == null) return null;
+            var mat = new Material(shader) { name = "M_FloatingExclamation" };
+            Color gold = new Color(0.98f, 0.85f, 0.22f, 1f);
+            Color glow = new Color(0.42f, 0.34f, 0.05f, 1f);
+            if (mat.HasProperty("_BaseColor")) mat.SetColor("_BaseColor", gold);
+            if (mat.HasProperty("_Color")) mat.SetColor("_Color", gold);
+            if (mat.HasProperty("_EmissionColor"))
+            {
+                mat.EnableKeyword("_EMISSION");
+                mat.SetColor("_EmissionColor", glow);
+            }
+            return mat;
         }
 
         // A child still out in the water: not rescued yet and not already inside a house.
