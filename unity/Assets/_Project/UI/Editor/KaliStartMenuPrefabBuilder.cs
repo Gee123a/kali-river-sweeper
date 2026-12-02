@@ -78,24 +78,20 @@ namespace KaliRiverSweeper.UI.Editor
             Tape(card, 0f, 1f, 44f, 0f, 6f);
             Tape(card, 1f, 0f, -18f, 4f, 36f);
 
-            Text tag = Label("Tag", card, monoFont, 14, Teal, TextAnchor.UpperLeft);
-            TL(tag.rectTransform, 36f, 26f, 428f, 22f);
-            tag.text = "SURABAYA · SUNGAI KALIMAS";
-
             if (logoTex != null)
             {
                 var logo = new GameObject("Logo_KALI", typeof(RectTransform)).AddComponent<RawImage>();
                 logo.transform.SetParent(card, false);
                 logo.texture = logoTex;
                 logo.raycastTarget = false;
-                float logoH = 140f;
+                float logoH = 156f;
                 float logoW = logoH * logoTex.width / Mathf.Max(1f, logoTex.height);
                 if (logoW > 428f)
                 {
                     logoW = 428f;
                     logoH = logoW * logoTex.height / Mathf.Max(1f, logoTex.width);
                 }
-                TL(logo.rectTransform, 36f, 54f, logoW, logoH);
+                TL(logo.rectTransform, 36f, 44f, logoW, logoH);
             }
             else
             {
@@ -103,10 +99,6 @@ namespace KaliRiverSweeper.UI.Editor
                 TL(title.rectTransform, 34f, 52f, 432f, 118f);
                 title.text = "KALI";
             }
-
-            Text subtitle = Label("Subtitle", card, monoFont, 18, Dim, TextAnchor.UpperLeft);
-            TL(subtitle.rectTransform, 36f, 198f, 428f, 24f);
-            subtitle.text = "INDONESIAN RIVER SWEEPER";
 
             Image rule = Box("Rule", card, Ink);
             TL(rule.rectTransform, 36f, 230f, 428f, 1.5f);
@@ -118,7 +110,7 @@ namespace KaliRiverSweeper.UI.Editor
 
             Text footer = Label("Footer", card, monoFont, 13, Dim, TextAnchor.UpperLeft);
             TL(footer.rectTransform, 36f, 548f, 428f, 40f);
-            footer.text = "Tekan [Enter] untuk mulai · [H] panduan lengkap";
+            footer.text = "[↑/↓] pilih · [Enter] konfirmasi";
 
             // Secondary card for inline Panduan / Kredit
             RectTransform subCard = Sheet("SubCard", root.transform, 560f, 410f);
