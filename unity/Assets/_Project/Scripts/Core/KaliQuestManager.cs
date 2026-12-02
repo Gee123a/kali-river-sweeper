@@ -17,6 +17,8 @@ namespace KaliRiverSweeper.Core
         public const float BallFloatY = 0.06f;    // same float offset as RiverFlowBuoyancy
         public const float ReachMeters = 3f;
         public const float RescueSeconds = 3f;  // Evakuasi: stay with a child this long to get them out
+        public const float CallMeters = 10f;    // Evakuasi: a child calls out to a player this close
+        public const string CallLine = "Tolong! Dekati aku!";
         public const float BallLeadMeters = 12f; // the next ball appears this far downstream of the player
         public const float GrabRadius = 8f;
         public const float MarkerHeight = 2.6f;
@@ -42,6 +44,8 @@ namespace KaliRiverSweeper.Core
         private int pricks;            // Jarum
         private readonly List<Transform> reachedKids = new List<Transform>(); // Evakuasi
         private float rescueTimer;
+        private int rescueCountdown;                                         // whole seconds last announced
+        private readonly HashSet<Transform> calledKids = new HashSet<Transform>(); // kids that already called out
         private int recycledSnapshot;  // RiverGameManager.recycledKg after the last receipt
         private Transform rescueKid;   // Evakuasi: the child the dwell timer is running for
         private Vector3 anchor;        // Jarum / Kail spawn point
@@ -350,6 +354,7 @@ namespace KaliRiverSweeper.Core
                     break;
                 case Evakuasi:
                     kids.Clear();
+                    calledKids.Clear();
                     foreach (KaliAmbientNpc npc in FindObjectsOfType<KaliAmbientNpc>())
                     {
                         if (npc.groupId == q.GiverGroup) kids.Add(npc.transform);
@@ -611,6 +616,7 @@ namespace KaliRiverSweeper.Core
             {
                 if (!IsOutside(kid)) continue;
                 float d = HorizontalDistance(kid.position, p);
+                if (d <= CallMeters && calledKids.Add(kid) && kid.TryGetComponent(out KaliNpcInteractable caller)) caller.Speak(CallLine);
                 if (d > best) continue;
                 best = d;
                 near = kid;
@@ -619,9 +625,17 @@ namespace KaliRiverSweeper.Core
             {
                 rescueKid = near;
                 rescueTimer = 0f;
+                rescueCountdown = 0;
             }
             if (near == null) return;
             rescueTimer += dt;
+            int left = Mathf.CeilToInt(RescueSeconds - rescueTimer);
+            if (left > 0 && left != rescueCountdown)
+            {
+                rescueCountdown = left; // say the seconds out loud and refresh the quest line
+                if (near.TryGetComponent(out KaliNpcInteractable counter)) counter.Speak($"Bertahan di sini… {left}");
+                OnQuestProgress?.Invoke(ProgressText(Evakuasi));
+            }
             if (rescueTimer < RescueSeconds) return;
             rescueTimer = 0f;
             rescueKid = null;

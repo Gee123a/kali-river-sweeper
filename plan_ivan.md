@@ -17,7 +17,7 @@
 | I1 | **Done 1 Dec:** compiled, tested (59/59, official check), merged into `main` and pushed | S |
 | I2 | Excavator driving and scooping (X1, X2): built; drive it, fix what breaks, finish X6 | L |
 | I3 | Balance: the simulator now matches the game (careful run about 32 min, new player wins); confirm by playing and tune from what you see | M |
-| I4 | Update `PRD.md`, `MECHANICS_SPEC.md`, `ARCHITECTURE.md`, `AGENTS.md` to section 2 | M |
+| I4 | **Done 2 Dec:** `PRD.md`, `MECHANICS_SPEC.md`, `ARCHITECTURE.md`, `AGENTS.md` match section 2 (prices, materials, crew, storms every 300 s, quest prizes, drawbridge and excavator name contracts) | M |
 | I5 | Frame rate on the demo laptop (8,000 bundles, 60 FPS) and the Unity version decision | S |
 | I6 | Report: core systems and balance | M |
 | I7 | Play check: money, materials, crew, boat, flood | S |

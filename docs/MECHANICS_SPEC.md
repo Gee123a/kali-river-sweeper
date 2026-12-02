@@ -50,22 +50,24 @@ Builds on [PROGRESSION_REDESIGN.md](./PROGRESSION_REDESIGN.md).
   - Each entry shows price, stats (reach, batch, cooldown, prick %, can dredge Gunung) and state (owned / locked: reason / affordable).
 - *Superseded by C2:* buying puts the tool in its **role's** slot, and the old tool there is traded in automatically for 50% (shop tools only).
 - **Upgrades** (Kampung bins, Sampan, Trash Boom, Excavator) sit in a second tab. Sampan and Trash Boom later become quest rewards (redesign §2).
+- **Materials and crew (built 1 Dec):** the six strongest tools also cost Plastik, APD or Logam from correct sorting; Regu Warga (3 levels) replaces free villager help. Numbers: [plan.md](../plan.md) section 2.
+- **Excavator (built 1 Dec):** boardable with `E`, drives on land and river, scoops with its own catch size; the Jembatan Utama centre span lifts for it (`KaliDrawbridge`).
 - `RiverGameManager` owns the hotbar state (`int[] hotbar`, `SelectSlot`, `OnHotbarChanged`). The UI only listens.
 
 ## D. Trash & water — readable and physical
 - **Readable size:** river trash spawns as floating **bundles** (kresek bag, bottle raft, styrofoam slab). Each visual bundle is ~0.5–1.0 m and is scaled up 2.2× from prop scale. The low-poly exaggeration stays honest: each bundle carries 2–4 `trashUnits`.
 - **Floats on top:** trash sits +0.06 m above the water surface with a bob. Turbid water must never hide it.
-- **Volume (as built):** the mountain pours 17 bundles/s into a river that starts with 3,000 bundles. The mountain stock is HP / 50 = 20,000 bundles. *Superseded: the spawn-interval, visual-cap and storm-interval numbers.*
+- **Volume (as built):** the mountain pours 30 bundles/s into a river that starts with 3,000 bundles. The mountain stock is HP / 20 = 50,000 bundles (1,000,000 HP). *Superseded: the spawn-interval, visual-cap and storm-interval numbers.*
 - **Water rises with the bundle count (as built):** `waterY = 2.45 m × clamp((bundles − 3000) / 5000) + rainRise`. *Superseded: the pile-based formula (`0.022` / `0.004`).*
   - `rainRise` ramps 0 → +0.55 m over each storm, then drains to 0 in ~20 s.
-- **Monsoon storms repeat (no timer ending):** first storm at 180 s of play, 45 s long, then every 180 s start to start (180, 360, 540 …). Alerts: 30 s before, on start, and on end (`Badai reda - air surut.`). The upstream surge (8 s → 3 s per piled unit) runs during each storm. Piled trash stays until the player clears it. Only flood, `0 HP`, dredging Gunung to 0% or an emergency flush end a run.
+- **Monsoon storms repeat (no timer ending):** first storm at 180 s of play, 45 s long, then every 300 s start to start (180, 480, 780 …). Alerts: 30 s before, on start, and on end (`Badai reda - air surut.`). The upstream surge (8 s → 3 s per piled unit) runs during each storm. Piled trash stays until the player clears it. Only flood, `0 HP`, dredging Gunung to 0% or an emergency flush end a run.
   - Clearing bundles from the river lowers the water, including the jammed **barrier pile** at Pintu Air (Serok). The Trash Boom also pulls jammed bundles at the gate.
   - The storm speeds the upstream drift ×1.5 (as built).
-- **Thresholds stay (as built):** bank overflow 1.40 m (~5,860 bundles), Sell-Lock 1.85 m (~6,780), fatal 2.45 m (8,000). Retune so an idle player floods at ~200–240 s and an active sweeper peaks at Siaga 2–1 in the storm. Check with `docs/playtest/river_loop_sim.py`.
+- **Thresholds stay (as built):** bank overflow 1.40 m (~5,860 bundles), Sell-Lock 1.85 m (~6,780), fatal 2.45 m (8,000). An idle player floods after about 23 minutes; a careful run wins in about 32 minutes (simulator, 1 Dec). Check with `docs/playtest/river_loop_sim.py --preset built`.
 
 ## E. Hazards — rare and fair
 - **Spawn mix** (household plastic dominates real Indonesian rivers): Normal 80%, Medical 14%, Biohazard 6%.
-- **Medical prick (as built):** damage 10 HP (was 18), one roll per click. Chance is halved: 25% #3, 12% #4, 0% #10 Capitan Ular.
+- **Medical prick (as built):** damage 4 HP (was 18, then 10), one roll per click. Chance is halved: 25% #3, 12% #4, 0% #10 Capitan Ular.
 - **Biohazard:**
   - 30 s safe carry, then 1.5 HP/s + 0.5 per extra drum (cap 4 HP/s).
   - Geiger ticks speed up through the last 10 s.
