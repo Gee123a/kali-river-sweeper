@@ -12,6 +12,7 @@ namespace KaliRiverSweeper.UI.Editor
     public static class KaliStartMenuPrefabBuilder
     {
         private const string PrefabPath = "Assets/_Project/UI/Prefabs/Canvas_StartMenu.prefab";
+        private const string LogoPath = "Assets/_Project/Branding/T_Logo_KALI.png";
         private const string HeadingFontPath = "Assets/_Project/UI/Fonts/BarlowCondensed-Bold.ttf";
         private const string MonoFontPath = "Assets/_Project/UI/Fonts/IBMPlexMono-SemiBold.ttf";
 
@@ -28,6 +29,7 @@ namespace KaliRiverSweeper.UI.Editor
         {
             Font headingFont = AssetDatabase.LoadAssetAtPath<Font>(HeadingFontPath);
             Font monoFont = AssetDatabase.LoadAssetAtPath<Font>(MonoFontPath);
+            Texture2D logoTex = AssetDatabase.LoadAssetAtPath<Texture2D>(LogoPath);
             if (headingFont == null) headingFont = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
             if (monoFont == null) monoFont = headingFont;
 
@@ -76,26 +78,43 @@ namespace KaliRiverSweeper.UI.Editor
             Tape(card, 0f, 1f, 44f, 0f, 6f);
             Tape(card, 1f, 0f, -18f, 4f, 36f);
 
-            // Plain-text title placeholder until JC's logo arrives
             Text tag = Label("Tag", card, monoFont, 14, Teal, TextAnchor.UpperLeft);
-            TL(tag.rectTransform, 36f, 28f, 428f, 22f);
+            TL(tag.rectTransform, 36f, 26f, 428f, 22f);
             tag.text = "SURABAYA · SUNGAI KALIMAS";
 
-            Text title = Label("TMP_TitlePlaceholder", card, headingFont, 112, Ink, TextAnchor.UpperLeft);
-            TL(title.rectTransform, 34f, 52f, 432f, 118f);
-            title.text = "KALI";
+            if (logoTex != null)
+            {
+                var logo = new GameObject("Logo_KALI", typeof(RectTransform)).AddComponent<RawImage>();
+                logo.transform.SetParent(card, false);
+                logo.texture = logoTex;
+                logo.raycastTarget = false;
+                float logoH = 140f;
+                float logoW = logoH * logoTex.width / Mathf.Max(1f, logoTex.height);
+                if (logoW > 428f)
+                {
+                    logoW = 428f;
+                    logoH = logoW * logoTex.height / Mathf.Max(1f, logoTex.width);
+                }
+                TL(logo.rectTransform, 36f, 54f, logoW, logoH);
+            }
+            else
+            {
+                Text title = Label("TMP_TitlePlaceholder", card, headingFont, 112, Ink, TextAnchor.UpperLeft);
+                TL(title.rectTransform, 34f, 52f, 432f, 118f);
+                title.text = "KALI";
+            }
 
             Text subtitle = Label("Subtitle", card, monoFont, 18, Dim, TextAnchor.UpperLeft);
-            TL(subtitle.rectTransform, 36f, 166f, 428f, 28f);
+            TL(subtitle.rectTransform, 36f, 198f, 428f, 24f);
             subtitle.text = "INDONESIAN RIVER SWEEPER";
 
             Image rule = Box("Rule", card, Ink);
-            TL(rule.rectTransform, 36f, 206f, 428f, 1.5f);
+            TL(rule.rectTransform, 36f, 230f, 428f, 1.5f);
 
-            Button btnStart = MenuButton(card, "Btn_Start", "Mulai", headingFont, 236f, 428f, true);
-            Button btnGuide = MenuButton(card, "Btn_Guide", "Panduan", headingFont, 310f, 428f, false);
-            Button btnCredits = MenuButton(card, "Btn_Credits", "Kredit", headingFont, 384f, 428f, false);
-            Button btnQuit = MenuButton(card, "Btn_Quit", "Keluar", headingFont, 458f, 428f, false);
+            Button btnStart = MenuButton(card, "Btn_Start", "Mulai", headingFont, 246f, 428f, true);
+            Button btnGuide = MenuButton(card, "Btn_Guide", "Panduan", headingFont, 316f, 428f, false);
+            Button btnCredits = MenuButton(card, "Btn_Credits", "Kredit", headingFont, 386f, 428f, false);
+            Button btnQuit = MenuButton(card, "Btn_Quit", "Keluar", headingFont, 456f, 428f, false);
 
             Text footer = Label("Footer", card, monoFont, 13, Dim, TextAnchor.UpperLeft);
             TL(footer.rectTransform, 36f, 548f, 428f, 40f);

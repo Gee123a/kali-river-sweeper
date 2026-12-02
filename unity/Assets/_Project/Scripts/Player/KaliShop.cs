@@ -64,7 +64,7 @@ namespace KaliRiverSweeper.Player
 
         private KaliHud hud;
         private Canvas canvas;
-        private RectTransform tools, items;
+        private RectTransform sheet, tools, items;
         private Text money, stock;
         private Image toolsTab, itemsTab;
         private Text toolsTabText, itemsTabText;
@@ -149,7 +149,7 @@ namespace KaliRiverSweeper.Player
             dim.raycastTarget = true;
             Kalkir.Stretch(dim);
 
-            RectTransform sheet = Kalkir.At(Kalkir.Sheet("Shop", canvas.transform, 1f), 0.5f, 0.5f, 0f, 0f, 1840f, 1024f);
+            sheet = Kalkir.At(Kalkir.Sheet("Shop", canvas.transform, 1f), 0.5f, 0.5f, 0f, 0f, 1840f, 1024f);
             Kalkir.Tape(sheet, 0f, 1f, 60f, 0f, 6f);
             Head(sheet, 52, 30f, 16f, 360f).text = "Koperasi Desa";
             toolsTab = Button(sheet, 346f, 20f, 106f, 56f, () => Page(false), out toolsTabText, 30);
@@ -347,6 +347,11 @@ namespace KaliRiverSweeper.Player
         public void Refresh(RiverGameManager gm)
         {
             if (canvas == null || gm == null) return;
+            Rect canvasRect = ((RectTransform)canvas.transform).rect;
+            float fit = canvasRect.width > 0f && canvasRect.height > 0f
+                ? Mathf.Min(1f, (canvasRect.width - 24f) / 1840f, (canvasRect.height - 24f) / 1024f)
+                : 1f;
+            sheet.localScale = Vector3.one * fit;
             refreshIn = 0.25f;
             money.text = Kalkir.Rp(gm.rupiah);
             stock.enabled = gm.MaterialsMatter;

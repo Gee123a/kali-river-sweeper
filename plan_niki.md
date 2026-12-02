@@ -9,11 +9,11 @@
 | ID | Task | Size |
 |---|---|---|
 | N1 | Excavator prompts, splash and wake effects, engine sound (X5) | M |
-| N2 | SDG report leftovers: word wrap, `Row_6` overlap, old copy, "Misi Warga" | M |
+| N2 | SDG report leftovers: word wrap, `Row_6` overlap, old copy, "Misi Warga" *(verified clean on `main` `65eacfb`; pending end-of-run visual check)* | M |
 | N3 | Sidang script for the 3-minute demo, matching the new rules | M |
-| N4 | Screen layout at 16:9 and 16:10: tutorial, key hints, materials line, crew card, help sheet, flood panel | M |
-| N5 | Logo on the welcome screen; shadow frame-rate check | S |
-| N6 | On-screen text for the B3 Geiger tick and flood siren | S |
+| N4 | Screen layout at 16:9 and 16:10: tutorial, key hints, materials line, crew card, help sheet, flood panel *(code updated in `KaliHud.cs` & `KaliShop.cs`; pending 16:9/16:10 Play Mode check)* | M |
+| N5 | Logo on the welcome screen; shadow frame-rate check *(`T_Logo_KALI.png` wired into `KaliStartMenuPrefabBuilder.cs`; pending `KALI > UI > Build Canvas_StartMenu` + 60 FPS shadow check)* | S |
+| N6 | On-screen text for the B3 Geiger tick and flood siren *(added `GeigerChip` & `SIAGA 1/2 · SIRINE BANJIR` status in `KaliHud.cs`)* | S |
 | N7 | Report: VFX, UI and narrative | M |
 | N8 | Play check: a first-time player run; note every confusing moment | S |
 
