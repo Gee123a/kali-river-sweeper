@@ -58,8 +58,8 @@ namespace KaliRiverSweeper.Player
         private float nextPlayerLookup;
 
         // survival + objective
-        private RectTransform vital, objective, helpChip, swim;
-        private Text hp, swimValue, objectiveText, questTitle, questLine, questLabel;
+        private RectTransform vital, objective, swim;
+        private Text hp, swimLabel, swimValue, objectiveText, questTitle, questLine, questLabel;
         private Image[] hpCells;
         private Image swimFill;
         private RectTransform questRule;
@@ -204,8 +204,9 @@ namespace KaliRiverSweeper.Player
             }
 
             swim = Kalkir.TL(Kalkir.Node("Swim", vital), 0f, 0f, 377f, 52f);
-            Mono(swim, 14, Kalkir.Dim, 16f, 10f, 200f).text = "STAMINA RENANG";
-            swimValue = Mono(swim, 16, Kalkir.Ink, 241f, 9f, 120f, TextAnchor.UpperRight);
+            swimLabel = Mono(swim, 13, Kalkir.Dim, 16f, 11f, 230f);
+            swimLabel.text = "STAMINA RENANG";
+            swimValue = Mono(swim, 16, Kalkir.Ink, 251f, 9f, 110f, TextAnchor.UpperRight);
             Bar(swim, 16f, 35f, 345f, 7f, Kalkir.Track);
             swimFill = Bar(swim, 16f, 35f, 345f, 7f, Kalkir.Ink);
             Bar(swim, 16f, 51f, 345f, 1f, Kalkir.Line);
@@ -220,8 +221,6 @@ namespace KaliRiverSweeper.Player
             questTitle = Mono(questRule, 16, Kalkir.Ink, 151f, 10f, 210f, TextAnchor.UpperRight);
             questLine = Kalkir.TL(Kalkir.Text("Progress", questRule, monoFont, 14, Kalkir.Ink, TextAnchor.UpperLeft, true), 16f, 36f, 345f, 40f);
 
-            helpChip = Kalkir.TL(Kalkir.Sheet("HelpChip", root, 0.85f), MarginX, MarginY + 158f, 132f, 30f);
-            Mono(helpChip, 14, Kalkir.Ink, 0f, 6f, 132f, TextAnchor.UpperCenter).text = "[H] Panduan";
         }
 
         private void BuildEcology(Transform root)
@@ -403,8 +402,8 @@ namespace KaliRiverSweeper.Player
             geigerText = Kalkir.TL(Kalkir.Text("Line", geigerChip, monoFont, 13, Kalkir.Alarm, TextAnchor.MiddleLeft), 14f, 2f, 353f, 30f);
             geigerChip.gameObject.SetActive(false);
 
-            // Opening tutorial card: under Objective + HelpChip on the left so it never collides with centered Ecology at 16:10.
-            tutorialCard = Kalkir.TL(Kalkir.Sheet("Tutorial", root, 0.95f), MarginX, MarginY + 200f, 377f, 104f);
+            // Opening tutorial card: under Objective on the left so it never collides with centered Ecology at 16:10.
+            tutorialCard = Kalkir.TL(Kalkir.Sheet("Tutorial", root, 0.95f), MarginX, MarginY + 158f, 377f, 104f);
             Bar(tutorialCard, 0f, 0f, 4f, 104f, Kalkir.Teal);
             tutorialTitle = Mono(tutorialCard, 14, Kalkir.Teal, 16f, 8f, 345f);
             tutorialLine = Kalkir.TL(Kalkir.Text("Line", tutorialCard, headingFont, 22, Kalkir.Ink, TextAnchor.UpperLeft, true), 16f, 26f, 345f, 52f);
@@ -563,8 +562,11 @@ namespace KaliRiverSweeper.Player
             if (swimming)
             {
                 bool low = gm.SwimStaminaNormalized <= LowStamina;
-                swimValue.text = $"{Mathf.RoundToInt(gm.swimStamina)} / {Mathf.RoundToInt(gm.SwimStaminaMax)}"
-                    + (gm.ExtraJossActive ? $" · Extra Joss {Mathf.FloorToInt(gm.ExtraJossSecondsLeft / 60f)}:{Mathf.FloorToInt(gm.ExtraJossSecondsLeft % 60f):00}" : string.Empty);
+                swimLabel.text = gm.ExtraJossActive
+                    ? $"STAMINA · EXTRA JOSS {Mathf.FloorToInt(gm.ExtraJossSecondsLeft / 60f)}:{Mathf.FloorToInt(gm.ExtraJossSecondsLeft % 60f):00}"
+                    : "STAMINA RENANG";
+                swimLabel.color = gm.ExtraJossActive ? Kalkir.Teal : Kalkir.Dim;
+                swimValue.text = $"{Mathf.RoundToInt(gm.swimStamina)} / {Mathf.RoundToInt(gm.SwimStaminaMax)}";
                 Width(swimFill, 345f * gm.SwimStaminaNormalized);
                 swimFill.color = low ? Kalkir.Alarm : Kalkir.Ink;
             }
@@ -588,8 +590,7 @@ namespace KaliRiverSweeper.Player
             }
             objective.anchoredPosition = new Vector2(MarginX, -MarginY);
             objective.sizeDelta = new Vector2(377f, bottom);
-            helpChip.anchoredPosition = new Vector2(MarginX, -(MarginY + bottom + 14f));
-            tutorialCard.anchoredPosition = new Vector2(MarginX, -(MarginY + bottom + 56f));
+            tutorialCard.anchoredPosition = new Vector2(MarginX, -(MarginY + bottom + 14f));
         }
 
         private void RefreshEcology(RiverGameManager gm)
