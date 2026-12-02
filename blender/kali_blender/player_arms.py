@@ -1,13 +1,14 @@
-"""SK_PlayerArms: first-person forearms + fists that hold the equipped tool on ToolHolder.
+"""SK_PlayerArms: first-person arms (hand, wrist, forearm, elbow, upper arm) that hold the tool on ToolHolder.
 
 Rig `PlayerArmsRig` (pre-rotated +90 deg X like Anim_PlayerToolSwing, so every rest frame is identity in
 Unity) placed at the camera's ToolSocket:
-    PlayerArmsRig > ToolHolder            same bone + same SerokanScoop / GancoHookSwing keys as Anim_PlayerToolSwing
-                    ToolHolder > R_Hand, L_Hand   fists, fixed on the tool grip (+Z-head tools: right hand at the
-                                                  grip, left hand 0.42 m up the shaft)
-                    R_Arm, L_Arm                  forearm + rolled sleeve, re-aimed every frame from the wrist
-                                                  toward a fixed shoulder point below the camera (off screen)
-Takes: Idle_Hold (2 s loop), SerokanScoop, GancoHookSwing.
+    PlayerArmsRig > ToolHolder > R_Hand, L_Hand   hands, fixed on the tool grip (right hand at the grip, left hand
+                                                  0.42 m up the shaft); same ToolHolder keys as Anim_PlayerToolSwing
+                    R_Arm > R_Forearm             upper arm, elbow, forearm: two-bone IK solved on every frame from a
+                    L_Arm > L_Forearm             shoulder point beside the camera, so the elbow bends and the wrist
+                                                  stays on the hand. L_Arm must stay a direct child of the rig root:
+                                                  KaliPlayerController scales it to hide the left arm.
+Takes: Idle_Hold (2 s loop) + every take in tool_swing.KEYS.
 """
 import math
 
@@ -23,7 +24,7 @@ FBX_PATH = rc.FBX_DIR + "/SK_PlayerArms.fbx"
 BLEND_PATH = "blender/SK_PlayerArms.blend"
 PALETTE_PNG = rc.TEX_DIR + "/T_PlayerArms_Palette.png"
 MATERIAL = "M_PlayerArms_Palette"
-TRI_BUDGET = (800, 1600)                 # 8-sided fingers (30 Nov) need ~1500
+TRI_BUDGET = (800, 2400)
 PALETTE = rc.Palette([
     ("skin", "#C98B5F"), ("skin_dark", "#A86F49"), ("nail", "#E2B08A"), ("sleeve", "#F97316"),
     ("sleeve_dark", "#C2410C"), ("cuff", "#FDBA74"),
@@ -31,13 +32,14 @@ PALETTE = rc.Palette([
 IDLE_FRAMES = 60
 TAKES = {"Idle_Hold": IDLE_FRAMES, **T.TAKES}
 LEFT_ON_SHAFT = 0.42                     # metres up the tool shaft from the grip
-# Elbow-side points in ToolSocket space (Unity metres): camera space minus the socket. Low and OUTWARD of each
-# grip, so the right forearm enters from the bottom right and the left from the bottom left. The old points sat above
-# and inward of the right grip, which wrapped the fist from the wrong side (read as a hand twisted backward).
-ELBOW_IN_CAMERA = {"R": (0.85, -0.65, 0.35), "L": (-0.45, -0.75, 0.30)}
-ANCHOR_U = {side: tuple(p[i] - T.SOCKET_IN_CAMERA[i] for i in range(3)) for side, p in ELBOW_IN_CAMERA.items()}
-ARM_LEN = 0.90
-HAND_ALIGN = 0.75                        # 0 = hand square to the shaft, 1 = hand straight in line with the forearm
+# Camera-space Unity metres. The elbow pole points outward and down.
+SHOULDER_IN_CAMERA = {"R": (0.34, -0.46, 0.18), "L": (-0.30, -0.46, 0.22)}
+ELBOW_POLE_CAMERA = {"R": (1.0, -0.55, -0.1), "L": (-1.0, -0.55, -0.1)}
+UPPER_LEN, FORE_LEN = 0.30, 0.27
+REACH = 0.96                             # further than this share of the arm: the shoulder follows (elbow stays bent)
+HAND_ALIGN = 0.8                         # 0 = hand square to the shaft, 1 = straight in line with the forearm
+WRIST_U, WRIST_W = 0.026, -0.080         # wrist point in the hand frame
+CHIRALITY = {"R": 1.0, "L": -1.0}        # back of the hand = +/- (knuckle direction x shaft)
 X, Y, Z = Vector((1, 0, 0)), Vector((0, 1, 0)), Vector((0, 0, 1))
 IDLE_KEYS = [(0, (0, 0, 0), (0, 0, 0)), (30, (0.004, 0.010, 0.0), (-2.0, 1.0, 1.0)), (60, (0, 0, 0), (0, 0, 0))]
 
@@ -51,95 +53,115 @@ def _tool_frame():
     return T.tool_world(_holder_world((0, 0, 0), (0, 0, 0)))
 
 
-def _anchor(side):
-    return rc.unity_to_blender_vec(ANCHOR_U[side])
+def _cam(v):
+    """Camera-space Unity point -> Blender world (rig root = the socket)."""
+    return rc.unity_to_blender_vec(tuple(v[i] - T.SOCKET_IN_CAMERA[i] for i in range(3)))
 
 
-def _hand_geom(mb, side, tool, grip_z, bone):
-    """Fist wrapped around the shaft. Built in the tool frame then moved to world. Returns the wrist point."""
-    m3 = tool.to_3x3()
-    origin = tool.translation + m3 @ Vector((0, 0, grip_z))
-    shaft = m3 @ Z
-    to_sh = _anchor(side) - origin
-    # Hand long axis (wrist -> knuckles) follows the forearm for HAND_ALIGN of the way: a hand square to the shaft
-    # left a ~45 deg kink at the wrist (read as a broken wrist). The shaft now crosses the palm diagonally, like a
-    # real power grip; `across` is the knuckle-row direction the fingers wrap round.
-    par = shaft * to_sh.dot(shaft)
-    wdir = -((to_sh - par) + par * HAND_ALIGN).normalized()
-    across = (shaft - wdir * shaft.dot(wdir)).normalized()
-    back = wdir.cross(across)
-    if back.dot(_anchor(side) - origin) < 0:                      # back of the hand faces the camera side
-        back = -back
+def solve_arm(side, wrist):
+    """Two-bone IK for a wrist point (Blender world): (shoulder, elbow)."""
+    sh = _cam(SHOULDER_IN_CAMERA[side])
+    n = (wrist - sh).normalized()
+    d = min((wrist - sh).length, (UPPER_LEN + FORE_LEN) * REACH)
+    sh = wrist - n * d
+    along = (UPPER_LEN ** 2 - FORE_LEN ** 2 + d * d) / (2 * d)
+    pole = rc.unity_to_blender_vec(ELBOW_POLE_CAMERA[side])
+    side_dir = (pole - n * pole.dot(n)).normalized()
+    return sh, sh + n * along + side_dir * math.sqrt(max(UPPER_LEN ** 2 - along ** 2, 0.0))
+
+
+def _hand_frame(side, grip_z):
+    """(origin, across, back, wdir) of the hand at rest. The hand's long axis follows the forearm HAND_ALIGN of the
+    way (a hand square to the shaft leaves a ~45 deg kink at the wrist), which depends on the elbow: iterate."""
+    tool = _tool_frame()
+    shaft = tool.to_3x3() @ Z
+    origin = tool.translation + shaft * grip_z
+    wrist = origin
+    for _ in range(12):
+        to_el = solve_arm(side, wrist)[1] - origin
+        par = shaft * to_el.dot(shaft)
+        wdir = -((to_el - par) + par * HAND_ALIGN).normalized()
+        across = (shaft - wdir * shaft.dot(wdir)).normalized()
+        back = wdir.cross(across) * CHIRALITY[side]
+        wrist = origin + back * WRIST_U + wdir * WRIST_W
+    return origin, across, back, wdir
+
+
+def _hand_geom(mb, side, grip_z, bone):
+    """Low-poly hand modelled open (palm splitting into four boxy fingers, thumb out of the thenar pad) and posed
+    into a grip round the shaft."""
+    origin, across, back, wdir = _hand_frame(side, grip_z)
     W = {bone: 1.0}
 
-    def P(s, u, w):                     # point in the fist frame: s along the knuckle row, u to the back, w knuckles
+    def P(s, u, w):                     # s = toward the index finger, u = back of the hand, w = knuckle direction
         return origin + across * s + back * u + wdir * w
 
-    def chain(pts, half_w, half_t, tip):
-        """Faceted finger (low-poly reference look): one 6-sided box per phalanx between the joint points, two rings
-        at every joint (end of one bone, start of the next) so each knuckle shows a crease. half_w / half_t: per
-        joint half width (along the shaft) and half thickness."""
-        rr, ww = [], []
+    def box_chain(pts, half_w, half_t, width_dir):
+        """Chamfered box (8 verts) per bone; a narrow loop on each side of every joint makes the knuckle crease."""
+        rings = []
         for k in range(len(pts) - 1):
             d = (pts[k + 1] - pts[k]).normalized()
-            e1 = (across - d * across.dot(d)).normalized()
-            for j in (k, k + 1):
-                rr.append(rc.ring(pts[j], d, e1, half_w[j], d.cross(e1).normalized(), half_t[j], 6, 2.0, math.pi / 6))
-                ww.append(W)
-        mb.loft(rr, ww, ["skin"] * (len(rr) - 2) + [tip], cap0="skin", cap1=tip)
+            e1 = (width_dir - d * width_dir.dot(d)).normalized()
+            e2 = d.cross(e1)
+            for j, inset in ((k, 0.12 if k else 0.0), (k + 1, 0.12 if k + 2 < len(pts) else 0.0)):
+                c = pts[j].lerp(pts[k + 1 if j == k else k], inset)
+                rings.append(rc.ring(c, d, e1, half_w[j], e2, half_t[j], 8, 4.0, math.pi / 8))
+        # blunt fingertip: one smaller ring just past the end
+        tip_dir = (pts[-1] - pts[-2]).normalized()
+        e1 = (width_dir - tip_dir * width_dir.dot(tip_dir)).normalized()
+        rings.append(rc.ring(pts[-1] + tip_dir * half_t[-1] * 0.6, tip_dir, e1, half_w[-1] * 0.7, tip_dir.cross(e1),
+                             half_t[-1] * 0.6, 8, 4.0, math.pi / 8))
+        mb.loft(rings, [W] * len(rings), ["skin"] * (len(rings) - 2) + ["nail"], cap0="skin", cap1="nail")
 
-    def bent(start, lengths, bends):
-        """Joint points of a finger from the knuckle: starts along +w (knuckle direction), each joint bends further
-        toward the palm side (-u). Angles in degrees, lengths in metres (a power grip round the shaft)."""
-        pts, a, p = [start], 0.0, start
-        for L, b in zip(lengths, bends):
-            a += math.radians(b)
-            p = p + (wdir * math.cos(a) - back * math.sin(a)) * L
-            pts.append(p)
-        return pts
-
-    # palm: back of the hand behind the shaft (+u), wrist -> knuckles along +w; flat 8-sided rings like the reference
-    palm = [  # (w, half width along the shaft, half thickness, centre u)
-        (-0.080, 0.029, 0.021, 0.026), (-0.056, 0.040, 0.020, 0.028), (-0.020, 0.046, 0.017, 0.029),
-        (0.012, 0.047, 0.016, 0.028), (0.026, 0.044, 0.013, 0.025),
+    # palm: wrist -> knuckle row; the thenar side (+s) swells toward the thumb
+    palm = [  # (w, centre s, half width, half thickness, centre u)
+        (-0.084, 0.000, 0.026, 0.019, 0.026), (-0.062, 0.003, 0.034, 0.020, 0.026), (-0.036, 0.004, 0.042, 0.019, 0.026),
+        (-0.008, 0.001, 0.043, 0.016, 0.027), (0.016, 0.000, 0.0425, 0.0135, 0.027),
     ]
-    rings = [rc.ring(P(0, cu, w), wdir, across, a, back, b, 8, 2.6) for w, a, b, cu in palm]
-    mb.loft(rings, [W] * len(palm), ["skin"] * (len(palm) - 1), cap0="skin", cap1="skin_dark")
-    # four fingers with real proportions (proximal : middle : distal ~ 2 : 1.2 : 1), bent 60 / 95 / 45 deg so they
-    # close round the shaft, small gaps between them so each finger reads on its own. Index -> pinky.
-    fingers = (  # (s, knuckle w, scale, half width, extra curl)
-        (0.0285, 0.024, 0.95, 0.0082, 0),
-        (0.0095, 0.028, 1.00, 0.0086, 3),
-        (-0.0095, 0.025, 0.95, 0.0080, 6),
-        (-0.0280, 0.018, 0.78, 0.0070, 10),
-    )
-    for s, kw, k, hw, curl in fingers:
-        pts = bent(P(s, 0.022, kw), [0.040 * k, 0.025 * k, 0.019 * k], [58 + curl * 0.4, 95 + curl * 0.3, 45 + curl * 0.3])
-        chain(pts, [hw * 1.15, hw * 1.05, hw * 0.95, hw * 0.82], [hw * 0.95, hw * 0.88, hw * 0.8, hw * 0.65], "nail")
-    # thumb: two bones from the heel of the palm on the index side, across the front of the index finger
-    chain([P(0.040, 0.010, -0.060), P(0.054, -0.010, -0.036), P(0.046, -0.032, -0.012), P(0.030, -0.040, 0.004)],
-          [0.0125, 0.0112, 0.0100, 0.0085], [0.0105, 0.0095, 0.0085, 0.0070], "nail")
-    return P(0, 0.026, -0.080), across
+    rings = [rc.ring(P(cs, cu, w), wdir, across, hw, back, ht, 12, 3.4) for w, cs, hw, ht, cu in palm]
+    mb.loft(rings, [W] * len(palm), ["skin"] * (len(palm) - 1), cap0="skin", cap1="skin")
+    # fingers: widths fill the knuckle row so the palm splits into them; bones 0.46 : 0.29 : 0.25 of the length
+    for s, kw, L, hw, bends in ((0.0318, 0.012, 0.074, 0.0100, (46, 84, 46)), (0.0108, 0.016, 0.082, 0.0102, (48, 86, 48)),
+                                (-0.0104, 0.014, 0.077, 0.0098, (50, 88, 50)), (-0.0310, 0.007, 0.062, 0.0090, (54, 90, 52))):
+        pts, ang = [P(s, 0.027, kw - 0.012), P(s, 0.027, kw)], 0.0
+        for length, bend in zip((0.46 * L, 0.29 * L, 0.25 * L), bends):
+            ang += math.radians(bend)
+            pts.append(pts[-1] + (wdir * math.cos(ang) - back * math.sin(ang)) * length)
+        box_chain(pts, [hw, hw, hw * 0.97, hw * 0.90, hw * 0.80], [0.0125, 0.0152, 0.0108, 0.0092, 0.0075], across)
+    # thumb: metacarpal starts inside the thenar pad, bends round the front of the shaft over the index finger
+    box_chain([P(0.004, 0.026, -0.060), P(0.037, 0.006, -0.036), P(0.045, -0.021, -0.017), P(0.031, -0.039, 0.009)],
+              [0.0200, 0.0150, 0.0120, 0.0098], [0.0175, 0.0125, 0.0102, 0.0082], wdir)
+    return P(0.0, WRIST_U, WRIST_W), across
 
 
-def _arm_geom(mb, side, wrist, bone, hand_bone, across):
-    a = (_anchor(side) - wrist).normalized()
-    e1 = (across - a * across.dot(a)).normalized()               # wide axis of the wrist = the knuckle row
-    e2 = a.cross(e1)
-    rows = [  # distance from wrist, half sizes, band colour, weights
-        (-0.012, 0.029, 0.020, "skin", {hand_bone: 1.0}),           # tucked into the heel of the palm (flat wrist)
-        (0.025, 0.029, 0.021, "skin", {hand_bone: 0.6, bone: 0.4}),  # wrist: spread the bend over two rings
-        (0.07, 0.031, 0.024, "skin", {hand_bone: 0.15, bone: 0.85}),
-        (0.16, 0.036, 0.030, "skin", {bone: 1.0}),                   # forearm swells toward the elbow
-        (0.24, 0.040, 0.034, "skin", {bone: 1.0}),
-        (0.29, 0.040, 0.035, "cuff", {bone: 1.0}),
-        (0.295, 0.050, 0.046, "sleeve", {bone: 1.0}),
-        (0.350, 0.051, 0.047, "sleeve_dark", {bone: 1.0}),
-        (0.356, 0.048, 0.044, "sleeve", {bone: 1.0}),
-        (ARM_LEN, 0.060, 0.055, None, {bone: 1.0}),
+def _arm_geom(mb, side, wrist, hand, across):
+    """Forearm (flat wrist, swelling toward the elbow), elbow, upper arm in a rolled sleeve running off screen."""
+    sh, el = solve_arm(side, wrist)
+    fore, upper = f"{side}_Forearm", f"{side}_Arm"
+    f, u = (el - wrist).normalized(), (sh - el).normalized()
+
+    def ring(c, axis, r1, r2):
+        e1 = (across - axis * across.dot(axis)).normalized()
+        return rc.ring(c, axis, e1, r1, axis.cross(e1), r2, 12, 2.4)
+
+    rows = [  # (centre, axis, half sizes, colour of the band that follows, weights)
+        (wrist - f * 0.006, f, 0.0265, 0.0190, "skin", {hand: 1.0}),
+        (wrist + f * 0.018, f, 0.0260, 0.0190, "skin", {hand: 0.5, fore: 0.5}),
+        (wrist + f * 0.045, f, 0.0275, 0.0215, "skin", {fore: 1.0}),
+        (wrist + f * 0.120, f, 0.0360, 0.0310, "skin", {fore: 1.0}),
+        (wrist + f * 0.190, f, 0.0400, 0.0360, "skin", {fore: 1.0}),
+        (el - f * 0.035, f, 0.0385, 0.0365, "skin", {fore: 0.85, upper: 0.15}),
+        (el, (f + u).normalized(), 0.0410, 0.0400, "skin", {fore: 0.5, upper: 0.5}),
+        (el + u * 0.035, u, 0.0410, 0.0395, "skin", {fore: 0.15, upper: 0.85}),
+        (el + u * 0.075, u, 0.0430, 0.0410, "cuff", {upper: 1.0}),
+        (el + u * 0.078, u, 0.0510, 0.0490, "sleeve", {upper: 1.0}),
+        (el + u * 0.105, u, 0.0520, 0.0500, "sleeve_dark", {upper: 1.0}),
+        (el + u * 0.110, u, 0.0500, 0.0480, "sleeve", {upper: 1.0}),
+        (sh + u * 0.45, u, 0.0600, 0.0560, None, {upper: 1.0}),
     ]
-    rings = [rc.ring(wrist + a * t, a, e1, r1, e2, r2, 12, 2.0) for t, r1, r2, _c, _w in rows]
-    mb.loft(rings, [r[4] for r in rows], [r[3] for r in rows[:-1]], cap0="skin", cap1="sleeve_dark")
+    mb.loft([ring(c, ax, r1, r2) for c, ax, r1, r2, _c, _w in rows], [r[5] for r in rows], [r[4] for r in rows[:-1]],
+            cap0="skin", cap1="sleeve_dark")
+    return sh, el
 
 
 def _bones_world():
@@ -156,16 +178,15 @@ def _bones_world():
 def build(material):
     """Rig + skinned mesh at rest. Returns (rig, mesh)."""
     rig_inv = T.RIG_MATRIX.inverted()
-    tool = _tool_frame()
     mb = rc.MeshBuilder(PALETTE)
-    wrists = {}
+    joints = {}
     for side, gz in (("R", 0.0), ("L", LEFT_ON_SHAFT)):
-        wrists[side], across = _hand_geom(mb, side, tool, gz, f"{side}_Hand")
-        _arm_geom(mb, side, wrists[side], f"{side}_Arm", f"{side}_Hand", across)
+        wrist, across = _hand_geom(mb, side, gz, f"{side}_Hand")
+        joints[side] = (*_arm_geom(mb, side, wrist, f"{side}_Hand", across), wrist)
     bones = [(n, rig_inv @ h, rig_inv @ t, p, True) for n, h, t, p in _bones_world()]
-    for side in ("R", "L"):
-        w = wrists[side]
-        bones.append((f"{side}_Arm", rig_inv @ w, rig_inv @ (w + (_anchor(side) - w).normalized() * 0.3), None, True))
+    for side, (sh, el, wrist) in joints.items():
+        bones.append((f"{side}_Arm", rig_inv @ sh, rig_inv @ el, None, True))
+        bones.append((f"{side}_Forearm", rig_inv @ el, rig_inv @ wrist, f"{side}_Arm", True))
     rig = rc.build_armature(RIG_NAME, bones, matrix_world=T.RIG_MATRIX)
     mesh = mb.build(NAME, material, [b[0] for b in bones])
     mesh.parent = rig
@@ -175,29 +196,33 @@ def build(material):
     return rig, mesh
 
 
+def _aimed(rest, head, tail):
+    """Rest matrix turned by the shortest arc so its +Y runs head -> tail, placed at head."""
+    r3 = rest.to_3x3()
+    m = (r3.col[1].rotation_difference(tail - head).to_matrix() @ r3).to_4x4()
+    m.translation = head
+    return m
+
+
 def pose_at(rig, keys, f):
-    """ToolHolder from Unity-space keys; hands ride on it; arms re-aimed from the moved wrists."""
+    """ToolHolder from Unity-space keys; hands ride on it; each arm solved by two-bone IK to the moved wrist."""
     v = rc.hermite_keys([(t, tuple(p) + tuple(e)) for t, p, e in keys], f)
     hw = _holder_world(v[:3], v[3:])
-    out = {}
-    arm_inv = rig.matrix_world.inverted()
-    b = rig.data.bones["ToolHolder"]
-    basis = b.matrix_local.inverted() @ (arm_inv @ hw)
-    out["ToolHolder"] = (basis.to_quaternion(), basis.translation.copy())
-    rest_hw = _holder_world((0, 0, 0), (0, 0, 0))
-    delta = hw @ rest_hw.inverted()
+    world, arm_inv, bones = rig.matrix_world, rig.matrix_world.inverted(), rig.data.bones
+    basis = bones["ToolHolder"].matrix_local.inverted() @ (arm_inv @ hw)
+    out = {"ToolHolder": (basis.to_quaternion(), basis.translation.copy())}
+    delta = hw @ _holder_world((0, 0, 0), (0, 0, 0)).inverted()
     for side in ("R", "L"):
         out[f"{side}_Hand"] = ((1, 0, 0, 0), None)           # fixed on the holder
-        ab = rig.data.bones[f"{side}_Arm"]
-        rest_w = rig.matrix_world @ ab.matrix_local
-        wrist = delta @ rest_w.translation
-        new_dir = (_anchor(side) - wrist).normalized()
-        r3 = rest_w.to_3x3()
-        rot = r3.col[1].rotation_difference(new_dir).to_matrix() @ r3
-        m = rot.to_4x4()
-        m.translation = wrist
-        basis = ab.matrix_local.inverted() @ (arm_inv @ m)
-        out[f"{side}_Arm"] = (basis.to_quaternion(), basis.translation.copy())
+        ub, fb = bones[f"{side}_Arm"], bones[f"{side}_Forearm"]
+        wrist = delta @ (world @ fb.tail_local)
+        sh, el = solve_arm(side, wrist)
+        up = arm_inv @ _aimed(world @ ub.matrix_local, sh, el)
+        fo = arm_inv @ _aimed(world @ fb.matrix_local, el, wrist)
+        bu = ub.matrix_local.inverted() @ up
+        bf = (ub.matrix_local.inverted() @ fb.matrix_local).inverted() @ up.inverted() @ fo
+        out[f"{side}_Arm"] = (bu.to_quaternion(), bu.translation.copy())
+        out[f"{side}_Forearm"] = (bf.to_quaternion(), bf.translation.copy())
     return out
 
 
