@@ -209,7 +209,7 @@ Every task ends with: compiles, **KALI > QA > Run Core Verification** passes, pl
 | Evakuasi (rescue kids) | **2 Dec, not played:** players did not understand it. It only starts at a storm and needs standing within 3 m of each child for 3 s. Children now call out within 10 m and count down (`fbad98a`). JC owns the quest files: tell JC. Still **[open]:** a marker or arrow on the child. |
 | HUD intro (tutorial) | It shows once and is then saved as done (`kali_tutorial_done`). A tester who finished or skipped it, or an earlier test run, hides it for good on that machine. Delete that setting to see it again. |
 | Unity licence | A headless run needs Unity Hub signed in; a signed-out Hub stops it with "No valid Unity Editor license". |
-| Voices | **Paused.** The Mac voice and the TTSMaker Javanese voices were rejected. Line lists: `docs/AUDIO_VOICE_LIST.csv`, `docs/AUDIO_SOUND_LIST.csv` (not committed). |
+| Voices | **Paused.** The Mac voice and the TTSMaker Javanese voices were rejected. |
 | Saving | **[open]** No save system; a run is one sitting. |
 | Trash Boom | **[open]** Counts as picking up (built as yes). |
 | Not planned now | Truck service, kampung projects, map rebalancing, driving the boat onto land |
