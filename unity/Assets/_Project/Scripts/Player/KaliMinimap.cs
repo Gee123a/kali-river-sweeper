@@ -90,8 +90,6 @@ namespace KaliRiverSweeper.Player
         private int smallStep = 1;
         private float bigRadius = 65f, radius = 50f, radiusVelocity, open;
         private float nextPlayerLookup;
-        private float runSeconds;      // seconds of the current run in Playing; the legend stays up for LegendIntroSeconds
-        private const float LegendIntroSeconds = 60f;
 
         private void Start()
         {
@@ -591,9 +589,6 @@ namespace KaliRiverSweeper.Player
             }
             RiverGameManager gm = RiverGameManager.Instance;
             bool show = player != null && gm != null && gm.State == KaliGameState.Playing && !player.IsShopOpen;
-            // Pausing keeps the run's count; only title, ending or no game resets it.
-            if (gm == null || gm.State == KaliGameState.Title || gm.State == KaliGameState.Ended) runSeconds = 0f;
-            else if (gm.State == KaliGameState.Playing) runSeconds += Time.unscaledDeltaTime;
             group.alpha = show ? 1f : 0f;
             if (!show) { IsExpanded = false; open = 0f; return; }
 
@@ -717,7 +712,7 @@ namespace KaliRiverSweeper.Player
             hintText.text = "[M] TUTUP  ·  RODA / [-] [=] ZOOM";
             hintText.enabled = IsExpanded;
             dim.color = new Color(0f, 0f, 0f, 0.55f * t);
-            legend.alpha = Mathf.Max(t, runSeconds < LegendIntroSeconds ? 1f : 0f); // shown for the first minute of a run, then with [M]
+            legend.alpha = t; // Wesley 2 Dec: the legend only shows with the big map ([M]), never over the play view
         }
 
         private static void Place(Pin p, Vector3 at, Quaternion spin, float ppm, Vector2 rim, float big)
