@@ -102,7 +102,7 @@ namespace KaliRiverSweeper.UI
             Transform footerT = menuCard != null ? menuCard.Find("Footer") : null;
             if (footerT != null && footerT.TryGetComponent(out Text footerText))
             {
-                footerText.text = "[↑/↓] pilih · [Enter] konfirmasi · [H] panduan";
+                footerText.text = "[↑/↓] pilih · [Enter] konfirmasi";
             }
 
             UpdateButtonVisuals();
