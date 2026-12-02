@@ -74,6 +74,7 @@ namespace KaliRiverSweeper.Player
         private int shownRupiah = int.MinValue;
         private float deltaLeft;
         // rack
+        private RectTransform rack;
         private readonly Card[] cards = new Card[RiverGameManager.HotbarSize];
         private Text ready, reach;
         // centre
@@ -151,6 +152,7 @@ namespace KaliRiverSweeper.Player
         public void Build()
         {
             if (canvas != null) return;
+            if (Application.isPlaying) PlayerPrefs.DeleteKey(KaliTutorial.PrefKey);
             tutorial = new KaliTutorial();
             Font fallback = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
             if (headingFont == null) headingFont = fallback;
@@ -241,7 +243,7 @@ namespace KaliRiverSweeper.Player
 
         private void BuildRack(Transform root)
         {
-            RectTransform rack = Kalkir.At(Kalkir.Sheet("Rack", root), 0f, 0f, MarginX, MarginY, 657f, 266f); // 52 px taller: two lines under the tool slots (slots are top-anchored)
+            rack = Kalkir.At(Kalkir.Sheet("Rack", root), 0f, 0f, MarginX, MarginY, 657f, 216f); // grows up to 266 when material/crew lines are active
             Kalkir.Tape(rack, 0f, 1f, 42f, 0f, 6f);
 
             // Inventory & ledger row merged above the tool rack
@@ -271,8 +273,8 @@ namespace KaliRiverSweeper.Player
 
             Bar(rack, 13f, 68f, 631f, 1f, Kalkir.Line);
 
-            materialLine = Mono(rack, 14, Kalkir.Ink, 13f, 216f, 631f); // slots end at y 204
-            crewLine = Mono(rack, 14, Kalkir.Ink, 13f, 240f, 631f);
+            materialLine = Mono(rack, 14, Kalkir.Ink, 13f, 213f, 390f); // slots end at y 204
+            crewLine = Mono(rack, 14, Kalkir.Ink, 413f, 213f, 231f, TextAnchor.UpperRight);
 
             Head(rack, 22, Kalkir.Ink, 13f, 73f, 120f).text = "Rak alat";
             ready = Mono(rack, 14, Kalkir.Teal, 135f, 77f, 140f, TextAnchor.UpperRight);
@@ -402,13 +404,13 @@ namespace KaliRiverSweeper.Player
             geigerText = Kalkir.TL(Kalkir.Text("Line", geigerChip, monoFont, 13, Kalkir.Alarm, TextAnchor.MiddleLeft), 14f, 2f, 353f, 30f);
             geigerChip.gameObject.SetActive(false);
 
-            // Opening tutorial card: under Objective on the left so it never collides with centered Ecology at 16:10.
-            tutorialCard = Kalkir.TL(Kalkir.Sheet("Tutorial", root, 0.95f), MarginX, MarginY + 158f, 377f, 104f);
+            // Opening tutorial card: centered above the crosshair so it stays prominent without blocking aiming or Ecology.
+            tutorialCard = Kalkir.At(Kalkir.Sheet("Tutorial", root, 0.95f), 0.5f, 0.5f, 0f, 150f, 420f, 104f);
             Bar(tutorialCard, 0f, 0f, 4f, 104f, Kalkir.Teal);
-            tutorialTitle = Mono(tutorialCard, 14, Kalkir.Teal, 16f, 8f, 345f);
-            tutorialLine = Kalkir.TL(Kalkir.Text("Line", tutorialCard, headingFont, 22, Kalkir.Ink, TextAnchor.UpperLeft, true), 16f, 26f, 345f, 52f);
+            tutorialTitle = Mono(tutorialCard, 14, Kalkir.Teal, 16f, 8f, 388f);
+            tutorialLine = Kalkir.TL(Kalkir.Text("Line", tutorialCard, headingFont, 22, Kalkir.Ink, TextAnchor.UpperLeft, true), 16f, 26f, 388f, 52f);
             tutorialLine.lineSpacing = 0.9f;
-            Mono(tutorialCard, 13, Kalkir.Dim, 16f, 80f, 345f).text = "[Backspace] Lewati";
+            Mono(tutorialCard, 13, Kalkir.Dim, 16f, 80f, 388f).text = "[Backspace] Lewati";
             tutorialCard.gameObject.SetActive(false);
         }
 
@@ -594,7 +596,6 @@ namespace KaliRiverSweeper.Player
             }
             objective.anchoredPosition = new Vector2(MarginX, -MarginY);
             objective.sizeDelta = new Vector2(377f, bottom);
-            tutorialCard.anchoredPosition = new Vector2(MarginX, -(MarginY + bottom + 14f));
         }
 
         private void RefreshEcology(RiverGameManager gm)
@@ -649,11 +650,17 @@ namespace KaliRiverSweeper.Player
             deltaLeft -= dt;
             moneyDelta.canvasRenderer.SetAlpha(Mathf.Clamp01(deltaLeft / 0.5f));
             money.text = Kalkir.Rp(gm.rupiah);
-            materialLine.enabled = gm.MaterialsMatter;
+            bool showMat = gm.MaterialsMatter;
+            bool showCrew = gm.crewLevel > 0;
+            materialLine.enabled = showMat;
             materialLine.text = $"Plastik {gm.plastik} · APD {gm.apd} · Logam {gm.logam}";
-            crewLine.enabled = gm.crewLevel > 0;
+            crewLine.enabled = showCrew;
             crewLine.text = $"Regu Lv {gm.crewLevel}: {gm.CrewStatusLabel}";
             crewLine.color = gm.CrewStatusLabel == "aktif" ? Kalkir.Ink : Kalkir.Alarm; // CrewActive is false while paused, so it read red
+            crewLine.alignment = showMat ? TextAnchor.UpperRight : TextAnchor.UpperLeft;
+            crewLine.rectTransform.anchoredPosition = new Vector2(showMat ? 413f : 13f, -213f);
+            crewLine.rectTransform.sizeDelta = new Vector2(showMat ? 231f : 631f, 22f);
+            rack.sizeDelta = new Vector2(657f, (showMat || showCrew) ? 240f : 214f);
             KaliStorage.Holder holder = gm.CargoHolder;
             cargoLabel.text = "MUATAN · " + (holder == KaliStorage.Holder.Sack ? "KARUNG" : holder == KaliStorage.Holder.Sampan ? "SAMPAN"
                 : holder == KaliStorage.Holder.Hands ? "TANGAN" : "EKSKAVATOR");

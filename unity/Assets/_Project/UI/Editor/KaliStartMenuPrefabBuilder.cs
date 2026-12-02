@@ -24,6 +24,14 @@ namespace KaliRiverSweeper.UI.Editor
         private static readonly Color Line = new Color(0.12f, 0.12f, 0.11f, 0.25f);
         private static readonly Color TapeColor = new Color(0.93f, 0.90f, 0.80f, 0.78f);
 
+        [MenuItem("KALI/UI/Reset Tutorial")]
+        public static void ResetTutorial()
+        {
+            PlayerPrefs.DeleteKey(KaliRiverSweeper.Player.KaliTutorial.PrefKey);
+            PlayerPrefs.Save();
+            Debug.Log("Reset tutorial flag (" + KaliRiverSweeper.Player.KaliTutorial.PrefKey + ").");
+        }
+
         [MenuItem("KALI/UI/Build Canvas_StartMenu")]
         public static void Build()
         {
