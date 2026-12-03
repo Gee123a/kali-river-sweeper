@@ -12,7 +12,11 @@ namespace KaliRiverSweeper.Core
         public static float MouseSensitivity
         {
             get => PlayerPrefs.GetFloat("kali_sensitivity", DefaultSensitivity);
-            set => PlayerPrefs.SetFloat("kali_sensitivity", Mathf.Clamp(value, MinSensitivity, MaxSensitivity));
+            set
+            {
+                PlayerPrefs.SetFloat("kali_sensitivity", Mathf.Clamp(value, MinSensitivity, MaxSensitivity));
+                PlayerPrefs.Save();
+            }
         }
 
         public static float MasterVolume
@@ -21,6 +25,7 @@ namespace KaliRiverSweeper.Core
             set
             {
                 PlayerPrefs.SetFloat("kali_volume", Mathf.Clamp01(value));
+                PlayerPrefs.Save();
                 AudioListener.volume = MasterVolume;
             }
         }
@@ -28,7 +33,11 @@ namespace KaliRiverSweeper.Core
         public static float MusicVolume
         {
             get => PlayerPrefs.GetFloat("kali_music", 1f);
-            set => PlayerPrefs.SetFloat("kali_music", Mathf.Clamp01(value));
+            set
+            {
+                PlayerPrefs.SetFloat("kali_music", Mathf.Clamp01(value));
+                PlayerPrefs.Save();
+            }
         }
 
         [RuntimeInitializeOnLoadMethod]

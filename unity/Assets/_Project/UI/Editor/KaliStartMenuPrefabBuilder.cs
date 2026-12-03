@@ -112,7 +112,7 @@ namespace KaliRiverSweeper.UI.Editor
             TL(rule.rectTransform, 36f, 230f, 428f, 1.5f);
 
             Button btnStart = MenuButton(card, "Btn_Start", "Mulai", headingFont, 246f, 428f, true);
-            Button btnGuide = MenuButton(card, "Btn_Guide", "Panduan", headingFont, 316f, 428f, false);
+            Button btnGuide = MenuButton(card, "Btn_Guide", "Pengaturan", headingFont, 316f, 428f, false);
             Button btnCredits = MenuButton(card, "Btn_Credits", "Kredit", headingFont, 386f, 428f, false);
             Button btnQuit = MenuButton(card, "Btn_Quit", "Keluar", headingFont, 456f, 428f, false);
 

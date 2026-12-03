@@ -74,7 +74,9 @@ namespace KaliRiverSweeper.UI
         private bool isTitleVisible;
         private float flyElapsed;
         private float introAnim;
-        private int activeSubTab; // 0 = closed, 1 = Panduan, 2 = Kredit
+        private int activeSubTab; // 0 = closed, 1 = Pengaturan, 2 = Kredit
+        private GameObject settingsPanel;
+        private Text sensValue, sfxValue, musicValue;
 
         private void Awake()
         {
@@ -99,11 +101,19 @@ namespace KaliRiverSweeper.UI
             if (quitButton != null) quitButton.onClick.AddListener(() => { SelectIndex(3, false); OnQuitClicked(); });
             if (subCloseButton != null) subCloseButton.onClick.AddListener(() => ToggleSubCard(0));
 
+            if (guideButton != null)
+            {
+                Transform guideLabel = guideButton.transform.Find("Label");
+                if (guideLabel != null && guideLabel.TryGetComponent(out Text gt)) gt.text = "Pengaturan";
+            }
+
             Transform footerT = menuCard != null ? menuCard.Find("Footer") : null;
             if (footerT != null && footerT.TryGetComponent(out Text footerText))
             {
                 footerText.text = "[↑/↓] pilih · [Enter] konfirmasi";
             }
+
+            BuildSettingsPanel();
 
             UpdateButtonVisuals();
             ApplyState(RiverGameManager.Instance != null ? RiverGameManager.Instance.State : KaliGameState.Title);
@@ -213,6 +223,7 @@ namespace KaliRiverSweeper.UI
                 flyElapsed = 0f;
                 selectedIndex = 0;
                 UpdateButtonVisuals();
+                RefreshSettingLabels();
                 ToggleSubCard(0, playCue: false);
                 UpdateFlyoverCamera(0f);
                 Cursor.lockState = CursorLockMode.None;
@@ -324,23 +335,15 @@ namespace KaliRiverSweeper.UI
             subCard.gameObject.SetActive(next != 0);
             if (next == 1)
             {
-                if (subTitle != null) subTitle.text = "PANDUAN SINGKAT";
-                if (subBody != null)
-                {
-                    subBody.text =
-                        "GERAK & ALAT\n" +
-                        "WASD  jalan  ·  Shift  lari  ·  Space  lompat\n" +
-                        "Klik kiri  serok sampah  ·  1–3  ganti alat\n" +
-                        "E  setor / bicara / perahu  ·  M  peta besar\n\n" +
-                        "PEMILAHAN SAMPAH\n" +
-                        "Normal  →  Bank Sampah (B)\n" +
-                        "Medis   →  Pos Medis B3 (M)\n" +
-                        "Bio     →  Karantina Biohazard (K)\n\n" +
-                        "Tekan [H] kapan saja untuk panduan lengkap.";
-                }
+                if (subTitle != null) subTitle.text = "PENGATURAN";
+                if (subBody != null) subBody.gameObject.SetActive(false);
+                if (settingsPanel != null) settingsPanel.SetActive(true);
+                RefreshSettingLabels();
             }
             else if (next == 2)
             {
+                if (settingsPanel != null) settingsPanel.SetActive(false);
+                if (subBody != null) subBody.gameObject.SetActive(true);
                 if (subTitle != null) subTitle.text = "KREDIT TIM";
                 if (subBody != null)
                 {
@@ -353,6 +356,143 @@ namespace KaliRiverSweeper.UI
                         "Jason Christopher  —  Props, Rigging & Lighting";
                 }
             }
+        }
+
+        private void BuildSettingsPanel()
+        {
+            if (subCard == null || settingsPanel != null) return;
+            Font font = subBody != null ? subBody.font : Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
+            Font headFont = subTitle != null ? subTitle.font : font;
+
+            var panel = new GameObject("SettingsPanel", typeof(RectTransform));
+            panel.transform.SetParent(subCard, false);
+            var prt = panel.GetComponent<RectTransform>();
+            prt.anchorMin = Vector2.zero;
+            prt.anchorMax = Vector2.one;
+            prt.offsetMin = Vector2.zero;
+            prt.offsetMax = Vector2.zero;
+            settingsPanel = panel;
+
+            sensValue = CreateSettingRow(prt, font, headFont, 110f, "Sensitivitas mouse", () => StepSensitivity(-0.2f), () => StepSensitivity(0.2f));
+            sfxValue = CreateSettingRow(prt, font, headFont, 180f, "Volume suara", () => StepSfx(-0.1f), () => StepSfx(0.1f));
+            musicValue = CreateSettingRow(prt, font, headFont, 250f, "Volume musik", () => StepMusic(-0.1f), () => StepMusic(0.1f));
+            RefreshSettingLabels();
+            settingsPanel.SetActive(false);
+        }
+
+        private static Text CreateSettingRow(RectTransform parent, Font monoFont, Font headFont, float y, string label, System.Action minus, System.Action plus)
+        {
+            Text lbl = CreateText("Label", parent, monoFont, 18, Ink, TextAnchor.MiddleLeft);
+            SetTopLeft(lbl.rectTransform, 28f, y, 260f, 52f);
+            lbl.text = label;
+
+            CreateStepButton(parent, headFont, "-", 322f, y, minus);
+            Text val = CreateText("Value", parent, monoFont, 21, Ink, TextAnchor.MiddleCenter);
+            SetTopLeft(val.rectTransform, 386f, y, 80f, 52f);
+            CreateStepButton(parent, headFont, "+", 474f, y, plus);
+            return val;
+        }
+
+        private static void CreateStepButton(RectTransform parent, Font font, string text, float x, float y, System.Action onClick)
+        {
+            var go = new GameObject("Btn_" + text, typeof(RectTransform), typeof(Image), typeof(Button));
+            go.transform.SetParent(parent, false);
+            var rt = go.GetComponent<RectTransform>();
+            SetTopLeft(rt, x, y, 56f, 54f);
+
+            var img = go.GetComponent<Image>();
+            img.color = Cream;
+            img.raycastTarget = true;
+
+            // Crisp 1.5px Ink outline using 4 non-overlapping edge strips
+            AddEdge(rt, 0f, 1f, 1f, 1f, new Vector2(0f, -0.75f), new Vector2(0f, 1.5f)); // top
+            AddEdge(rt, 0f, 1f, 0f, 0f, new Vector2(0f, 0.75f), new Vector2(0f, 1.5f));  // bottom
+            AddEdge(rt, 0f, 0f, 0f, 1f, new Vector2(0.75f, 0f), new Vector2(1.5f, 0f));  // left
+            AddEdge(rt, 1f, 1f, 0f, 1f, new Vector2(-0.75f, 0f), new Vector2(1.5f, 0f)); // right
+
+            Text t = CreateText("Label", rt, font, 28, Ink, TextAnchor.MiddleCenter);
+            t.rectTransform.anchorMin = Vector2.zero;
+            t.rectTransform.anchorMax = Vector2.one;
+            t.rectTransform.offsetMin = Vector2.zero;
+            t.rectTransform.offsetMax = Vector2.zero;
+            t.text = text;
+
+            var btn = go.GetComponent<Button>();
+            btn.targetGraphic = img;
+            var colors = btn.colors;
+            colors.highlightedColor = new Color(0.86f, 0.85f, 0.78f);
+            colors.pressedColor = new Color(0.74f, 0.73f, 0.66f);
+            colors.selectedColor = Color.white;
+            btn.colors = colors;
+            btn.onClick.AddListener(() =>
+            {
+                KaliCues.Play(KaliCue.Tick);
+                onClick?.Invoke();
+            });
+        }
+
+        private static void AddEdge(RectTransform parent, float minX, float maxX, float minY, float maxY, Vector2 pos, Vector2 size)
+        {
+            var edge = new GameObject("Edge", typeof(RectTransform), typeof(Image)).GetComponent<Image>();
+            edge.transform.SetParent(parent, false);
+            edge.color = Ink;
+            edge.raycastTarget = false;
+            var rt = edge.rectTransform;
+            rt.anchorMin = new Vector2(minX, minY);
+            rt.anchorMax = new Vector2(maxX, maxY);
+            rt.pivot = new Vector2(0.5f, 0.5f);
+            rt.anchoredPosition = pos;
+            rt.sizeDelta = size;
+        }
+
+        private static Text CreateText(string name, Transform parent, Font font, int size, Color color, TextAnchor anchor)
+        {
+            var txt = new GameObject(name, typeof(RectTransform)).AddComponent<Text>();
+            txt.transform.SetParent(parent, false);
+            txt.font = font;
+            txt.fontSize = size;
+            txt.color = color;
+            txt.alignment = anchor;
+            txt.horizontalOverflow = HorizontalWrapMode.Overflow;
+            txt.verticalOverflow = VerticalWrapMode.Overflow;
+            txt.raycastTarget = false;
+            return txt;
+        }
+
+        private static void SetTopLeft(RectTransform rt, float x, float y, float w, float h)
+        {
+            rt.anchorMin = rt.anchorMax = new Vector2(0f, 1f);
+            rt.pivot = new Vector2(0f, 1f);
+            rt.anchoredPosition = new Vector2(x, -y);
+            rt.sizeDelta = new Vector2(w, h);
+        }
+
+        private static float StepValue(float value, float step) => Mathf.Round((value + step) * 10f) / 10f;
+
+        private void StepSensitivity(float step)
+        {
+            KaliSettings.MouseSensitivity = StepValue(KaliSettings.MouseSensitivity, step);
+            RefreshSettingLabels();
+        }
+
+        private void StepSfx(float step)
+        {
+            KaliSettings.MasterVolume = StepValue(KaliSettings.MasterVolume, step);
+            RefreshSettingLabels();
+        }
+
+        private void StepMusic(float step)
+        {
+            KaliSettings.MusicVolume = StepValue(KaliSettings.MusicVolume, step);
+            if (KaliAudioDirector.Instance != null) KaliAudioDirector.Instance.ApplyMusicVolume();
+            RefreshSettingLabels();
+        }
+
+        private void RefreshSettingLabels()
+        {
+            if (sensValue != null) sensValue.text = KaliSettings.MouseSensitivity.ToString("0.0").Replace('.', ',');
+            if (sfxValue != null) sfxValue.text = Mathf.RoundToInt(KaliSettings.MasterVolume * 100f) + "%";
+            if (musicValue != null) musicValue.text = Mathf.RoundToInt(KaliSettings.MusicVolume * 100f) + "%";
         }
     }
 }

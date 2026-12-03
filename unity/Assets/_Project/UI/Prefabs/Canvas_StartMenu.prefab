@@ -3035,7 +3035,7 @@ MonoBehaviour:
     m_HorizontalOverflow: 1
     m_VerticalOverflow: 1
     m_LineSpacing: 1
-  m_Text: Panduan
+  m_Text: Pengaturan
 --- !u!1 &8617656824008123986
 GameObject:
   m_ObjectHideFlags: 0
