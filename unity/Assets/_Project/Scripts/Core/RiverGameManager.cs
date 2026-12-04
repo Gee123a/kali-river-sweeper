@@ -69,7 +69,7 @@ namespace KaliRiverSweeper.Core
         }
     }
 
-    public class RiverGameManager : MonoBehaviour
+    public partial class RiverGameManager : MonoBehaviour
     {
         public static RiverGameManager Instance { get; private set; }
         private static readonly int WaterClarityId = Shader.PropertyToID("_WaterClarity");
@@ -314,6 +314,7 @@ namespace KaliRiverSweeper.Core
             State = next;
             ApplyStateEffects();
             OnGameStateChanged?.Invoke(next);
+            if (next == KaliGameState.Paused) SaveNow();
         }
 
         // Paused / Ended freeze time and free the cursor; Title keeps time running (fly-over) but Tick is gated.
@@ -330,7 +331,10 @@ namespace KaliRiverSweeper.Core
         public void StartRun()
         {
             if (State != KaliGameState.Title) return;
+            KaliSaveData save = Application.isPlaying ? KaliSave.Read() : null;
+            if (save != null) ApplySave(save);
             SetState(KaliGameState.Playing);
+            if (save != null) NotifyInfo($"Permainan dilanjutkan (tersimpan {save.savedAt}).");
         }
 
         public void TogglePause()
@@ -341,6 +345,7 @@ namespace KaliRiverSweeper.Core
 
         public void ReturnToTitle()
         {
+            SaveNow(); // before the reset, or the run is lost
             ResetRun();
             SetState(KaliGameState.Title);
             NotifyState();
@@ -354,6 +359,7 @@ namespace KaliRiverSweeper.Core
         private void Update()
         {
             Tick(Time.deltaTime);
+            TickAutosave();
         }
 
         private void Tick(float dt)
@@ -2060,6 +2066,7 @@ namespace KaliRiverSweeper.Core
         private void TriggerEnding(GameEnding ending)
         {
             activeEnding = ending;
+            if (Application.isPlaying) KaliSave.Delete(); // a finished run is not continued
             LastEndingDiagnosis = BuildEndingDiagnosis(ending);
             SetState(KaliGameState.Ended);
             NotifyState();
@@ -2069,6 +2076,7 @@ namespace KaliRiverSweeper.Core
 
         public void RestartRun()
         {
+            if (Application.isPlaying) KaliSave.Delete();
             KaliNpcDialogue.Restart();
             ResetRun();
             SetState(KaliGameState.Playing);

@@ -31,6 +31,21 @@ namespace KaliRiverSweeper.Player
         private Text sensValue, sfxValue, musicValue, achievementsLabel, achievementBody;
         private RectTransform achievements, settings;
         private bool achievementsOpen, settingsOpen;
+        private const float ConfirmSeconds = 3f;
+        private Text restartLabel, savedLabel;
+        private float restartArmedUntil;
+
+        // Restarting deletes the save, so it takes a second click.
+        private void ConfirmRestart()
+        {
+            if (Time.unscaledTime >= restartArmedUntil)
+            {
+                restartArmedUntil = Time.unscaledTime + ConfirmSeconds;
+                return;
+            }
+            restartArmedUntil = 0f;
+            RiverGameManager.Instance?.RestartRun();
+        }
 
         private void Update()
         {
@@ -70,7 +85,7 @@ namespace KaliRiverSweeper.Player
             pause = Menu(root, "Pause", 460f, 526f);
             Head(pause, 56, Kalkir.Ink, 0f, 26f, 460f, TextAnchor.UpperCenter).text = "Jeda";
             MenuButton(pause, "Lanjut", 108f, () => RiverGameManager.Instance?.TogglePause());
-            MenuButton(pause, "Ulang dari awal", 174f, () => RiverGameManager.Instance?.RestartRun());
+            restartLabel = MenuButton(pause, "Ulang dari awal", 174f, ConfirmRestart).GetComponentInChildren<Text>();
             MenuButton(pause, "Panduan", 240f, ToggleHelp);
             MenuButton(pause, "Pengaturan", 306f, OpenSettings);
             achievementsLabel = MenuButton(pause, "Pencapaian", 372f, OpenAchievements).GetComponentInChildren<Text>();
@@ -95,6 +110,10 @@ namespace KaliRiverSweeper.Player
             ended = Kalkir.At(Kalkir.Node("Ended", root), 0.5f, 0f, 0f, 24f, 520f, 56f);
             endRestart = MenuButton(ended, "Main lagi  [R]", 0f, () => RiverGameManager.Instance?.RestartRun(), 0f, 250f);
             MenuButton(ended, "Menu utama", 0f, () => RiverGameManager.Instance?.ReturnToTitle(), 270f, 250f);
+
+            savedLabel = Mono(root, 16, Kalkir.Cream, 0f, 0f, 220f, TextAnchor.LowerRight);
+            savedLabel.text = "Tersimpan otomatis";
+            Kalkir.At(savedLabel.rectTransform, 1f, 0f, -16f, 12f, 220f, 22f);
 
             help = Kalkir.At(Kalkir.Sheet("Help", root, 0.98f), 0.5f, 0.5f, 0f, 0f, 980f, 700f);
             Kalkir.Tape(help, 0f, 1f, 42f, 0f, 6f);
@@ -237,6 +256,9 @@ namespace KaliRiverSweeper.Player
             if (showPause != wasPaused && !helpOpen) KaliCues.Play(showPause ? KaliCue.PaperOpen : KaliCue.PaperClose);
             if (showPause && !wasPaused) RefreshSettingLabels();
             wasPaused = showPause;
+            if (!showPause) restartArmedUntil = 0f;
+            restartLabel.text = Time.unscaledTime < restartArmedUntil ? "Yakin? Simpanan terhapus" : "Ulang dari awal";
+            savedLabel.enabled = gm != null && state != KaliGameState.Title && Time.unscaledTime - gm.LastSavedAt < 2f;
             title.gameObject.SetActive(showTitle && !helpOpen);
             if (!showPause) { achievementsOpen = false; settingsOpen = false; }
             pause.gameObject.SetActive(showPause && !helpOpen && !achievementsOpen && !settingsOpen);
