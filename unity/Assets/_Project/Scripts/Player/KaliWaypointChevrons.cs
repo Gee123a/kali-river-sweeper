@@ -7,8 +7,8 @@ namespace KaliRiverSweeper.Player
 {
     /// <summary>
     /// One dotted ground path from the player to one target: the running quest objective, else the matching station
-    /// while carrying waste. The path follows the ground, crosses the bridge when the target is on the other bank
-    /// (walking only), and ends in one marker with a "name · distance" label. Built at Start; the importer assigns
+    /// while carrying waste. The path follows the ground, goes around buildings, crosses the bridge when the target is
+    /// on the other bank (walking only), and ends in one marker with a "name · distance" label. Built at Start; the importer assigns
     /// the materials (idle = path dots, active = marker).
     /// </summary>
     public sealed class KaliWaypointChevrons : MonoBehaviour
@@ -25,7 +25,10 @@ namespace KaliRiverSweeper.Player
         private const float DotHalfWidth = 0.18f;
         private const float ProbeHeight = 8f;
         private const float ProbeLength = 40f;
-        private const float PathInterval = 0.2f;   // path rebuilt about 5 times a second
+        private const float RouteInterval = 0.5f;  // the route is searched twice a second, the dots are laid every frame
+        private const float BodyHeight = 1.1f;     // a cell is blocked by anything solid at this height above the ground
+        private const float MaxStepUp = 1.2f;      // a dot never jumps higher than this onto a roof or an awning
+        private const float GroundWidth = 25f;     // colliders wider than this are terrain and banks, not obstacles
         private const float BridgeMapY = 740f;
 
         private static Mesh chevronMesh;
@@ -33,7 +36,12 @@ namespace KaliRiverSweeper.Player
         private readonly List<Vector3> path = new List<Vector3>();
         private readonly List<Vector3> dotVerts = new List<Vector3>();
         private readonly List<int> dotTris = new List<int>();
-        private readonly RaycastHit[] groundHits = new RaycastHit[8];
+        private readonly RaycastHit[] groundHits = new RaycastHit[16];
+        private readonly Collider[] cellHits = new Collider[8];
+        private readonly Dictionary<Vector2Int, bool> blockedCells = new Dictionary<Vector2Int, bool>();
+        private readonly List<Vector3> route = new List<Vector3>(); // corner points ahead of the player
+        private readonly List<Vector3> dotSpots = new List<Vector3>();
+        private readonly List<Vector3> dotDirs = new List<Vector3>();
         private MeshRenderer marker;
         private TextMesh label;
         private Mesh dotMesh;
@@ -41,7 +49,8 @@ namespace KaliRiverSweeper.Player
         private KaliPlayerController player;
         private Vector3 targetPos;
         private bool hasTarget;
-        private float nextPathUpdate;
+        private float nextRouteUpdate;
+        private Vector3 routedTarget;
         private float nextPlayerSearch;
 
         public static string PickTargetToken(RiverGameManager gm)
@@ -147,16 +156,25 @@ namespace KaliRiverSweeper.Player
                 marker.enabled = true;
                 label.gameObject.SetActive(true);
             }
-            if (Time.time >= nextPathUpdate)
+            Vector3 from = player.transform.position;
+            bool moved = FlatSqrDistance(routedTarget, targetPos) > 4f;
+            if (moved) blockedCells.Clear(); // things may have been parked or taken away since
+            if (moved || Time.time >= nextRouteUpdate)
             {
-                nextPathUpdate = Time.time + PathInterval;
-                Vector3 from = player.transform.position;
-                BuildPath(from, targetPos);
-                BuildDots();
+                nextRouteUpdate = Time.time + RouteInterval;
+                routedTarget = targetPos;
+                BuildRoute(from, targetPos);
                 Vector3 flat = targetPos - from;
                 flat.y = 0f;
                 label.text = $"{name} · {Mathf.RoundToInt(flat.magnitude)} m";
             }
+            // Corners the player has reached are dropped, so the path never points backwards between searches.
+            while (route.Count > 1 && FlatSqrDistance(route[0], from) < 2.25f) route.RemoveAt(0);
+            path.Clear();
+            path.Add(from);
+            path.AddRange(route);
+            if (path.Count > 1) path[path.Count - 1] = targetPos; // a moving target stays attached
+            BuildDots();
 
             Vector3 lift = Vector3.up * (MarkerHeight + Mathf.Sin(Time.time * 3f) * 0.25f);
             marker.transform.position = targetPos + lift;
@@ -173,7 +191,7 @@ namespace KaliRiverSweeper.Player
 
         private void Hide()
         {
-            nextPathUpdate = 0f;
+            nextRouteUpdate = 0f;
             if (!hasTarget) return;
             hasTarget = false;
             dotMesh.Clear();
@@ -207,36 +225,84 @@ namespace KaliRiverSweeper.Player
             return true;
         }
 
-        // Ground route: straight, or over the bridge deck when the ends are on opposite banks and the player is walking.
-        private void BuildPath(Vector3 from, Vector3 to)
+        // Ground route: around buildings, and over the bridge deck when the ends are on opposite banks (not by boat).
+        private void BuildRoute(Vector3 from, Vector3 to)
         {
-            path.Clear();
-            path.Add(from);
-            if (!player.IsInBoat && bridgeDeck != null && BankSide(from) != BankSide(to))
+            route.Clear();
+            if (player.IsInBoat) { route.Add(to); return; }
+            if (bridgeDeck != null && BankSide(from) != BankSide(to))
             {
                 GetDeckEnds(out Vector3 endA, out Vector3 endB);
                 bool aNear = FlatSqrDistance(endA, from) <= FlatSqrDistance(endB, from);
-                path.Add(aNear ? endA : endB);
-                path.Add(aNear ? endB : endA);
+                Vector3 near = aNear ? endA : endB, far = aNear ? endB : endA;
+                KaliGuideRoute.Append(route, from, near, IsBlocked);
+                route.Add(far); // straight over the deck
+                KaliGuideRoute.Append(route, far, to, IsBlocked);
+                return;
             }
-            path.Add(to);
+            KaliGuideRoute.Append(route, from, to, IsBlocked);
         }
 
+        private bool IsBlocked(Vector2Int cell)
+        {
+            if (blockedCells.TryGetValue(cell, out bool known)) return known;
+            Vector3 p = new Vector3(cell.x * KaliGuideRoute.Cell, 0f, cell.y * KaliGuideRoute.Cell);
+            // The excavator drives through the river; on foot it is a wall.
+            bool result = !player.IsAboardExcavator && RiverMath.IsInRiver(p);
+            if (!result)
+            {
+                float ground = 0f;
+                bool found = false;
+                int n = Physics.RaycastNonAlloc(new Vector3(p.x, ProbeHeight, p.z), Vector3.down, groundHits, ProbeLength, ~0, QueryTriggerInteraction.Ignore);
+                for (int i = 0; i < n; i++)
+                {
+                    if (!IsGroundSized(groundHits[i].collider)) continue;
+                    if (!found || groundHits[i].point.y > ground) ground = groundHits[i].point.y;
+                    found = true;
+                }
+                int count = Physics.OverlapBoxNonAlloc(p + Vector3.up * (ground + BodyHeight), new Vector3(0.45f, 0.5f, 0.45f),
+                    cellHits, Quaternion.identity, ~0, QueryTriggerInteraction.Ignore);
+                for (int i = 0; i < count && !result; i++) result = !IsGroundSized(cellHits[i]) && !Moves(cellHits[i]);
+            }
+            blockedCells[cell] = result;
+            return result;
+        }
+
+        private static bool IsGroundSized(Collider c) => c.bounds.size.x > GroundWidth || c.bounds.size.z > GroundWidth;
+
+        // The player, villagers and anything with a body move, so they neither block the route nor lift a dot.
+        private bool Moves(Collider c) => c.transform.IsChildOf(player.transform) || c.attachedRigidbody != null
+            || c.GetComponentInParent<KaliAmbientNpc>() != null || c.GetComponentInParent<KaliNpcInteractable>() != null;
+
+        // Dots are counted from the target end, so they stay put in the world while the player walks.
         private void BuildDots()
         {
-            dotVerts.Clear();
-            dotTris.Clear();
-            float next = 0f, along = 0f; // next dot's distance from the start; distance of the current segment's start
-            for (int i = 0; i + 1 < path.Count; i++)
+            dotSpots.Clear();
+            dotDirs.Clear();
+            float next = DotSpacing, along = 0f; // next dot's distance from the target; current segment's start
+            for (int i = path.Count - 1; i > 0; i--)
             {
                 Vector3 a = path[i];
-                Vector3 d = path[i + 1] - a;
+                Vector3 d = path[i - 1] - a;
                 d.y = 0f;
                 float len = d.magnitude;
                 if (len < 0.01f) continue;
                 Vector3 dir = d / len;
-                for (; next <= along + len; next += DotSpacing) AddDot(a + dir * (next - along), dir);
+                for (; next <= along + len; next += DotSpacing)
+                {
+                    dotSpots.Add(a + dir * (next - along));
+                    dotDirs.Add(-dir);
+                }
                 along += len;
+            }
+            dotVerts.Clear();
+            dotTris.Clear();
+            float height = GroundY(path[0], path[0].y + 0.5f);
+            for (int i = dotSpots.Count - 1; i >= 0; i--) // from the player outwards, following the ground
+            {
+                if (FlatSqrDistance(dotSpots[i], path[0]) < 1f) continue;
+                height = GroundY(dotSpots[i], height);
+                AddDot(new Vector3(dotSpots[i].x, height, dotSpots[i].z), dotDirs[i]);
             }
             dotMesh.Clear();
             dotMesh.SetVertices(dotVerts);
@@ -247,7 +313,7 @@ namespace KaliRiverSweeper.Player
         // A flat dot lying on the ground, both windings so it shows from above whatever the culling.
         private void AddDot(Vector3 p, Vector3 dir)
         {
-            p.y = GroundY(p) + DotLift;
+            p.y += DotLift;
             RiverGameManager gm = RiverGameManager.Instance;
             if (gm != null && RiverMath.IsInRiver(p)) p.y = Mathf.Max(p.y, gm.currentWaterLevelY + DotLift);
             Vector3 along = dir * DotHalfLength;
@@ -257,11 +323,12 @@ namespace KaliRiverSweeper.Player
             dotVerts.Add(p + along - across);
             dotVerts.Add(p + along + across);
             dotVerts.Add(p - along + across);
-            dotTris.AddRange(new[] { i, i + 1, i + 2, i, i + 2, i + 3, i, i + 2, i + 1, i, i + 3, i + 2 });
+            dotTris.Add(i); dotTris.Add(i + 1); dotTris.Add(i + 2); dotTris.Add(i); dotTris.Add(i + 2); dotTris.Add(i + 3);
+            dotTris.Add(i); dotTris.Add(i + 2); dotTris.Add(i + 1); dotTris.Add(i); dotTris.Add(i + 3); dotTris.Add(i + 2);
         }
 
-        // Highest collider below the probe height at this spot, ignoring the player's own colliders.
-        private float GroundY(Vector3 p)
+        // Highest still collider here that is at most one step above the previous dot.
+        private float GroundY(Vector3 p, float previous)
         {
             int n = Physics.RaycastNonAlloc(new Vector3(p.x, ProbeHeight, p.z), Vector3.down, groundHits, ProbeLength, ~0, QueryTriggerInteraction.Ignore);
             float best = 0f;
@@ -269,14 +336,14 @@ namespace KaliRiverSweeper.Player
             for (int i = 0; i < n; i++)
             {
                 RaycastHit hit = groundHits[i];
-                if (hit.collider == null || hit.transform.IsChildOf(player.transform)) continue;
+                if (hit.collider == null || hit.point.y > previous + MaxStepUp || Moves(hit.collider)) continue;
                 if (!found || hit.point.y > best)
                 {
                     best = hit.point.y;
                     found = true;
                 }
             }
-            return best;
+            return found ? best : previous;
         }
 
         private void GetDeckEnds(out Vector3 a, out Vector3 b)

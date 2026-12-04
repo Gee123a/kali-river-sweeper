@@ -125,6 +125,7 @@ namespace KaliRiverSweeper.Editor
                 VerifyAudio,
                 VerifySettingsAndAchievements,
                 VerifyQuests,
+                VerifyGuideRoute,
                 VerifyEasterEggs,
                 VerifyVillagerFeet,
                 VerifyVillagerDialogue,
