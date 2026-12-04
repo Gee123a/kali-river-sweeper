@@ -6,6 +6,7 @@ namespace KaliRiverSweeper.Player
 {
     /// <summary>
     /// Grid A* on the XZ plane for the guide path, so it goes around buildings instead of through them.
+    /// <c>blocked</c> means the body does not fit; cells next to a blocked one are avoided while there is more room.
     /// ponytail: the game has no NavMesh; cells are tested only as the search reaches them and the caller caches them.
     /// </summary>
     public static class KaliGuideRoute
@@ -13,6 +14,8 @@ namespace KaliRiverSweeper.Player
         public const float Cell = 1f;
         private const int MaxExpanded = 12000;
         private const float Diagonal = 1.41421f;
+        private const float TightCost = 3f;    // walking right beside something costs three times as much
+        private const int GoalSearchRings = 12;
 
         public static Vector2Int CellOf(Vector3 p) => new Vector2Int(Mathf.RoundToInt(p.x / Cell), Mathf.RoundToInt(p.z / Cell));
 
@@ -25,7 +28,20 @@ namespace KaliRiverSweeper.Player
         /// </summary>
         public static void Append(List<Vector3> route, Vector3 from, Vector3 to, Func<Vector2Int, bool> blocked)
         {
-            Vector2Int start = CellOf(from), goal = CellOf(to);
+            Vector2Int start = CellOf(from), target = CellOf(to);
+            // A counter or a child by a wall is itself a blocked cell: aim for the nearest cell the body fits in.
+            Vector2Int goal = NearestFree(target, blocked);
+            var tightCells = new Dictionary<Vector2Int, bool>();
+            bool Tight(Vector2Int c)
+            {
+                if (tightCells.TryGetValue(c, out bool known)) return known;
+                bool result = false;
+                for (int dx = -1; dx <= 1 && !result; dx++)
+                for (int dy = -1; dy <= 1 && !result; dy++)
+                    result = blocked(new Vector2Int(c.x + dx, c.y + dy));
+                tightCells[c] = result;
+                return result;
+            }
             var came = new Dictionary<Vector2Int, Vector2Int>();
             var cost = new Dictionary<Vector2Int, float> { [start] = 0f };
             var closed = new HashSet<Vector2Int>();
@@ -51,7 +67,7 @@ namespace KaliRiverSweeper.Player
                     if (closed.Contains(next) || blocked(next)) continue;
                     // no squeezing diagonally past a corner
                     if (dx != 0 && dy != 0 && (blocked(new Vector2Int(at.x + dx, at.y)) || blocked(new Vector2Int(at.x, at.y + dy)))) continue;
-                    float g = cost[at] + (dx != 0 && dy != 0 ? Diagonal : 1f);
+                    float g = cost[at] + (dx != 0 && dy != 0 ? Diagonal : 1f) * (Tight(next) ? TightCost : 1f);
                     if (cost.TryGetValue(next, out float old) && old <= g) continue;
                     cost[next] = g;
                     came[next] = at;
@@ -63,16 +79,36 @@ namespace KaliRiverSweeper.Player
             while (came.TryGetValue(cells[cells.Count - 1], out Vector2Int previous)) cells.Add(previous);
             cells.Reverse();
 
-            // Keep only the corners: skip every cell the previous corner can see directly.
+            // Keep only the corners: skip every cell the previous corner can see with room to spare.
             int corner = 0;
             while (corner < cells.Count - 1)
             {
                 int far = corner + 1;
-                while (far + 1 < cells.Count && Clear(cells[corner], cells[far + 1], blocked)) far++;
-                if (far < cells.Count - 1 || best != goal) route.Add(Point(cells[far], from.y));
+                while (far + 1 < cells.Count && Clear(cells[corner], cells[far + 1], Tight)) far++;
+                if (far < cells.Count - 1 || best != target) route.Add(Point(cells[far], from.y));
                 corner = far;
             }
             route.Add(to);
+        }
+
+        private static Vector2Int NearestFree(Vector2Int c, Func<Vector2Int, bool> blocked)
+        {
+            for (int ring = 0; ring <= GoalSearchRings; ring++)
+            {
+                Vector2Int found = c;
+                int bestSqr = int.MaxValue;
+                for (int dx = -ring; dx <= ring; dx++)
+                for (int dy = -ring; dy <= ring; dy++)
+                {
+                    if (Mathf.Max(Mathf.Abs(dx), Mathf.Abs(dy)) != ring || dx * dx + dy * dy >= bestSqr) continue;
+                    var next = new Vector2Int(c.x + dx, c.y + dy);
+                    if (blocked(next)) continue;
+                    found = next;
+                    bestSqr = dx * dx + dy * dy;
+                }
+                if (bestSqr != int.MaxValue) return found;
+            }
+            return c;
         }
 
         private static float Heuristic(Vector2Int a, Vector2Int b)
