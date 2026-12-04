@@ -28,6 +28,8 @@ namespace KaliRiverSweeper.Player
         private const float RouteInterval = 0.5f;  // the route is searched twice a second, the dots are laid every frame
         private const float BodyHeight = 1.1f;     // a cell is blocked by anything solid at this height above the ground
         private const float MaxStepUp = 1.2f;      // a dot never jumps higher than this onto a roof or an awning
+        private const float BodyMargin = 0.25f;        // room beside the walking body
+        private const float ExcavatorClearance = 2.6f; // the machine is 4.8 m wide
         private const float GroundWidth = 25f;     // colliders wider than this are terrain and banks, not obstacles
         private const float BridgeMapY = 740f;
 
@@ -37,7 +39,8 @@ namespace KaliRiverSweeper.Player
         private readonly List<Vector3> dotVerts = new List<Vector3>();
         private readonly List<int> dotTris = new List<int>();
         private readonly RaycastHit[] groundHits = new RaycastHit[16];
-        private readonly Collider[] cellHits = new Collider[8];
+        private readonly Collider[] cellHits = new Collider[32];
+        private bool routedAboard;
         private readonly Dictionary<Vector2Int, bool> blockedCells = new Dictionary<Vector2Int, bool>();
         private readonly List<Vector3> route = new List<Vector3>(); // corner points ahead of the player
         private readonly List<Vector3> dotSpots = new List<Vector3>();
@@ -157,7 +160,9 @@ namespace KaliRiverSweeper.Player
                 label.gameObject.SetActive(true);
             }
             Vector3 from = player.transform.position;
-            bool moved = FlatSqrDistance(routedTarget, targetPos) > 4f;
+            // A different target or a different body width needs a fresh look at the cells.
+            bool moved = FlatSqrDistance(routedTarget, targetPos) > 4f || routedAboard != player.IsAboardExcavator;
+            routedAboard = player.IsAboardExcavator;
             if (moved) blockedCells.Clear(); // things may have been parked or taken away since
             if (moved || Time.time >= nextRouteUpdate)
             {
@@ -260,7 +265,10 @@ namespace KaliRiverSweeper.Player
                     if (!found || groundHits[i].point.y > ground) ground = groundHits[i].point.y;
                     found = true;
                 }
-                int count = Physics.OverlapBoxNonAlloc(p + Vector3.up * (ground + BodyHeight), new Vector3(0.45f, 0.5f, 0.45f),
+                float side = ExcavatorClearance;
+                if (!player.IsAboardExcavator)
+                    side = (player.TryGetComponent(out CharacterController body) ? body.radius : 0.4f) + BodyMargin;
+                int count = Physics.OverlapBoxNonAlloc(p + Vector3.up * (ground + BodyHeight), new Vector3(side, 0.5f, side),
                     cellHits, Quaternion.identity, ~0, QueryTriggerInteraction.Ignore);
                 for (int i = 0; i < count && !result; i++) result = !IsGroundSized(cellHits[i]) && !Moves(cellHits[i]);
             }
@@ -270,8 +278,10 @@ namespace KaliRiverSweeper.Player
 
         private static bool IsGroundSized(Collider c) => c.bounds.size.x > GroundWidth || c.bounds.size.z > GroundWidth;
 
-        // The player, villagers and anything with a body move, so they neither block the route nor lift a dot.
+        // The player (and the machine they drive), villagers and anything with a body move, so they neither block the
+        // route nor lift a dot.
         private bool Moves(Collider c) => c.transform.IsChildOf(player.transform) || c.attachedRigidbody != null
+            || (player.IsAboardExcavator && player.Excavator != null && c.transform.IsChildOf(player.Excavator))
             || c.GetComponentInParent<KaliAmbientNpc>() != null || c.GetComponentInParent<KaliNpcInteractable>() != null;
 
         // Dots are counted from the target end, so they stay put in the world while the player walks.
