@@ -36,12 +36,13 @@ LEFT_ON_SHAFT = 0.42                     # metres up the tool shaft from the gri
 # held out in front it points DOWN and a little back, slightly outward (carrying angle). Pointing it sideways (the
 # 2 Dec version) bent the arm the wrong way round, like a broken arm.
 SHOULDER_IN_CAMERA = {"R": (0.34, -0.46, 0.18), "L": (-0.30, -0.46, 0.22)}
-ELBOW_POLE_CAMERA = {"R": (0.25, -1.0, -0.35), "L": (-0.25, -1.0, -0.35)}
+ELBOW_POLE_CAMERA = {"R": (0.55, -1.0, -0.3), "L": (-0.55, -1.0, -0.3)}   # forearm enters from the bottom corner
 UPPER_LEN, FORE_LEN = 0.30, 0.27
 REACH = 0.99                             # past this share of the arm the shoulder follows; 0.96 left a 33 deg kink that read as broken
 HAND_ALIGN = 0.8                         # 0 = hand square to the shaft, 1 = straight in line with the forearm
 WRIST_U, WRIST_W = 0.026, -0.080         # wrist point in the hand frame
-CHIRALITY = {"R": 1.0, "L": -1.0}        # back of the hand = +/- (knuckle direction x shaft)
+CHIRALITY = {"R": -1.0, "L": 1.0}        # back of the hand = +/- (knuckle direction x shaft); checked 5 Dec against
+                                         # photos: right hand, fingers up, thumb forward -> back of the hand faces right
 X, Y, Z = Vector((1, 0, 0)), Vector((0, 1, 0)), Vector((0, 0, 1))
 IDLE_KEYS = [(0, (0, 0, 0), (0, 0, 0)), (30, (0.004, 0.010, 0.0), (-2.0, 1.0, 1.0)), (60, (0, 0, 0), (0, 0, 0))]
 
