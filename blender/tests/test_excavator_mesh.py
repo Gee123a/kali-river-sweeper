@@ -95,8 +95,9 @@ def check_rest_pose(obj):
     hull = points(obj, group_indices(obj, HULL))
     xs, ys, zs = zip(*hull)
     assert abs((max(xs) - min(xs)) - S.HULL_WIDTH) < 1e-3, (max(xs) - min(xs))
-    assert abs((max(ys) - min(ys)) - S.HULL_LENGTH) < 1e-3, (max(ys) - min(ys))
-    assert abs(min(zs) - S.HULL_BOTTOM_Z) < 1e-4, min(zs)
+    # The track belts loop just outside the floats, so they set the length and the bottom.
+    assert abs((max(ys) - min(ys)) - (S.TRACK_Y[1] - S.TRACK_Y[0])) < 1e-3, (max(ys) - min(ys))
+    assert abs(min(zs) - S.TRACK_Z[0]) < 1e-4, min(zs)
     assert abs(max(zs) - S.SLEW_RING_TOP_Z) < 1e-4, max(zs)
     turret = points(obj, group_indices(obj, TURRET))
     assert min(p[2] for p in turret) > S.SLEW_RING_TOP_Z - 1e-4
@@ -160,18 +161,23 @@ def check_materials(obj):
     for poly in me.polygons:
         assert 0 <= poly.material_index < len(S.MATERIAL_ORDER), poly.material_index
         used.add(poly.material_index)
-    assert used == {0, 1, 2}, used
+    assert used == set(range(len(S.MATERIAL_ORDER))), used
     print("PASS req5 materials")
 
 
 def check_uvs(obj):
-    # Req 6: a UVMap layer covering every loop, all inside 0..1.
+    # Req 6: a UVMap layer covering every loop, all inside 0..1 except the track belts,
+    # whose V runs along the loop in cleats (a tiled, scrolling texture).
     me = obj.data
     assert "UVMap" in me.uv_layers, list(me.uv_layers.keys())
     layer = me.uv_layers["UVMap"].data
     assert len(layer) == len(me.loops), (len(layer), len(me.loops))
-    for d in layer:
-        assert -TOL <= d.uv.x <= 1 + TOL and -TOL <= d.uv.y <= 1 + TOL, tuple(d.uv)
+    track = S.MATERIAL_ORDER.index("M_Pontoon_Track")
+    for poly in me.polygons:
+        vmax = 1 if poly.material_index != track else 2 * (S.TRACK_Y[1] - S.TRACK_Y[0] + S.TRACK_Z[1] - S.TRACK_Z[0]) / S.TRACK_PITCH
+        for k in range(poly.loop_start, poly.loop_start + poly.loop_total):
+            d = layer[k]
+            assert -TOL <= d.uv.x <= 1 + TOL and -TOL <= d.uv.y <= vmax + TOL, tuple(d.uv)
     print("PASS req6 UVs")
 
 
