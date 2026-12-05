@@ -200,10 +200,11 @@ bpy.ops.wm.read_factory_settings(use_empty=True)
 bpy.ops.import_scene.fbx(filepath=fbx)
 arms = [o for o in bpy.data.objects if o.type == "ARMATURE"]
 ms = [o for o in bpy.data.objects if o.type == "MESH"]
-check(len(arms) == 1 and sorted(arms[0].data.bones.keys()) == sorted(["ToolHolder", "R_Hand", "L_Hand", "R_Arm", "L_Arm"]),
-      "SK_PlayerArms bones ToolHolder, R/L_Hand, R/L_Arm")
+ARM_BONES = ["ToolHolder", "R_Hand", "L_Hand", "R_Arm", "L_Arm", "R_Forearm", "L_Forearm"]
+check(len(arms) == 1 and sorted(arms[0].data.bones.keys()) == sorted(ARM_BONES),
+      "SK_PlayerArms bones ToolHolder, R/L_Hand, R/L_Arm, R/L_Forearm")
 check(len(ms) == 1 and PA.TRI_BUDGET[0] <= tris(ms[0]) <= PA.TRI_BUDGET[1], f"SK_PlayerArms tris {tris(ms[0]) if ms else None}")
-check(bool(ms) and skin_stats(ms[0], ["ToolHolder", "R_Hand", "L_Hand", "R_Arm", "L_Arm"])[0] == 0, "SK_PlayerArms unweighted 0")
+check(bool(ms) and skin_stats(ms[0], ARM_BONES)[0] == 0, "SK_PlayerArms unweighted 0")
 for name, frames in PA.TAKES.items():
     hit = [a for a in bpy.data.actions if name in a.name.split("|")]
     check(bool(hit) and round(hit[0].frame_range[1] - hit[0].frame_range[0]) == frames, f"arms take {name} {frames} frames")
@@ -215,6 +216,36 @@ def _close(a, b):
 
 check(_close(rig.matrix_world, T.RIG_MATRIX) and _close(rig.data.bones["ToolHolder"].matrix_local, Matrix.Identity(4)),
       "arms rig +90 X, ToolHolder identity (same frame as Anim_PlayerToolSwing)")
+
+# the wrist never leaves the hand, the elbow always bends and never stretches, L_Arm stays under the rig root
+check(rig.data.bones["L_Arm"].parent is None and rig.data.bones["L_Forearm"].parent.name == "L_Arm",
+      "L_Arm is a root bone (KaliPlayerController hides it) and parents L_Forearm")
+wrist_rest = {sd: rig.data.bones[f"{sd}_Hand"].matrix_local.inverted() @ rig.data.bones[f"{sd}_Forearm"].tail_local
+              for sd in "RL"}
+gap = stretch = 0.0
+bend, olec_up = [], []
+for take, frames in PA.TAKES.items():
+    rc.set_take(rig, take)
+    for fr in range(frames + 1):
+        bpy.context.scene.frame_set(fr)
+        pb = rig.pose.bones
+        for sd in "RL":
+            up, fo = pb[f"{sd}_Arm"], pb[f"{sd}_Forearm"]
+            gap = max(gap, (fo.tail - pb[f"{sd}_Hand"].matrix @ wrist_rest[sd]).length)
+            stretch = max(stretch, abs((fo.tail - up.tail).length - PA.FORE_LEN), (fo.head - up.tail).length)
+            bend.append(math.degrees((up.tail - up.head).angle(fo.tail - fo.head)))
+            olec = -((up.head - up.tail).normalized() + (fo.tail - fo.head).normalized())   # armature space
+            olec_up.append((rig.matrix_world.to_3x3() @ olec).normalized().z)                  # world: +Z is up
+check(gap < 1e-3 and stretch < 1e-3, f"wrist stays on the hand (gap {gap:.5f} m), forearm length fixed (err {stretch:.5f} m)")
+check(min(bend) > 10 and max(bend) < 145, f"elbow bent on every frame, inside 10-145 (min {min(bend):.1f}, max {max(bend):.1f} deg)")
+check(max(olec_up) < 0.0, f"elbow points down on every frame (highest olecranon z {max(olec_up):+.2f})")
+for sd, gz in (("R", 0.0), ("L", PA.LEFT_ON_SHAFT)):
+    _o, _a, _b, _w, _f = PA._hand_frame(sd, gz)
+    e, r = PA.wrist_angles(sd, _a, _b, _w, _f)
+    lim = PA.WRIST_LIMITS
+    check(-lim["flex"] <= e <= lim["ext"] and -lim["ulnar"] <= r <= lim["radial"], f"{sd} wrist inside anatomical range (ext {e:+.1f}, radial {r:+.1f})")
+    thumb = (_a * 0.5 - _b).normalized()
+    check(thumb.z > 0.2, f"{sd} thumb on top of the grip (up {thumb.z:+.2f})")
 
 print(f"\n{len(fails)} FAIL(s)")
 sys.exit(1 if fails else 0)

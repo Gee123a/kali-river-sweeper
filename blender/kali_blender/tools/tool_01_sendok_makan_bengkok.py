@@ -1,6 +1,8 @@
 """Sendok makan bengkok - bent stainless dining spoon used to flick caps and sachets.
 
-Grip on the flat handle at the origin; the oval bowl sits at +Z after a ~25 deg bend.
+Grip on the flat handle at the origin; the oval bowl sits at +Z after a ~25 deg bend (sideways, about Y, as before).
+5 Dec: one lofted body shaped like a real spoon instead of a cylinder + lens: flat handle widening to its end, thin
+neck, egg-shaped bowl hollow on +Y (cekung) and rounded underneath (cembung).
 """
 import bpy  # must be first
 from math import radians, sin, cos
@@ -35,16 +37,63 @@ def _flat_cyl(loc, rx, ry, depth, rot=(0, 0, 0), verts=8):
     return o
 
 
+HANDLE_L = 0.085      # handle end (z -0.075) to the bend at J
+BOWL_L = 0.090        # bend to the bowl tip (bowl centre ~0.065 along the bent direction, as before)
+
+
+def _profile(u):
+    """(half width, dish depth, thickness) at distance u along the spoon from the handle end (metres)."""
+    import math
+    if u <= HANDLE_L:                                   # handle: widest at the end, narrowing into the neck
+        t = u / HANDLE_L
+        return 0.0105 - 0.0068 * t ** 1.3, 0.0008, 0.0026
+    v = (u - HANDLE_L) / BOWL_L                         # short neck, then an oval bowl rounded at both ends
+    neck = 0.22
+    if v < neck:
+        w = 0.0034 + 0.0016 * (v / neck) ** 2
+        return w, 0.0006, 0.0022
+    e = (v - 0.61) / 0.39                               # -1 at the bowl's back edge, +1 at its tip
+    w = 0.0195 * math.sqrt(max(1.0 - e * e, 0.0)) ** 0.85
+    return max(w, 0.0050 if e < 0 else 0.0012), 0.0080 * max(1.0 - e * e, 0.0) ** 0.7, 0.0018
+
+
+def _spoon_body():
+    """Loft of curved cross-sections: hollow (concave) top on +Y, rounded (convex) underside, then bent at J."""
+    from mathutils import Matrix, Vector
+    n, count = 8, 24
+    total = HANDLE_L + BOWL_L
+    verts, faces = [], []
+    for k in range(count):
+        u = total * k / (count - 1)
+        w, d, th = _profile(u)
+        z = -0.075 + u
+        sag = 0.0015 if u > HANDLE_L else 0.0
+        for i in range(n + 1):                          # top surface, left -> right
+            x = -1 + 2 * i / n
+            verts.append((x * w, -d * (1 - x * x), z))
+        for i in range(n, -1, -1):                      # underside, right -> left: follows the dish (convex)
+            x = -1 + 2 * i / n
+            verts.append((x * w * 0.97, -d * (1 - x * x) - th - sag * (1 - x * x), z))
+    m = 2 * (n + 1)
+    for k in range(count - 1):
+        for i in range(m):
+            a, b = k * m + i, k * m + (i + 1) % m
+            faces.append((a, b, b + m, a + m))
+    faces.append(tuple(range(m))[::-1])
+    faces.append(tuple((count - 1) * m + i for i in range(m)))
+    bend = Matrix.Translation(J) @ Matrix.Rotation(BEND, 4, "Y") @ Matrix.Translation(tuple(-c for c in J))
+    verts = [tuple(bend @ Vector(v)) if v[2] > J[2] else v for v in verts]
+    me = bpy.data.meshes.new("SpoonBody")
+    me.from_pydata(verts, [], faces)
+    me.validate()
+    me.update()
+    ob = bpy.data.objects.new("SpoonBody", me)
+    bpy.context.scene.collection.objects.link(ob)
+    return ob
+
+
 def build():
-    parts = []
-
-    # straight flat handle, grip (origin) runs through it
-    parts.append(tc.tag(_flat_cyl((0, 0, (-0.075 + J[2]) / 2), 0.0075, 0.0028,
-                                  J[2] + 0.075), 0))
-
-    # bent section leading into the bowl (25 deg, in the X-Z plane)
-    mid = tuple(J[i] + 0.0325 * D[i] for i in range(3))
-    parts.append(tc.tag(_flat_cyl(mid, 0.0075, 0.0028, 0.065, rot=(0, BEND, 0)), 0))
+    parts = [tc.tag(_spoon_body(), 0)]
 
     # small hanging eyelet at the butt end of the handle
     parts.append(tc.tag(_add("torus", major_segments=16, minor_segments=4, major_radius=0.008,
@@ -53,18 +102,4 @@ def build():
 
     # red electrical tape wrap on the straight handle
     parts.append(tc.tag(_flat_cyl((0, 0, -0.02), 0.0085, 0.0036, 0.03, verts=10), 1))
-
-    # oval bowl (thin in Y, long along the bent direction)
-    bowl_c = tuple(J[i] + BOWL_S * D[i] for i in range(3))
-    bowl = _add("uv_sphere", segments=12, ring_count=6, radius=1.0, location=bowl_c,
-                rotation=(0, BEND, 0))
-    bowl.scale = (0.0175, 0.0065, 0.025)
-    parts.append(tc.tag(bowl, 0))
-
-    # slight rolled rim around the bowl outline
-    rim = _add("torus", major_segments=16, minor_segments=4, major_radius=1.0, minor_radius=0.2,
-               location=bowl_c, rotation=(radians(90), BEND, 0))
-    rim.scale = (0.0175, 0.0255, 0.02)
-    parts.append(tc.tag(rim, 0))
-
     return parts
