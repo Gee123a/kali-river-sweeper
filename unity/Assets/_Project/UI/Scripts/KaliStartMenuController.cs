@@ -77,10 +77,6 @@ namespace KaliRiverSweeper.UI
         private int activeSubTab; // 0 = closed, 1 = Pengaturan, 2 = Kredit
         private GameObject settingsPanel;
         private Text sensValue, sfxValue, musicValue;
-        private Text startLabel, footer;
-        private string newGameStartLabel;
-        private KaliSaveData save;
-        private float newGameArmedUntil;
 
         private void Awake()
         {
@@ -112,10 +108,10 @@ namespace KaliRiverSweeper.UI
             }
 
             Transform footerT = menuCard != null ? menuCard.Find("Footer") : null;
-            if (footerT != null) footer = footerT.GetComponent<Text>();
-            Transform startT = startButton != null ? startButton.transform.Find("Label") : null;
-            if (startT != null) startLabel = startT.GetComponent<Text>();
-            if (startLabel != null) newGameStartLabel = startLabel.text;
+            if (footerT != null && footerT.TryGetComponent(out Text footerText))
+            {
+                footerText.text = "[↑/↓] pilih · [Enter] konfirmasi";
+            }
 
             BuildSettingsPanel();
 
@@ -153,7 +149,6 @@ namespace KaliRiverSweeper.UI
             bool downPressed = false;
             bool enterPressed = false;
             bool escPressed = false;
-            bool newGamePressed = false;
 #if ENABLE_INPUT_SYSTEM
             Keyboard k = Keyboard.current;
             if (k != null)
@@ -162,17 +157,13 @@ namespace KaliRiverSweeper.UI
                 downPressed = k.downArrowKey.wasPressedThisFrame;
                 enterPressed = k.enterKey.wasPressedThisFrame || k.numpadEnterKey.wasPressedThisFrame;
                 escPressed = k.escapeKey.wasPressedThisFrame;
-                newGamePressed = k.nKey.wasPressedThisFrame;
             }
 #elif ENABLE_LEGACY_INPUT_MANAGER
             upPressed = Input.GetKeyDown(KeyCode.UpArrow);
             downPressed = Input.GetKeyDown(KeyCode.DownArrow);
             enterPressed = Input.GetKeyDown(KeyCode.Return) || Input.GetKeyDown(KeyCode.KeypadEnter);
             escPressed = Input.GetKeyDown(KeyCode.Escape);
-            newGamePressed = Input.GetKeyDown(KeyCode.N);
 #endif
-            if (newGameArmedUntil > 0f && Time.unscaledTime >= newGameArmedUntil) RefreshSaveLabels();
-            if (newGamePressed && save != null) NewGame();
             if (upPressed)
             {
                 SelectIndex((selectedIndex + menuButtons.Length - 1) % menuButtons.Length, playCue: true);
@@ -203,32 +194,6 @@ namespace KaliRiverSweeper.UI
             ApplyState(subscribed.State);
         }
 
-        private void RefreshSaveLabels()
-        {
-            newGameArmedUntil = 0f;
-            save = KaliSave.Read();
-            if (startLabel != null) startLabel.text = save != null ? "Lanjutkan" : newGameStartLabel;
-            if (footer != null)
-                footer.text = save != null
-                    ? $"Tersimpan {save.savedAt} · [N] permainan baru"
-                    : "[↑/↓] pilih · [Enter] konfirmasi";
-        }
-
-        // Two presses: a new game deletes the saved one.
-        private void NewGame()
-        {
-            if (Time.unscaledTime >= newGameArmedUntil)
-            {
-                newGameArmedUntil = Time.unscaledTime + 3f;
-                if (footer != null) footer.text = "Tekan [N] lagi: simpanan lama dihapus";
-                KaliCues.Play(KaliCue.Tick);
-                return;
-            }
-            KaliSave.Delete();
-            RefreshSaveLabels();
-            OnStartClicked();
-        }
-
         private void ApplyState(KaliGameState state)
         {
             bool show = state == KaliGameState.Title;
@@ -254,7 +219,6 @@ namespace KaliRiverSweeper.UI
 
             if (show)
             {
-                RefreshSaveLabels();
                 introAnim = 0f;
                 flyElapsed = 0f;
                 selectedIndex = 0;
