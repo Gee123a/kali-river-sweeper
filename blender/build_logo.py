@@ -262,4 +262,5 @@ def main():
     bpy.ops.wm.save_as_mainfile(filepath=os.path.join(ROOT, "blender/KALI_Logo.blend"), compress=True)
 
 
-main()
+if __name__ == "__main__":       # build_hud.py imports the wood and paint helpers
+    main()
