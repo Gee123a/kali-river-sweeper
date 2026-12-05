@@ -32,9 +32,11 @@ PALETTE = rc.Palette([
 IDLE_FRAMES = 60
 TAKES = {"Idle_Hold": IDLE_FRAMES, **T.TAKES}
 LEFT_ON_SHAFT = 0.42                     # metres up the tool shaft from the grip
-# Camera-space Unity metres. The elbow pole points outward and down.
+# Camera-space Unity metres. The elbow is a hinge whose point (olecranon) is at the back of the arm: with the hands
+# held out in front it points DOWN and a little back, slightly outward (carrying angle). Pointing it sideways (the
+# 2 Dec version) bent the arm the wrong way round, like a broken arm.
 SHOULDER_IN_CAMERA = {"R": (0.34, -0.46, 0.18), "L": (-0.30, -0.46, 0.22)}
-ELBOW_POLE_CAMERA = {"R": (1.0, -0.55, -0.1), "L": (-1.0, -0.55, -0.1)}
+ELBOW_POLE_CAMERA = {"R": (0.25, -1.0, -0.35), "L": (-0.25, -1.0, -0.35)}
 UPPER_LEN, FORE_LEN = 0.30, 0.27
 REACH = 0.99                             # past this share of the arm the shoulder follows; 0.96 left a 33 deg kink that read as broken
 HAND_ALIGN = 0.8                         # 0 = hand square to the shaft, 1 = straight in line with the forearm
