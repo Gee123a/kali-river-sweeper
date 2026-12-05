@@ -223,7 +223,7 @@ check(rig.data.bones["L_Arm"].parent is None and rig.data.bones["L_Forearm"].par
 wrist_rest = {sd: rig.data.bones[f"{sd}_Hand"].matrix_local.inverted() @ rig.data.bones[f"{sd}_Forearm"].tail_local
               for sd in "RL"}
 gap = stretch = 0.0
-bend = []
+bend, olec_up = [], []
 for take, frames in PA.TAKES.items():
     rc.set_take(rig, take)
     for fr in range(frames + 1):
@@ -234,8 +234,18 @@ for take, frames in PA.TAKES.items():
             gap = max(gap, (fo.tail - pb[f"{sd}_Hand"].matrix @ wrist_rest[sd]).length)
             stretch = max(stretch, abs((fo.tail - up.tail).length - PA.FORE_LEN), (fo.head - up.tail).length)
             bend.append(math.degrees((up.tail - up.head).angle(fo.tail - fo.head)))
+            olec = -((up.head - up.tail).normalized() + (fo.tail - fo.head).normalized())   # armature space
+            olec_up.append((rig.matrix_world.to_3x3() @ olec).normalized().z)                  # world: +Z is up
 check(gap < 1e-3 and stretch < 1e-3, f"wrist stays on the hand (gap {gap:.5f} m), forearm length fixed (err {stretch:.5f} m)")
-check(min(bend) > 10, f"elbow bent on every frame (min {min(bend):.1f}, max {max(bend):.1f} deg)")
+check(min(bend) > 10 and max(bend) < 145, f"elbow bent on every frame, inside 10-145 (min {min(bend):.1f}, max {max(bend):.1f} deg)")
+check(max(olec_up) < 0.0, f"elbow points down on every frame (highest olecranon z {max(olec_up):+.2f})")
+for sd, gz in (("R", 0.0), ("L", PA.LEFT_ON_SHAFT)):
+    _o, _a, _b, _w, _f = PA._hand_frame(sd, gz)
+    e, r = PA.wrist_angles(sd, _a, _b, _w, _f)
+    lim = PA.WRIST_LIMITS
+    check(-lim["flex"] <= e <= lim["ext"] and -lim["ulnar"] <= r <= lim["radial"], f"{sd} wrist inside anatomical range (ext {e:+.1f}, radial {r:+.1f})")
+    thumb = (_a * 0.5 - _b).normalized()
+    check(thumb.z > 0.2, f"{sd} thumb on top of the grip (up {thumb.z:+.2f})")
 
 print(f"\n{len(fails)} FAIL(s)")
 sys.exit(1 if fails else 0)
