@@ -36,7 +36,7 @@ LEFT_ON_SHAFT = 0.42                     # metres up the tool shaft from the gri
 SHOULDER_IN_CAMERA = {"R": (0.34, -0.46, 0.18), "L": (-0.30, -0.46, 0.22)}
 ELBOW_POLE_CAMERA = {"R": (1.0, -0.55, -0.1), "L": (-1.0, -0.55, -0.1)}
 UPPER_LEN, FORE_LEN = 0.30, 0.27
-REACH = 0.96                             # further than this share of the arm: the shoulder follows (elbow stays bent)
+REACH = 0.99                             # past this share of the arm the shoulder follows; 0.96 left a 33 deg kink that read as broken
 HAND_ALIGN = 0.8                         # 0 = hand square to the shaft, 1 = straight in line with the forearm
 WRIST_U, WRIST_W = 0.026, -0.080         # wrist point in the hand frame
 CHIRALITY = {"R": 1.0, "L": -1.0}        # back of the hand = +/- (knuckle direction x shaft)
@@ -151,13 +151,16 @@ def _arm_geom(mb, side, wrist, hand, across):
         (wrist + f * 0.120, f, 0.0360, 0.0310, "skin", {fore: 1.0}),
         (wrist + f * 0.190, f, 0.0400, 0.0360, "skin", {fore: 1.0}),
         (el - f * 0.035, f, 0.0385, 0.0365, "skin", {fore: 0.85, upper: 0.15}),
-        (el, (f + u).normalized(), 0.0410, 0.0400, "skin", {fore: 0.5, upper: 0.5}),
-        (el + u * 0.035, u, 0.0410, 0.0395, "skin", {fore: 0.15, upper: 0.85}),
-        (el + u * 0.075, u, 0.0430, 0.0410, "cuff", {upper: 1.0}),
-        (el + u * 0.078, u, 0.0510, 0.0490, "sleeve", {upper: 1.0}),
-        (el + u * 0.105, u, 0.0520, 0.0500, "sleeve_dark", {upper: 1.0}),
-        (el + u * 0.110, u, 0.0500, 0.0480, "sleeve", {upper: 1.0}),
-        (sh + u * 0.45, u, 0.0600, 0.0560, None, {upper: 1.0}),
+        (el - f * 0.014, (f * 2 + u).normalized(), 0.0405, 0.0390, "skin", {fore: 0.65, upper: 0.35}),
+        (el, (f + u).normalized(), 0.0420, 0.0405, "skin", {fore: 0.5, upper: 0.5}),        # rounded elbow
+        (el + u * 0.014, (u * 2 + f).normalized(), 0.0415, 0.0400, "skin", {fore: 0.35, upper: 0.65}),
+        (el + u * 0.040, u, 0.0420, 0.0400, "skin", {fore: 0.15, upper: 0.85}),
+        (el + u * 0.110, u, 0.0440, 0.0420, "cuff", {upper: 1.0}),            # bare elbow and biceps, then the sleeve
+        (el + u * 0.112, u, 0.0470, 0.0450, "sleeve", {upper: 1.0}),
+        (el + u * 0.135, u, 0.0480, 0.0460, "sleeve_dark", {upper: 1.0}),
+        (el + u * 0.140, u, 0.0470, 0.0450, "sleeve", {upper: 1.0}),
+        (sh, u, 0.0500, 0.0480, "sleeve", {upper: 1.0}),
+        (sh + u * 0.45, u, 0.0520, 0.0500, None, {upper: 1.0}),
     ]
     mb.loft([ring(c, ax, r1, r2) for c, ax, r1, r2, _c, _w in rows], [r[5] for r in rows], [r[4] for r in rows[:-1]],
             cap0="skin", cap1="sleeve_dark")
