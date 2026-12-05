@@ -32,17 +32,36 @@ PALETTE = rc.Palette([
 IDLE_FRAMES = 60
 TAKES = {"Idle_Hold": IDLE_FRAMES, **T.TAKES}
 LEFT_ON_SHAFT = 0.42                     # metres up the tool shaft from the grip
-# Camera-space Unity metres. The elbow is a hinge whose point (olecranon) is at the back of the arm: with the hands
-# held out in front it points DOWN and a little back, slightly outward (carrying angle). Pointing it sideways (the
-# 2 Dec version) bent the arm the wrong way round, like a broken arm.
-SHOULDER_IN_CAMERA = {"R": (0.34, -0.46, 0.18), "L": (-0.30, -0.46, 0.22)}
-ELBOW_POLE_CAMERA = {"R": (0.55, -1.0, -0.3), "L": (-0.55, -1.0, -0.3)}   # forearm enters from the bottom corner
+# Shoulder points in camera space (Unity metres); the shoulder slides along the upper arm to keep its length.
+SHOULDER_IN_CAMERA = {"R": (0.30, -0.55, 0.10), "L": (-0.30, -0.55, 0.10)}   # low, so the elbows stay under the hands
 UPPER_LEN, FORE_LEN = 0.30, 0.27
-REACH = 0.99                             # past this share of the arm the shoulder follows; 0.96 left a 33 deg kink that read as broken
-HAND_ALIGN = 0.8                         # 0 = hand square to the shaft, 1 = straight in line with the forearm
 WRIST_U, WRIST_W = 0.026, -0.080         # wrist point in the hand frame
-CHIRALITY = {"R": -1.0, "L": 1.0}        # back of the hand = +/- (knuckle direction x shaft); checked 5 Dec against
-                                         # photos: right hand, fingers up, thumb forward -> back of the hand faces right
+# The right hand's pose is copied from a photo taken from the eyes (JC holding a spoon pointing forward-up, 5 Dec),
+# in camera axes (x right, y up, z forward): the handle direction, the back of the hand (faces outward-right, toward
+# the eye a little) and the forearm (elbow -> wrist, coming in from the bottom-right). The whole set is turned so the
+# handle matches the tool in the game; the left hand mirrors x. Power grip: the shaft lies OBLIQUELY across the palm,
+# GRIP_OBLIQUE deg from the knuckle row (index base to hypothenar), fingers flexed round it, thumb opposed over it.
+PHOTO_SHAFT = (-0.20, 0.80, 0.55)
+PHOTO_BACK = (0.80, 0.10, -0.60)
+# Solved 5 Dec by a search over these values against the anatomy checks (wrist ext 10-40, ulnar <= 25, elbow 20-120
+# deg and pointing down, thumb on top): back-of-hand roll about the shaft from the photo pose, oblique angle, which
+# way the shaft runs, wrist extension and deviation (+ radial, - ulnar).
+GRIP = {"R": {"roll": 165, "oblique": 20, "sign": 1, "ext": 25, "dev": 10},
+        "L": {"roll": -150, "oblique": 20, "sign": -1, "ext": 25, "dev": 0}}
+# Anatomical ranges (deg) checked by the QA: wrist extension 70 / flexion 80 / radial 25 / ulnar 40; elbow 0..145.
+WRIST_LIMITS = {"ext": 70.0, "flex": 80.0, "radial": 25.0, "ulnar": 40.0}
+
+
+def knuckle_dir(side, thumb_side, back):
+    """Hand rule in Blender's right-handed world: for a RIGHT hand back = knuckles x thumb_side, so
+    knuckles = thumb_side x back; a LEFT hand is the mirror. thumb_side = the index/thumb edge of the fist."""
+    return thumb_side.cross(back) if side == "R" else back.cross(thumb_side)
+
+
+# self-test on the textbook pose (x right, y forward, z up): palm down, fingers forward -> the right thumb points
+# LEFT and the left thumb points RIGHT. If this ever fails the hands come out mirrored.
+assert (knuckle_dir("R", Vector((-1, 0, 0)), Vector((0, 0, 1))) - Vector((0, 1, 0))).length < 1e-9
+assert (knuckle_dir("L", Vector((1, 0, 0)), Vector((0, 0, 1))) - Vector((0, 1, 0))).length < 1e-9
 X, Y, Z = Vector((1, 0, 0)), Vector((0, 1, 0)), Vector((0, 0, 1))
 IDLE_KEYS = [(0, (0, 0, 0), (0, 0, 0)), (30, (0.004, 0.010, 0.0), (-2.0, 1.0, 1.0)), (60, (0, 0, 0), (0, 0, 0))]
 
@@ -61,43 +80,61 @@ def _cam(v):
     return rc.unity_to_blender_vec(tuple(v[i] - T.SOCKET_IN_CAMERA[i] for i in range(3)))
 
 
-def solve_arm(side, wrist):
-    """Two-bone IK for a wrist point (Blender world): (shoulder, elbow)."""
-    sh = _cam(SHOULDER_IN_CAMERA[side])
-    n = (wrist - sh).normalized()
-    d = min((wrist - sh).length, (UPPER_LEN + FORE_LEN) * REACH)
-    sh = wrist - n * d
-    along = (UPPER_LEN ** 2 - FORE_LEN ** 2 + d * d) / (2 * d)
-    pole = rc.unity_to_blender_vec(ELBOW_POLE_CAMERA[side])
-    side_dir = (pole - n * pole.dot(n)).normalized()
-    return sh, sh + n * along + side_dir * math.sqrt(max(UPPER_LEN ** 2 - along ** 2, 0.0))
+def _photo(side, v):
+    """Photo-measured camera-space direction -> Blender; the left hand mirrors x."""
+    x, y, z = v
+    return rc.unity_to_blender_vec((x if side == "R" else -x, y, z)).normalized()
 
 
 def _hand_frame(side, grip_z):
-    """(origin, across, back, wdir) of the hand at rest. The hand's long axis follows the forearm HAND_ALIGN of the
-    way (a hand square to the shaft leaves a ~45 deg kink at the wrist), which depends on the elbow: iterate."""
+    """(origin, across, back, wdir, forearm) at rest. across = knuckle row (thumb/index end first), back = back of
+    the hand, wdir = wrist -> knuckles (hand rule), forearm = elbow -> wrist direction (wrist bent within limits)."""
+    g = GRIP[side]
     tool = _tool_frame()
-    shaft = tool.to_3x3() @ Z
+    shaft = (tool.to_3x3() @ Z).normalized()
     origin = tool.translation + shaft * grip_z
-    wrist = origin
-    for _ in range(12):
-        to_el = solve_arm(side, wrist)[1] - origin
-        par = shaft * to_el.dot(shaft)
-        wdir = -((to_el - par) + par * HAND_ALIGN).normalized()
-        across = (shaft - wdir * shaft.dot(wdir)).normalized()
-        back = wdir.cross(across) * CHIRALITY[side]
-        wrist = origin + back * WRIST_U + wdir * WRIST_W
-    return origin, across, back, wdir
+    turn = _photo(side, PHOTO_SHAFT).rotation_difference(shaft)
+    b0 = turn @ _photo(side, PHOTO_BACK)
+    back = (Matrix.Rotation(math.radians(g["roll"]), 3, shaft) @ (b0 - shaft * b0.dot(shaft))).normalized()
+    across = (Matrix.Rotation(math.radians(g["sign"] * g["oblique"]), 3, back) @ shaft).normalized()
+    w = knuckle_dir(side, across, back)
+    f = Matrix.Rotation(math.radians(g["ext"]), 3, across) @ w          # wrist extension: hand bent toward its back
+    if f.dot(back) > 0:
+        f = Matrix.Rotation(math.radians(-g["ext"]), 3, across) @ w
+    f = (Matrix.Rotation(math.radians(g["dev"]), 3, back) @ f).normalized()
+    return origin, across, back, w, f
+
+
+def arm_joints(side, wrist, forearm):
+    """(shoulder, elbow): the forearm continues the hand's own direction, the upper arm reaches back toward the
+    shoulder point beside the camera (the shoulder slides so the upper arm keeps its length)."""
+    el = wrist - forearm.normalized() * FORE_LEN
+    sh_point = _cam(SHOULDER_IN_CAMERA[side])
+    return el + (sh_point - el).normalized() * UPPER_LEN, el
+
+
+def wrist_angles(side, across, back, wdir, forearm):
+    """(extension, radial deviation) in degrees of the hand relative to the forearm (elbow -> wrist).
+    Negative extension = flexion, negative radial = ulnar."""
+    f = forearm.normalized()
+    ext = math.degrees(math.atan2(-f.dot(back), f.dot(wdir)))
+    rad = math.degrees(math.atan2(-f.dot(across), f.dot(wdir)))
+    return ext, rad
 
 
 def _hand_geom(mb, side, grip_z, bone):
     """Low-poly hand modelled open (palm splitting into four boxy fingers, thumb out of the thenar pad) and posed
     into a grip round the shaft."""
-    origin, across, back, wdir = _hand_frame(side, grip_z)
+    origin, across, back, wdir, _forearm = _hand_frame(side, grip_z)
+    shaft = (_tool_frame().to_3x3() @ Z).normalized()
+    slope = shaft.dot(wdir) / shaft.dot(across)        # the shaft runs obliquely across the palm
     W = {bone: 1.0}
 
     def P(s, u, w):                     # s = toward the index finger, u = back of the hand, w = knuckle direction
         return origin + across * s + back * u + wdir * w
+
+    def on_shaft(s, u, w):              # same, but w measured from where the shaft crosses this finger's line
+        return P(s, u, w + s * slope)
 
     def box_chain(pts, half_w, half_t, width_dir):
         """Chamfered box (8 verts) per bone; a narrow loop on each side of every joint makes the knuckle crease."""
@@ -126,20 +163,20 @@ def _hand_geom(mb, side, grip_z, bone):
     # fingers: widths fill the knuckle row so the palm splits into them; bones 0.46 : 0.29 : 0.25 of the length
     for s, kw, L, hw, bends in ((0.0318, 0.012, 0.074, 0.0100, (46, 84, 46)), (0.0108, 0.016, 0.082, 0.0102, (48, 86, 48)),
                                 (-0.0104, 0.014, 0.077, 0.0098, (50, 88, 50)), (-0.0310, 0.007, 0.062, 0.0090, (54, 90, 52))):
-        pts, ang = [P(s, 0.027, kw - 0.012), P(s, 0.027, kw)], 0.0
+        pts, ang = [on_shaft(s, 0.027, kw - 0.012), on_shaft(s, 0.027, kw)], 0.0
         for length, bend in zip((0.46 * L, 0.29 * L, 0.25 * L), bends):
             ang += math.radians(bend)
             pts.append(pts[-1] + (wdir * math.cos(ang) - back * math.sin(ang)) * length)
         box_chain(pts, [hw, hw, hw * 0.97, hw * 0.90, hw * 0.80], [0.0125, 0.0152, 0.0108, 0.0092, 0.0075], across)
     # thumb: metacarpal starts inside the thenar pad, bends round the front of the shaft over the index finger
-    box_chain([P(0.004, 0.026, -0.060), P(0.037, 0.006, -0.036), P(0.045, -0.021, -0.017), P(0.031, -0.039, 0.009)],
+    box_chain([P(0.004, 0.026, -0.060), P(0.037, 0.006, -0.036), on_shaft(0.045, -0.021, -0.017), on_shaft(0.031, -0.039, 0.009)],
               [0.0200, 0.0150, 0.0120, 0.0098], [0.0175, 0.0125, 0.0102, 0.0082], wdir)
     return P(0.0, WRIST_U, WRIST_W), across
 
 
-def _arm_geom(mb, side, wrist, hand, across):
+def _arm_geom(mb, side, wrist, hand, across, forearm):
     """Forearm (flat wrist, swelling toward the elbow), elbow, upper arm in a rolled sleeve running off screen."""
-    sh, el = solve_arm(side, wrist)
+    sh, el = arm_joints(side, wrist, forearm)
     fore, upper = f"{side}_Forearm", f"{side}_Arm"
     f, u = (el - wrist).normalized(), (sh - el).normalized()
 
@@ -188,7 +225,7 @@ def build(material):
     joints = {}
     for side, gz in (("R", 0.0), ("L", LEFT_ON_SHAFT)):
         wrist, across = _hand_geom(mb, side, gz, f"{side}_Hand")
-        joints[side] = (*_arm_geom(mb, side, wrist, f"{side}_Hand", across), wrist)
+        joints[side] = (*_arm_geom(mb, side, wrist, f"{side}_Hand", across, _hand_frame(side, gz)[4]), wrist)
     bones = [(n, rig_inv @ h, rig_inv @ t, p, True) for n, h, t, p in _bones_world()]
     for side, (sh, el, wrist) in joints.items():
         bones.append((f"{side}_Arm", rig_inv @ sh, rig_inv @ el, None, True))
@@ -222,7 +259,8 @@ def pose_at(rig, keys, f):
         out[f"{side}_Hand"] = ((1, 0, 0, 0), None)           # fixed on the holder
         ub, fb = bones[f"{side}_Arm"], bones[f"{side}_Forearm"]
         wrist = delta @ (world @ fb.tail_local)
-        sh, el = solve_arm(side, wrist)
+        rest_fore = world.to_3x3() @ (fb.tail_local - fb.head_local)
+        sh, el = arm_joints(side, wrist, delta.to_3x3() @ rest_fore)
         up = arm_inv @ _aimed(world @ ub.matrix_local, sh, el)
         fo = arm_inv @ _aimed(world @ fb.matrix_local, el, wrist)
         bu = ub.matrix_local.inverted() @ up
