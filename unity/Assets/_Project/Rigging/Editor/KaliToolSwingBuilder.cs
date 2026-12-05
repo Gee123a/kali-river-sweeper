@@ -26,6 +26,7 @@ namespace KaliRiverSweeper.RiggingEditor
         private const string HolderController = Root + "/Animation/AC_PlayerToolSwing.controller";
         public const string ScoopTrigger = "Scoop";
         public const string HookTrigger = "Hook";
+        public const string ThrustTrigger = "Thrust";
 
         [MenuItem("KALI/JC/Build Tool Swing Rig")]
         public static void Build()
@@ -60,8 +61,9 @@ namespace KaliRiverSweeper.RiggingEditor
                 .Where(c => !c.name.StartsWith("__preview__")).ToArray();
             AnimationClip scoop = all.FirstOrDefault(c => c.name == "SerokanScoop");
             AnimationClip hook = all.FirstOrDefault(c => c.name == "GancoHookSwing");
+            AnimationClip thrust = all.FirstOrDefault(c => c.name == "TombakThrust");
             AnimationClip idle = all.FirstOrDefault(c => c.name == "Idle_Hold");
-            if (scoop == null || hook == null || (hasIdle && idle == null))
+            if (scoop == null || hook == null || thrust == null || (hasIdle && idle == null))
             {
                 Debug.LogError("[KALI] " + fbxPath + " is missing a swing clip: " + string.Join(", ", all.Select(c => c.name)));
                 return false;
@@ -73,6 +75,7 @@ namespace KaliRiverSweeper.RiggingEditor
             ac = AnimatorController.CreateAnimatorControllerAtPath(controllerPath);
             ac.AddParameter(ScoopTrigger, AnimatorControllerParameterType.Trigger);
             ac.AddParameter(HookTrigger, AnimatorControllerParameterType.Trigger);
+            ac.AddParameter(ThrustTrigger, AnimatorControllerParameterType.Trigger);
 
             AnimatorStateMachine sm = ac.layers[0].stateMachine;
             AnimatorState rest = sm.AddState(hasIdle ? "Idle_Hold" : "Rest");
@@ -80,6 +83,7 @@ namespace KaliRiverSweeper.RiggingEditor
             sm.defaultState = rest;
             AddSwing(sm, rest, scoop, ScoopTrigger);
             AddSwing(sm, rest, hook, HookTrigger);
+            AddSwing(sm, rest, thrust, ThrustTrigger);
 
             var src = AssetDatabase.LoadAssetAtPath<GameObject>(fbxPath);
             var go = (GameObject)PrefabUtility.InstantiatePrefab(src);

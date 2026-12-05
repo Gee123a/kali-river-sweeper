@@ -103,8 +103,9 @@ Import: **Animation Type = Generic**, Avatar = Create From This Model, Root node
 
 | Clip | Length | Motion (camera space) |
 |---|---|---|
-| `SerokanScoop` | 0.8 s | small pull back, net dips forward-down, drags, lifts high, back to rest |
-| `GancoHookSwing` | 0.7 s | hook raised overhead, strikes forward-down, yanks back toward the player |
+| `SerokanScoop` | 0.8 s | small pull back, net dips forward-down, drags, lifts out, settles |
+| `GancoHookSwing` | 0.7 s | hook raised, strikes forward-down, bites, yanks back toward the player |
+| `TombakThrust` | 0.6 s | spear levelled and drawn back, stabs straight forward, holds, pulls out |
 
 Use:
 1. Drop the FBX model under the camera's `ToolSocket` (local position / rotation 0) and add an `Animator`
@@ -117,12 +118,14 @@ Use:
    that when the Animator drives the swing, or the two motions add up.
 
 ## SK_PlayerArms.fbx (first-person hands)
-Low-poly forearms with fists (1064 tris, `T_PlayerArms_Palette.png`: skin + KALI orange `#F97316` rolled
-sleeves). It supersedes `Anim_PlayerToolSwing` for the player: same `ToolHolder` bone, same frame, same two
-swing takes, plus the hands.
+Low-poly arms (2328 tris, `T_PlayerArms_Palette.png`: skin + KALI orange `#F97316` rolled sleeves): modelled hand,
+wrist, forearm, elbow, upper arm. It supersedes `Anim_PlayerToolSwing` for the player: same `ToolHolder` bone, same
+frame, same swing takes, plus the arms. The elbow is a two-bone IK baked into every frame of every clip.
 
 Hierarchy (all rest transforms identity in Unity): `SK_PlayerArms` > `PlayerArmsRig` > `ToolHolder` >
-`R_Hand`, `L_Hand`; `PlayerArmsRig` > `R_Arm`, `L_Arm`; skinned mesh `SK_PlayerArms`.
+`R_Hand`, `L_Hand`; `PlayerArmsRig` > `R_Arm` > `R_Forearm`, `L_Arm` > `L_Forearm`; skinned mesh `SK_PlayerArms`.
+**Changed 2 Dec:** `R_Forearm` / `L_Forearm` are new bones, so `PF_PlayerArms.prefab` must be rebuilt with
+**KALI > JC > Build Tool Swing Rig** after pulling the FBX (the prefab is unpacked and keeps the old skeleton).
 Import: **Generic**, Avatar Create From This Model, Root node None. Clips:
 
 | Clip | Frames (s) | Loop | Notes |
@@ -130,29 +133,30 @@ Import: **Generic**, Avatar Create From This Model, Root node None. Clips:
 | `Idle_Hold` | 60 (2.0) | yes | slight breathing sway of the held tool |
 | `SerokanScoop` | 24 (0.8) | no | identical ToolHolder motion to `Anim_PlayerToolSwing` |
 | `GancoHookSwing` | 21 (0.7) | no | identical ToolHolder motion to `Anim_PlayerToolSwing` |
+| `TombakThrust` | 18 (0.6) | no | identical ToolHolder motion to `Anim_PlayerToolSwing` |
 
 Camera setup:
 1. Put the `SK_PlayerArms` model under `Main Camera/ToolSocket` with localPosition 0, localRotation 0
-   (`ToolSocket` stays at camera-local `(0.38, -0.32, 0.65)` as in `MapJsonImporter`). Add an `Animator`
+   (`ToolSocket` at camera-local `(0.30, -0.22, 0.68)`, see `KaliToolSwingSetup`). Add an `Animator`
    on the model root: default state `Idle_Hold`, the two swings as one-shots returning to it.
 2. Instantiate the equipped `PF_Tool_*` under `SK_PlayerArms/PlayerArmsRig/ToolHolder` with
-   localPosition 0, localRotation `Euler(65, -8, 0)` (the current +Z-head tool rotation). The right fist sits
+   localPosition 0, localRotation `Euler(65, -8, 0)` (the current +Z-head tool rotation). The right hand sits
    on the tool grip (origin), the left fist 0.42 m up the shaft.
 3. For hanging `-Z` tools (buckets) the left fist does not land on a shaft: set `L_Hand` and `L_Arm`
-   localScale to 0 to hide the left side (both are skinned only to those bones).
+   localScale to 0 to hide the left side (`L_Forearm` is a child of `L_Arm`, so it goes with it).
 4. Set the arms renderer to `ShadowCastingMode.Off`, and disable `KaliPlayerController`'s procedural
    `ToolSocket` swing, as for `Anim_PlayerToolSwing`.
-The arm meshes run 0.9 m back toward points under the camera, so their ends stay outside a 60 deg field of view.
+The sleeves run on behind the shoulders, so their ends stay outside a 60 deg field of view.
 
 ## Task 5C: tool swing wiring (`Editor/KaliToolSwingBuilder.cs`)
 
 Menu **KALI > JC > Build Tool Swing Rig** (run in the team's Unity 2022.3):
 - sets `SK_PlayerArms.fbx` and `Anim_PlayerToolSwing.fbx` to Generic, loops only `Idle_Hold`;
 - builds `Animation/AC_PlayerArms.controller` and `Animation/AC_PlayerToolSwing.controller`: default state
-  `Idle_Hold` (or `Rest` for the arm-less rig), one-shot `SerokanScoop` on trigger `Scoop` and `GancoHookSwing`
-  on trigger `Hook`, both returning to the default state at the end of the clip;
+  `Idle_Hold` (or `Rest` for the arm-less rig), one-shot `SerokanScoop` on trigger `Scoop`, `GancoHookSwing` on
+  trigger `Hook` and `TombakThrust` on trigger `Thrust`, all returning to the default state at the end of the clip;
 - saves `PF_PlayerArms.prefab` and `PF_ToolHolderRig.prefab` (Animator, no root motion, never culled).
 
 Player code: put `PF_PlayerArms` under `Main Camera/ToolSocket` at local 0, parent the equipped `PF_Tool_*` under
 `PlayerArmsRig/ToolHolder` at `Euler(65, -8, 0)`, call `animator.SetTrigger("Scoop")` for nets/scoops and
-`SetTrigger("Hook")` for hooks/sickles/rakes, and switch off the procedural `ToolSocket` rock.
+`SetTrigger("Hook")` for hooks/sickles/rakes, `SetTrigger("Thrust")` for the spear (#17), and switch off the procedural `ToolSocket` rock.
