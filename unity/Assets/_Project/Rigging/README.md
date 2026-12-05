@@ -118,7 +118,7 @@ Use:
    that when the Animator drives the swing, or the two motions add up.
 
 ## SK_PlayerArms.fbx (first-person hands)
-Low-poly arms (2184 tris, `T_PlayerArms_Palette.png`: skin + KALI orange `#F97316` rolled sleeves): modelled hand,
+Low-poly arms (2328 tris, `T_PlayerArms_Palette.png`: skin + KALI orange `#F97316` rolled sleeves): modelled hand,
 wrist, forearm, elbow, upper arm. It supersedes `Anim_PlayerToolSwing` for the player: same `ToolHolder` bone, same
 frame, same swing takes, plus the arms. The elbow is a two-bone IK baked into every frame of every clip.
 
