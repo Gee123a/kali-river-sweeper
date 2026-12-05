@@ -1,13 +1,12 @@
-"""KALI HUD kit in the style of the logo: nailed kampung planks carrying paper notes, a bamboo water gauge, signs
+"""KALI HUD kit in the style of the logo: nailed kampung planks carrying paper notes, signs
 hanging from a rope and a tool rack. Renders each piece as a transparent PNG for Unity UI plus a full-screen mockup.
 
     blender -b --factory-startup -P blender/build_hud.py [-- <background.png>]
 
 Outputs in unity/Assets/_Project/Branding/HUD/:
-    T_HUD_Board.png        two nailed planks, 9-slice (see README for borders): panels (HP, cash, prompts)
+    T_HUD_Board.png        one nailed plank (stack them), 9-slice (see README for borders): panels (HP, cash, prompts)
     T_HUD_Paper.png        paper note with a pin, 9-slice: any text block (objective, cargo, tool names)
     T_HUD_Sign.png         small sign on a rope loop: status values (mountain, clarity, monsoon)
-    T_HUD_Gauge.png        bamboo water gauge with the 1.40 / 1.85 / 2.45 m marks (Siaga colours)
     T_HUD_Rack.png         tool rack plank with three pegs: the tool bar
     T_HUD_Nail.png         loose nail head, for corners of other panels
     HUD_Mockup.png         the whole HUD over a game frame (layout proposal, not a UI file)
@@ -38,7 +37,7 @@ def mats():
     L.WOOD_MATS.extend(L.mat_wood(f"wood{i}", h, i) for i, h in enumerate(L.WOODS))
     for k, h, r in (("paper", PAPER, 0.95), ("ink", INK, 0.9), ("cream", CREAM, 0.9), ("nail", "#4A4A48", 0.35),
                     ("teal", TEAL, 0.7), ("red", RED, 0.7), ("amber", AMBER, 0.7), ("yellow", YELLOW, 0.7),
-                    ("rope", "#B89B6A", 0.9), ("bamboo", "#C8B560", 0.6), ("node", "#9C8A3C", 0.6),
+                    ("rope", "#B89B6A", 0.9), ("node", "#9C8A3C", 0.6),
                     ("shadow", "#000000", 1.0)):
         M[k] = L.mat_flat(k, h, r)
     sh = M["shadow"]
@@ -133,29 +132,6 @@ def hp_panel(x, y):
         box(bx, y + 0.72, bx + 0.19, y + 0.96, 0.135, 0.006, M["red"], bevel=0)
     mono("STAMINA", x + 0.45, y + 0.30, 0.16)
     bar(x + 1.85, y + 0.30, x + 4.15, y + 0.46, 0.85, "teal")
-
-
-def gauge(x, y, h=4.2, level=0.02, live=True):
-    """Bamboo pole with painted bands: safe (teal) to 1.40 m, warning (yellow) to 1.85, danger (amber) to 2.45, red."""
-    marks = [(0.0, "teal"), (1.40, "yellow"), (1.85, "amber"), (2.45, "red"), (2.9, None)]
-    k = h / 2.9
-    box(x, y, x + 0.42, y + h, 0.0, 0.16, M["bamboo"], bevel=0.06)
-    for (a, col), (b, _) in zip(marks, marks[1:]):
-        box(x + 0.07, y + a * k, x + 0.35, y + b * k - 0.02, 0.09, 0.004, M[col], bevel=0)
-    for m, _c in marks[1:-1]:
-        box(x - 0.08, y + m * k - 0.015, x + 0.52, y + m * k + 0.015, 0.1, 0.004, M["ink"], bevel=0)
-        paper(x + 0.6, y + m * k - 0.13, x + 1.25, y + m * k + 0.13, z=0.1, pin=False)
-        mono(f"{m:.2f}", x + 0.66, y + m * k - 0.06, 0.14)
-    for t in (0.33, 0.66):                                # bamboo nodes
-        box(x - 0.02, y + h * t - 0.04, x + 0.44, y + h * t + 0.04, 0.0, 0.18, M["node"], bevel=0.02)
-    box(x - 0.15, y + h + 0.05, x + 1.3, y + h + 0.5, 0.0, 0.12, L.WOOD_MATS[3])
-    if not live:                                          # texture: floater and words are separate UI pieces
-        return
-    fy = y + (0.25 + level) * k                           # floater at the water level
-    box(x - 0.12, fy - 0.08, x + 0.54, fy + 0.08, 0.13, 0.08, M["red"], bevel=0.03)
-    paper(x + 0.6, fy - 0.15, x + 1.85, fy + 0.15, z=0.12, pin=False)
-    mono("AIR +0,02 m", x + 0.66, fy - 0.07, 0.15)
-    text("SIAGA 4", x - 0.02, y + h + 0.13, 0.28, "cream")
 
 
 def objective(x, y):
@@ -300,8 +276,6 @@ def main():
     render_piece("T_HUD_Sign.png", 320, 220, lambda: (box(0.2, 0.1, 3.0, 1.55, 0.0, 0.12, L.WOOD_MATS[0]),
                                                       rope((0.5, 1.55), (1.6, 2.15), 0.0), rope((1.6, 2.15), (2.7, 1.55), 0.0),
                                                       nail(1.6, 2.1, 0.08, 0.06)))
-    render_piece("T_HUD_Gauge.png", 200, 560, lambda: gauge(0.5, 0.3, 4.6, live=False))
-    render_piece("T_HUD_Floater.png", 96, 48, lambda: box(0.1, 0.08, 0.86, 0.4, 0.0, 0.08, M["red"], bevel=0.03))
     render_piece("T_HUD_Rack.png", 680, 160, lambda: (box(0.1, 0.3, 6.7, 0.9, 0.0, 0.14, L.WOOD_MATS[1]),
                                                       [nail(x, 0.6, 0.08, 0.06) for x in (0.35, 6.45)],
                                                       [box(x, 0.55, x + 0.15, 0.85, 0.12, 0.08, M["node"]) for x in (1.3, 3.35, 5.4)]))
@@ -312,7 +286,6 @@ def main():
     mats()
     hp_panel(0.4, 9.15)
     objective(0.4, 7.15)
-    gauge(0.55, 2.2, 4.3)
     status_signs(9.6, 9.05)
     minimap(14.95, 7.4)
     cash_panel(14.95, 5.0)
