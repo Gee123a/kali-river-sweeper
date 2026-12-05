@@ -61,6 +61,7 @@ namespace KaliRiverSweeper.Player
             if (gm == null || !ConfirmedPress(ref newGameArmedUntil)) return;
             KaliSave.Delete();
             hasSave = false;
+            KaliNpcDialogue.Restart(); // a new game starts every conversation over, like RestartRun
             gm.StartRun(); // nothing to load, and the run behind the title is already reset
         }
 
