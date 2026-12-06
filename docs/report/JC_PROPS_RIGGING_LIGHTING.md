@@ -7,10 +7,10 @@ Author: Jason Christopher (JC). Task J6 in `plan.md`. Numbers are from `main` on
 | Subsystem | Assets | In the game |
 |---|---|---|
 | River trash | 19 trash prefabs: Indonesian packaging (Aqua bottle and galon, Indomy, Sari Boti, Bingo kecap, Moli and Risol sachets, styrofoam, kresek, cigarette box), medical B3 (syringe box, medical bag, medis bundle), biohazard drums, raft of bottles | spawned by `MapJsonImporter`; the waste class is read from the name (Normal, Medical, Biohazard) |
-| Trash bundles | 14 instanced bundles (4 normal, medis, biohazard, 8 branded) | the river's `KaliBundleField` draws them with GPU instancing (J5) |
+| Trash bundles | 19 instanced bundles (4 normal, medis, biohazard, 8 branded, 5 organic and bulky: eceng gondok, banana trunk, flip-flops, tyre, kapok mattress) | the river's `KaliBundleField` draws them with GPU instancing (J5); the 5 newest need Ivan to add their names to the importer |
 | Clean products | 9 shop and world items matching the trash brands | Kopdes shelves, warung |
 | Tools | 20 tools of the `ToolCatalog` ladder (spoon to hydraulic skimmer) + 2 spares | held in first person; 3 are buried as easter eggs |
-| Equipment | 21 props: sampan, rakit, Trash Boom, kampung bin, garbage truck, solar interceptor, quest props (ball, tangled hook, needle box), villager props, quest marker, easter-egg mounds | boats, upgrades, quests |
+| Equipment | 23 props: sampan, rakit, Trash Boom, spill barrier, pump generator, kampung bin, garbage truck, solar interceptor, quest props (ball, tangled hook, needle box), villager props, quest marker, easter-egg mounds | boats, upgrades, quests; spill barrier and pump not placed yet |
 | Villagers | `SK_VillagerNPC` (1,292 tris, Humanoid), 4 body variants (bare, sarung, ibu, bapak tua), 4 hats/hair, 20 clips (fisher, washer, kids, chatter, reactions, walk), 5 quest-giver and 9 crowd palettes | 26 villagers in `Main.unity` |
 | Player in third person | `SK_PlayerTPP` (1,380 tris): Ivan for cutscenes, same rig and clips as the villagers | cutscenes (to be wired) |
 | First-person arms | `SK_PlayerArms` (2,328 tris, 35 bones with finger chains), 12 clips | every tool swing, pick-up, unload, `Q` dump |
@@ -43,6 +43,7 @@ Author: Jason Christopher (JC). Task J6 in `plan.md`. Numbers are from `main` on
 | Villager | 1,200-1,800 | 1,220-1,398 assembled | every look with its hat or hair is inside; the bare bodies alone are 1,172-1,380 |
 | First-person arms | 800-2,400 | 2,328 | inside |
 | Bundles | not set | 24-96 | instanced thousands of times |
+| New equipment (stretch) | 150-400 | spill barrier 228, pump generator 226 | inside |
 
 ## 4. Rigging
 
@@ -70,4 +71,5 @@ Author: Jason Christopher (JC). Task J6 in `plan.md`. Numbers are from `main` on
 
 - Fixed 7 Dec, but only in the game after Ivan re-bakes `Main.unity`: the clothing tint also coloured the skin and hats (J7 play check). Unnamed villagers now wear crowd looks (body + hat or hair + palette) instead.
 - The arm-less rig `PF_ToolHolderRig` was never used and was removed on 7 Dec.
+- Readability at 20 m was checked in an editor render, not in play: [READABILITY_20M_2026-12-06.md](../playtest/READABILITY_20M_2026-12-06.md).
 - Nothing above has been played by a person since J2-J4 were merged; the J7 file lists the check still to do.

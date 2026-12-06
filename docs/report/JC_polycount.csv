@@ -1,4 +1,6 @@
 prefab,tris,materials
+Props/Bundles/Prefabs/PF_Trash_InstBundle_BanBekas.prefab,80,1
+Props/Bundles/Prefabs/PF_Trash_InstBundle_BatangPisang.prefab,80,1
 Props/Bundles/Prefabs/PF_Trash_InstBundle_Biohazard.prefab,57,1
 Props/Bundles/Prefabs/PF_Trash_InstBundle_BrandAquo.prefab,88,1
 Props/Bundles/Prefabs/PF_Trash_InstBundle_BrandBingo.prefab,48,1
@@ -8,11 +10,14 @@ Props/Bundles/Prefabs/PF_Trash_InstBundle_BrandLifeman.prefab,88,1
 Props/Bundles/Prefabs/PF_Trash_InstBundle_BrandMoli.prefab,48,1
 Props/Bundles/Prefabs/PF_Trash_InstBundle_BrandSariBoti.prefab,24,1
 Props/Bundles/Prefabs/PF_Trash_InstBundle_BrandSprit.prefab,88,1
+Props/Bundles/Prefabs/PF_Trash_InstBundle_EcengGondok.prefab,93,1
+Props/Bundles/Prefabs/PF_Trash_InstBundle_KasurKapuk.prefab,94,1
 Props/Bundles/Prefabs/PF_Trash_InstBundle_Medis.prefab,57,1
 Props/Bundles/Prefabs/PF_Trash_InstBundle_NormalBotol.prefab,92,1
 Props/Bundles/Prefabs/PF_Trash_InstBundle_NormalCampur.prefab,68,1
 Props/Bundles/Prefabs/PF_Trash_InstBundle_NormalKresek.prefab,96,1
 Props/Bundles/Prefabs/PF_Trash_InstBundle_NormalStyrofoam.prefab,44,1
+Props/Bundles/Prefabs/PF_Trash_InstBundle_SandalSwallow.prefab,66,1
 Props/Equipment/Prefabs/PF_EasterEgg_BlokMagnet50kg.prefab,972,2
 Props/Equipment/Prefabs/PF_EasterEgg_EmberCat5L.prefab,836,2
 Props/Equipment/Prefabs/PF_EasterEgg_PenebasGergajiGanda.prefab,888,2
@@ -27,9 +32,11 @@ Props/Equipment/Prefabs/PF_Prop_Karung.prefab,204,1
 Props/Equipment/Prefabs/PF_Prop_KotakJarum.prefab,206,1
 Props/Equipment/Prefabs/PF_Prop_LaundryBasket.prefab,296,1
 Props/Equipment/Prefabs/PF_Prop_PerahuSampan.prefab,916,1
+Props/Equipment/Prefabs/PF_Prop_PumpGenerator.prefab,226,1
 Props/Equipment/Prefabs/PF_Prop_QuestMarker.prefab,116,1
 Props/Equipment/Prefabs/PF_Prop_RakitGabus.prefab,704,1
 Props/Equipment/Prefabs/PF_Prop_SolarInterceptor.prefab,1698,1
+Props/Equipment/Prefabs/PF_Prop_SpillBarrierFloat.prefab,228,1
 Props/Equipment/Prefabs/PF_Prop_TongSampahKampung.prefab,330,1
 Props/Equipment/Prefabs/PF_Prop_TrashBoomSegment.prefab,268,1
 Props/Equipment/Prefabs/PF_Prop_TrukSampah.prefab,1054,1
