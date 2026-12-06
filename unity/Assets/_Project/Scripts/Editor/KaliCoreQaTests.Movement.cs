@@ -1,3 +1,4 @@
+using System.Reflection;
 using UnityEngine;
 using KaliRiverSweeper.Core;
 using KaliRiverSweeper.Player;
@@ -58,6 +59,92 @@ namespace KaliRiverSweeper.Editor
             Assert(RiverMath.IsInRiver(outside) && outside.x < 60f, "A stranded boat is returned to the channel");
             foreach (float z in new[] { -89f, 89f })
                 Assert(RiverMath.IsInRiver(KaliPlayerController.ChannelPointNear(new Vector3(-60f, 1f, z))), "Channel point at the map end " + z);
+
+            // Stuck monitor: 6s stuck movement unlocks unstuck, standing still or moving >= StuckMaxMoveDistance resets.
+            float sTimer = 0f;
+            bool sUnlocked = false;
+            Vector3 sAnchor = Vector3.zero;
+            bool sAnchorSet = false;
+            Vector3 originPos = new Vector3(2f, 1f, 10f);
+
+            for (int i = 0; i < 10; i++)
+                KaliPlayerController.StepStuckMonitor(ref sTimer, ref sUnlocked, ref sAnchor, ref sAnchorSet, originPos, Vector2.zero, true, 1f);
+            Assert(!sUnlocked && sTimer == 0f, "Standing still 10s keeps stuck monitor locked at 0");
+
+            for (int i = 0; i < 4; i++)
+                KaliPlayerController.StepStuckMonitor(ref sTimer, ref sUnlocked, ref sAnchor, ref sAnchorSet, originPos, Vector2.up, true, 1f);
+            Assert(sTimer > 3.9f && !sUnlocked, "Holding move for 4s accumulates stuck timer without unlocking");
+            Vector3 movedFar = originPos + new Vector3(KaliPlayerController.StuckMaxMoveDistance + 0.05f, 0f, 0f);
+            KaliPlayerController.StepStuckMonitor(ref sTimer, ref sUnlocked, ref sAnchor, ref sAnchorSet, movedFar, Vector2.up, true, 0.5f);
+            Assert(!sUnlocked && sTimer == 0f, "Moving >= StuckMaxMoveDistance resets stuck timer");
+
+            Vector3 smallDrift = movedFar + new Vector3(KaliPlayerController.StuckMaxMoveDistance * 0.5f, 0f, 0f);
+            KaliPlayerController.StepStuckMonitor(ref sTimer, ref sUnlocked, ref sAnchor, ref sAnchorSet, smallDrift, Vector2.up, true, 5.9f);
+            Assert(!sUnlocked, "Holding move < StuckMaxMoveDistance for 5.9s stays locked");
+
+            KaliPlayerController.StepStuckMonitor(ref sTimer, ref sUnlocked, ref sAnchor, ref sAnchorSet, smallDrift, Vector2.up, true, 0.2f);
+            Assert(sUnlocked, "Holding move < StuckMaxMoveDistance for >= 6.0s unlocks stuck");
+
+            KaliPlayerController.StepStuckMonitor(ref sTimer, ref sUnlocked, ref sAnchor, ref sAnchorSet, smallDrift, Vector2.zero, true, 2f);
+            Assert(sUnlocked, "Releasing movement keys keeps stuck unlocked so Pause -> Saya terjebak stays clickable");
+
+            Vector3 unstuckMoved = smallDrift + new Vector3(0f, 0f, KaliPlayerController.StuckMaxMoveDistance + 0.05f);
+            KaliPlayerController.StepStuckMonitor(ref sTimer, ref sUnlocked, ref sAnchor, ref sAnchorSet, unstuckMoved, Vector2.up, true, 0.1f);
+            Assert(!sUnlocked && sTimer == 0f, "Actually moving >= StuckMaxMoveDistance afterward resets unlocked and timer");
+
+            // TryUnstuck() integration inside QaContext.
+            using (QaContext ctx = new QaContext())
+            {
+                GameObject playerGo = ctx.Track(new GameObject("QA_StuckPlayer"));
+                playerGo.transform.position = new Vector3(60f, 1f, 0f);
+                playerGo.AddComponent<CharacterController>();
+                KaliPlayerController player = playerGo.AddComponent<KaliPlayerController>();
+                InvokeNonPublic(player, "Awake");
+                player.isInBoat = true;
+
+                Assert(!player.IsStuckUnlocked && !player.TryUnstuck(), "TryUnstuck returns false when locked (< 6s)");
+
+                FieldInfo unlockedField = typeof(KaliPlayerController).GetField("stuckUnlocked", BindingFlags.Instance | BindingFlags.NonPublic);
+                FieldInfo timerField = typeof(KaliPlayerController).GetField("stuckTimer", BindingFlags.Instance | BindingFlags.NonPublic);
+                if (unlockedField == null || timerField == null) throw new System.InvalidOperationException("Missing stuck fields on KaliPlayerController");
+                timerField.SetValue(player, KaliPlayerController.StuckSecondsToUnlock);
+                unlockedField.SetValue(player, true);
+
+                Vector3 beforeUnstuck = playerGo.transform.position;
+                Assert(player.TryUnstuck(), "TryUnstuck returns true once unlocked");
+                Assert(Vector3.Distance(beforeUnstuck, playerGo.transform.position) > 1f, "TryUnstuck moves stranded boat player into channel");
+                Assert(!player.IsStuckUnlocked && player.StuckSeconds == 0f, "TryUnstuck resets IsStuckUnlocked back to false");
+            }
+
+            // KaliRiverBanks asymmetric bank sync for boat navigation.
+            try
+            {
+                int n = KaliRiverBanks.SliceCount;
+                float[] left = new float[n];
+                float[] right = new float[n];
+                for (int i = 0; i < n; i++)
+                {
+                    left[i] = -14f;
+                    right[i] = 4f;
+                }
+                KaliRiverBanks.SetEdgesForTest(left, right, applyInset: false);
+
+                KaliPlayerController.RiverNavEdges(0f, out float minX, out float maxX);
+                AssertApprox(-13.6f, minX, 0.05f, "RiverNavEdges uses custom left bank + 0.4m");
+                AssertApprox(3.6f, maxX, 0.05f, "RiverNavEdges uses custom right bank - 0.4m");
+
+                Assert(KaliPlayerController.IsPointInBoatChannel(new Vector3(-12f, 0f, 0f)), "Asymmetric left channel point is inside boat channel");
+                Assert(!KaliPlayerController.IsPointInBoatChannel(new Vector3(5.5f, 0f, 0f)), "Point outside custom right bank is outside boat channel");
+
+                Vector3 clampedRight = KaliPlayerController.ChannelPointNear(new Vector3(10f, 1f, 0f));
+                Assert(clampedRight.x <= 3.65f && clampedRight.x >= 3.55f, $"ChannelPointNear clamps to custom right bank (got {clampedRight.x:F2})");
+                Vector3 keptLeft = KaliPlayerController.ChannelPointNear(new Vector3(-12f, 1f, 0f));
+                AssertApprox(-12f, keptLeft.x, 0.05f, "ChannelPointNear preserves point inside custom asymmetric left bank");
+            }
+            finally
+            {
+                KaliRiverBanks.ClearTestOverride();
+            }
         }
     }
 }
