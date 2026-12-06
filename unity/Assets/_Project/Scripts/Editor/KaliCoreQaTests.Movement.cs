@@ -114,6 +114,22 @@ namespace KaliRiverSweeper.Editor
                 Assert(player.TryUnstuck(), "TryUnstuck returns true once unlocked");
                 Assert(Vector3.Distance(beforeUnstuck, playerGo.transform.position) > 1f, "TryUnstuck moves stranded boat player into channel");
                 Assert(!player.IsStuckUnlocked && player.StuckSeconds == 0f, "TryUnstuck resets IsStuckUnlocked back to false");
+
+                // Excavator hitbox passability rules.
+                foreach (string passableName in new[] { "LampuJalan_01", "JalanSetapak_01", "LandasanEkskavator", "PagarKampung", "Pohon_Test", "NPC_Villager" })
+                {
+                    GameObject go = ctx.Track(new GameObject(passableName));
+                    BoxCollider col = go.AddComponent<BoxCollider>();
+                    Assert(KaliPlayerController.IsExcavatorPassable(col),
+                        $"IsExcavatorPassable returns true for passable prop/ground {passableName}");
+                }
+                foreach (string solidName in new[] { "Rumah_A", "Bank Sampah Berkah", "Pintu Air Siaga 1", "Jembatan_Daun_Barat" })
+                {
+                    GameObject go = ctx.Track(new GameObject(solidName));
+                    BoxCollider col = go.AddComponent<BoxCollider>();
+                    Assert(!KaliPlayerController.IsExcavatorPassable(col),
+                        $"IsExcavatorPassable returns false for solid blocker {solidName}");
+                }
             }
 
             // KaliRiverBanks asymmetric bank sync for boat navigation.

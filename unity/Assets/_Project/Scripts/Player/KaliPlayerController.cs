@@ -1128,6 +1128,17 @@ namespace KaliRiverSweeper.Player
         // The collider bottom sits on the ground, so without this every path slab or ramp seam it had not touched
         // yet counted as a wall. Anything lower than this is driven over.
         private const float ExcavatorStepHeight = 0.6f;
+        private const float ExcavatorHullWidth = 3.2f, ExcavatorHullHeight = 1.9f, ExcavatorHullLength = 5.4f;
+        private static readonly Vector3 ExcavatorHullCenter = new Vector3(0f, 1.15f, 0.25f);
+        private static readonly string[] ExcavatorPassableKeywords =
+        {
+            "Terrain", "Ground", "Water",
+            "LandasanEkskavator", "JalanSetapak", "Footpath", "Talud", "Tanggul", "Jembatan_Kolong",
+            "PF_Env_KampungDressing", "LampuJalan", "Semak", "Batu", "Pagar", "Pohon", "Bambu",
+            "Papan_Collider", "Tanda_", "Panah_", "Trash Boom", "SpillBarrierFloat", "Kampung_Bin",
+            "TongSampah", "Kotak ", "DropBox", "NPC_", "CrewWorker", "Rumah_Jemuran", "Rumah_Drum",
+            "Kursi", "Krat", "EasterEgg"
+        };
         private const float ExcavatorBlockedNoticeSeconds = 3f;
         private float nextBlockedNotice;
         private const float ExcavatorRayTop = 3f, ExcavatorRayDepth = 12f; // height probe starts this far above the pivot
@@ -1208,17 +1219,33 @@ namespace KaliRiverSweeper.Player
         private bool IsSelfOrPlayer(Collider c, Transform parked) =>
             c.isTrigger || c.transform.IsChildOf(parked) || c.transform.IsChildOf(transform);
 
-        // Terrain, ground and water are not walls: the height probe reads them, the footprint ignores them.
+        // Terrain, ground, water, ramps, paths, and small props/foliage/NPCs are passable by the excavator hull.
         // TerrainCollider is matched by name: the project has no Terrain Physics module reference.
         private static bool IsGroundOrWater(Collider c) =>
             c.GetType().Name == "TerrainCollider" || c.name.Contains("Terrain") || c.name.Contains("Ground") || c.name.Contains("Water");
 
-        // Non-allocating footprint query at a pose; returns how many solid colliders it touches.
+        public static bool IsExcavatorPassable(Collider c)
+        {
+            if (c == null) return false;
+            if (c.GetType().Name == "TerrainCollider") return true;
+            for (Transform t = c.transform; t != null; t = t.parent)
+            {
+                string n = t.name;
+                for (int i = 0; i < ExcavatorPassableKeywords.Length; i++)
+                {
+                    if (n.IndexOf(ExcavatorPassableKeywords[i], StringComparison.OrdinalIgnoreCase) >= 0)
+                        return true;
+                }
+            }
+            return false;
+        }
+
+        // Non-allocating hull footprint query at a pose; returns how many solid colliders it touches.
         private int CollectMachineBlockers(ref Collider[] buf, Transform parked, BoxCollider box, Vector3 pivot, Quaternion rot)
         {
             Vector3 scale = parked.lossyScale;
-            Vector3 centre = pivot + rot * Vector3.Scale(box.center, scale);
-            Vector3 half = Vector3.Scale(box.size, scale) * 0.5f;
+            Vector3 centre = pivot + rot * Vector3.Scale(ExcavatorHullCenter, scale);
+            Vector3 half = Vector3.Scale(new Vector3(ExcavatorHullWidth, ExcavatorHullHeight, ExcavatorHullLength), scale) * 0.5f;
             centre += Vector3.up * (ExcavatorStepHeight * 0.5f); // lift the underside, keep the roof where it is
             half.y -= ExcavatorStepHeight * 0.5f;
             int count;
@@ -1228,7 +1255,7 @@ namespace KaliRiverSweeper.Player
             for (int i = 0; i < count; i++)
             {
                 Collider c = buf[i];
-                if (IsSelfOrPlayer(c, parked) || IsGroundOrWater(c)) continue;
+                if (IsSelfOrPlayer(c, parked) || IsExcavatorPassable(c)) continue;
                 buf[kept++] = c;
             }
             return kept;

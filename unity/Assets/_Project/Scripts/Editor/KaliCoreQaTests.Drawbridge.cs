@@ -1,5 +1,6 @@
 #if UNITY_EDITOR
 using System.Reflection;
+using UnityEditor;
 using UnityEngine;
 using KaliRiverSweeper.Core;
 using KaliRiverSweeper.Player;
@@ -10,11 +11,12 @@ namespace KaliRiverSweeper.Editor
     {
         private static void VerifyDrawbridge()
         {
-            // Open decision: aboard within 14 m along the river, hold to 17 m once open, closed when nobody is aboard.
+            // Open decision: aboard within 20 m along the river, hold to 24 m once open, closed when nobody is aboard.
             Assert(KaliDrawbridge.ShouldOpen(false, true, 10f, false), "Drawbridge: aboard at 10 m opens");
-            Assert(!KaliDrawbridge.ShouldOpen(false, true, 15f, false), "Drawbridge: aboard at 15 m stays closed");
-            Assert(KaliDrawbridge.ShouldOpen(true, true, 15f, false), "Drawbridge: open holds at 15 m");
-            Assert(!KaliDrawbridge.ShouldOpen(true, true, 18f, false), "Drawbridge: open closes beyond 17 m");
+            Assert(KaliDrawbridge.ShouldOpen(false, true, 19f, false), "Drawbridge: aboard at 19 m opens");
+            Assert(!KaliDrawbridge.ShouldOpen(false, true, 21f, false), "Drawbridge: aboard at 21 m stays closed");
+            Assert(KaliDrawbridge.ShouldOpen(true, true, 22f, false), "Drawbridge: open holds at 22 m");
+            Assert(!KaliDrawbridge.ShouldOpen(true, true, 25f, false), "Drawbridge: open closes beyond 24 m");
             Assert(!KaliDrawbridge.ShouldOpen(true, false, 5f, false), "Drawbridge: nobody aboard closes it");
             Assert(KaliDrawbridge.ShouldOpen(false, true, 5f, true), "Drawbridge: lifting is not held back by the excavator");
             Assert(KaliDrawbridge.ShouldOpen(true, false, 5f, true), "Drawbridge: does not close on what is under it");
@@ -22,12 +24,28 @@ namespace KaliRiverSweeper.Editor
             Assert(Mathf.Approximately(KaliDrawbridge.AlongRiverM(new Vector3(1f, 0f, -12f), new Vector3(3.875f, 0f, 2.5f)), 14.5f),
                 "Drawbridge: distance along the river is measured on Z");
 
-            // Angle: 75 degrees in 3 s, clamped at both ends.
-            Assert(Mathf.Approximately(KaliDrawbridge.StepAngle(0f, true, 1f), 25f), "Drawbridge: 25 degrees per second");
-            Assert(Mathf.Approximately(KaliDrawbridge.StepAngle(0f, true, 3f), 75f), "Drawbridge: fully open after 3 s");
+            // Angle: 75 degrees in 2 s (37.5 deg/s), clamped at both ends.
+            Assert(Mathf.Approximately(KaliDrawbridge.StepAngle(0f, true, 1f), 37.5f), "Drawbridge: 37.5 degrees per second");
+            Assert(Mathf.Approximately(KaliDrawbridge.StepAngle(0f, true, 2f), 75f), "Drawbridge: fully open after 2 s");
             Assert(Mathf.Approximately(KaliDrawbridge.StepAngle(70f, true, 1f), 75f), "Drawbridge: angle clamps at 75");
-            Assert(Mathf.Approximately(KaliDrawbridge.StepAngle(75f, false, 1f), 50f), "Drawbridge: closing steps down");
+            Assert(Mathf.Approximately(KaliDrawbridge.StepAngle(75f, false, 1f), 37.5f), "Drawbridge: closing steps down");
             Assert(Mathf.Approximately(KaliDrawbridge.StepAngle(10f, false, 1f), 0f), "Drawbridge: closing clamps at 0");
+
+            // Baked scene leaves and their renderable children must not be static-batched (StaticEditorFlags == 0).
+            GameObject sceneBridge = GameObject.Find(KaliDrawbridge.BridgeName);
+            Assert(sceneBridge != null, $"Drawbridge: Main scene has {KaliDrawbridge.BridgeName}");
+            foreach (string leafName in new[] { KaliDrawbridge.LeafWestName, KaliDrawbridge.LeafEastName })
+            {
+                Transform leaf = FindBridgeDescendant(sceneBridge.transform, leafName);
+                Assert(leaf != null, $"Drawbridge: {KaliDrawbridge.BridgeName} has {leafName}");
+                Assert(GameObjectUtility.GetStaticEditorFlags(leaf.gameObject) == 0,
+                    $"Drawbridge: {leafName} has StaticEditorFlags == 0");
+                foreach (Renderer r in leaf.GetComponentsInChildren<Renderer>(true))
+                {
+                    Assert(GameObjectUtility.GetStaticEditorFlags(r.gameObject) == 0,
+                        $"Drawbridge: renderable child {r.gameObject.name} of {leafName} has StaticEditorFlags == 0");
+                }
+            }
 
             // Footprint overlap (XZ, bridge-local): leaf AABB centred at x = -3.6, half (3.6, 2.25).
             Vector2 leafC = new Vector2(-3.6f, 0f), leafH = new Vector2(3.6f, 2.25f);

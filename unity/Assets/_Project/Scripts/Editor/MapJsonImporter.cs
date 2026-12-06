@@ -879,6 +879,19 @@ namespace KaliRiverSweeper.Editor
                 or "rumah" or "warung" or "warung_madura" or "jembatan" or "sluice_gate" or "dermaga")
             {
                 KaliMapBackdropBuilder.MarkStaticDecor(go, includeOccluder: item.type != "dermaga");
+                if (item.type == "jembatan")
+                {
+                    foreach (Transform t in go.GetComponentsInChildren<Transform>(true))
+                    {
+                        if (IsDrawbridgeLeafDescendant(t, go.transform))
+                        {
+                            GameObjectUtility.SetStaticEditorFlags(t.gameObject, 0);
+                            PrefabUtility.RecordPrefabInstancePropertyModifications(t.gameObject);
+                        }
+                    }
+                    if (go.GetComponent<KaliDrawbridge>() == null)
+                        go.AddComponent<KaliDrawbridge>();
+                }
             }
 
             if (item.type == "gunung_node")
@@ -902,6 +915,16 @@ namespace KaliRiverSweeper.Editor
             {
                 CreateStationServicePoint(item, go.transform);
             }
+        }
+
+        private static bool IsDrawbridgeLeafDescendant(Transform t, Transform bridgeRoot)
+        {
+            for (Transform cur = t; cur != null && cur != bridgeRoot; cur = cur.parent)
+            {
+                if (cur.name == KaliDrawbridge.LeafWestName || cur.name == KaliDrawbridge.LeafEastName)
+                    return true;
+            }
+            return false;
         }
 
         /// <summary>

@@ -4,15 +4,15 @@ using KaliRiverSweeper.Core;
 namespace KaliRiverSweeper.Player
 {
     // Jembatan angkat on Jembatan Utama. The centre span is two leaves (Jembatan_Daun_Barat / _Timur) that turn about
-    // their hinges at the river piers to 75 degrees in about 3 s. They open while the player is aboard the excavator
-    // within 14 m along the river, and close beyond 17 m or when nobody is aboard. They never close while the excavator
+    // their hinges at the river piers to 75 degrees in about 2 s. They open while the player is aboard the excavator
+    // within 20 m along the river, and close beyond 24 m or when nobody is aboard. They never close while the excavator
     // footprint or the player is under or on a leaf. Lifting is never held back: it only moves away from what is below.
     public class KaliDrawbridge : MonoBehaviour
     {
         public const float OpenAngleDeg = 75f;
-        public const float SwingSeconds = 3f;
-        public const float OpenWithinM = 14f;
-        public const float CloseBeyondM = 17f;
+        public const float SwingSeconds = 2f;
+        public const float OpenWithinM = 20f;
+        public const float CloseBeyondM = 24f;
         public const float LeafHalfWidth = 2.25f;        // leaf is 4.44 m wide (bounds +-2.22)
         public const float ExcavatorHalfLength = 5.75f;  // 9.34 m box centred 1.07 m ahead of the pivot: the nose reaches 5.74
         public const float ExcavatorHalfWidth = 2.4f;    // 4.8 m wide
@@ -123,7 +123,7 @@ namespace KaliRiverSweeper.Player
         public static float StepAngle(float current, bool open, float dt) =>
             Mathf.MoveTowards(current, open ? OpenAngleDeg : 0f, OpenAngleDeg / SwingSeconds * dt);
 
-        // Open with the excavator aboard within 14 m (17 m once open), even while it is already at the leaves.
+        // Open with the excavator aboard within 20 m (24 m once open), even while it is already at the leaves.
         // Otherwise close, except that an open bridge stays open while blocked.
         public static bool ShouldOpen(bool isOpen, bool aboard, float alongRiverM, bool blocked)
         {

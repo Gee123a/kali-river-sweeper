@@ -25,12 +25,12 @@ namespace KaliRiverSweeper.Core
         public int maxDrawn = 2500;
         public int Capacity = 8000; // used for jam density per 2 m slice
 
-        public const float SourceZ = -52f; // pour point just downstream of the mountain
-        public const float BarrierZ = 76f; // Pintu Air
+        public const float SourceZ = -60f; // pour point inside southern skirts/basin foot of Gunung Sampah
+        public const float BarrierZ = 78f; // inside PintuAirPile_Zone
+        public const float DefaultDriftSpeed = 0.55f;
 
         internal const float SliceLen = 2f;
-        // Map balance 2026-11-30: 0.75 swept the whole river to Pintu Air in under 3 minutes and left the south empty.
-        private const float DriftSpeed = 0.15f;
+        internal const float DriftSpeed = DefaultDriftSpeed;
         private const float FloatOffset = 0.06f;
         private const float BobAmplitude = 0.08f;
         private const float BobSpeed = 2f;
@@ -117,35 +117,65 @@ namespace KaliRiverSweeper.Core
             KaliBundleObstacles.ResetForNewRun();
         }
 
-        // Spread evenly along the whole river, SourceZ..BarrierZ, with a random class mix by remaining counts.
+        // Spread organically along the whole river, SourceZ..BarrierZ, with a random class mix and full-width coverage.
         public void SeedRiver(int normal, int medical, int biohazard)
         {
             EnsureInit();
             KaliRiverBanks.EnsureBuilt(lastWaterY);
             int[] rem = { normal, medical, biohazard };
             int total = normal + medical + biohazard;
+            int slices = SliceCount;
+            float clusterLat = Random.value;
             for (int i = 0; i < total; i++)
             {
                 int r = Random.Range(0, total - i);
                 int c = 0;
                 while (r >= rem[c]) { r -= rem[c]; c++; }
                 rem[c]--;
-                float z = Mathf.Lerp(SourceZ, BarrierZ, (i + Random.value) / total);
-                // Coprime-shuffled 32-lane stratification covers the full bank-to-bank width in every 2 m slice without visible stripes.
-                int lane = (i * 11) & 31;
-                float lateral01 = (lane + Random.value) / 32f;
+
+                int slice = i % slices;
+                float sliceStart = SourceZ + slice * SliceLen;
+                float z = Mathf.Clamp(sliceStart + Random.value * SliceLen + (Random.value - 0.5f) * 0.4f, SourceZ, BarrierZ - 0.01f);
+
+                float lateral01;
+                if (total >= slices * 2 && i < slices)
+                {
+                    lateral01 = Random.Range(0f, 0.035f);
+                }
+                else if (total >= slices * 2 && i < slices * 2)
+                {
+                    lateral01 = Random.Range(0.965f, 1f);
+                }
+                else if (Random.value < 0.25f)
+                {
+                    if (Random.value < 0.15f) clusterLat = Random.value;
+                    lateral01 = Mathf.Clamp01(clusterLat + (Random.value - 0.5f) * 0.16f);
+                }
+                else
+                {
+                    lateral01 = Random.value;
+                }
+
                 Add((WasteClass)c, ChannelPoint(z, lateral01));
             }
         }
 
-        // Appears at the source, spread across the channel.
+        // Appears at the mountain foot source, scattered organically across SourceZ..SourceZ+6.5f without horizontal waves.
         public void Pour(WasteClass c, int n)
         {
             EnsureInit();
             KaliRiverBanks.EnsureBuilt(lastWaterY);
+            float maxPourZ = Mathf.Min(BarrierZ - 0.01f, SourceZ + 6.5f);
+            float clusterLat = Random.value;
             for (int i = 0; i < n; i++)
             {
-                Add(c, ChannelPoint(SourceZ + Random.value * SliceLen, Random.value));
+                float u = Random.value * Random.value;
+                float z = Mathf.Clamp(SourceZ + u * 6.5f + (Random.value - 0.5f) * 0.6f, SourceZ, maxPourZ);
+                if (Random.value < 0.2f) clusterLat = Random.value;
+                float lateral01 = Random.value < 0.45f
+                    ? Mathf.Clamp01(clusterLat + (Random.value - 0.5f) * 0.28f)
+                    : Random.value;
+                Add(c, ChannelPoint(z, lateral01));
             }
         }
 
@@ -312,7 +342,9 @@ namespace KaliRiverSweeper.Core
             {
                 Bundle b = items[i];
                 int from = SliceOf(b.pos.z);
-                float target = Mathf.Min(BarrierZ, b.pos.z + drift);
+                float bankSlow = Mathf.Lerp(1.22f, 0.68f, Mathf.Abs(b.lateral));
+                float bundleVar = Mathf.Lerp(0.85f, 1.15f, b.phase / (Mathf.PI * 2f));
+                float target = Mathf.Min(BarrierZ, b.pos.z + drift * bankSlow * bundleVar);
                 int to = SliceOf(target);
                 int blockedIn = -1;
                 for (int next = from + 1; next <= to; next++)
@@ -329,8 +361,17 @@ namespace KaliRiverSweeper.Core
                 if (blockedIn >= 0)
                 {
                     to = blockedIn;
-                    // Reuse the stable bob phase to spread the queue, without jitter or a shared edge line.
-                    target = SourceZ + to * SliceLen + Mathf.Lerp(0.001f, SliceLen - 0.001f, b.phase / (Mathf.PI * 2f));
+                    float sliceMin = SourceZ + to * SliceLen;
+                    float sliceMax = Mathf.Min(BarrierZ, sliceMin + SliceLen - 0.01f);
+                    float slotZ = Mathf.Lerp(sliceMin + 0.08f, sliceMax, b.phase / (Mathf.PI * 2f));
+                    target = Mathf.Clamp(Mathf.Min(target, Mathf.Max(b.pos.z, slotZ)), sliceMin + 0.001f, sliceMax);
+                }
+
+                float prevLat = b.lateral;
+                if (blockedIn < 0)
+                {
+                    float swirl = Mathf.Sin(b.pos.z * 0.14f + b.phase * 1.7f) * 0.055f * dt * flowMultiplier;
+                    b.lateral = Mathf.Clamp(b.lateral + swirl, -1f, 1f);
                 }
 
                 bool hitObstacle = KaliBundleObstacles.ResolveStep(b.pos.z, target, b.phase, ref b.lateral, out float obsZ, out bool latChanged);
@@ -347,7 +388,8 @@ namespace KaliRiverSweeper.Core
                     sliceCount[to]++;
                 }
                 bool edgeChanged = b.edgeVersion != curEdgeVersion;
-                if (target != b.pos.z || latChanged || edgeChanged)
+                bool swirlChanged = b.lateral != prevLat;
+                if (target != b.pos.z || latChanged || swirlChanged || edgeChanged)
                 {
                     b.pos = ChannelPoint(target, b.lateral * 0.5f + 0.5f);
                     b.edgeVersion = curEdgeVersion;
@@ -378,6 +420,7 @@ namespace KaliRiverSweeper.Core
             float nearSqr = NearDrawDist * NearDrawDist;
             float farSqr = cam.farClipPlane * cam.farClipPlane;
             float time = Time.time;
+            int cap = Mathf.Max(1, SliceCap);
             int drawn = 0, visibleFar = 0, farSample = 0;
 
             for (int pass = 0; pass < 2 && drawn < maxDrawn; pass++)
@@ -396,7 +439,19 @@ namespace KaliRiverSweeper.Core
                     bool near = d2 <= nearSqr;
                     if (near && pass == 1) continue;
 
-                    Vector3 p = new Vector3(b.pos.x, lastWaterY + FloatOffset + Mathf.Sin(time * BobSpeed + b.phase) * BobAmplitude, b.pos.z);
+                    float pack = sliceCount != null ? Mathf.Clamp01(sliceCount[SliceOf(b.pos.z)] / (float)cap) : 0f;
+                    float nearGate = Mathf.Clamp01((b.pos.z - (BarrierZ - 8f)) / 8f);
+                    float mound = (pack > 0.35f || nearGate > 0.01f)
+                        ? Mathf.Max(pack * 0.6f, nearGate) * 0.60f * Mathf.Abs(Mathf.Sin(b.phase * 3.7f))
+                        : 0f;
+                    float tiltScale = mound > 0f ? Mathf.Clamp01(mound / 0.35f) : 0f;
+                    float pitch = tiltScale > 0f ? Mathf.Sin(b.phase * 2.3f) * 14f * tiltScale : 0f;
+                    float roll = tiltScale > 0f ? Mathf.Cos(b.phase * 3.1f) * 14f * tiltScale : 0f;
+
+                    Vector3 p = new Vector3(
+                        b.pos.x,
+                        lastWaterY + FloatOffset + mound + Mathf.Sin(time * BobSpeed + b.phase) * BobAmplitude,
+                        b.pos.z);
                     if (!GeometryUtility.TestPlanesAABB(planes, new Bounds(p, Vector3.one * b.scale * 2f))) continue;
                     if (!near)
                     {
@@ -407,7 +462,7 @@ namespace KaliRiverSweeper.Core
                     }
 
                     int v = b.variant;
-                    buffers[v][fills[v]++] = Matrix4x4.TRS(p, Quaternion.Euler(0f, b.yaw, 0f), Vector3.one * b.scale);
+                    buffers[v][fills[v]++] = Matrix4x4.TRS(p, Quaternion.Euler(pitch, b.yaw, roll), Vector3.one * b.scale);
                     drawn++;
                     if (fills[v] == BatchSize)
                     {

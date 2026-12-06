@@ -326,23 +326,54 @@ namespace KaliRiverSweeper.Editor
         // Spec g: the river jams from the full gate slice upstream; the scoop takes jammed bundles; flow resumes after the gate drains.
         private static void VerifyBundleJamAndFlowResume()
         {
+            Assert(Mathf.Approximately(KaliBundleField.SourceZ, -60f),
+                $"SourceZ is -60 inside Gunung Sampah toe (got {KaliBundleField.SourceZ})");
+            Assert(Mathf.Approximately(KaliBundleField.BarrierZ, 78f),
+                $"BarrierZ is 78 inside PintuAirPile_Zone (got {KaliBundleField.BarrierZ})");
+            Assert(KaliBundleField.DefaultDriftSpeed >= 0.50f && Mathf.Approximately(KaliBundleField.DefaultDriftSpeed, 0.55f),
+                $"DefaultDriftSpeed is 0.55 m/s (>= 0.50, got {KaliBundleField.DefaultDriftSpeed})");
+
             using (QaContext ctx = new QaContext())
             {
                 RiverGameManager gm = ctx.Manager;
                 KaliBundleField field = QaField;
-                field.Clear();
-                field.AddAt(WasteClass.Biohazard, QaCenter(75.5f), 200); // fills the last 2 m slice past its 125 cap
-                field.AddAt(WasteClass.Normal, QaCenter(68f), 1);      // several slices upstream of the gate
-                field.Step(75f, 0f, 1f); // 11 m at 0.15 m/s
-                Vector3 blocked = QaNearest(QaCenter(74f), WasteClass.Normal);
-                Assert(field.JamCount == 201 && blocked.z >= 72f && blocked.z < 74f,
-                    "A large step stops the upstream bundle before the full gate slice");
 
-                int drained = field.Grab(QaCenter(75.5f), 1000f, WasteClass.Biohazard, 100);
+                // Poured batch scatters organically across Z (no single-row horizontal wave).
+                field.Clear();
+                field.Pour(WasteClass.Normal, 60);
+                field.GetZBoundsForTest(out float pourMinZ, out float pourMaxZ, out _, KaliBundleField.SourceZ, KaliBundleField.BarrierZ);
+                Assert(pourMaxZ - pourMinZ > 2.5f,
+                    $"Poured batch Z span > 2.5 m (got {pourMaxZ - pourMinZ:F2} m from {pourMinZ:F2} to {pourMaxZ:F2})");
+
+                field.Clear();
+                field.AddAt(WasteClass.Biohazard, QaCenter(77.5f), 200); // fills the last 2 m slice [76, 78) past its cap
+                field.AddAt(WasteClass.Normal, QaCenter(70f), 1);      // several slices upstream of the gate
+                field.Step(30f, 0f, 1f); // 16.5 m at 0.55 m/s
+                Vector3 blocked = QaNearest(QaCenter(76f), WasteClass.Normal);
+                Assert(field.JamCount == 201 && blocked.z >= 74f && blocked.z < 76f,
+                    $"A large step stops the upstream bundle before the full [76, 78) gate slice (z={blocked.z:F2}, jam={field.JamCount})");
+
+                // Jammed bundles never snap backward across repeated Step(1f, 0f, 1f) calls while gate slice is full.
+                field.GetZBoundsForTest(out float prevMinZ, out float prevMaxZ, out _, KaliBundleField.SourceZ, KaliBundleField.BarrierZ);
+                float prevBlockedZ = blocked.z;
+                for (int step = 0; step < 5; step++)
+                {
+                    field.Step(1f, 0f, 1f);
+                    field.GetZBoundsForTest(out float curMinZ, out float curMaxZ, out _, KaliBundleField.SourceZ, KaliBundleField.BarrierZ);
+                    float curBlockedZ = QaNearest(QaCenter(76f), WasteClass.Normal).z;
+                    Assert(curMinZ >= prevMinZ - 0.001f && curMaxZ >= prevMaxZ - 0.001f && curBlockedZ >= prevBlockedZ - 0.001f,
+                        $"Jammed bundles never snap backward on step {step + 1} (minZ {prevMinZ:F3}->{curMinZ:F3}, maxZ {prevMaxZ:F3}->{curMaxZ:F3}, normalZ {prevBlockedZ:F3}->{curBlockedZ:F3})");
+                    prevMinZ = curMinZ;
+                    prevMaxZ = curMaxZ;
+                    prevBlockedZ = curBlockedZ;
+                }
+
+                int drained = field.Grab(QaCenter(77.5f), 1000f, WasteClass.Biohazard, 100);
                 Assert(drained == 100, "Grab removes 100 gate bundles");
-                field.Step(50f, 0f, 1f);
-                Vector3 resumed = QaNearest(QaCenter(76f), WasteClass.Normal);
-                Assert(resumed.z >= 74f && resumed.z > blocked.z, "The blocked bundle advances into the drained gate slice");
+                field.Step(20f, 0f, 1f);
+                Vector3 resumed = QaNearest(QaCenter(77.5f), WasteClass.Normal);
+                Assert(resumed.z >= 76f && resumed.z > blocked.z,
+                    $"The blocked bundle advances into the drained [76, 78) gate slice (z={resumed.z:F2})");
 
                 gm.SelectSlot(0);
                 Assert(field.TryFindNearest(resumed, out _, out _, WasteClass.Normal, 0.01f, true), "The bundle at the gate is jammed");
@@ -1893,6 +1924,36 @@ namespace KaliRiverSweeper.Editor
                 Assert(!gm.TryBuyEsTeh() && gm.rupiah == 6000, "Es Teh refused at full HP without charge");
                 gm.rupiah = 4999; gm.playerHealth = 50f;
                 Assert(!gm.TryBuyEsTeh() && gm.rupiah == 4999 && gm.playerHealth == 50f, "Es Teh refused when poor without charge or heal");
+
+                GameObject pakRtGo = ctx.Track(new GameObject("QA_PakRtAgus"));
+                pakRtGo.transform.position = new Vector3(410f, 0f, 410f);
+                KaliNpcInteractable pakRt = pakRtGo.AddComponent<KaliNpcInteractable>();
+                pakRt.npcName = "Pak RT Agus";
+                InvokeNonPublic(pakRt, "OnEnable");
+                try
+                {
+                    gm.totalScooped = 0;
+                    Assert(pakRt.TryTriggerSpawnGreeting(gm), "Pak RT Agus spawn greeting triggers once at start of run");
+                    var speeches = new List<(Vector3 at, string words)>();
+                    KaliNpcInteractable.GetSpeech(speeches);
+                    bool hasGreeting = false;
+                    for (int i = 0; i < speeches.Count; i++)
+                    {
+                        if (speeches[i].words.Contains(KaliNpcInteractable.PakRtSpawnGreeting))
+                        {
+                            hasGreeting = true;
+                            break;
+                        }
+                    }
+                    Assert(hasGreeting, "Pak RT Agus active speech contains PakRtSpawnGreeting");
+                    Assert(!pakRt.TryTriggerSpawnGreeting(gm), "Pak RT Agus spawn greeting fires only once per run");
+                    KaliNpcInteractable.ResetSpawnGreetings();
+                    Assert(pakRt.TryTriggerSpawnGreeting(gm), "Pak RT Agus spawn greeting triggers again after ResetSpawnGreetings");
+                }
+                finally
+                {
+                    InvokeNonPublic(pakRt, "OnDisable");
+                }
             }
         }
 
