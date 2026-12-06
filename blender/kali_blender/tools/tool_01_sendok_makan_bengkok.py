@@ -1,8 +1,11 @@
 """Sendok makan bengkok - bent stainless dining spoon used to flick caps and sachets.
 
-Grip on the flat handle at the origin; the oval bowl sits at +Z after a ~25 deg bend (sideways, about Y, as before).
+Grip on the flat handle at the origin; the oval bowl sits at +Z after a ~25 deg bend about Y.
 5 Dec: one lofted body shaped like a real spoon instead of a cylinder + lens: flat handle widening to its end, thin
-neck, egg-shaped bowl hollow on +Y (cekung) and rounded underneath (cembung).
+neck, egg-shaped bowl, rounded underneath (cembung).
+7 Dec: the hollow (cekung) faces +X and the bend tips the bowl towards it. The hand (ToolHolder + the
+controller's Euler(65, -8, 0)) turns tool +X up, so the spoon digs and lifts with its hollow, like a ladle.
+On +Y it faced right in first person and scooped with its back.
 """
 import bpy  # must be first
 from math import radians, sin, cos
@@ -58,7 +61,7 @@ def _profile(u):
 
 
 def _spoon_body():
-    """Loft of curved cross-sections: hollow (concave) top on +Y, rounded (convex) underside, then bent at J."""
+    """Loft of curved cross-sections: hollow (concave) top, rounded (convex) underside, turned to +X, bent at J."""
     from mathutils import Matrix, Vector
     n, count = 8, 24
     total = HANDLE_L + BOWL_L
@@ -81,6 +84,7 @@ def _spoon_body():
             faces.append((a, b, b + m, a + m))
     faces.append(tuple(range(m))[::-1])
     faces.append(tuple((count - 1) * m + i for i in range(m)))
+    verts = [(y, -x, z) for x, y, z in verts]           # hollow +Y -> +X (-90 deg about Z): it faces up in the hand
     bend = Matrix.Translation(J) @ Matrix.Rotation(BEND, 4, "Y") @ Matrix.Translation(tuple(-c for c in J))
     verts = [tuple(bend @ Vector(v)) if v[2] > J[2] else v for v in verts]
     me = bpy.data.meshes.new("SpoonBody")
@@ -98,8 +102,8 @@ def build():
     # small hanging eyelet at the butt end of the handle
     parts.append(tc.tag(_add("torus", major_segments=16, minor_segments=4, major_radius=0.008,
                              minor_radius=0.0022, location=(0, 0, -0.075),
-                             rotation=(radians(90), 0, 0)), 0))
+                             rotation=(0, radians(90), 0)), 0))
 
     # red electrical tape wrap on the straight handle
-    parts.append(tc.tag(_flat_cyl((0, 0, -0.02), 0.0085, 0.0036, 0.03, verts=10), 1))
+    parts.append(tc.tag(_flat_cyl((0, 0, -0.02), 0.0036, 0.0085, 0.03, verts=10), 1))
     return parts

@@ -1,6 +1,11 @@
-"""Gayung saringan bambu - perforated plastic dipper taped to a 3 m bamboo pole, +Z head."""
+"""Gayung saringan bambu - perforated plastic dipper taped to a 3 m bamboo pole, +Z head.
+
+7 Dec: the cup opens on +X, which the hand (ToolHolder + the controller's Euler(65, -8, 0)) turns up,
+so it scoops with its open side. It used to open on +Y, sideways in first person.
+"""
 import bpy  # must be first
 from math import cos, pi, radians, sin
+from mathutils import Matrix
 from kali_blender import tools_common as tc
 
 SPEC = {
@@ -18,7 +23,7 @@ SPEC = {
 }
 
 POLE_BOT, POLE_LEN = -0.6, 3.0   # butt at z=-0.6, tip at z=2.4 (grip at origin)
-CUP_Z = 2.42                     # cup centre height; opening faces +Y (sideways)
+CUP_Z = 2.42                     # cup centre height; built opening +Y, then turned to +X
 
 
 def _add(op, **kw):
@@ -55,6 +60,7 @@ def build():
     for z in (2.24, 2.27, 2.30, 2.33):
         parts.append(tc.tag(_cyl((0, 0, z), _pole_r(z) + 0.002, 0.012, 10), 4))
 
+    first_cup_part = len(parts)
     # cup: open tube along Y (opening faces +Y), centred on the pole tip
     parts.append(tc.tag(_cyl((0, 0, CUP_Z), 0.075, 0.13, 16, rot=(-pi / 2, 0, 0), fill="NOTHING"), 2))
     # closed base on the -Y side
@@ -71,4 +77,7 @@ def build():
         disc = _cyl((hx, -0.0665, CUP_Z + hz), 0.0085, 0.006, 8, rot=(-pi / 2, 0, 0))
         parts.append(tc.tag(disc, 3))
 
+    turn = Matrix.Rotation(radians(-90), 4, "Z")   # the cup sits on the pole axis: +Y opening -> +X (up in hand)
+    for p in parts[first_cup_part:]:
+        p.matrix_world = turn @ p.matrix_world
     return parts
