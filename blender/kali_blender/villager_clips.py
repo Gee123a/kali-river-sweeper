@@ -560,9 +560,9 @@ def angry_shake(arm, f):
 
     def mix(a, b):
         return tuple(x + (y - x) * w for x, y in zip(a, b))
-    r["RightUpperArm"] = mix((-4, -68, 0), (-100 + 8 * shake, -72, -10))
-    r["RightLowerArm"] = mix((0, 0, 12), (0, 0, 70 + 12 * shake))
-    r["RightHand"] = mix((0, 0, 4), (0, 0, 20))
+    r["RightUpperArm"] = mix((-4, -68, 0), (-82 + 10 * shake, -84, -20))      # forward, toward the player
+    r["RightLowerArm"] = mix((0, 0, 12), (0, 0, 55 + 15 * shake))             # fist up in front of the face
+    r["RightHand"] = mix((0, 0, 4), (0, 0, 10))
     r["Spine"] = mix((0, 0, 0), (6, 0, 0))
     r["Chest"] = mix((0, 0, 0), (4, 0, -6))
     r["Head"] = mix((0, 0, 0), (-4, 0, 12 * math.sin(2 * math.pi * 3 * t)))
