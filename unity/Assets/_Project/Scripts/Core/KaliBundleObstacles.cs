@@ -491,7 +491,8 @@ namespace KaliRiverSweeper.Core
         private static bool ShouldIncludeCollider(Collider col, float waterY)
         {
             if (col == null || !col.enabled || !col.gameObject.activeInHierarchy || col.isTrigger) return false;
-            if (col is TerrainCollider || col is CharacterController) return false;
+            // TerrainCollider is matched by name: the project has no Terrain Physics module reference.
+            if (col is CharacterController || col.GetType().Name == "TerrainCollider") return false;
 
             Rigidbody rb = col.attachedRigidbody;
             if (rb != null && !rb.isKinematic) return false;
