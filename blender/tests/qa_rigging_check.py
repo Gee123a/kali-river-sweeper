@@ -8,7 +8,7 @@ import sys
 REPO = os.path.abspath(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", ".."))
 sys.path.insert(0, os.path.join(REPO, "blender"))
 import bpy  # noqa: E402
-from mathutils import Matrix, Quaternion  # noqa: E402
+from mathutils import Matrix, Quaternion, Vector  # noqa: E402
 
 from kali_blender import rigging_common as rc  # noqa: E402
 from kali_blender import tool_swing as T  # noqa: E402
@@ -240,7 +240,11 @@ for take, frames in PA.TAKES.items():
 check(gap < 1e-3 and stretch < 1e-3, f"wrist stays on the hand (gap {gap:.5f} m), forearm length fixed (err {stretch:.5f} m)")
 check(min(bend) > 10 and max(bend) < 145, f"elbow bent on every frame, inside 10-145 (min {min(bend):.1f}, max {max(bend):.1f} deg)")
 check(max(olec_up) < 0.0, f"elbow points down on every frame (highest olecranon z {max(olec_up):+.2f})")
-# every take starts and ends with the hands on the tool grip, fingers closed round it
+# every take starts and ends with the hands on the tool grip, fingers closed round it; the hanging takes start and
+# end on Idle_Hang (tool hanging from the fist, left hand free)
+rc.set_take(rig, "Idle_Hang")
+bpy.context.scene.frame_set(0)
+hang_rest = {b: rig.pose.bones[b].matrix_basis.copy() for b in ["R_Hand", "L_Hand"] + FINGER_BONES}
 home = 0.0
 for take, frames in PA.TAKES.items():
     rc.set_take(rig, take)
@@ -248,8 +252,14 @@ for take, frames in PA.TAKES.items():
         bpy.context.scene.frame_set(fr)
         for b in ["R_Hand", "L_Hand"] + FINGER_BONES:
             pb = rig.pose.bones[b]
-            home = max(home, (pb.matrix_basis.to_quaternion().rotation_difference(Quaternion()).angle), pb.location.length)
+            ref = hang_rest[b] if take in PA.HANG_TAKES else Matrix.Identity(4)
+            d = ref.inverted() @ pb.matrix_basis
+            home = max(home, d.to_quaternion().rotation_difference(Quaternion()).angle, d.translation.length)
 check(home < 1e-3, f"hands and fingers back on the grip at the start / end of every take (err {home:.5f})")
+# hanging tools (buckets, net, pumps) hang below the fist on Idle_Hang: the tool's -Z head points down
+hold = PA.take_states("Idle_Hang")[0]["H"]
+head = T.tool_world(hold, (-18, -8, 0)).to_3x3() @ rc._F @ Vector((0, 0, -1))   # tool mesh head (-Y data)
+check(head.normalized().z < -0.7, f"Idle_Hang: a -Z tool hangs down from the fist (head dir z {head.normalized().z:+.2f})")
 # the cast net opens the right hand: index fingertip moves away from the palm when the net is let go
 rc.set_take(rig, "JalaTebar")
 tip = {}
