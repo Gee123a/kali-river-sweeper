@@ -63,6 +63,10 @@ def build():
     first_cup_part = len(parts)
     # cup: open tube along Y (opening faces +Y), centred on the pole tip
     parts.append(tc.tag(_cyl((0, 0, CUP_Z), 0.075, 0.13, 16, rot=(-pi / 2, 0, 0), fill="NOTHING"), 2))
+    # inner face of the wall (normals inward): an open tube is one-sided, so looking into the cup showed a hole
+    inner = _cyl((0, 0, CUP_Z), 0.071, 0.126, 16, rot=(-pi / 2, 0, 0), fill="NOTHING")
+    inner.data.flip_normals()
+    parts.append(tc.tag(inner, 2))
     # closed base on the -Y side
     parts.append(tc.tag(_cyl((0, -0.063, CUP_Z), 0.075, 0.004, 16, rot=(-pi / 2, 0, 0)), 2))
     # rolled rim bead around the opening
