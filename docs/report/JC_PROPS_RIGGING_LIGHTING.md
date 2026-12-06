@@ -15,7 +15,7 @@ Author: Jason Christopher (JC). Task J6 in `plan.md`. Numbers are from `main` on
 | First-person arms | `SK_PlayerArms` (2,328 tris, 35 bones with finger chains), 12 clips | every tool swing, pick-up, unload, `Q` dump |
 | Excavator | `SK_ExcavatorAmfibi` (4,554 tris, 4 materials, IK arm with hydraulic pistons) + `KaliExcavatorRig` | dig, aim, tracks (J1) |
 | Lighting props | `PF_Lantern_Warung` (flicker) and `PF_WarningBeacon_PintuAir` (rotating amber beacon) | on every warung and on the sluice gate |
-| Quests | `KaliQuestCatalog`, `KaliQuestManager`: 6 quests with cash, trust and material prizes, waypoints, and the storm rescue | J4 |
+| Quests | `KaliQuestCatalog`, `KaliQuestManager`: 5 quests with cash, trust and material prizes (190 Logam in all) and waypoints; Evakuasi was removed on 6 Dec (PR 27) | J4 |
 | Branding | KALI logo (wooden planks over the river), HUD kit | welcome screen, HUD |
 
 ## 2. Process (rubric: Process Proof)
