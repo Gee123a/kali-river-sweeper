@@ -210,6 +210,6 @@ Every task ends with: compiles, **KALI > QA > Run Core Verification** passes, pl
 | HUD intro (tutorial) | It shows once and is then saved as done (`kali_tutorial_done`). A tester who finished or skipped it, or an earlier test run, hides it for good on that machine. Delete that setting to see it again. |
 | Unity licence | A headless run needs Unity Hub signed in; a signed-out Hub stops it with "No valid Unity Editor license". |
 | Voices | **Paused.** The Mac voice and the TTSMaker Javanese voices were rejected. |
-| Saving | **[open]** No save system; a run is one sitting. |
+| Saving | **Written 4 Dec on `feature/save-system`; compiled and tested 5 Dec, not played by hand.** One autosave slot (every 30 s, on pause, on menu and on quit), `Lanjutkan` on the title screen, `[N]` twice for a new game, an ending deletes the save. Positions and a running quest are not saved. `Lanjutkan` is on the `KaliHud` title; Niki's `Canvas_StartMenu` (not in `Main.unity`) does not have it. Edits JC's `KaliQuestManager`: tell JC. |
 | Trash Boom | **[open]** Counts as picking up (built as yes). |
 | Not planned now | Truck service, kampung projects, map rebalancing, driving the boat onto land |

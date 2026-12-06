@@ -76,6 +76,15 @@ namespace KaliRiverSweeper.Core
                 if (egg != null && egg.toolIndex == toolIndex) egg.Restore();
         }
 
+        /// <summary>After loading a save: tools already dug up do not lie in their mounds again.</summary>
+        public void HideOwned()
+        {
+            RiverGameManager gm = RiverGameManager.Instance;
+            if (gm == null) return;
+            foreach (KaliEasterEgg egg in eggs)
+                if (egg != null && gm.IsToolOwned(egg.toolIndex)) egg.gameObject.SetActive(false);
+        }
+
         public void HandleRunReset()
         {
             foreach (KaliEasterEgg egg in eggs)
