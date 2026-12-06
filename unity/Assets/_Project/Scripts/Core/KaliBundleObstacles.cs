@@ -349,7 +349,7 @@ namespace KaliRiverSweeper.Core
             float evalZ = Mathf.Clamp(resolvedZ, iv.minZ, iv.maxZ);
             float hw = Mathf.Max(0.05f, ChannelHalfWidth(evalZ));
             float passLat = EdgeClearanceM / hw;
-            float hugLat = (EdgeClearanceM + phaseFrac * 0.12f) / hw;
+            float hugLat = (EdgeClearanceM + phaseFrac * 0.45f) / hw;
 
             if (!TryChooseEscapeLateral(merged, hit, lateral, passLat, hugLat, out float nextLat))
             {
@@ -576,6 +576,9 @@ namespace KaliRiverSweeper.Core
             if (n.IndexOf("Terrain", StringComparison.OrdinalIgnoreCase) >= 0) return true;
             if (n.IndexOf("Bank", StringComparison.OrdinalIgnoreCase) >= 0) return true;
             if (n.IndexOf("WaterSurface", StringComparison.OrdinalIgnoreCase) >= 0) return true;
+            if (n.IndexOf("Gunung", StringComparison.OrdinalIgnoreCase) >= 0) return true;
+            if (n.IndexOf("Sampah", StringComparison.OrdinalIgnoreCase) >= 0) return true;
+            if (n.IndexOf("Trash", StringComparison.OrdinalIgnoreCase) >= 0) return true;
             return false;
         }
 
