@@ -45,6 +45,31 @@ namespace KaliRiverSweeper.Editor
                     KaliSaveData backup = KaliSave.Read();
                     Assert(backup != null && backup.rupiah == 12345, "Save: a damaged file falls back to the backup");
 
+                    // Version 2 (Wesley 6 Dec): clock, player pose, ride and excavator pose survive the file.
+                    KaliSaveData posed = gm.CaptureSave();
+                    posed.clockHour = 6.5f;
+                    posed.hasPose = true;
+                    posed.playerPos = new Vector3(-9f, 1.5f, 12f);
+                    posed.playerYaw = 135f;
+                    posed.playerPitch = -20f;
+                    posed.inBoat = true;
+                    posed.hasExcavatorPose = true;
+                    posed.excavatorPos = new Vector3(20f, 1.4f, -30f);
+                    posed.excavatorRot = Quaternion.Euler(0f, 90f, 0f);
+                    Assert(KaliSave.Write(posed), "Save: pose written");
+                    KaliSaveData back = KaliSave.Read();
+                    Assert(back != null && back.version == KaliSave.Version && KaliSave.Version >= 2, "Save: version 2 file loads");
+                    Assert(back != null && Mathf.Approximately(back.clockHour, 6.5f), "Save: clock hour comes back");
+                    Assert(back != null && back.hasPose && back.playerPos == posed.playerPos
+                        && Mathf.Approximately(back.playerYaw, 135f) && Mathf.Approximately(back.playerPitch, -20f) && back.inBoat,
+                        "Save: player position, view and boat come back");
+                    Assert(back != null && back.hasExcavatorPose && back.excavatorPos == posed.excavatorPos
+                        && Quaternion.Angle(back.excavatorRot, posed.excavatorRot) < 0.1f, "Save: excavator pose comes back");
+
+                    File.WriteAllText(path, "{\"version\":1,\"mountainHp\":5}");
+                    File.Delete(path + ".bak");
+                    Assert(KaliSave.Read() == null, "Save: a version 1 save (older format) is not loaded");
+
                     File.WriteAllText(path, "{\"version\":999}");
                     File.Delete(path + ".bak");
                     Assert(KaliSave.Read() == null, "Save: an unknown version is not loaded");

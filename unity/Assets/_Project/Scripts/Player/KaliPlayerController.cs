@@ -154,6 +154,65 @@ namespace KaliRiverSweeper.Player
             RefreshNearbyHub();
         }
 
+        // ---------------- save (Wesley 6 Dec) ----------------
+
+        /// <summary>Writes where the player stands and looks, what they ride, and where the excavator is.</summary>
+        public void CaptureSavePose(KaliSaveData data)
+        {
+            data.hasPose = true;
+            data.playerPos = transform.position;
+            data.playerYaw = yaw;
+            data.playerPitch = pitch;
+            data.inBoat = isInBoat;
+            data.aboardExcavator = isAboardExcavator;
+            Transform parked = ParkedExcavator();
+            data.hasExcavatorPose = parked != null;
+            if (parked != null)
+            {
+                data.excavatorPos = parked.position;
+                data.excavatorRot = parked.rotation;
+            }
+        }
+
+        /// <summary>Puts the saved pose back. Call after ResetToInitialSpawn; a missing or broken pose keeps the spawn.</summary>
+        public void ApplySavePose(KaliSaveData data)
+        {
+            RiverGameManager gm = RiverGameManager.Instance;
+            Transform parked = ParkedExcavator();
+            if (data.hasExcavatorPose && parked != null && IsSane(data.excavatorPos))
+                parked.SetPositionAndRotation(data.excavatorPos, NormalisedOr(data.excavatorRot, parked.rotation));
+            if (!data.hasPose || !IsSane(data.playerPos)) return;
+
+            yaw = data.playerYaw;
+            pitch = Mathf.Clamp(data.playerPitch, -85f, 85f);
+            transform.rotation = Quaternion.Euler(0f, yaw, 0f);
+            if (cam != null) cam.transform.localRotation = Quaternion.Euler(pitch, 0f, 0f);
+            verticalVel = 0f;
+
+            bool aboard = data.aboardExcavator && parked != null && gm != null && gm.excavatorUnlocked;
+            bool boat = !aboard && data.inBoat && gm != null && gm.sampanUnlocked;
+            isAboardExcavator = aboard;
+            isInBoat = boat;
+            if (gm != null)
+            {
+                gm.isPlayerAboardExcavator = aboard;
+                gm.isPlayerInBoat = boat;
+            }
+            TeleportPlayer(aboard ? ExcavatorCab(parked) : data.playerPos);
+            RefreshNearbyHub();
+        }
+
+        // Inside the 130 x 180 m map with a little margin, and not NaN.
+        private static bool IsSane(Vector3 p) =>
+            !float.IsNaN(p.x) && !float.IsNaN(p.y) && !float.IsNaN(p.z) &&
+            Mathf.Abs(p.x) < 70f && Mathf.Abs(p.z) < 95f && p.y > -10f && p.y < 60f;
+
+        private static Quaternion NormalisedOr(Quaternion q, Quaternion fallback)
+        {
+            float m = Mathf.Sqrt(q.x * q.x + q.y * q.y + q.z * q.z + q.w * q.w);
+            return m < 0.5f || float.IsNaN(m) ? fallback : new Quaternion(q.x / m, q.y / m, q.z / m, q.w / m);
+        }
+
         private void Start()
         {
             if (toolSocket != null) toolSocketBaseRot = toolSocket.localRotation;
