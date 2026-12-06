@@ -11,7 +11,7 @@ Outputs (paths relative to the repo root):
     products:  products_common.FBX_DIR/<SPEC name>.fbx, TEX_DIR textures, products_common.BLEND_PATH
     equipment: equipment_common.FBX_DIR/<SPEC name>.fbx, TEX_DIR textures (+ Emission), equipment_common.BLEND_PATH
     rigging:   unity/Assets/_Project/Rigging/{SK_VillagerNPC,SM_Villager_TrashBag,SM_Villager_Bin,SM_Villager_FishingRod,
-               Anim_PlayerToolSwing,SK_PlayerArms,SK_VillagerNPC_{Bare,Sarung},SM_Villager_Hat_*,SM_Villager_Hair_Konde}.fbx,
+               Anim_PlayerToolSwing,SK_PlayerArms,SK_VillagerNPC_{Bare,Sarung},SK_PlayerTPP,SM_Villager_Hat_*,SM_Villager_Hair_Konde}.fbx,
                Rigging/Textures/T_Villager_Palette[_<Npc>].png, T_PlayerArms_Palette.png, blender/SK_PlayerArms.blend,
                blender/SK_VillagerNPC.blend, blender/Anim_PlayerToolSwing.blend
     report:    blender/build_report.json (repo-relative paths only)

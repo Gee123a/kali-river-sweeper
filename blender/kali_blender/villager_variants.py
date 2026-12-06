@@ -20,6 +20,7 @@ from . import villager as V
 BODIES = {   # name: build_mesh kwargs
     "SK_VillagerNPC_Bare": {"hat": False, "lower": "shorts"},
     "SK_VillagerNPC_Sarung": {"hat": False, "lower": "sarung"},
+    "SK_PlayerTPP": {"hat": False, "lower": "trousers", "vest": True},   # Ivan in third person (cutscenes)
 }
 HEAD_ORIGIN = Vector((0, 0, 1.04))      # Head bone head = accessory origin
 
@@ -36,6 +37,13 @@ RECIPES = {  # quest giver: body, accessory, palette overrides (sRGB), uniform s
               "bin_dark": "#1F5FA0"}, 0.64),
     "MbokNah": ("SK_VillagerNPC_Sarung", "SM_Villager_Hair_Konde",
                 {"shirt": "#E0782F", "shirt_trim": "#A8521C", "shorts": "#6B4226", "bag": "#D9A441"}, 0.97),
+    # the player: skin and orange shirt match the first-person arms (T_PlayerArms_Palette), olive cargo trousers,
+    # green rubber boots ('bag') with a dark welt ('bag_knot'), navy relawan vest ('straw') with silver reflective
+    # bands ('straw_dark'); the caping swatches are free on this body
+    "Ivan": ("SK_PlayerTPP", None,
+             {"skin": "#C98B5F", "skin_dark": "#A86F49", "shirt": "#F97316", "shirt_trim": "#C2410C",
+              "shorts": "#4A5240", "bag": "#2F5D3A", "bag_knot": "#1C241F",
+              "straw": "#22395C", "straw_dark": "#D5DCE3"}, 1.0),
 }
 X, Y, Z = Vector((1, 0, 0)), Vector((0, 1, 0)), Vector((0, 0, 1))
 W_HEAD = {"Head": 1.0}
