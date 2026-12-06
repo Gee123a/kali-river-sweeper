@@ -42,8 +42,6 @@ namespace KaliRiverSweeper.Core
         private const float EdgeClearanceM = 0.02f;
         private const float FullBlockLookahead = 0.30f;
         private const float ChannelHalfLimitX = 30f;
-        private const float FallbackChannelFill = 0.85f;
-        private const float FallbackSliceLen = 2f;
 
         private static bool built;
         private static Footprint[] footprints = Array.Empty<Footprint>();
@@ -817,21 +815,12 @@ namespace KaliRiverSweeper.Core
             for (int s = 0; s < sliceCount; s++) sliceIndices[s] = Array.Empty<int>();
         }
 
-        private static int SliceCount => Mathf.CeilToInt((KaliBundleField.BarrierZ - KaliBundleField.SourceZ) / FallbackSliceLen);
+        private static int SliceCount => KaliBundleField.SliceCount;
 
-        private static int SliceOf(float z) =>
-            Mathf.Clamp(Mathf.FloorToInt((z - KaliBundleField.SourceZ) / FallbackSliceLen), 0, SliceCount - 1);
+        private static int SliceOf(float z) => KaliBundleField.SliceOf(z);
 
-        private static float ChannelCenterX(float z)
-        {
-            float mapY = z / RiverMath.MapScale + RiverMath.WorldH * 0.5f;
-            return (RiverMath.RiverCenterMapX(mapY) - RiverMath.WorldW * 0.5f) * RiverMath.MapScale;
-        }
+        private static float ChannelCenterX(float z) => KaliBundleField.ChannelCenterX(z);
 
-        private static float ChannelHalfWidth(float z)
-        {
-            float mapY = z / RiverMath.MapScale + RiverMath.WorldH * 0.5f;
-            return RiverMath.RiverHalfWidthMap(mapY) * RiverMath.MapScale * FallbackChannelFill;
-        }
+        private static float ChannelHalfWidth(float z) => KaliBundleField.ChannelHalfWidth(z);
     }
 }
