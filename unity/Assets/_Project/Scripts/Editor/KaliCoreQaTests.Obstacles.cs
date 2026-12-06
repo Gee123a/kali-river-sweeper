@@ -215,6 +215,11 @@ namespace KaliRiverSweeper.Editor
                         "Test footprints remain intact across water level changes");
                     Assert(!field.AnyBundleInsideObstacle(),
                         "Bundles still avoid injected test footprints during flood water steps");
+
+                    ctx.Manager.RestartRun();
+                    Assert(KaliBundleObstacles.RebuildCount == countBeforeOverride && KaliBundleObstacles.IsTestOverride
+                        && KaliBundleObstacles.FootprintCount == 1 && !field.AnyBundleInsideObstacle(),
+                        "RestartRun preserves active test override footprints");
                 }
 
                 // (h) RestartRun ("play again") resets cached flood footprints and rescans at water 0.
