@@ -293,6 +293,16 @@ namespace KaliRiverSweeper.Core
             if (CanStart(Evakuasi)) BeginQuest(Evakuasi);
         }
 
+        public bool[] CaptureDone() => (bool[])done.Clone();
+
+        // Loaded run: finished quests stay finished; a quest that was in progress starts over.
+        public void RestoreDone(bool[] saved)
+        {
+            for (int i = 0; saved != null && i < done.Length && i < saved.Length; i++) done[i] = saved[i];
+            recycledSnapshot = Gm != null ? Gm.recycledKg : 0;
+            RefreshMarker(Playing(Gm));
+        }
+
         // New run: everything is available again and no ball or kids are left over.
         public void ResetRun()
         {

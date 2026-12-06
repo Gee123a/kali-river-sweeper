@@ -31,7 +31,7 @@ Builds on [PROGRESSION_REDESIGN.md](./PROGRESSION_REDESIGN.md).
   - `Bank Sampah menerima: Normal ×5 → Rp 20.000`
   - grey line: `Medis ×2 → bawa ke Pos Medis`
 - **No accidental fines.** Fines and trust loss happen only from deliberate bad choices:
-  - Gudang Pengepul "jual semua" (hold [E] 1 s; 50% rates; trust -1 per 5 hazard bundles, max -10 per sale). *Superseded: was -8 / -12 per item.*
+  - Gudang Pengepul "jual semua" (hold [E] 1 s; flat Rp 100 per bundle; trust -1 per 5 hazard bundles, max -10 per sale). *Superseded: was -8 / -12 per item.*
   - [Q] dump outside Sell-Lock (same trust rule; free during Sell-Lock)
 - **The dock sheet becomes an "Accepts" card:**
   - station name

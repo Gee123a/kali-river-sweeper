@@ -15,7 +15,7 @@ from mathutils import Matrix
 
 from kali_blender import excavator_spec as S
 
-BODY, STEEL, RUBBER = S.MATERIAL_ORDER
+BODY, STEEL, RUBBER, TRACK = S.MATERIAL_ORDER
 HULL = "B_Root_Hull"
 TURRET = "B_Turret_Slew"
 BOOM = "B_Arm_Boom"
@@ -108,6 +108,19 @@ def _section(cx, cz, hw, hh, c, y, steps=4):
     return [(x, y, z) for x, z in pts]
 
 
+def _track_loop(inset, steps=4):
+    """Track profile (rounded rectangle in YZ, (y, z) points, inset metres inside the outer skin)."""
+    y0, y1 = S.TRACK_Y[0] + inset, S.TRACK_Y[1] - inset
+    z0, z1 = S.TRACK_Z[0] + inset, S.TRACK_Z[1] - inset
+    c = S.TRACK_CORNER - inset
+    pts = []
+    for oy, oz, start in ((y1 - c, z1 - c, 0.0), (y0 + c, z1 - c, 90.0), (y0 + c, z0 + c, 180.0), (y1 - c, z0 + c, 270.0)):
+        for i in range(steps):
+            t = math.radians(start + 90.0 * i / (steps - 1))
+            pts.append((oy + c * math.cos(t), oz + c * math.sin(t)))
+    return pts
+
+
 # ---------------------------------------------------------------- geometry builder
 class _Builder:
     """Accumulates closed solids. Every vertex belongs to one bone (its vertex group)."""
@@ -119,6 +132,7 @@ class _Builder:
         self.faces = []
         self.face_mat = []
         self.face_part = []
+        self.face_uv = {}       # face index -> per-corner UVs, for faces that set their own (tracks)
         self._bone = None
         self._mat = 0
         self._part = -1
@@ -139,11 +153,14 @@ class _Builder:
             self._key[key] = idx
         return idx
 
-    def _poly(self, pts, hint):
+    def _poly(self, pts, hint, uvs=None):
         """Add a face, reversing its winding if its normal does not point along `hint`."""
         pts = list(pts)
         if _dot(_newell(pts), hint) < 0.0:
             pts.reverse()
+            uvs = uvs[::-1] if uvs else uvs
+        if uvs:
+            self.face_uv[len(self.faces)] = uvs
         self.faces.append(tuple(self._vid(p) for p in pts))
         self.face_mat.append(self._mat)
         self.face_part.append(self._part)
@@ -218,6 +235,27 @@ class _Builder:
 
         self.strip([rect(p0, w0, h0), rect(p1, w1, h1)])
 
+    def belt(self, x0, x1, outer, inner, pitch):
+        """Closed track belt between x0 and x1 around YZ loops outer / inner (same point count).
+        U runs across the belt, V along it in cleats (1 / pitch per metre) so a scrolling texture moves it."""
+        n = len(outer)
+        v = [0.0]
+        for i in range(n):
+            a, b = outer[i], outer[(i + 1) % n]
+            v.append(v[-1] + math.hypot(b[0] - a[0], b[1] - a[1]) / pitch)
+        centre = (0.0, _mean([(0.0, y, z) for y, z in outer])[1], _mean([(0.0, y, z) for y, z in outer])[2])
+        for i in range(n):
+            j = (i + 1) % n
+            vi, vj = v[i], v[i + 1]
+            for loop, sign in ((outer, 1.0), (inner, -1.0)):   # outer face out, inner face in
+                quad = [(x0, *loop[i]), (x1, *loop[i]), (x1, *loop[j]), (x0, *loop[j])]
+                mid = _mean(quad)
+                self._poly(quad, _mul(_sub(mid, (mid[0], centre[1], centre[2])), sign),
+                           [(0.0, vi), (1.0, vi), (1.0, vj), (0.0, vj)])
+            for x, u, hx in ((x0, 0.0, -1.0), (x1, 1.0, 1.0)):  # rims
+                quad = [(x, *outer[i]), (x, *outer[j]), (x, *inner[j]), (x, *inner[i])]
+                self._poly(quad, (hx, 0.0, 0.0), [(u, vi), (u, vj), (u, vj), (u, vi)])
+
 
 # ---------------------------------------------------------------- parts
 def _hull(b):
@@ -245,6 +283,11 @@ def _hull(b):
     b.box((-1.1, -2.6, zd), (1.1, 3.2, zd + 0.04))        # anti-slip tread plate
     for y in (-2.0, -1.0, 0.0, 1.0, 2.0):                 # tread ribs
         b.box((-1.0, y - 0.05, zd + 0.04), (1.0, y + 0.05, zd + 0.1))
+    b.use(HULL, TRACK)                                     # cleat belts round each float (after the first RUBBER part:
+    # Unity orders submeshes by first use, so this keeps them in S.MATERIAL_ORDER)
+    outer, inner = _track_loop(0.0), _track_loop(S.TRACK_THICK)
+    for cx in (-PX, PX):
+        b.belt(cx - PW2 - 0.03, cx + PW2 + 0.03, outer, inner, S.TRACK_PITCH)
 
     b.use(HULL, BODY)
     for x in (-0.75, 0.75):                               # fuel tanks on the deck
@@ -409,7 +452,7 @@ def _material(name):
     return mat
 
 
-def _project_uvs(me, face_part):
+def _project_uvs(me, face_part, face_uv=None):
     """Per-part box projection: each part is unwrapped into [0, 1] from its own bounds."""
     pts = [tuple(v.co) for v in me.vertices]
     part_points = {}
@@ -422,6 +465,10 @@ def _project_uvs(me, face_part):
     uv_layer = me.uv_layers.get("UVMap") or me.uv_layers.new(name="UVMap")
     data = uv_layer.data
     for poly in me.polygons:
+        if face_uv and poly.index in face_uv:
+            for k, uv in enumerate(face_uv[poly.index]):
+                data[poly.loop_start + k].uv = uv
+            continue
         lo, hi = bounds[face_part[poly.index]]
         span = max(max(hi[k] - lo[k] for k in range(3)), 1e-6)
         normal = _newell([pts[vi] for vi in poly.vertices])
@@ -454,7 +501,7 @@ def build_mesh(armature_obj):
     for poly in me.polygons:
         poly.material_index = builder.face_mat[poly.index]
         poly.use_smooth = False
-    _project_uvs(me, builder.face_part)
+    _project_uvs(me, builder.face_part, builder.face_uv)
 
     obj = bpy.data.objects.new(name, me)
     targets = list(armature_obj.users_collection) or [bpy.context.scene.collection]
@@ -479,3 +526,24 @@ def build_mesh(armature_obj):
     obj.rotation_euler = (0.0, 0.0, 0.0)
     obj.scale = (1.0, 1.0, 1.0)
     return obj
+
+
+def write_track_texture(filepath, w=16, h=32):
+    """One cleat of the track belt (V = along the belt): a raised steel bar, its lit edge and the gap."""
+    def srgb(hx):
+        return [int(hx[i:i + 2], 16) / 255.0 for i in (1, 3, 5)]
+    gap, bar, edge, pin = srgb("#1c1f23"), srgb("#4a5058"), srgb("#7a828c"), srgb("#2c3036")
+    px = []
+    for y in range(h):
+        t = y / h
+        row = gap if t < 0.38 else edge if t < 0.46 else bar
+        for x in range(w):
+            c = pin if row is bar and x in (2, w - 3) and 0.6 < t < 0.8 else row   # bolt heads
+            px.extend(c + [1.0])
+    img = bpy.data.images.new("T_Excavator_Track", w, h, alpha=False)
+    img.pixels = px
+    img.filepath_raw = filepath
+    img.file_format = "PNG"
+    img.save()
+    bpy.data.images.remove(img)
+    return filepath

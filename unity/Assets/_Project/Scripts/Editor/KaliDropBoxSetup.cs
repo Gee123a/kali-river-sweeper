@@ -113,7 +113,9 @@ namespace KaliRiverSweeper.Editor
             label.fontSizeMin = 1f;
             label.fontSizeMax = 4f;
             label.color = Color.white;
-            label.text = "DROP " + Classes[c].label;
+            // Wesley 6 Dec: the true price, 70% of the station rate, paid when the petugas collects.
+            int titipPay = Mathf.RoundToInt(KaliStorage.PayPerBundle((WasteClass)c) * RiverGameManager.DropBoxPayShare);
+            label.text = $"KOTAK TITIP {Classes[c].label}\n<size=55%>Rp {titipPay} / ikat \u00b7 dibayar saat diangkut</size>";
 
             GameObject sp = new GameObject(name + KaliPlayerController.ServicePointSuffix);
             sp.transform.SetParent(box, false);

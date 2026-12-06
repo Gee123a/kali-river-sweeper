@@ -79,7 +79,9 @@ namespace KaliRiverSweeper.Editor
         private static KaliMapBackdropBuilder.SceneAssetCache activeAssetCache;
 
         // River bundles: JC's instancing set (under 100 triangles, one shared material), authored at river size.
-        private static readonly string[] NormalTrashNames = { "NormalKresek", "NormalBotol", "NormalStyrofoam", "NormalCampur" };
+        // Branded parody packs (J5) are normal waste too; they share the normal share of the river.
+        private static readonly string[] NormalTrashNames = { "NormalKresek", "NormalBotol", "NormalStyrofoam", "NormalCampur",
+            "BrandIndomy", "BrandMoli", "BrandBingo", "BrandSariBoti", "BrandGudangGula", "BrandSprit", "BrandLifeman", "BrandAquo" };
         private static readonly string[] MedicalTrashNames = { "Medis" };
         private static readonly string[] BiohazardTrashNames = { "Biohazard" };
 
@@ -982,6 +984,8 @@ namespace KaliRiverSweeper.Editor
                 bool needRoot = isGunung || item.type is "bank_sampah" or "pos_medis" or "karantina_biohazard" or "pengepul" or "kopdes" or "toko_alat" or "dermaga";
                 bool solidRoot = isGunung || item.type == "dermaga";
                 EnsureCollider(inst, concave, needRoot, solidRoot);
+                // Wesley 6 Dec: fill the narrowing gap under both ramps (the player got wedged there); under the deck stays open.
+                if (item.type == "jembatan") KaliRiverSweeper.EnvEditor.EnvSolidColliders.AddBridgeKolong(inst.transform);
                 return inst;
             }
 

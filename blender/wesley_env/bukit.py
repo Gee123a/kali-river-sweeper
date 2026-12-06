@@ -21,12 +21,13 @@ FBX_NAME = "SM_Env_BackdropHills"
 NAME = "SM_Env_BackdropHills"
 TRI_BUDGET = (2000, 16000)
 
-LUMPUR, BANTARAN, HIJAU, JAUH = range(4)
+LUMPUR, BANTARAN, HIJAU, JAUH, LAUT = range(5)
 MATERIALS = (
     ("M_Env_LumpurDasar", (0.30, 0.24, 0.17, 1.0)),
     ("M_Env_TanahBantaran", (0.42, 0.50, 0.28, 1.0)),
     ("M_Env_BukitHijau", (0.27, 0.40, 0.20, 1.0)),
     ("M_Env_BukitJauh", (0.42, 0.52, 0.50, 1.0)),
+    ("M_KaliWater", (0.24, 0.42, 0.40, 1.0)),     # slot 5 = the same water material as the river
 )
 
 # KaliMapBackdropBuilder constants
@@ -114,8 +115,8 @@ def axis(hole, inner_step):
 
 def zone(cx, cz, cy):
     ed = edge_dist(cx, cz)
-    if cy < 0.6 and (abs(cz) > PLAY_HALF_Z - OVERLAP):
-        return LUMPUR
+    if cy < SEA_Y - 0.1 and (abs(cz) > PLAY_HALF_Z - OVERLAP):
+        return LUMPUR                             # mud only under the water (6 Dec: no brown riverbed above it)
     if ed < 34.0:
         return BANTARAN
     if ed < 150.0:
@@ -156,8 +157,34 @@ def hills():
     return k
 
 
+SEA_Y = 0.0            # same height as Ivan's river ribbons, so ribbon and sea meet edge to edge
+RIBBON_SEGMENTS = 24   # KaliMapBackdropBuilder.CreateRiverContinuationRibbon
+
+
+def sea(k):
+    """Wesley 6 Dec: flat water at y 0 beside the up/downstream river ribbons, out to the 420 m edge.
+    The carved valleys (mud at -2.2) were visible past the map edge; now they sit under water and the
+    view out of the map is open water. The strip the ribbon already covers is left out (it is transparent,
+    two layers would show a darker band). The hills stay above y 0, so they hide the sea under them."""
+    for z0, z1 in ((PLAY_HALF_Z - OVERLAP, OUTER), (-OUTER, -(PLAY_HALF_Z - OVERLAP))):
+        rows = []
+        for i in range(RIBBON_SEGMENTS + 1):
+            z = z0 + (z1 - z0) * i / RIBBON_SEGMENTS
+            cx, hw = ext_center_x(z), ext_half_width(z) + 6.0
+            rows.append((z, cx - hw, cx + hw))
+        for (za, la, ra), (zb, lb, rb) in zip(rows, rows[1:]):
+            for xa0, xa1, xb0, xb1 in ((-OUTER, la, -OUTER, lb), (ra, OUTER, rb, OUTER)):
+                a, b = (xa0, SEA_Y, za), (xa1, SEA_Y, za)
+                c, d = (xb1, SEA_Y, zb), (xb0, SEA_Y, zb)
+                quad = [a, b, c, d]                   # counter-clockwise seen from above (Unity +Y)
+                # UV like the ribbons: v = z * 0.05 (MeshKit divides by uv_tile, so pre-multiply)
+                k._face(quad, LAUT, [(p[0] * 0.03 * 12.5, p[2] * 0.05 * 12.5) for p in quad])
+
+
 def build():
-    ob = hills().build(NAME, MATERIALS)
+    k = hills()
+    sea(k)
+    ob = k.build(NAME, MATERIALS)
     return ob
 
 

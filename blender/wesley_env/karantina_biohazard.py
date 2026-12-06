@@ -12,9 +12,9 @@ board over the airlock, PERINGATAN biohazard signs on the fence and the bunker, 
 RADIOAKTIF sign beside the door.
 
 Contract (MapJsonImporter): node "Karantina Biohazard" map (760, 475) -> Unity
-(30.0, 1.40, -30.6) on the EAST bank, rot 0, groundY = BankTopY 1.40. The river is on the
-building's -X side, so the bunker is authored facing +X and turned 180 degrees about Y at
-the end (TURN_180): the airlock, signs and fence gate face the river. Pivot = bottom
+(30.0, 1.40, -30.6) on the EAST bank, groundY = BankTopY 1.40. The map places it with rot 180, which
+already turns the bunker's +X front (airlock, signs, fence gate) toward the river on the west, so
+TURN_180 stays off (Wesley 6 Dec: with both turns the gate faced inland). Pivot = bottom
 centre at Y 0, slab skirts to -0.5 m.
 """
 from wesley_env import papan_mesh as pm
@@ -22,7 +22,7 @@ from wesley_env.meshkit import MeshKit
 
 NAME = "SM_Env_KarantinaBiohazard"
 TRI_BUDGET = (1000, 1600)
-TURN_180 = True
+TURN_180 = False   # the map's rot 180 does the turn
 
 BETON, BESI, ZINC, KAWAT, KAYU, PALET, PAPAN = range(7)
 MATERIALS = (
@@ -180,7 +180,7 @@ def build():
     _fence(k)
     _extras(k)
     _pylon(k)
-    if TURN_180:                                                                       # face the river (-X)
+    if TURN_180:                                                                       # only for a map rot of 0
         k.verts = [(-x, y, -z) for x, y, z in k.verts]
     return k.build(NAME, MATERIALS)
 
