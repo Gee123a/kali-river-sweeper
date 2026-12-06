@@ -115,6 +115,7 @@ Menu item **`KALI > Load Default Purpose-Built Map`** splits West/East `Ground_D
    - `B_Root_Hull` (Pontoon hull + `B_Spud_Leg_FL/FR/BL/BR` lowering `0 to -3.5m` in Z)
    - $\rightarrow$ `B_Turret_Slew` (360° Z rotation) $\rightarrow$ `B_Arm_Boom` (`4.2m`) $\rightarrow$ `B_Arm_Stick` (`2.8m`) $\rightarrow$ `B_Tool_Bucket` (`1.4m` dredge scoop + clamp)
    - Hydraulic cylinder parents: `B_Piston_Boom_Base_L/R` under `B_Turret_Slew`; `B_Piston_Stick_Base` under `B_Arm_Boom`; **`B_Piston_Bucket_Base` under `B_Arm_Stick`** (matching physical stick-mounted actuator geometry).
+   - Cab seat socket: `B_Cab_Seat` under `B_Turret_Slew` (inside the open operator cab). `KaliPlayerController` puts the camera 0.78 m above it while the player is aboard, so the view turns with the turret; arms and tool are hidden in the cab.
    - Controllers (Deform UNCHECKED): **`CTRL_IK_Bucket` anchored at wrist hinge** (`B_Tool_Bucket` head / `B_Arm_Stick` tail) + `POLE_Elbow_Target`.
 2. **IK Solver & Rotation Control**:
    - Pose Mode on `B_Arm_Stick` $\rightarrow$ `Inverse Kinematics` constraint $\rightarrow$ Target `CTRL_IK_Bucket`, Pole `POLE_Elbow_Target`, **`Chain Length = 2`** (Boom + Stick only).
