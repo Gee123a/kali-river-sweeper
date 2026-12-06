@@ -21,6 +21,7 @@ namespace KaliRiverSweeper.Rigging
         private static readonly int PickUpId = Animator.StringToHash(PickUpTrigger);
         private static readonly int PutAwayId = Animator.StringToHash(PutAwayTrigger);
         private static readonly int DumpId = Animator.StringToHash(DumpTrigger);
+        private static readonly int PoleTakeId = Animator.StringToHash("SerokTombak");
 
         private Animator anim;
         private RiverGameManager gm;
@@ -90,7 +91,11 @@ namespace KaliRiverSweeper.Rigging
 
         public void SetFamily(int toolIndex)
         {
-            if (anim != null && anim.runtimeAnimatorController != null) anim.SetInteger(FamilyId, (int)FamilyOf(toolIndex));
+            if (anim == null || anim.runtimeAnimatorController == null) return;
+            Family family = FamilyOf(toolIndex);
+            // A controller built before 7 Dec has no SerokTombak state: scoop like the other dippers instead of not at all.
+            if (family == Family.PoleScoop && !anim.HasState(0, PoleTakeId)) family = Family.Scoop;
+            anim.SetInteger(FamilyId, (int)family);
         }
 
         private void Fire(int trigger)

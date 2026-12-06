@@ -28,6 +28,22 @@ namespace KaliRiverSweeper.RiggingEditor
         public const string HookTrigger = "Hook";
         public const string ThrustTrigger = "Thrust";
 
+        // The controller is committed: when a pull brings new takes in SK_PlayerArms.fbx but an old controller, rebuild it
+        // once on load so the new family takes play without anyone running the menu.
+        [InitializeOnLoadMethod]
+        private static void RebuildIfStale()
+        {
+            EditorApplication.delayCall += () =>
+            {
+                if (EditorApplication.isPlayingOrWillChangePlaymode) return;
+                var ac = AssetDatabase.LoadAssetAtPath<AnimatorController>(ArmsController);
+                if (ac == null || ac.layers.Length == 0) return;
+                string[] states = ac.layers[0].stateMachine.states.Select(s => s.state.name).ToArray();
+                string[] clips = AssetDatabase.LoadAllAssetsAtPath(ArmsFbx).OfType<AnimationClip>().Select(c => c.name).ToArray();
+                if (FamilyTakes.Concat(new[] { "Idle_Pole" }).Any(t => clips.Contains(t) && !states.Contains(t))) Build();
+            };
+        }
+
         [MenuItem("KALI/JC/Build Tool Swing Rig")]
         public static void Build()
         {
