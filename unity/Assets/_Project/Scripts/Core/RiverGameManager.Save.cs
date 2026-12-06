@@ -3,7 +3,8 @@ using UnityEngine;
 
 namespace KaliRiverSweeper.Core
 {
-    // Saving. Positions are not kept: a loaded run starts at the spawn point with vehicles at their start places.
+    // Saving. Version 2 (Wesley 6 Dec) also keeps the clock, where the player stands and looks, whether they ride the
+    // boat or the excavator, and where the excavator is parked. River bundles still respawn spread along the river.
     public partial class RiverGameManager
     {
         public const float AutosaveSeconds = 30f;
@@ -69,6 +70,9 @@ namespace KaliRiverSweeper.Core
             if (KaliQuestManager.Instance != null) data.questsDone = KaliQuestManager.Instance.CaptureDone();
             if (KaliDropBoxManager.Instance != null)
                 KaliDropBoxManager.Instance.CapturePending(out data.boxPending, out data.boxTimeLeft);
+            if (KaliDayNightCycle.Instance != null) data.clockHour = KaliDayNightCycle.Instance.CurrentHour;
+            KaliRiverSweeper.Player.KaliPlayerController player = FindObjectOfType<KaliRiverSweeper.Player.KaliPlayerController>();
+            if (player != null) player.CaptureSavePose(data);
             return data;
         }
 
@@ -137,6 +141,10 @@ namespace KaliRiverSweeper.Core
             OnEquippedToolChanged?.Invoke(EquippedTool);
             KaliEasterEggKeeper keeper = FindObjectOfType<KaliEasterEggKeeper>();
             if (keeper != null) keeper.HideOwned();
+
+            if (KaliDayNightCycle.Instance != null) KaliDayNightCycle.Instance.SetHour(data.clockHour);
+            KaliRiverSweeper.Player.KaliPlayerController player = FindObjectOfType<KaliRiverSweeper.Player.KaliPlayerController>();
+            if (player != null) player.ApplySavePose(data); // after ResetRun put everyone back at the start
             RefreshObjective();
             NotifyState();
         }
