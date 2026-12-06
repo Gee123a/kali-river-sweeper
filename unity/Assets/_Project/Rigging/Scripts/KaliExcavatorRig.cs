@@ -24,13 +24,14 @@ namespace KaliRiverSweeper.Rigging
         public float trackHalfGauge = 1.8f;
 
         // Dig keys: time 0..1, then degrees: boom up, stick up, bucket up, extra turret slew.
+        // No swing aside: the player sits in the cab on the turret, so a slew would throw the camera 1-2 m every scoop.
         private static readonly float[,] DigKeys =
         {
             { 0.00f,   0f,   0f,   0f,  0f },
             { 0.22f, -38f,  30f,  35f,  0f },   // reach out and down into the water, bucket open
             { 0.42f, -32f, -15f, -60f,  0f },   // drag in under the surface, curl the bucket
-            { 0.62f,  20f, -20f, -70f, 70f },   // lift and swing aside
-            { 0.78f,  20f,  10f,  30f, 70f },   // dump
+            { 0.62f,  25f, -25f, -70f,  0f },   // lift clear of the water, load held
+            { 0.78f,  25f,   5f,  30f,  0f },   // dump into the hold
             { 1.00f,   0f,   0f,   0f,  0f },
         };
 
