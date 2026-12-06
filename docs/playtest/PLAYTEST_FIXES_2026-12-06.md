@@ -27,16 +27,16 @@
 
 | # | Status | Issue / Feedback | Category | Notes |
 | --- | --- | --- | --- | --- |
-| B1 | `[ ]` | Trash spawns in rows/waves in certain conditions instead of random organic scatter filling the upstream lake / river. | Spawning | Verify spawner distribution & timing jitter |
-| B2 | `[ ]` | Trash looks stuck in place. | Water / Physics | Check drag, sleep threshold, collider snags, or flow force |
-| B3 | `[ ]` | Trash drift speed should be faster. | Water / Physics | Tune downstream current velocity / impulse |
-| B4 | `[ ]` | Drawbridge (`Jembatan angkat`) not working / lifting properly in play. | Gameplay / Mechanics | Check trigger, hinge/animation, or physics constraint |
-| B5 | `[ ]` | Excavator hitbox feels weird and gets blocked by too many small objects. | Vehicle / Collision | Review collider bounds, layer collision matrix, and small-prop interactions |
-| B6 | `[ ]` | Regu Warga worker NPCs flying (`terbang terbang`). | NPC / Physics | Check NavMeshAgent / Rigidbody / capsule / ground-snap / pushback forces |
-| B7 | `[ ]` | Trash piling up at the downstream end (`Pintu Air`) still not right. | Water / Physics | Review `Pintu Air` accumulation, despawn/overflow, or barrier behavior |
-| B8 | `[ ]` | Trash still does not spawn from inside `Gunung Sampah`. | Spawning | Check spawn origin bounds / collider / `Gunung Sampah` emitter setup |
-| B9 | `[ ]` | Trash does not spread around properly (water physics / lateral flow). | Water / Physics | Add or tune lateral flow / turbulence / dispersion across river width |
-| B10 | `[ ]` | `"tutorial wrsley blm selesai"` (investigation item: clarify Wesley's tutorial status). | Investigation / Tutorial | Audit Wesley tutorial state, completion flags, and remaining steps |
+| B1 | `[x]` | Trash spawns in rows/waves in certain conditions instead of random organic scatter filling the upstream lake / river. | Spawning | Fixed in `KaliBundleField.cs` (`SeedRiver`/`Pour` randomized scatter, no coprime lanes); Play Mode feel check pending |
+| B2 | `[x]` | Trash looks stuck in place. | Water / Physics | Fixed in `KaliBundleField.cs` (removed backward snap on jam in `Step`); Play Mode feel check pending |
+| B3 | `[x]` | Trash drift speed should be faster. | Water / Physics | Fixed in `KaliBundleField.cs` (`DefaultDriftSpeed = 0.55f`, parabolic center-fast current); Play Mode feel check pending |
+| B4 | `[x]` | Drawbridge (`Jembatan angkat`) not working / lifting properly in play. | Gameplay / Mechanics | Fixed in `MapJsonImporter.cs` (cleared `StaticEditorFlags = 0` on leaves, re-baked `Main.unity`) & `KaliDrawbridge.cs` (`20 m`/`24 m`/`2 s`); Play Mode feel check pending |
+| B5 | `[x]` | Excavator hitbox feels weird and gets blocked by too many small objects. | Vehicle / Collision | Fixed in `KaliPlayerController.cs` (pontoon hull `CollectMachineBlockers` + `IsExcavatorPassable`); Play Mode feel check pending |
+| B6 | `[x]` | Regu Warga worker NPCs flying (`terbang terbang`). | NPC / Physics | Fixed in `KaliCrewWorkers.cs` (`MinBankOffsetM = 2.40f`, `normal.y >= 0.85f`, per-step ground snap, flood retreat `>= 1.35f`, standing villager clone); Play Mode feel check pending |
+| B7 | `[x]` | Trash piling up at the downstream end (`Pintu Air`) still not right. | Water / Physics | Fixed in `KaliBundleField.cs` (`BarrierZ = 78f`, 3D mounding/tilt in `Draw`); Play Mode feel check pending |
+| B8 | `[x]` | Trash still does not spawn from inside `Gunung Sampah`. | Spawning | Fixed in `KaliBundleField.cs` (`SourceZ = -60f`, `6.5 m` pour scatter) & `KaliRiverBanks.cs` (ignore `Gunung`/`Sampah`/`Trash`); Play Mode feel check pending |
+| B9 | `[x]` | Trash does not spread around properly (water physics / lateral flow). | Water / Physics | Fixed in `KaliBundleField.cs` (`swirl` dispersion) & `KaliBundleObstacles.cs` (`hugLat` spread `0.45f`); Play Mode feel check pending |
+| B10 | `[ ]` | `"tutorial wrsley blm selesai"` (investigation item: clarify Wesley's tutorial status). | Investigation / Tutorial | 5-step HUD tutorial fixed in `416e9fe` (`ab3a6e7`); diegetic `Pak RT` spawn cue (`PROGRESSION_REDESIGN.md`) & Wesley `plan_wesley.md` `Step 4E`/`W1–W9` pending Play Mode verification |
 
 ---
 
@@ -78,7 +78,7 @@
 | **B6** | `KaliCrewWorkers.cs` | Raise `MinBankOffsetM = 2.40f` and `SearchBankOffsets = { 2.45f..4.30f }`; require flat ground normal `normal.y >= 0.85f` and expand `PropBlockKeywords`; snap `w.pos.y` / `renderPos.y` per-step via `SampleGroundHeight`; remove `waterY + 0.35f` hover fallback and retreat inland when `waterY >= 1.35f`; prefer standing `Standard`/`Chatter` villager and reset root rig `localPosition`/`localRotation`. |
 | **A5, B10** | `plan.md`, `JC_PROPS_RIGGING_LIGHTING.md`, `PLAYTEST_FIXES_2026-12-06.md` | Sync `J6`/`J7`/`J8`, update stale pre-merge JC report notes, check off verified Section A items, and document Wave 1 findings & Wave 2 fix targets. |
 
-### 3. Wave 3 Verification Checklist (Pending)
-- `[ ]` Code / scene fixes verified against Section A & Section B items (Wave 3 Unity QA).
-- `[ ]` Automated EditMode QA (`KaliCoreQaTests.RunMainSceneCoreVerification`) passes with zero regressions.
-- `[ ]` Play Mode smoke check confirms fixes in `Main.unity`.
+### 3. Wave 3 Verification Checklist
+- `[x]` Code / scene fixes verified against Section A (`A1–A7`) & Section B (`B1–B9`) items; headless Unity `2022.3.46f1` `MapJsonImporter.LoadDefaultMap` re-bake passed (exit code `0`, `0` compile errors/warnings, `Main.unity` updated).
+- `[x]` Automated EditMode QA (`KaliCoreQaTests.RunMainSceneCoreVerification` on Unity `2022.3.46f1`) passed cleanly: exit code `0`, `0` errors/warnings/failures, `[KALI QA] PASS: 53/53 core verification suites passed (5659 Assert calls).`
+- `[ ]` Human Play Mode & visual feel check pending (`A8` 20 m readability, `B1–B9` live feel, `B10` diegetic `Pak RT` cue & Wesley `Step 4E`/`W1–W9` items).
