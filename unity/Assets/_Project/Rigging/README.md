@@ -134,6 +134,23 @@ Import: **Generic**, Avatar Create From This Model, Root node None. Clips:
 | `SerokanScoop` | 24 (0.8) | no | identical ToolHolder motion to `Anim_PlayerToolSwing` |
 | `GancoHookSwing` | 21 (0.7) | no | identical ToolHolder motion to `Anim_PlayerToolSwing` |
 | `TombakThrust` | 18 (0.6) | no | identical ToolHolder motion to `Anim_PlayerToolSwing` |
+| `JalaTebar` | 54 (1.8) | no | J2 cast net: wind up right, swing across, fingers open on release, net flies 2.6 m, haul back |
+| `EmberLempar` | 48 (1.6) | no | J2 rope bucket / magnet: swing back, toss out, haul in hand over hand |
+| `CapitJepit` | 30 (1.0) | no | J2 grabber / tongs: reach down, squeeze, lift out |
+| `PompaSedot` | 36 (1.2) | no | J2 pump / siphon / skimmer: nozzle down, three strokes |
+| `AmbilAlat` | 21 (0.7) | no | J3 pick the tool up from below into the hold |
+| `SetorMuatan` | 30 (1.0) | no | J3 tip the load out forward at a station / Pengepul / drop box, shake |
+| `BuangMuatan` | 27 (0.9) | no | J3 `Q` dump: swing out right over the water, turn it over, shake |
+
+**Changed 6 Dec (J2/J3, "arms drive the tool"):** the arms are no longer IK'd onto a fixed tool path. The right arm
+is forward kinematics with human joint limits (shoulder flex/abduction/rotation, elbow 15-140 deg, forearm
+rotation -70 / +66 deg, wrist ext 60 / flex 60, radial 20 / ulnar 35); the tool follows the right hand. The `ToolSwing`
+`KEYS` are now targets the arm reaches for, not the exact tool path. The torso is turned 55 deg to the right
+(paddler / net-caster stance) and the rest hold moved in to camera `(-0.10, 0.18, -0.40)` from the socket, turned
+across the body: **the tool sits lower-left of where it sat before.** The left hand slides along the shaft
+(0.16-0.60 m) and lets go (open hand) when the shaft leaves its reach (net, bucket throw). 35 bones: each hand has
+`Thumb1-2`, `Index/Middle/Ring/Pinky1-3`. `blender/tests/qa_rigging_check.py` checks every frame of every take:
+joints inside the limits, no elbow flips, hand on screen at rest.
 
 Camera setup:
 1. Put the `SK_PlayerArms` model under `Main Camera/ToolSocket` with localPosition 0, localRotation 0
@@ -155,7 +172,14 @@ Menu **KALI > JC > Build Tool Swing Rig** (run in the team's Unity 2022.3):
 - builds `Animation/AC_PlayerArms.controller` and `Animation/AC_PlayerToolSwing.controller`: default state
   `Idle_Hold` (or `Rest` for the arm-less rig), one-shot `SerokanScoop` on trigger `Scoop`, `GancoHookSwing` on
   trigger `Hook` and `TombakThrust` on trigger `Thrust`, all returning to the default state at the end of the clip;
-- saves `PF_PlayerArms.prefab` and `PF_ToolHolderRig.prefab` (Animator, no root motion, never culled).
+- J2/J3: int `ToolFamily` (default -1) makes `Scoop` / `Hook` play that family's take (0 SerokanScoop, 1 EmberLempar,
+  2 JalaTebar, 3 CapitJepit, 4 PompaSedot, 5 GancoHookSwing, 6 TombakThrust); at -1 the old Scoop/Hook clips play.
+  Triggers `PickUp` > `AmbilAlat`, `PutAway` > `SetorMuatan`, `Dump` > `BuangMuatan`, from any state;
+- saves `PF_PlayerArms.prefab` and `PF_ToolHolderRig.prefab` (Animator, no root motion, never culled,
+  `Scripts/KaliArmsDriver`).
+
+`KaliArmsDriver` needs no player code: it maps the equipped tool (`ToolCatalog` index) to a family on
+`OnEquippedToolChanged` and fires `PickUp`, fires `PutAway` on `OnWasteDeposited` and `Dump` on `OnCargoDumped`.
 
 Player code: put `PF_PlayerArms` under `Main Camera/ToolSocket` at local 0, parent the equipped `PF_Tool_*` under
 `PlayerArmsRig/ToolHolder` at `Euler(65, -8, 0)`, call `animator.SetTrigger("Scoop")` for nets/scoops and
