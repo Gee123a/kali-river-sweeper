@@ -611,6 +611,11 @@ namespace KaliRiverSweeper.Editor
                 KaliToolSwingSetup.Setup(root.transform);
                 KaliDropBoxSetup.Setup(root.transform);
                 ApplyServiceZones(root.transform); // after every setup that creates a zone
+                foreach (KaliRiverSweeper.Env.EnvServicePointMarks marks in UnityEngine.Object.FindObjectsOfType<KaliRiverSweeper.Env.EnvServicePointMarks>(true))
+                {
+                    if (marks.transform.IsChildOf(root.transform)) marks.Snap(hideMissing: false);
+                }
+                Physics.SyncTransforms();
                 KaliMinimapSetup.Setup(root.transform);
                 KaliPlayerHudSetup.Setup(root.transform);
 
