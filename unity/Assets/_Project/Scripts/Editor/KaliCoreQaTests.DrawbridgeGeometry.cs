@@ -260,13 +260,20 @@ namespace KaliRiverSweeper.Editor
             for (int i = 0; i < verts.Length; i++)
             {
                 Vector3 p = toBridge.MultiplyPoint3x4(verts[i]);
-                if (Mathf.Abs(p.z - mid.z) > 1.75f || p.y < mid.y - 0.05f || p.y > mid.y + 0.35f) continue;
-                if (p.x < westHingeX && p.x > westFixedInnerX) westFixedInnerX = p.x;
-                if (p.x > eastHingeX && p.x < eastFixedInnerX) eastFixedInnerX = p.x;
-                if (Mathf.Abs(p.x - mid.x) <= 12f && p.y > deckTopLocalY) deckTopLocalY = p.y;
+                if (p.y < mid.y - 0.05f || p.y > mid.y + 0.35f) continue;
+                float dz = Mathf.Abs(p.z - mid.z);
+                if (dz <= 1.75f)
+                {
+                    if (p.x < westHingeX && p.x > westFixedInnerX) westFixedInnerX = p.x;
+                    if (p.x > eastHingeX && p.x < eastFixedInnerX) eastFixedInnerX = p.x;
+                }
+                // Deck plank corner vertices sit around |z| ~ 1.8..2.07 m, outside the +-1.75 m stringer band.
+                if (dz <= 2.1f && Mathf.Abs(p.x - mid.x) <= 12f && p.y > deckTopLocalY) deckTopLocalY = p.y;
             }
             Assert(westFixedInnerX > float.MinValue && eastFixedInnerX < float.MaxValue,
                 "Drawbridge geometry: found fixed deck inner edges near hinges");
+            Assert(deckTopLocalY > mid.y,
+                $"Drawbridge geometry: found fixed deck planks above hinge (deckY={deckTopLocalY:F3}, hingeY={mid.y:F3})");
         }
 
         private static void MeasureLeafDeckBand(Vector3[] verts, Matrix4x4 toBridge, Vector3 mid, out float minX, out float maxX)
@@ -323,11 +330,33 @@ namespace KaliRiverSweeper.Editor
                     }
                     LogMeshComponentOverlaps(bridgeTf, leafTf, leafData, other, otherData, angleDeg);
                 }
-                else
+                else if (LeafObbHitsCollider(leafTf, leafMesh, other))
                 {
                     Debug.Log($"DRAWBRIDGE NOTE: bounds overlap {leafTf.name} vs {other.name} at {angleDeg:0} deg: size=({boundsOverlap.x:F3}, {boundsOverlap.y:F3}, {boundsOverlap.z:F3}) m");
                 }
             }
+        }
+
+        private static bool LeafObbHitsCollider(Transform leafTf, Mesh leafMesh, Collider target)
+        {
+            if (leafMesh == null) return true;
+            Bounds mb = leafMesh.bounds;
+            Vector3 scale = leafTf.lossyScale;
+            Vector3 half = new Vector3(
+                Mathf.Max(0.001f, mb.extents.x * Mathf.Abs(scale.x)),
+                Mathf.Max(0.001f, mb.extents.y * Mathf.Abs(scale.y)),
+                Mathf.Max(0.001f, mb.extents.z * Mathf.Abs(scale.z)));
+            Collider[] hits = Physics.OverlapBox(
+                leafTf.TransformPoint(mb.center),
+                half,
+                leafTf.rotation,
+                ~0,
+                QueryTriggerInteraction.Ignore);
+            for (int i = 0; i < hits.Length; i++)
+            {
+                if (hits[i] == target) return true;
+            }
+            return false;
         }
 
         private static bool IsConvexCollider(Collider c)
@@ -396,6 +425,7 @@ namespace KaliRiverSweeper.Editor
             }
 
             bool isFixedBridge = other.gameObject == bridgeTf.gameObject;
+            bool isOtherLeaf = other.name == KaliDrawbridge.LeafWestName || other.name == KaliDrawbridge.LeafEastName;
             for (int oi = 0; oi < otherData.components.Count; oi++)
             {
                 MeshComponent oComp = otherData.components[oi];
@@ -414,7 +444,9 @@ namespace KaliRiverSweeper.Editor
                 }
 
                 if (!anyHit) continue;
-                string part = isFixedBridge ? ClassifyFixedBridgePart(oComp.localBounds) : "leaf_part";
+                string part = isFixedBridge
+                    ? ClassifyFixedBridgePart(oComp.localBounds)
+                    : (isOtherLeaf ? "leaf_part" : other.name);
                 float minAxis = Mathf.Min(maxOverlap.x, Mathf.Min(maxOverlap.y, maxOverlap.z));
                 Debug.Log($"DRAWBRIDGE NOTE: overlap {leafTf.name} vs {other.name} ({part}) at {angleDeg:0} deg: size=({maxOverlap.x:F3}, {maxOverlap.y:F3}, {maxOverlap.z:F3}) m, minDepth={minAxis:F3} m");
             }
@@ -464,14 +496,24 @@ namespace KaliRiverSweeper.Editor
             MeshComponent a, int[] aTris, Vector3[] aVerts,
             MeshComponent b, int[] bTris, Vector3[] bVerts)
         {
+            const float pad = 1e-4f;
             for (int ia = 0; ia < a.triIndices.Length; ia++)
             {
                 int ta = a.triIndices[ia];
                 Vector3 a0 = aVerts[aTris[ta]], a1 = aVerts[aTris[ta + 1]], a2 = aVerts[aTris[ta + 2]];
+                float aMinX = Mathf.Min(a0.x, Mathf.Min(a1.x, a2.x)) - pad;
+                float aMaxX = Mathf.Max(a0.x, Mathf.Max(a1.x, a2.x)) + pad;
+                float aMinY = Mathf.Min(a0.y, Mathf.Min(a1.y, a2.y)) - pad;
+                float aMaxY = Mathf.Max(a0.y, Mathf.Max(a1.y, a2.y)) + pad;
+                float aMinZ = Mathf.Min(a0.z, Mathf.Min(a1.z, a2.z)) - pad;
+                float aMaxZ = Mathf.Max(a0.z, Mathf.Max(a1.z, a2.z)) + pad;
                 for (int ib = 0; ib < b.triIndices.Length; ib++)
                 {
                     int tb = b.triIndices[ib];
                     Vector3 b0 = bVerts[bTris[tb]], b1 = bVerts[bTris[tb + 1]], b2 = bVerts[bTris[tb + 2]];
+                    if (Mathf.Max(b0.x, Mathf.Max(b1.x, b2.x)) < aMinX || Mathf.Min(b0.x, Mathf.Min(b1.x, b2.x)) > aMaxX) continue;
+                    if (Mathf.Max(b0.y, Mathf.Max(b1.y, b2.y)) < aMinY || Mathf.Min(b0.y, Mathf.Min(b1.y, b2.y)) > aMaxY) continue;
+                    if (Mathf.Max(b0.z, Mathf.Max(b1.z, b2.z)) < aMinZ || Mathf.Min(b0.z, Mathf.Min(b1.z, b2.z)) > aMaxZ) continue;
                     if (TriTriPenetrates(a0, a1, a2, b0, b1, b2)) return true;
                 }
             }
