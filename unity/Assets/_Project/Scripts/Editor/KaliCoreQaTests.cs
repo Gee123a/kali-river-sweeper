@@ -136,7 +136,8 @@ namespace KaliRiverSweeper.Editor
                 VerifyShop,
                 VerifyMaterialsAndCrew,
                 VerifyMovementRules,
-                VerifyDrawbridge
+                VerifyDrawbridge,
+                VerifySave
             };
 
             assertCount = 0;

@@ -213,6 +213,28 @@ namespace KaliRiverSweeper.Core
             s.collector = null;
         }
 
+        // Bags still waiting in the boxes are paid on pickup, so a save must keep them.
+        public void CapturePending(out int[] pending, out float[] timeLeft)
+        {
+            pending = new int[boxes.Count];
+            timeLeft = new float[boxes.Count];
+            for (int i = 0; i < boxes.Count; i++)
+            {
+                pending[i] = StateOf(i).pending;
+                timeLeft[i] = StateOf(i).timeLeft;
+            }
+        }
+
+        public void RestorePending(int[] pending, float[] timeLeft)
+        {
+            if (pending == null || timeLeft == null) return;
+            for (int i = 0; i < boxes.Count && i < pending.Length && i < timeLeft.Length; i++)
+            {
+                StateOf(i).pending = pending[i];
+                StateOf(i).timeLeft = timeLeft[i];
+            }
+        }
+
         public void ResetRun()
         {
             if (states == null) return;
