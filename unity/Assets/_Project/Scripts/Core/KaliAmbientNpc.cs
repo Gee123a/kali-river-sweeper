@@ -131,7 +131,6 @@ namespace KaliRiverSweeper.Core
 
         private float awayProgress;                  // 0 at the spot .. 1 inside the house
         private bool walkingHomeward = true;
-        private bool rescued;                        // Evakuasi: pulled out of the water, heading home
         private bool homeSearched;
         private float homePathLength;
         private Vector3[] homePath;                  // spot -> (detour) -> stair foot -> stair top, or into the own warung
@@ -299,10 +298,6 @@ namespace KaliRiverSweeper.Core
         {
             mustBeHome = false;
             hurry = false;
-            // A child rescued in the evacuation quest goes home for the rest of that storm.
-            bool stormNow = RiverGameManager.Instance != null && RiverGameManager.Instance.isMonsoonStorm;
-            rescued = rescued && stormNow;
-            if (rescued) { hurry = true; return true; }
             if (KaliQuestManager.Instance != null && KaliQuestManager.Instance.KeepVisible(groupId)) return false;
 
             // Warung Madura is open 24 hours (Wesley 30 Nov): the es teh seller only closes up during a flood.
@@ -931,9 +926,6 @@ namespace KaliRiverSweeper.Core
             bone.localRotation = next;
             lastWritten = next;
         }
-
-        // Evakuasi: a child pulled out of the water walks home (WantsHome, storm hurry) until the storm ends.
-        public void WalkHomeAfterRescue() => rescued = true;
 
         // Washers and fishers say they help lift bundles now and then, only while the Regu Warga crew is working.
         private float crewSpeakTimer = -1f; // -1 until started; the first line comes at a random time so villagers do not speak together

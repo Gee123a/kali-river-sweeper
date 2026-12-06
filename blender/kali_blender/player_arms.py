@@ -30,7 +30,7 @@ PALETTE = rc.Palette([
     ("sleeve_dark", "#C2410C"), ("cuff", "#FDBA74"),
 ])
 IDLE_FRAMES = 60
-TAKES = {"Idle_Hold": IDLE_FRAMES, **T.TAKES}
+TAKES = {"Idle_Hold": IDLE_FRAMES, "Idle_Hang": IDLE_FRAMES, **T.TAKES}
 LEFT_ON_SHAFT = 0.18                     # metres up the tool shaft from the grip (rest; the hand slides in takes)
 # Shoulder joints in camera space (Unity metres), where a real body has them: 0.19 m either side of the chest centre,
 # 0.27 m below the eyes. The chest is turned TORSO_YAW deg to the right of the view (left shoulder forward), the way
@@ -44,6 +44,13 @@ SHOULDER_IN_CAMERA = {sd: (CHEST_IN_CAMERA[0] + sg * 0.19 * math.cos(_YAW), CHES
 # grip) so the shaft runs across the body to the left hand, as people hold a pole: then real arms reach both grips.
 HOLD_IN_CAMERA = (-0.10, 0.18, -0.40)
 HOLD_EULER = (10.0, -35.0, 0.0)
+# Hanging tools (KaliPlayerController parents -Z tools at Euler(-18, -8, 0): buckets, cast net, pumps). Rigidly in the
+# shaft grip their load would reach back into the camera, so in these takes the tool is not welded to the hand: the right
+# arm rests in HANG_Q (FK_NAMES, deg: fist low on the right) and ToolHolder sits in the fist at HANG_HOLDER_EULER (Unity
+# camera-space Euler), the load hanging below it. Moves of the take turn both the same way.
+HANG_Q = (81.0, -30.0, 41.0, 68.0, 1.0, 4.0, -9.0)
+HANG_HOLDER_EULER = (80.0, 0.0, 0.0)
+HANG_TAKES = ("Idle_Hang", "EmberLempar", "JalaTebar", "PompaSedot")
 SHOULDER_SLACK = 0.08                    # the shoulder blade moves this far at most (shrug / protraction), metres
 UPPER_LEN, FORE_LEN = 0.30, 0.27
 WRIST_U, WRIST_W = 0.026, -0.080         # wrist point in the hand frame
@@ -514,23 +521,45 @@ def solve_fk(side, target_dh, q0, qreg, steps=(2.0, 1.0, 0.5, 0.25), smooth=True
     return q
 
 
-def _hold():
+def _hold(hang=False):
+    if hang:                                             # the hanging rest is an arm pose, the hand goes where it lands
+        return _dh_of("R", *fk_hand("R", HANG_Q)[2:])
     rot = (rc._F.inverted() @ rc.unity_euler_matrix(HOLD_EULER) @ rc._F).to_4x4()
     return Matrix.Translation(rc.unity_to_blender_vec(HOLD_IN_CAMERA)) @ rot
+
+
+def _hang_holder(grip, move):
+    """ToolHolder world for a hanging tool: at the grip point, turned by the take's move (camera axes) from the rest."""
+    rot = rc._F.inverted() @ rc.unity_euler_matrix(HANG_HOLDER_EULER) @ rc._F
+    m = (move.to_3x3() @ rot).to_4x4() @ _holder_world((0, 0, 0), (0, 0, 0))
+    m.translation = grip
+    return m
+
+
+def _target(hold, dh, hang):
+    """Where the hand should go: the take's move dh on top of the rest hold. A hanging hold is pitched far down, so
+    its moves stay in camera axes (toss forward is still forward); the shaft hold keeps them in its own frame."""
+    if not hang:
+        return hold @ dh
+    return Matrix.Translation(hold.translation + dh.translation) @ (dh.to_3x3() @ hold.to_3x3()).to_4x4()
 
 
 _CACHE = {}
 
 
-def rest_fk():
+def rest_fk(hang=False):
     """The right arm's rest angles: closest real pose to the (pulled-in) tool hold, tried from a few starts."""
-    if "rest" not in _CACHE:
+    key = "rest_hang" if hang else "rest"
+    if hang:
+        return list(HANG_Q)
+    if key not in _CACHE:
+        hold = _hold(hang)
         mid = [(lo + hi) / 2 for lo, hi in FK_LIMITS]
         starts = [(fl, ab, ro, el, 0, 10, -10) for fl in (20, 50) for ab in (0, 30) for ro in (0, 40) for el in (80, 120)]
-        best = min((solve_fk("R", _hold(), s0, mid, (8.0, 4.0, 2.0, 1.0, 0.5), False) for s0 in starts),
-                   key=lambda q: _fk_cost("R", q, *_targets("R", _hold()), mid))
-        _CACHE["rest"] = solve_fk("R", _hold(), best, best, smooth=False)
-    return _CACHE["rest"]
+        best = min((solve_fk("R", hold, s0, mid, (8.0, 4.0, 2.0, 1.0, 0.5), False) for s0 in starts),
+                   key=lambda q: _fk_cost("R", q, *_targets("R", hold), mid))
+        _CACHE[key] = solve_fk("R", hold, best, best, smooth=False)
+    return _CACHE[key]
 
 
 def _targets(side, dh):
@@ -587,19 +616,21 @@ def take_states(take):
     """Per frame of a take: {"H": ToolHolder world, "R"/"L": (hand move dh, arm state), "q": right arm angles}."""
     if take in _CACHE:
         return _CACHE[take]
-    keys = IDLE_KEYS if take == "Idle_Hold" else T.KEYS[take]
+    keys = IDLE_KEYS if take.startswith("Idle_") else T.KEYS[take]
     hand = HAND_KEYS.get(take)
     n = TAKES[take]
-    q_rest = rest_fk()
+    hang = take in HANG_TAKES
+    q_rest = rest_fk(hang)
+    rest_er_key = "rest_er_hang" if hang else "rest_er"
     h0inv = _holder_world((0, 0, 0), (0, 0, 0)).inverted()
-    hold = _hold()
+    hold = _hold(hang)
     rest_dh = _dh_of("R", *fk_hand("R", q_rest)[2:])
     # right arm angles per frame, then eased onto the rest angles over the last frames so every take ends exactly home
     qs, q = [], list(q_rest)
     for f in range(n + 1):
         hw, dh = hand_delta(keys, f, hand)
         at_rest = (dh.to_translation().length < 1e-6 and dh.to_quaternion().angle < 1e-6)
-        q = list(q_rest) if (at_rest and f == 0) else solve_fk("R", hold @ dh, q, q_rest)
+        q = list(q_rest) if (at_rest and f == 0) else solve_fk("R", _target(hold, dh, hang), q, q_rest)
         qs.append(q)
     for f in range(max(1, n - END_EASE), n + 1):
         t = _smooth((f - (n - END_EASE)) / END_EASE)
@@ -610,25 +641,31 @@ def take_states(take):
         q = qs[f]
         at_rest = all(abs(x - y) < 1e-9 for x, y in zip(q, q_rest))
         dh_r = rest_dh if at_rest else _dh_of("R", *fk_hand("R", q)[2:])
-        tool_move = dh_r
-        holder = dh_r @ h0inv.inverted()
+        if hang:                                         # in the fist, hanging, turned with the take
+            holder = _hang_holder((dh_r @ h0inv.inverted()).translation, dh)
+        else:
+            holder = dh_r @ h0inv.inverted()
+        tool_move = holder @ h0inv                       # the left hand holds the tool in hand, not the thrown one
         if hand:                                         # the thrown net / bucket flies on its own keys
             (i0, i1, o0, o1), _hk = hand
             wfly = _smooth((f - i0) / (i1 - i0)) * (1.0 - _smooth((f - o0) / (o1 - o0)))
             if wfly > 0.0:
-                holder = _blend(holder, rest_dh @ h0inv.inverted() @ h0inv @ hw, wfly)
+                move = hw @ h0inv
+                fly = (_hang_holder((rest_dh @ h0inv.inverted()).translation + move.translation, move) if hang
+                       else rest_dh @ hw)
+                holder = _blend(holder, fly, wfly)
         if at_rest:
             left = (LEFT_ON_SHAFT, 0.0)
-            if "rest_er" not in _CACHE:
-                _CACHE["rest_er"] = arm_state("L", _left_dh(rest_dh, *left))["er"]
-            st_l = arm_state("L", _left_dh(tool_move, *left), _CACHE["rest_er"])
+            if rest_er_key not in _CACHE:
+                _CACHE[rest_er_key] = arm_state("L", _left_dh(rest_dh, *left))["er"]
+            st_l = arm_state("L", _left_dh(tool_move, *left), _CACHE[rest_er_key])
         else:
             s_, th, st_l = solve_left(tool_move, left, er, wide=(f == 1))
             left = (s_, th)
             if f > n - END_EASE:                         # settle back onto the rest grip with the right arm
                 t = _smooth((f - (n - END_EASE)) / END_EASE)
                 left = (s_ + (LEFT_ON_SHAFT - s_) * t, th * (1 - t))
-                home = _CACHE.get("rest_er") or st_l["er"]
+                home = _CACHE.get(rest_er_key) or st_l["er"]
                 er_mix = tuple(x + (y - x) * t for x, y in zip(st_l["er"], home))
                 st_l = arm_state("L", _left_dh(tool_move, *left), er_mix)
         er = st_l["er"]
@@ -637,6 +674,8 @@ def take_states(take):
     # the left hand lets go where its arm cannot hold the shaft, and takes hold again after: ease to L_FREE and back
     free_dh = _dh_of("L", *fk_hand("L", L_FREE)[2:])
     away = [not fr["hold"] for fr in out]
+    if hang:                                             # nothing for the left hand to hold: it stays free
+        away = [True] * len(out)
     er = None
     for f, fr in enumerate(out):
         d = min((abs(f - g) for g, a in enumerate(away) if a), default=None)
