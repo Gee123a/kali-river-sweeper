@@ -367,3 +367,4 @@ KaliCoreQaTests.RiverBanks.cs,Core Code,KaliCoreQaTests.RiverBanks,Ivan (Lead),A
 KaliCutsceneMenu.cs,Environment,KaliCutsceneMenu,Wesley,Assets/_Project/Environment/Editor/,CS,Auto,DONE (In main),Auto-Discovered,Detected at unity/Assets/_Project/Environment/Editor/KaliCutsceneMenu.cs
 SM_Env_MedaliPahlawan,Environment,SM Env MedaliPahlawan,Wesley,Assets/_Project/Environment/Meshes/,FBX,Auto,DONE (Prefab + .meta in main),Auto-Discovered,Detected at unity/Assets/_Project/Environment/Meshes/SM_Env_MedaliPahlawan.fbx
 KaliVictoryCutscene.cs,Core Code,KaliVictoryCutscene,Ivan (Lead),Assets/_Project/Scripts/Player/,CS,Auto,DONE (In main),Auto-Discovered,Detected at unity/Assets/_Project/Scripts/Player/KaliVictoryCutscene.cs
+SK_PlayerTPP,Rigging & Animation,SK PlayerTPP,JC,Assets/_Project/Rigging/,FBX,Auto,In Branch (jc-ivan-tpp) - FBX Ready (Needs Prefab),Auto-Discovered,Detected at unity/Assets/_Project/Rigging/SK_PlayerTPP.fbx
