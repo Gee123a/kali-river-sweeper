@@ -107,8 +107,9 @@ namespace KaliRiverSweeper.Editor
                     int workedAtEmpty = workedEvents;
                     int takeAtEmpty = takeEvents;
                     int pullsAtEmpty = workers.TotalPullsTriggered;
-                    InvokeNonPublic(gm, "Tick", 1f);
-                    InvokeNonPublic(gm, "Tick", 1f);
+                    // Not Tick: the manager pours new bundles into an emptied river every second, which the crew would then take.
+                    InvokeNonPublic(gm, "RemoveForCrew", 3);
+                    InvokeNonPublic(gm, "RemoveForCrew", 3);
                     Assert(workedEvents == workedAtEmpty && takeEvents == takeAtEmpty && workers.TotalPullsTriggered == pullsAtEmpty,
                         "No crew events or pulls fire when river has no Normal bundles");
 
