@@ -2,6 +2,7 @@
 
 7 Dec: the cup opens on +X, which the hand (ToolHolder + the controller's Euler(65, -8, 0) and -90 deg handle roll) turns up,
 so it scoops with its open side. It used to open on +Y, sideways in first person.
+7 Dec: held in the middle like a spear (JC): the grip (origin) sits GRIP_Z up the pole, the butt reaches back past the arm.
 """
 import bpy  # must be first
 from math import cos, pi, radians, sin
@@ -22,8 +23,9 @@ SPEC = {
     ],
 }
 
-POLE_BOT, POLE_LEN = -0.6, 3.0   # butt at z=-0.6, tip at z=2.4 (grip at origin)
+POLE_BOT, POLE_LEN = -0.6, 3.0   # butt at z=-0.6, tip at z=2.4 before the GRIP_Z shift
 CUP_Z = 2.42                     # cup centre height; built opening +Y, then turned to +X
+GRIP_Z = 0.9                     # middle of the pole: everything is moved down by this so the grip is the origin
 
 
 def _add(op, **kw):
@@ -53,8 +55,8 @@ def build():
     for z in (-0.45, -0.05, 0.35, 0.75, 1.15, 1.55, 1.95):
         parts.append(tc.tag(_cyl((0, 0, z), _pole_r(z) + 0.0025, 0.012, 10), 1))
 
-    # tape wrap grip centred on the origin
-    parts.append(tc.tag(_cyl((0, 0, 0), _pole_r(0) + 0.002, 0.06, 10), 4))
+    # tape wrap grip in the middle of the pole
+    parts.append(tc.tag(_cyl((0, 0, GRIP_Z), _pole_r(GRIP_Z) + 0.002, 0.06, 10), 4))
 
     # black electrical-tape wraps where the cup is lashed to the pole tip
     for z in (2.24, 2.27, 2.30, 2.33):
@@ -84,4 +86,6 @@ def build():
     turn = Matrix.Rotation(radians(-90), 4, "Z")   # the cup sits on the pole axis: +Y opening -> +X (up in hand)
     for p in parts[first_cup_part:]:
         p.matrix_world = turn @ p.matrix_world
+    for p in parts:
+        p.matrix_world = Matrix.Translation((0, 0, -GRIP_Z)) @ p.matrix_world
     return parts

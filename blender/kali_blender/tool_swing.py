@@ -32,6 +32,15 @@ KEYS = {
         (21, (0, 0.05, -0.03), (-14, 0, 2)),
         (24, (0, 0, 0), (0, 0, 0)),
     ],
+    "SerokTombak": [           # 0.8 s long pole scoop held mid-shaft like a spear (camera axes, about the fist): draw
+        (0, (0, 0, 0), (0, 0, 0)),                  # back, stab forward with the head dipping in, keep pushing while
+        (4, (0.01, 0.03, -0.10), (-4, 0, 0)),       # the handle drops so the head scoops up, lift the load, settle
+        (9, (-0.02, 0.03, 0.26), (14, 0, 0)),
+        (13, (-0.03, -0.10, 0.34), (-10, 0, 0)),
+        (17, (-0.02, -0.06, 0.20), (-14, 0, 0)),
+        (21, (0, -0.01, 0.04), (-5, 0, 0)),
+        (24, (0, 0, 0), (0, 0, 0)),
+    ],
     "GancoHookSwing": [        # 0.7 s: raise, strike forward-down, bite, yank back
         (0, (0, 0, 0), (0, 0, 0)),
         (5, (0.02, 0.15, -0.12), (-42, 0, 6)),

@@ -241,10 +241,13 @@ check(gap < 1e-3 and stretch < 1e-3, f"wrist stays on the hand (gap {gap:.5f} m)
 check(min(bend) > 10 and max(bend) < 145, f"elbow bent on every frame, inside 10-145 (min {min(bend):.1f}, max {max(bend):.1f} deg)")
 check(max(olec_up) < 0.0, f"elbow points down on every frame (highest olecranon z {max(olec_up):+.2f})")
 # every take starts and ends with the hands on the tool grip, fingers closed round it; the hanging takes start and
-# end on Idle_Hang (tool hanging from the fist, left hand free)
+# end on Idle_Hang (tool hanging from the fist, left hand free), the mid-pole serok takes on Idle_Pole
 rc.set_take(rig, "Idle_Hang")
 bpy.context.scene.frame_set(0)
 hang_rest = {b: rig.pose.bones[b].matrix_basis.copy() for b in ["R_Hand", "L_Hand"] + FINGER_BONES}
+rc.set_take(rig, "Idle_Pole")                     # the mid-pole serok hold: the left hand grips where it reaches
+bpy.context.scene.frame_set(0)
+pole_rest = {b: rig.pose.bones[b].matrix_basis.copy() for b in ["R_Hand", "L_Hand"] + FINGER_BONES}
 home = 0.0
 for take, frames in PA.TAKES.items():
     rc.set_take(rig, take)
@@ -252,7 +255,7 @@ for take, frames in PA.TAKES.items():
         bpy.context.scene.frame_set(fr)
         for b in ["R_Hand", "L_Hand"] + FINGER_BONES:
             pb = rig.pose.bones[b]
-            ref = hang_rest[b] if take in PA.HANG_TAKES else Matrix.Identity(4)
+            ref = hang_rest[b] if take in PA.HANG_TAKES else pole_rest[b] if take in PA.POLE_TAKES else Matrix.Identity(4)
             d = ref.inverted() @ pb.matrix_basis
             home = max(home, d.to_quaternion().rotation_difference(Quaternion()).angle, d.translation.length)
 check(home < 1e-3, f"hands and fingers back on the grip at the start / end of every take (err {home:.5f})")
