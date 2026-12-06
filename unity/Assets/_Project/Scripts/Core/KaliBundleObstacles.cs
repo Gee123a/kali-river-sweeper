@@ -495,6 +495,7 @@ namespace KaliRiverSweeper.Core
 
         private static void ScanScene(float waterY)
         {
+            KaliRiverBanks.EnsureBuilt(waterY);
             Vector3 center = new Vector3(0f, waterY, (KaliBundleField.SourceZ + KaliBundleField.BarrierZ) * 0.5f);
             Vector3 halfExtents = new Vector3(
                 ChannelHalfLimitX,

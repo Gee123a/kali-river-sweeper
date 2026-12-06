@@ -34,7 +34,6 @@ namespace KaliRiverSweeper.Core
         private const float FloatOffset = 0.06f;
         private const float BobAmplitude = 0.08f;
         private const float BobSpeed = 2f;
-        private const float ChannelFill = 0.85f;
         private const float NearDrawDist = 45f;
         private const int BatchSize = 1023;
         internal static readonly int SliceCount = Mathf.CeilToInt((BarrierZ - SourceZ) / SliceLen);
@@ -47,6 +46,7 @@ namespace KaliRiverSweeper.Core
             public float phase;
             public float scale;
             public int variant; // -1 when no drawable variant exists for its class
+            public int edgeVersion;
             public WasteClass wasteClass;
             public bool jammed;
         }
@@ -80,6 +80,7 @@ namespace KaliRiverSweeper.Core
             Instance = this;
             EnsureInit();
             lastWaterY = 0f;
+            KaliRiverBanks.ResetForNewRun();
             KaliBundleObstacles.ResetForNewRun();
         }
 
@@ -110,6 +111,7 @@ namespace KaliRiverSweeper.Core
             System.Array.Clear(classCount, 0, classCount.Length);
             jamCount = 0;
             lastWaterY = 0f;
+            KaliRiverBanks.ResetForNewRun();
             KaliBundleObstacles.ResetForNewRun();
         }
 
@@ -117,6 +119,7 @@ namespace KaliRiverSweeper.Core
         public void SeedRiver(int normal, int medical, int biohazard)
         {
             EnsureInit();
+            KaliRiverBanks.EnsureBuilt(lastWaterY);
             int[] rem = { normal, medical, biohazard };
             int total = normal + medical + biohazard;
             for (int i = 0; i < total; i++)
@@ -126,7 +129,10 @@ namespace KaliRiverSweeper.Core
                 while (r >= rem[c]) { r -= rem[c]; c++; }
                 rem[c]--;
                 float z = Mathf.Lerp(SourceZ, BarrierZ, (i + Random.value) / total);
-                Add((WasteClass)c, ChannelPoint(z, Random.value));
+                // Coprime-shuffled 32-lane stratification covers the full bank-to-bank width in every 2 m slice without visible stripes.
+                int lane = (i * 11) & 31;
+                float lateral01 = (lane + Random.value) / 32f;
+                Add((WasteClass)c, ChannelPoint(z, lateral01));
             }
         }
 
@@ -134,6 +140,7 @@ namespace KaliRiverSweeper.Core
         public void Pour(WasteClass c, int n)
         {
             EnsureInit();
+            KaliRiverBanks.EnsureBuilt(lastWaterY);
             for (int i = 0; i < n; i++)
             {
                 Add(c, ChannelPoint(SourceZ + Random.value * SliceLen, Random.value));
@@ -144,11 +151,12 @@ namespace KaliRiverSweeper.Core
         public void AddAt(WasteClass c, Vector3 worldPos, int n)
         {
             EnsureInit();
+            KaliRiverBanks.EnsureBuilt(lastWaterY);
             for (int i = 0; i < n; i++)
             {
                 float z = Mathf.Clamp(worldPos.z + (Random.value - 0.5f) * 3f, SourceZ, BarrierZ - 0.01f);
-                float cx = ChannelCenterX(z), hw = ChannelHalfWidth(z);
-                float x = Mathf.Clamp(worldPos.x + (Random.value - 0.5f) * 3f, cx - hw, cx + hw);
+                KaliRiverBanks.GetEdges(z, out float left, out float right);
+                float x = Mathf.Clamp(worldPos.x + (Random.value - 0.5f) * 3f, left, right);
                 Add(c, new Vector3(x, 0f, z));
             }
         }
@@ -226,12 +234,16 @@ namespace KaliRiverSweeper.Core
         {
             EnsureInit();
             lastWaterY = waterY;
+            KaliRiverBanks.EnsureBuilt(waterY);
             KaliBundleObstacles.EnsureBuilt(waterY);
-            if (!KaliBundleObstacles.IsTestOverride &&
-                Mathf.Abs(waterY - KaliBundleObstacles.LastBuiltWaterY) >= KaliBundleObstacles.RescanWaterDeltaY)
-            {
-                KaliBundleObstacles.Rebuild(waterY);
-            }
+            bool rebuildBanks = !KaliRiverBanks.IsTestOverride &&
+                Mathf.Abs(waterY - KaliRiverBanks.LastBuiltWaterY) >= KaliBundleObstacles.RescanWaterDeltaY;
+            bool rebuildObs = !KaliBundleObstacles.IsTestOverride &&
+                Mathf.Abs(waterY - KaliBundleObstacles.LastBuiltWaterY) >= KaliBundleObstacles.RescanWaterDeltaY;
+            if (rebuildBanks) KaliRiverBanks.Rebuild(waterY);
+            if (rebuildObs) KaliBundleObstacles.Rebuild(waterY);
+
+            int curEdgeVersion = KaliRiverBanks.EdgeVersion;
             float drift = DriftSpeed * flowMultiplier * dt;
             int cap = SliceCap;
             jamCount = 0;
@@ -273,7 +285,12 @@ namespace KaliRiverSweeper.Core
                     sliceCount[from]--;
                     sliceCount[to]++;
                 }
-                if (target != b.pos.z || latChanged) b.pos = ChannelPoint(target, b.lateral * 0.5f + 0.5f);
+                bool edgeChanged = b.edgeVersion != curEdgeVersion;
+                if (target != b.pos.z || latChanged || edgeChanged)
+                {
+                    b.pos = ChannelPoint(target, b.lateral * 0.5f + 0.5f);
+                    b.edgeVersion = curEdgeVersion;
+                }
                 b.jammed = blockedIn >= 0;
                 if (b.jammed) jamCount++;
                 items[i] = b;
@@ -353,6 +370,7 @@ namespace KaliRiverSweeper.Core
 
         private void Add(WasteClass c, Vector3 p)
         {
+            KaliRiverBanks.EnsureBuilt(lastWaterY);
             KaliBundleObstacles.EnsureBuilt(lastWaterY);
             KaliBundleObstacles.ResolveSpawnPoint(p.x, p.z, out float sx, out float sz);
             p = new Vector3(sx, 0f, sz);
@@ -361,15 +379,45 @@ namespace KaliRiverSweeper.Core
             items.Add(new Bundle
             {
                 pos = p,
-                lateral = Mathf.Clamp((p.x - ChannelCenterX(p.z)) / ChannelHalfWidth(p.z), -1f, 1f),
+                lateral = LateralOfX(p.z, p.x),
                 yaw = Random.value * 360f,
                 phase = Random.value * Mathf.PI * 2f,
                 scale = v >= 0 ? variants[v].scale * Random.Range(0.9f, 1.1f) : 1f,
                 variant = v,
+                edgeVersion = KaliRiverBanks.EdgeVersion,
                 wasteClass = c,
             });
             sliceCount[SliceOf(p.z)]++;
             classCount[(int)c]++;
+        }
+
+        public void GetSliceXBoundsForTest(int slice, out float minX, out float maxX, out int count)
+        {
+            EnsureInit();
+            minX = float.MaxValue;
+            maxX = float.MinValue;
+            count = 0;
+            for (int i = 0; i < items.Count; i++)
+            {
+                Bundle b = items[i];
+                if (SliceOf(b.pos.z) != slice) continue;
+                float x = b.pos.x;
+                if (x < minX) minX = x;
+                if (x > maxX) maxX = x;
+                count++;
+            }
+        }
+
+        public bool AnyBundleOutsideBanks(float tolerance = 0.01f)
+        {
+            EnsureInit();
+            for (int i = 0; i < items.Count; i++)
+            {
+                Bundle b = items[i];
+                KaliRiverBanks.GetEdges(b.pos.z, out float left, out float right);
+                if (b.pos.x < left - tolerance || b.pos.x > right + tolerance) return true;
+            }
+            return false;
         }
 
         public bool AnyBundleInsideObstacle()
@@ -427,18 +475,33 @@ namespace KaliRiverSweeper.Core
 
         public static int SliceOf(float z) => Mathf.Clamp(Mathf.FloorToInt((z - SourceZ) / SliceLen), 0, SliceCount - 1);
 
-        private static float MapYOf(float z) => z / RiverMath.MapScale + RiverMath.WorldH * 0.5f;
-
-        internal static float ChannelCenterX(float z) =>
-            (RiverMath.RiverCenterMapX(MapYOf(z)) - RiverMath.WorldW * 0.5f) * RiverMath.MapScale;
-
-        internal static float ChannelHalfWidth(float z) =>
-            RiverMath.RiverHalfWidthMap(MapYOf(z)) * RiverMath.MapScale * ChannelFill;
-
-        private static Vector3 ChannelPoint(float z, float lateral01)
+        public static float XOfLateral01(float z, float lateral01)
         {
-            float cx = ChannelCenterX(z);
-            return new Vector3(cx + (lateral01 * 2f - 1f) * ChannelHalfWidth(z), 0f, z);
+            KaliRiverBanks.GetEdges(z, out float left, out float right);
+            return Mathf.Lerp(left, right, lateral01);
         }
+
+        public static float LateralOfX(float z, float x)
+        {
+            KaliRiverBanks.GetEdges(z, out float left, out float right);
+            float hw = Mathf.Max(0.05f, (right - left) * 0.5f);
+            float cx = (left + right) * 0.5f;
+            return Mathf.Clamp((x - cx) / hw, -1f, 1f);
+        }
+
+        public static float ChannelCenterX(float z)
+        {
+            KaliRiverBanks.GetEdges(z, out float left, out float right);
+            return (left + right) * 0.5f;
+        }
+
+        public static float ChannelHalfWidth(float z)
+        {
+            KaliRiverBanks.GetEdges(z, out float left, out float right);
+            return Mathf.Max(0.05f, (right - left) * 0.5f);
+        }
+
+        private static Vector3 ChannelPoint(float z, float lateral01) =>
+            new Vector3(XOfLateral01(z, lateral01), 0f, z);
     }
 }
