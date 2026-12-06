@@ -337,7 +337,11 @@ namespace KaliRiverSweeper.Core
             if (save != null) ApplySave(save);
             SetState(KaliGameState.Playing);
             if (save != null) NotifyInfo($"Permainan dilanjutkan (tersimpan {save.savedAt}).");
+            // Wesley 6 Dec: a fresh run (no save to continue) opens with the homecoming cutscene. It freezes time itself.
+            else if (Application.isPlaying) OpeningCutscene?.Invoke();
         }
+
+        public static Func<bool> OpeningCutscene;
 
         public void TogglePause()
         {
