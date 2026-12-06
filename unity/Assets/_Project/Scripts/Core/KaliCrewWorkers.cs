@@ -15,7 +15,7 @@ namespace KaliRiverSweeper.Core
         public const int MaxFlights = 6;
         public const float MinStandZ = 56f;
         public const float MaxStandZ = 73f;
-        public const float MinBankOffsetM = 0.80f;
+        public const float MinBankOffsetM = 2.40f;
         public const float MinWorkerSpacingM = 2.50f;
         public const float PatrolOffsetZ = 2.60f;
         public const float StormRetreatDistM = 4.50f;
@@ -35,7 +35,7 @@ namespace KaliRiverSweeper.Core
         // Alternating banks downstream near Pintu Air, steering around Dermaga Awal (West z ~ 61.25).
         private static readonly float[] PreferredSlotZ = { 72f, 71f, 67f, 65f, 57.5f, 59f };
         private static readonly float[] SearchZOffsets = { 0f, -1f, 1f, -2f, 2f, -3f, 3f, -4f, 4f, -5f, 5f };
-        private static readonly float[] SearchBankOffsets = { 0.80f, 1.20f, 1.60f, 2.00f, 2.40f };
+        private static readonly float[] SearchBankOffsets = { 2.45f, 2.85f, 3.30f, 3.80f, 4.30f };
 
         private static readonly Color[] ShirtTints =
         {
@@ -51,7 +51,8 @@ namespace KaliRiverSweeper.Core
         {
             "Dermaga", "Jembatan", "Jetty", "Ponton", "Perahu", "Rumah",
             "Warung", "Bank Sampah", "Pengepul", "Kopdes", "Pos Medis",
-            "Karantina", "Pintu Air", "Kotak "
+            "Karantina", "Pintu Air", "Kotak ",
+            "Batu", "Pagar", "MooredBoat", "Tanda_", "Papan_", "PumpGenerator"
         };
 
         private struct WorkerSlot
@@ -293,10 +294,12 @@ namespace KaliRiverSweeper.Core
             }
 
             bool storm = gm.isMonsoonStorm;
+            float waterY = gm.currentWaterLevelY;
+            bool retreat = storm || waterY >= 1.35f;
             bool active = gm.CrewActive;
             float clampedDt = Mathf.Max(0f, dt);
 
-            if (storm || !active)
+            if (retreat || !active)
             {
                 ClearFlights();
             }
@@ -312,7 +315,7 @@ namespace KaliRiverSweeper.Core
 
             for (int i = 0; i < builtWorkerCount; i++)
             {
-                StepSingleWorker(ref workers[i], clampedDt, storm, active, hasCam, camPos, cullSqr);
+                StepSingleWorker(ref workers[i], clampedDt, retreat, active, waterY, hasCam, camPos, cullSqr);
             }
         }
 
@@ -401,7 +404,7 @@ namespace KaliRiverSweeper.Core
                 SetAllWorkersVisible(false);
                 ClearFlights();
             }
-            else if (boundGm != null && !boundGm.isMonsoonStorm)
+            else if (boundGm != null && !boundGm.isMonsoonStorm && boundGm.currentWaterLevelY < 1.35f)
             {
                 SetAllWorkersVisible(true); // back from the title or a pause; a storm keeps them hidden until it ends
             }
@@ -559,12 +562,13 @@ namespace KaliRiverSweeper.Core
             AssignAllStandPoints(resetCurrentPos: true);
 
             bool shouldShow = boundGm == null || boundGm.State == KaliGameState.Playing || boundGm.State == KaliGameState.Paused;
-            if (boundGm != null && boundGm.isMonsoonStorm)
+            if (boundGm != null && (boundGm.isMonsoonStorm || boundGm.currentWaterLevelY >= 1.35f))
             {
                 for (int i = 0; i < builtWorkerCount; i++)
                 {
                     workers[i].stormU = 1f;
                     workers[i].pos = workers[i].retreatPos;
+                    if (workers[i].go != null) workers[i].go.transform.SetPositionAndRotation(workers[i].retreatPos, workers[i].rot);
                 }
                 shouldShow = false;
             }
@@ -610,11 +614,14 @@ namespace KaliRiverSweeper.Core
 
                 if (resetCurrentPos)
                 {
-                    workers[i].pos = a;
+                    bool shouldRetreat = (boundGm != null && boundGm.isMonsoonStorm) || waterY >= 1.35f;
+                    Vector3 startPos = shouldRetreat ? retreat : a;
+                    workers[i].pos = startPos;
                     workers[i].rot = faceRot;
                     workers[i].patrolU = 0f;
+                    workers[i].stormU = shouldRetreat ? 1f : 0f;
                     workers[i].toB = true;
-                    if (workers[i].go != null) workers[i].go.transform.SetPositionAndRotation(a, faceRot);
+                    if (workers[i].go != null) workers[i].go.transform.SetPositionAndRotation(startPos, faceRot);
                 }
             }
         }
@@ -639,7 +646,7 @@ namespace KaliRiverSweeper.Core
                 bool tryEast = bankPass == 0 ? eastBank : !eastBank;
                 for (float z = MinStandZ; z <= MaxStandZ; z += 1.5f)
                 {
-                    for (float off = MinBankOffsetM; off <= 4.0f; off += 0.6f)
+                    for (float off = MinBankOffsetM; off <= 5.0f; off += 0.6f)
                     {
                         // Spacing stays on for the opposite bank too, so workers that cannot use their own bank never pile on one spot.
                         if (TryEvaluateBankCandidate(z, tryEast, off, waterY, currentWorkerIndex, enforceSpacing: true, out Vector3 pt))
@@ -678,8 +685,11 @@ namespace KaliRiverSweeper.Core
 
         private Vector3 FindRetreatPoint(Vector3 standA, bool eastBank, float waterY)
         {
+            KaliRiverBanks.GetEdges(standA.z, out float leftEdge, out float rightEdge);
             float dirX = eastBank ? 1f : -1f;
             float rx = standA.x + dirX * StormRetreatDistM;
+            if (eastBank) rx = Mathf.Max(rx, rightEdge + MinBankOffsetM + 2.0f);
+            else rx = Mathf.Min(rx, leftEdge - MinBankOffsetM - 2.0f);
             float ry = SampleGroundHeight(rx, standA.z, waterY, out bool hasSceneGround, out bool blocked);
             if (!hasSceneGround || blocked) ry = standA.y;
             return new Vector3(rx, ry, standA.z);
@@ -707,8 +717,9 @@ namespace KaliRiverSweeper.Core
                 }
             }
 
-            float y = SampleGroundHeight(x, z, waterY, out bool hasSceneGround, out bool blockedProp);
+            float y = SampleGroundHeight(x, z, waterY, out bool hasSceneGround, out bool foundFlatGround, out bool blockedProp);
             if (blockedProp) return false;
+            if (hasSceneGround && !foundFlatGround) return false;
             if (hasSceneGround && y <= waterY + 0.15f) return false;
 
             // Check chest-height overlap against solid scene buildings/pillars when scene geometry exists.
@@ -730,12 +741,19 @@ namespace KaliRiverSweeper.Core
 
         private float SampleGroundHeight(float x, float z, float waterY, out bool hasSceneGround, out bool blockedProp)
         {
+            return SampleGroundHeight(x, z, waterY, out hasSceneGround, out bool _, out blockedProp);
+        }
+
+        private float SampleGroundHeight(float x, float z, float waterY, out bool hasSceneGround, out bool foundFlatGround, out bool blockedProp)
+        {
             float startY = Mathf.Max(waterY + 12f, 15f);
             int hitCount = Physics.RaycastNonAlloc(new Vector3(x, startY, z), Vector3.down, rayBuf, startY + 10f, ~0, QueryTriggerInteraction.Ignore);
 
             hasSceneGround = false;
+            foundFlatGround = false;
             blockedProp = false;
-            float bestGroundY = float.NegativeInfinity;
+            float bestFlatY = float.NegativeInfinity;
+            float bestAnyY = float.NegativeInfinity;
 
             for (int i = 0; i < hitCount; i++)
             {
@@ -749,12 +767,18 @@ namespace KaliRiverSweeper.Core
                 if (IsGroundCollider(col))
                 {
                     hasSceneGround = true;
-                    if (rayBuf[i].point.y > bestGroundY) bestGroundY = rayBuf[i].point.y;
+                    if (rayBuf[i].point.y > bestAnyY) bestAnyY = rayBuf[i].point.y;
+                    if (rayBuf[i].normal.y >= 0.85f)
+                    {
+                        foundFlatGround = true;
+                        if (rayBuf[i].point.y > bestFlatY) bestFlatY = rayBuf[i].point.y;
+                    }
                 }
             }
 
-            if (hasSceneGround && bestGroundY > float.NegativeInfinity) return bestGroundY;
-            return Mathf.Max(waterY + 0.35f, 1.40f);
+            if (foundFlatGround && bestFlatY > float.NegativeInfinity) return bestFlatY;
+            if (hasSceneGround && bestAnyY > float.NegativeInfinity) return bestAnyY;
+            return 1.40f;
         }
 
         private static bool HasBlockedHierarchyName(Transform t)
@@ -795,7 +819,7 @@ namespace KaliRiverSweeper.Core
             return false;
         }
 
-        private void StepSingleWorker(ref WorkerSlot w, float dt, bool storm, bool active, bool hasCam, Vector3 camPos, float cullSqr)
+        private void StepSingleWorker(ref WorkerSlot w, float dt, bool storm, bool active, float waterY, bool hasCam, Vector3 camPos, float cullSqr)
         {
             if (w.go == null) return;
 
@@ -854,6 +878,15 @@ namespace KaliRiverSweeper.Core
                         }
                     }
                     w.pos = Vector3.Lerp(w.standA, w.standB, w.patrolU);
+                }
+            }
+
+            if (walking || w.stormU > 0f)
+            {
+                float sampledY = SampleGroundHeight(w.pos.x, w.pos.z, waterY, out bool hasGround, out bool foundFlatGround, out bool blockedProp);
+                if (hasGround && foundFlatGround && !blockedProp)
+                {
+                    w.pos.y = sampledY;
                 }
             }
 
@@ -1004,6 +1037,7 @@ namespace KaliRiverSweeper.Core
                 tpl.SetActive(false);
                 tpl.hideFlags = HideFlags.HideAndDontSave;
                 StripTemplateComponents(tpl, rodName, propName);
+                if (idleClip != null) idleClip.SampleAnimation(tpl, 0f);
                 tpl.transform.localScale = Vector3.one * templateScale;
                 workerTemplate = tpl;
                 return;
@@ -1040,9 +1074,12 @@ namespace KaliRiverSweeper.Core
                 KaliAmbientNpc npc = all[i];
                 if (npc == null) continue;
                 int score = 0;
-                if (npc.role == AmbientNpcRole.Washer) score += 100;
+                if (npc.subBehavior == AmbientNpcSubBehavior.Standard) score += 120;
+                if (npc.role == AmbientNpcRole.Chatter) score += 100;
                 else if (npc.role == AmbientNpcRole.Fisher) score += 80;
-                else if (npc.role == AmbientNpcRole.Chatter) score += 40;
+                else if (npc.role == AmbientNpcRole.Washer) score += 30;
+                else if (npc.role == AmbientNpcRole.Kids) score -= 50;
+                if (npc.subBehavior == AmbientNpcSubBehavior.CrouchedWasher || npc.subBehavior == AmbientNpcSubBehavior.SeatedFisher) score -= 90;
                 if (npc.baseUniformScale >= 0.85f) score += 20;
                 if (npc.GetComponentInChildren<SkinnedMeshRenderer>(true) != null) score += 10;
                 if (npc.pullFromRiverClip != null) score += 5;
@@ -1081,12 +1118,26 @@ namespace KaliRiverSweeper.Core
             foreach (Collider c in tpl.GetComponentsInChildren<Collider>(true)) DestroyImmediate(c);
             foreach (Rigidbody r in tpl.GetComponentsInChildren<Rigidbody>(true)) DestroyImmediate(r);
 
+            for (int i = 0; i < tpl.transform.childCount; i++)
+            {
+                Transform child = tpl.transform.GetChild(i);
+                if (child == null) continue;
+                if (child.name.IndexOf("Rig", StringComparison.OrdinalIgnoreCase) >= 0
+                    || child.name.IndexOf("Armature", StringComparison.OrdinalIgnoreCase) >= 0)
+                {
+                    child.localPosition = Vector3.zero;
+                    child.localRotation = Quaternion.identity;
+                }
+            }
+
             foreach (Renderer r in tpl.GetComponentsInChildren<Renderer>(true)) r.enabled = true;
             foreach (Animator a in tpl.GetComponentsInChildren<Animator>(true))
             {
                 a.enabled = true;
                 a.cullingMode = AnimatorCullingMode.CullUpdateTransforms;
                 a.applyRootMotion = false;
+                a.Rebind();
+                a.Update(0f);
             }
         }
 
