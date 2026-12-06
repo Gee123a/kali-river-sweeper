@@ -55954,7 +55954,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 946c82b9a37474099b9972482d06b384, type: 3}
   m_Name: 
   m_EditorClassIdentifier: 
-  npcName: Pak RT
+  npcName: Pak RT Agus
   isEsTehSeller: 0
   hitOnly: 0
 --- !u!114 &1294687414
