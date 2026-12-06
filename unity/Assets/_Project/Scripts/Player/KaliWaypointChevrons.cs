@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 using KaliRiverSweeper.Core;
 using UnityEngine;
@@ -31,7 +32,14 @@ namespace KaliRiverSweeper.Player
         private const float BodyMargin = 0.25f;        // room beside the walking body
         private const float ExcavatorClearance = 2.6f; // the machine is 4.8 m wide
         private const float GroundWidth = 25f;     // colliders wider than this are terrain and banks, not obstacles
+        private const float GroundMaxHeight = 10f; // tall perimeter/backdrop walls (> 10 m) are never walkable ground
         private const float BridgeMapY = 740f;
+
+        // Inner clearance inside PlayBoundary_* walls (KaliMapBackdropBuilder places wall faces at +-62 X and +-84 Z).
+        public const float PlayMinX = -61.5f;
+        public const float PlayMaxX = 61.5f;
+        public const float PlayMinZ = -83.5f;
+        public const float PlayMaxZ = 83.5f;
 
         private static Mesh chevronMesh;
         private readonly List<Transform> targets = new List<Transform>();
@@ -41,6 +49,7 @@ namespace KaliRiverSweeper.Player
         private readonly RaycastHit[] groundHits = new RaycastHit[16];
         private readonly Collider[] cellHits = new Collider[32];
         private bool routedAboard;
+        private bool hasSceneTerrain;
         private readonly Dictionary<Vector2Int, bool> blockedCells = new Dictionary<Vector2Int, bool>();
         private readonly List<Vector3> route = new List<Vector3>(); // corner points ahead of the player
         private readonly List<Vector3> dotSpots = new List<Vector3>();
@@ -80,11 +89,13 @@ namespace KaliRiverSweeper.Player
         {
             if (chevronMesh == null) chevronMesh = BuildChevronMesh();
 
-            foreach (Transform t in FindObjectsOfType<Transform>())
+            Transform[] sceneTransforms = FindObjectsOfType<Transform>();
+            foreach (Transform t in sceneTransforms)
             {
                 if (t.name.EndsWith("_ServicePoint")) targets.Add(t);
-                else if (t.name == "Bridge_Deck" && (bridgeDeck == null || Mathf.Abs(MapYOf(t.position.z) - BridgeMapY) < Mathf.Abs(MapYOf(bridgeDeck.position.z) - BridgeMapY))) bridgeDeck = t;
             }
+            bridgeDeck = FindBridgeTransform(sceneTransforms);
+            hasSceneTerrain = GameObject.Find("SM_Env_RiverValleyTerrain") != null || GameObject.Find("Terrain") != null;
             GameObject pile = GameObject.Find("PintuAirPile_Zone");
             if (pile != null) targets.Add(pile.transform);
 
@@ -235,15 +246,28 @@ namespace KaliRiverSweeper.Player
         {
             route.Clear();
             if (player.IsInBoat) { route.Add(to); return; }
-            if (bridgeDeck != null && BankSide(from) != BankSide(to))
+            if (!player.IsAboardExcavator && bridgeDeck != null)
             {
-                GetDeckEnds(out Vector3 endA, out Vector3 endB);
-                bool aNear = FlatSqrDistance(endA, from) <= FlatSqrDistance(endB, from);
-                Vector3 near = aNear ? endA : endB, far = aNear ? endB : endA;
-                KaliGuideRoute.Append(route, from, near, IsBlocked);
-                route.Add(far); // straight over the deck
-                KaliGuideRoute.Append(route, far, to, IsBlocked);
-                return;
+                ComputeBridgeEnds(bridgeDeck, out Vector3 endA, out Vector3 endB);
+                int fromBank = BankSide(from), toBank = BankSide(to);
+                if (IsOnBridgeSpan(from, endA, endB) && RiverMath.IsInRiver(from))
+                {
+                    Vector3 exit = BankSide(endA) == toBank ? endA : (BankSide(endB) == toBank ? endB : (FlatSqrDistance(endA, to) <= FlatSqrDistance(endB, to) ? endA : endB));
+                    route.Add(exit);
+                    KaliGuideRoute.Append(route, exit, to, IsBlocked);
+                    return;
+                }
+                if (fromBank != toBank)
+                {
+                    bool aMatchesFrom = BankSide(endA) == fromBank && BankSide(endB) != fromBank;
+                    bool bMatchesFrom = BankSide(endB) == fromBank && BankSide(endA) != fromBank;
+                    bool aNear = aMatchesFrom || (!bMatchesFrom && FlatSqrDistance(endA, from) <= FlatSqrDistance(endB, from));
+                    Vector3 near = aNear ? endA : endB, far = aNear ? endB : endA;
+                    KaliGuideRoute.Append(route, from, near, IsBlocked);
+                    route.Add(far); // straight over the deck
+                    KaliGuideRoute.Append(route, far, to, IsBlocked);
+                    return;
+                }
             }
             KaliGuideRoute.Append(route, from, to, IsBlocked);
         }
@@ -252,8 +276,8 @@ namespace KaliRiverSweeper.Player
         {
             if (blockedCells.TryGetValue(cell, out bool known)) return known;
             Vector3 p = new Vector3(cell.x * KaliGuideRoute.Cell, 0f, cell.y * KaliGuideRoute.Cell);
-            // The excavator drives through the river; on foot it is a wall.
-            bool result = !player.IsAboardExcavator && RiverMath.IsInRiver(p);
+            // Perimeter PlayBoundary_* walls and off-map voids are strictly blocked.
+            bool result = !IsInsidePlayableBounds(p) || (!player.IsAboardExcavator && RiverMath.IsInRiver(p));
             if (!result)
             {
                 float ground = 0f;
@@ -265,18 +289,118 @@ namespace KaliRiverSweeper.Player
                     if (!found || groundHits[i].point.y > ground) ground = groundHits[i].point.y;
                     found = true;
                 }
-                float side = ExcavatorClearance;
-                if (!player.IsAboardExcavator)
-                    side = (player.TryGetComponent(out CharacterController body) ? body.radius : 0.4f) + BodyMargin;
-                int count = Physics.OverlapBoxNonAlloc(p + Vector3.up * (ground + BodyHeight), new Vector3(side, 0.5f, side),
-                    cellHits, Quaternion.identity, ~0, QueryTriggerInteraction.Ignore);
-                for (int i = 0; i < count && !result; i++) result = !IsGroundSized(cellHits[i]) && !Moves(cellHits[i]);
+                if (hasSceneTerrain && !found)
+                {
+                    result = true;
+                }
+                else
+                {
+                    float side = ExcavatorClearance;
+                    if (!player.IsAboardExcavator)
+                        side = (player.TryGetComponent(out CharacterController body) ? body.radius : 0.4f) + BodyMargin;
+                    int count = Physics.OverlapBoxNonAlloc(p + Vector3.up * (ground + BodyHeight), new Vector3(side, 0.5f, side),
+                        cellHits, Quaternion.identity, ~0, QueryTriggerInteraction.Ignore);
+                    for (int i = 0; i < count && !result; i++) result = !IsGroundSized(cellHits[i]) && !Moves(cellHits[i]);
+                }
             }
             blockedCells[cell] = result;
             return result;
         }
 
-        private static bool IsGroundSized(Collider c) => c.bounds.size.x > GroundWidth || c.bounds.size.z > GroundWidth;
+        public static bool IsInsidePlayableBounds(Vector3 p) =>
+            p.x >= PlayMinX && p.x <= PlayMaxX && p.z >= PlayMinZ && p.z <= PlayMaxZ;
+
+        public static bool IsBoundaryWall(Collider c)
+        {
+            if (c == null) return false;
+            Transform t = c.transform;
+            while (t != null)
+            {
+                if (t.name.StartsWith("PlayBoundary", StringComparison.OrdinalIgnoreCase)) return true;
+                t = t.parent;
+            }
+            return false;
+        }
+
+        public static bool IsGroundSized(Collider c) =>
+            c != null && !IsBoundaryWall(c) && c.bounds.size.y <= GroundMaxHeight
+            && (c.bounds.size.x > GroundWidth || c.bounds.size.z > GroundWidth);
+
+        public static Transform FindBridgeTransform() => FindBridgeTransform(FindObjectsOfType<Transform>());
+
+        public static Transform FindBridgeTransform(Transform[] allTransforms)
+        {
+            if (allTransforms == null) return null;
+            Transform deck = null;
+            Transform namedBridge = null;
+            for (int i = 0; i < allTransforms.Length; i++)
+            {
+                Transform t = allTransforms[i];
+                if (t == null) continue;
+                if (t.name == "Bridge_Deck" && (deck == null || Mathf.Abs(MapYOf(t.position.z) - BridgeMapY) < Mathf.Abs(MapYOf(deck.position.z) - BridgeMapY)))
+                {
+                    deck = t;
+                }
+                else if (namedBridge == null && t.name == KaliDrawbridge.BridgeName)
+                {
+                    namedBridge = t;
+                }
+            }
+            return deck != null ? deck : namedBridge;
+        }
+
+        public static void ComputeBridgeEnds(Transform bridge, out Vector3 a, out Vector3 b)
+        {
+            if (bridge == null)
+            {
+                a = b = Vector3.zero;
+                return;
+            }
+
+            if (bridge.TryGetComponent(out Renderer rend) && rend.enabled && (rend.bounds.size.x > 0.1f || rend.bounds.size.z > 0.1f))
+            {
+                Bounds wb = rend.bounds;
+                bool xSpan = wb.size.x >= wb.size.z;
+                Vector3 axis = xSpan ? Vector3.right : Vector3.forward;
+                float half = xSpan ? wb.extents.x : wb.extents.z;
+                Vector3 center = new Vector3(wb.center.x, bridge.position.y, wb.center.z);
+                a = center + axis * half;
+                b = center - axis * half;
+                return;
+            }
+
+            if (bridge.TryGetComponent(out MeshFilter mf) && mf.sharedMesh != null)
+            {
+                Bounds lb = mf.sharedMesh.bounds;
+                Vector3 scaled = Vector3.Scale(lb.size, bridge.lossyScale);
+                bool xSpan = Mathf.Abs(scaled.x) >= Mathf.Abs(scaled.z);
+                Vector3 axis = xSpan ? bridge.right : bridge.forward;
+                float half = 0.5f * Mathf.Abs(xSpan ? scaled.x : scaled.z);
+                Vector3 center = bridge.TransformPoint(new Vector3(lb.center.x, 0f, lb.center.z));
+                center.y = bridge.position.y;
+                a = center + axis * half;
+                b = center - axis * half;
+                return;
+            }
+
+            Vector3 s = bridge.lossyScale;
+            Vector3 fallbackAxis = s.x >= s.z ? bridge.right : bridge.forward;
+            float fallbackHalf = Mathf.Max(s.x, s.z) * 0.5f;
+            a = bridge.position + fallbackAxis * fallbackHalf;
+            b = bridge.position - fallbackAxis * fallbackHalf;
+        }
+
+        private static bool IsOnBridgeSpan(Vector3 p, Vector3 endA, Vector3 endB)
+        {
+            Vector2 ab = new Vector2(endB.x - endA.x, endB.z - endA.z);
+            float lenSqr = ab.sqrMagnitude;
+            if (lenSqr < 0.01f) return false;
+            Vector2 ap = new Vector2(p.x - endA.x, p.z - endA.z);
+            float t = Vector2.Dot(ap, ab) / lenSqr;
+            if (t < 0.05f || t > 0.95f) return false;
+            Vector2 proj = ab * t;
+            return (ap - proj).sqrMagnitude <= 3.5f * 3.5f;
+        }
 
         // The player (and the machine they drive), villagers and anything with a body move, so they neither block the
         // route nor lift a dot.
@@ -356,14 +480,7 @@ namespace KaliRiverSweeper.Player
             return found ? best : previous;
         }
 
-        private void GetDeckEnds(out Vector3 a, out Vector3 b)
-        {
-            Vector3 s = bridgeDeck.lossyScale;
-            Vector3 axis = s.x >= s.z ? bridgeDeck.right : bridgeDeck.forward;
-            float half = Mathf.Max(s.x, s.z) * 0.5f;
-            a = bridgeDeck.position + axis * half;
-            b = bridgeDeck.position - axis * half;
-        }
+        private void GetDeckEnds(out Vector3 a, out Vector3 b) => ComputeBridgeEnds(bridgeDeck, out a, out b);
 
         // -1 or +1: which bank of the river channel (RiverMath centre line) a point is on.
         private static int BankSide(Vector3 p)
