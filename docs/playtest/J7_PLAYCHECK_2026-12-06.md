@@ -6,7 +6,7 @@ Run headless in Unity 6 on `main` at `7639196` (J4 merged), with `Main.unity` op
 
 | Area | Result |
 |---|---|
-| Quests | **Pass.** `VerifyQuests` passes, covering all 6 quests, material prizes, the Belajar and Gotong waypoints, and Evakuasi played to the end and failed and retried. |
+| Quests | **Pass** (run before Evakuasi was removed on 6 Dec, PR 27; 5 quests remain). `VerifyQuests` passes, covering all 6 quests, material prizes, the Belajar and Gotong waypoints, and Evakuasi played to the end and failed and retried. |
 | Tools in hand | **One bug found and fixed** on `jc-report`: the hanging tools filled the screen. All 20 tools now sit in the hand. |
 | Villager skin and clothing tints | **Bug found, not fixed (needs Ivan):** the clothing tint also colours the skin and hat on 16 of the 26 villagers. |
 | Core QA | 47 of 48 groups pass. `VerifyDermagaRiverPortLimits` ("Cannot board boat off-dock along riverbank") fails on `main` without any JC change. |
@@ -64,7 +64,7 @@ This needs Ivan's OK because it touches the NPC builder.
    - check that pick-up, unload at a station and `Q` dump play
    - check that buckets, the net and pumps hang without covering the view
 2. Play Belajar Memilah. Follow the waypoint to each station, then check that the prize toast lists the materials.
-3. Wait for a storm. Play Evakuasi to the end: follow the "!" over each child and the path to "Anak di air".
+3. (Evakuasi was removed on 6 Dec, PR 27: nothing to play here.)
 4. Walk past the warung and the jetties and look at the villagers' skin.
 
 Scripts used (scratch, not committed): `TmpJ7.cs` (polycounts, tools, villager tints), `TmpFaces.cs` and `TmpArmsTest.cs`.
