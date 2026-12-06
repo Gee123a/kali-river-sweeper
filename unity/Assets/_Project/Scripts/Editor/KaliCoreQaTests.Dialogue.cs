@@ -18,7 +18,7 @@ namespace KaliRiverSweeper.Editor
 
                 // Named villagers read NPC_DIALOGUE_KALI (quoted commas survive the CSV parse).
                 gm.isMonsoonStorm = false; gm.communityTrust = 50; gm.waterClarity = 0.9f;
-                Assert(KaliNpcInteractable.PickLine(gm, "Pak RT") == "Pagi, Nak! Pelan-pelan aja, yang penting sampahnya kepilah bener.", "Pak RT calm line from CSV");
+                Assert(KaliNpcInteractable.PickLine(gm, "Pak RT Agus") == "Pagi, Nak! Pelan-pelan aja, yang penting sampahnya kepilah bener.", "Pak RT calm line from CSV");
                 Assert(KaliNpcInteractable.PickLine(gm, "Warga") == "Airnya mulai jernih, Nak!", "Unnamed villager keeps built-in calm line");
                 Assert(KaliNpcInteractable.PickLine(gm, "Warga Warung Timur") == "Airnya mulai jernih, Nak!", "Villager with no state rows keeps built-in line");
 

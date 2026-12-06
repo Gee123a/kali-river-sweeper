@@ -19,7 +19,7 @@ namespace KaliRiverSweeper.Editor
                     $"{npc.name} has no humanoid avatar (the villager clips are plain bone animations)");
             }
 
-            foreach (string talker in new[] { "Pak RT", "Mbok Nah" })
+            foreach (string talker in new[] { "Pak RT Agus", "Mbok Nah" })
             {
                 KaliAmbientNpc npc = FindNamedNpc(npcs, talker);
                 Assert(npc != null, $"Baked scene has talking chatter '{talker}'");

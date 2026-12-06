@@ -108,7 +108,7 @@ namespace KaliRiverSweeper.Core
                 if (s.pending == 0) s.timeLeft = HoldSeconds; // later bags ride along with the pickup already due
                 s.pending += qty;
                 if (KaliQuestManager.Instance != null) KaliQuestManager.Instance.OnDropDeposit(boxes[i].station, qty);
-                gm.NotifyInfo($"{qty} sampah masuk kotak. Petugas datang dalam {Mathf.CeilToInt(s.timeLeft)} detik, bayaran 70% saat diangkut, tanpa poin warga.");
+                gm.NotifyInfo($"{qty} sampah masuk kotak. Mas Bingus (petugas) datang dalam {Mathf.CeilToInt(s.timeLeft)} detik, bayaran 70% saat diangkut, tanpa poin warga.");
                 return true;
             }
             return false;
@@ -156,7 +156,7 @@ namespace KaliRiverSweeper.Core
             foreach (Renderer r in s.collector.GetComponentsInChildren<Renderer>()) r.SetPropertyBlock(tint);
             foreach (Collider c in s.collector.GetComponentsInChildren<Collider>()) c.enabled = false;
             var hittable = s.collector.AddComponent<KaliNpcInteractable>(); // can be hit (stagger + line), not talked to
-            hittable.npcName = "Petugas";
+            hittable.npcName = "Mas Bingus"; // JC 7 Dec: the petugas has a name (bubble shows it when hit)
             hittable.hitOnly = true;
             if (carryPrefab != null)
             {
