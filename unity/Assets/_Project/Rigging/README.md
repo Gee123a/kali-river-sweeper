@@ -61,6 +61,7 @@ All sockets have an identity rest frame in Unity, so props need no rotation offs
 | `Call_Out` | 60 (2.0) | yes | washer calling kids in the storm: cupped hands at the mouth, 2 calls |
 | `Kid_Run` | 20 (0.67) | yes | run in place (Bola Hanyut chase); paced for ~3 m/s at full size, ~2 m/s at kid scale 0.64 |
 | `Walk` | 25 (0.83) | yes | unhurried walk in place, 2 steps of 0.52 m: paced for `KaliAmbientNpc` `WalkSpeed` 1.25 m/s (the walk home). Played as `walkClip` while `IsWalking`; without it the old procedural stride runs |
+| `Angry_Shake` | 36 (1.2) | no | hit reaction: right fist raised in front of the face and shaken at the player, head shake, lean in; eases in and out over 0.2 s. `KaliAmbientNpc.PlayAngry` plays it once (standing villagers only, set by `KaliNpcBuilder`) |
 | `Kid_Celebrate` | 45 (1.5) | yes | 2 hops with both arms up (hops lift the hips up to +0.10 m) |
 | `Head_Look` | 120 (4.0) | yes | keys ONLY `Neck` + `Head` (all other bones have no channels = rest), yaw 0 -> +60 (left) -> 0 -> -60 (right) -> 0, 35 % Neck / 65 % Head. Mask to Neck+Head or layer additively over any clip |
 
@@ -79,12 +80,13 @@ Same rig and UV layout everywhere, so any recipe is: body FBX + optional accesso
   1172 tris) and `SK_VillagerNPC_Tua.fbx` (belly, kumis in the hair colour, long trousers; 1178 tris).
 - Crowd looks (7 Dec): the unnamed villagers no longer get a whole-body `clothingTint` (it coloured the skin and hats too).
   `KaliNpcBuilder.CrowdLookFor` maps the old tint roll to a look from `villager_variants.CROWD_ADULTS` / `CROWD_KIDS`:
-  `WargaIbuA/B/C` (Ibu body, kerudung or konde), `WargaBapakA/B` (caping body), `WargaTua` (Tua body, cap),
+  `WargaIbuA/B/C` (Ibu body, kerudung or long hair), `WargaBapakA/B` (caping body), `WargaTua` (Tua body, cap),
   `WargaAnakA/B/C` (kid palettes). Fishers keep the caping body (`WargaBapakA/B`), since the seat clips fit it.
   The two variants carry no takes: import them as **Humanoid** too and play the clips from
   `SK_VillagerNPC.fbx` (Humanoid retargeting, identical skeleton). Load them like `LoadVillagerClips`, by path.
 - Accessories (rigid, origin = `Head` bone): `SM_Villager_Hat_Peci`, `SM_Villager_Hat_Kerudung`,
-  `SM_Villager_Hat_Topi`, `SM_Villager_Hair_Konde`. Parent under `.../Neck/Head` with localPosition 0,
+  `SM_Villager_Hat_Topi`, `SM_Villager_Hair_Konde`, `SM_Villager_Hair_Panjang` (7 Dec: long hair, wider than the
+  head so it frames the face from the front). The kerudung is 3 cm wider at ear height since 7 Dec (ears poked through). Parent under `.../Neck/Head` with localPosition 0,
   localRotation 0, localScale 1 (the NPC root scale still applies).
 - Colours: one `T_Villager_Palette_<Npc>.png` per quest giver (64x64, same swatch layout as
   `T_Villager_Palette.png`). Per renderer: `block.SetTexture("_BaseMap", tex)` on the body
