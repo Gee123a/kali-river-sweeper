@@ -28,7 +28,7 @@ from wesley_env.terrain import unity_to_blender
 
 NAME = "SM_Env_JembatanUtama"
 LEAF_BARAT, LEAF_TIMUR = "Jembatan_Daun_Barat", "Jembatan_Daun_Timur"
-TRI_BUDGET = (1200, 2200)
+TRI_BUDGET = (1200, 2600)
 
 WOOD, WOOD_DARK, POST, ROPE, PAPAN = range(5)
 MATERIALS = (
@@ -48,7 +48,8 @@ HALF_SPAN, HALF_W = 14.375, 1.9        # walking deck 3.8 m wide
 RAMP_LEN = 8.5
 GATE_POST_H = 5.2       # tall "JEMBATAN UTAMA" gapura posts (Wesley 2026-11-30: raise the gapura, not the deck)
 GATE_W = 1.3            # gapura posts/caps 30% thicker so the taller gate keeps its proportions
-PIER_X, BANK_BENT_X = 7.2, 12.0
+PIER_X = 7.2
+TRUSS_END_X, TRUSS_BOT_Y = 10.6, 1.4      # truss from the pier to the bank edge, bottom chord at bank height
 PLANK_W = 0.9
 HINGE_Y = DECK_TOP - PLANK_T            # hinge line = deck underside
 DECK_GAP = 0.2                          # fixed deck stops this far short of a pier; raised leaf tips clear it
@@ -139,12 +140,37 @@ def build():
         west.box(-PIER_X, 0.0, deck_under - 0.3, deck_under, z - 0.15, z + 0.15, POST)
         east.box(0.0, PIER_X, deck_under - 0.3, deck_under, z - 0.15, z + 0.15, POST)
 
-    # ---- pile bents: in the river (+-7.2), on the banks (+-12), under the ramps ----
+    # ---- pile bents: in the river (+-7.2) and under the ramps ----
+    # (Wesley 6 Dec: the bank bent at +-12 is gone, it stood in the walkway under the deck)
     for s in (-1, 1):
         _bent(k, s * PIER_X, deck_under - 0.55, BED_Y)
-        _bent(k, s * BANK_BENT_X, deck_under - 0.55, 0.6)
         rx = s * (HALF_SPAN + RAMP_LEN * 0.5)
         _bent(k, rx, (DECK_TOP + BANK_Y) * 0.5 - PLANK_T - 0.55, 0.6)
+
+    # ---- gapura foundations: the tall gate posts now reach the ground (footing + post + sill beam) ----
+    gz = HALF_W + 0.25
+    a = 0.3 * GATE_W
+    for s in (-1, 1):
+        x = s * HALF_SPAN
+        for zs in (-1, 1):
+            z = zs * gz
+            k.box(x - a, x + a, BANK_Y - 0.4, DECK_TOP - 0.6, z - a, z + a, POST)
+            k.box(x - a - 0.18, x + a + 0.18, BANK_Y - 0.4, BANK_Y + 0.35, z - a - 0.18, z + a + 0.18, WOOD_DARK)
+        k.box(x - 0.22, x + 0.22, deck_under - 0.3 - 0.25, deck_under - 0.3, -gz - 0.2, gz + 0.2, POST)
+
+    # ---- deck truss between the river pier and the bank edge (Warren web, triangles) ----
+    # Reference: timber deck truss / knee-braced trestle. It stops at the pier: the drawbridge opening stays clear.
+    for s in (-1, 1):
+        xa, xb = PIER_X, TRUSS_END_X
+        bays = 3
+        xs = [xa + (xb - xa) * i / bays for i in range(bays + 1)]
+        top, bot = deck_under - 0.3, TRUSS_BOT_Y
+        for z in (-HALF_W + 0.35, HALF_W - 0.35):
+            k.box(s * xa if s > 0 else -xb, xb if s > 0 else -xa, bot - 0.15, bot + 0.15, z - 0.13, z + 0.13, POST)
+            k.box(s * xb - 0.15, s * xb + 0.15, BANK_Y - 0.4, top, z - 0.15, z + 0.15, POST)     # end post on the bank
+            for i in range(bays):
+                y0, y1 = (bot, top) if i % 2 == 0 else (top, bot)
+                k.beam((s * xs[i], y0, z), (s * xs[i + 1], y1, z), 0.11, POST)
 
     # ---- posts, rope rails and hangers ----
     rope_y = DECK_TOP + RAIL_H

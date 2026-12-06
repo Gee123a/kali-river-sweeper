@@ -380,7 +380,10 @@ namespace KaliRiverSweeper.Core
             End(i);
             gm.AddTrust(q.TrustReward);
             gm.GrantRupiah(q.RupiahReward);
-            gm.NotifyInfo($"Tugas selesai: {q.Title}! +Rp {q.RupiahReward:N0}, +{q.TrustReward} kepercayaan warga.");
+            gm.plastik += q.PlastikReward;
+            gm.apd += q.ApdReward;
+            gm.logam += q.LogamReward;
+            gm.NotifyInfo($"Tugas selesai: {q.Title}! +Rp {q.RupiahReward:N0}{MaterialPrize(q)}, +{q.TrustReward} kepercayaan warga.");
             OnQuestCompleted?.Invoke(q.Title);
         }
 
@@ -401,6 +404,10 @@ namespace KaliRiverSweeper.Core
         }
 
         private int GoalOf(int i) => All[i].Goal;
+
+        public static string MaterialPrize(KaliQuestDef q) =>
+            (q.LogamReward > 0 ? $", +{q.LogamReward} Logam" : "") + (q.PlastikReward > 0 ? $", +{q.PlastikReward} Plastik" : "")
+            + (q.ApdReward > 0 ? $", +{q.ApdReward} APD" : "");
 
         private void SpawnBall(Vector3 spot)
         {
@@ -478,7 +485,12 @@ namespace KaliRiverSweeper.Core
                     return true;
                 }
                 label = "Pos Medis";
-                return TryFindMedisPoint(out position);
+                return TryFindServicePoint(label, out position);
+            }
+            if (normalIndex == Belajar || normalIndex == Gotong)
+            {
+                label = QuestStationFor(Gm);
+                if (label != null) return TryFindServicePoint(label, out position);
             }
             if (normalIndex == Kail)
             {
@@ -495,37 +507,47 @@ namespace KaliRiverSweeper.Core
             return false;
         }
 
-        private Transform medisPoint;
-        private bool medisSearched;
-        private readonly List<Transform> medisCandidates = new List<Transform>();
+        private readonly Dictionary<string, List<Transform>> servicePoints = new Dictionary<string, List<Transform>>();
 
-        // The Pos Medis service point, looked up once per scene (same "_ServicePoint" naming the minimap uses).
-        // Drop boxes also match "Pos Medis", so the candidate nearest the player wins.
-        private bool TryFindMedisPoint(out Vector3 position)
+        // Belajar / Gotong: the station for what the player carries (B3 first, as the path does);
+        // Belajar skips a station that already has its share. Empty-handed: null, the usual path takes over.
+        private string QuestStationFor(RiverGameManager gm)
         {
-            if (!medisSearched)
+            bool belajar = normalIndex == Belajar;
+            if (gm.biohazardCargo > 0 && !(belajar && stationCount[2] >= BelajarPerStation)) return "Karantina Biohazard";
+            if (gm.medicalCargo > 0 && !(belajar && stationCount[1] >= BelajarPerStation)) return "Pos Medis";
+            if (gm.normalCargo > 0 && !(belajar && stationCount[0] >= BelajarPerStation)) return "Bank Sampah";
+            return null;
+        }
+
+        // A station's service point, looked up once per scene (same "_ServicePoint" naming the minimap uses).
+        // Drop boxes share the station names, so the candidate nearest the player wins.
+        private bool TryFindServicePoint(string station, out Vector3 position)
+        {
+            if (!servicePoints.TryGetValue(station, out List<Transform> candidates))
             {
-                medisSearched = true;
+                candidates = new List<Transform>();
                 foreach (SphereCollider sphere in FindObjectsOfType<SphereCollider>())
                 {
-                    if (sphere.name.EndsWith(KaliPlayerController.ServicePointSuffix) && sphere.name.Contains("Pos Medis"))
-                        medisCandidates.Add(sphere.transform);
+                    if (sphere.name.EndsWith(KaliPlayerController.ServicePointSuffix) && sphere.name.Contains(station))
+                        candidates.Add(sphere.transform);
                 }
+                servicePoints[station] = candidates;
             }
-            medisPoint = null;
+            Transform best = null;
             float bestD = float.MaxValue;
             Vector3 from = player != null ? player.position : Vector3.zero;
-            foreach (Transform t in medisCandidates)
+            foreach (Transform t in candidates)
             {
                 if (t == null) continue;
                 Vector3 c = KaliPlayerController.ZoneCentre(t);
                 float d = (c.x - from.x) * (c.x - from.x) + (c.z - from.z) * (c.z - from.z);
-                if (medisPoint != null && d >= bestD) continue;
+                if (best != null && d >= bestD) continue;
                 bestD = d;
-                medisPoint = t;
+                best = t;
             }
-            position = medisPoint != null ? KaliPlayerController.ZoneCentre(medisPoint) : Vector3.zero;
-            return medisPoint != null;
+            position = best != null ? KaliPlayerController.ZoneCentre(best) : Vector3.zero;
+            return best != null;
         }
 
         // World positions currently carrying a "!" (the minimap pins them).

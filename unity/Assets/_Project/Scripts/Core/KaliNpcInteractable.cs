@@ -163,7 +163,7 @@ namespace KaliRiverSweeper.Core
                 notify: false); // not a talk: no quest start
             KaliHitStagger stagger = npc.GetComponent<KaliHitStagger>();
             if (stagger == null) stagger = npc.gameObject.AddComponent<KaliHitStagger>();
-            stagger.Stagger(npc.transform.position - playerTf.position, tumble: kid);
+            stagger.Stagger(npc.transform.position - playerTf.position);   // Wesley 6 Dec: kids stagger like everyone else
             return true;
         }
 
