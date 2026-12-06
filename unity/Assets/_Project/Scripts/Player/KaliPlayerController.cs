@@ -46,6 +46,7 @@ namespace KaliRiverSweeper.Player
 
         public bool IsInBoat => isInBoat;
         public bool IsAboardExcavator => isAboardExcavator;
+        public Transform Excavator => ParkedExcavator();
         public bool IsSwimming => isSwimming;
         public bool IsFreeCam => isFreeCam;
         public float NextScoopTime => nextScoopTime;
