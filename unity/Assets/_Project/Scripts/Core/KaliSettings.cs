@@ -40,7 +40,19 @@ namespace KaliRiverSweeper.Core
             }
         }
 
+        public const int TargetFrameRate = 60;
+
         [RuntimeInitializeOnLoadMethod]
-        private static void ApplyOnStart() => AudioListener.volume = MasterVolume;
+        private static void ApplyOnStart()
+        {
+            AudioListener.volume = MasterVolume;
+            ApplyFrameRateCap();
+        }
+
+        public static void ApplyFrameRateCap()
+        {
+            QualitySettings.vSyncCount = 0;
+            Application.targetFrameRate = TargetFrameRate;
+        }
     }
 }

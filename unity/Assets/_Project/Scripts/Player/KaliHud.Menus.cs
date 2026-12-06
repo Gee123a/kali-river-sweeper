@@ -33,8 +33,8 @@ namespace KaliRiverSweeper.Player
         private bool achievementsOpen, settingsOpen;
         private const float ConfirmSeconds = 3f, TitleWidth = 560f, TitleHeight = 480f, TitleHeightWithSave = 552f;
         private const string ConfirmLabel = "Yakin? Simpanan terhapus";
-        private Text restartLabel, savedLabel, startLabel, newGameLabel, titleSaveLabel;
-        private Button newGameButton;
+        private Text restartLabel, savedLabel, startLabel, newGameLabel, titleSaveLabel, stuckLabel;
+        private Button newGameButton, stuckButton;
         private float restartArmedUntil, newGameArmedUntil;
         private bool hasSave, wasTitle;
 
@@ -63,6 +63,11 @@ namespace KaliRiverSweeper.Player
             hasSave = false;
             KaliNpcDialogue.Restart(); // a new game starts every conversation over, like RestartRun
             gm.StartRun(); // nothing to load, and the run behind the title is already reset
+        }
+
+        private void OnStuckClicked()
+        {
+            if (player != null && player.TryUnstuck()) RiverGameManager.Instance?.TogglePause();
         }
 
         // Read each time the title comes up: playing and returning here writes a new save.
@@ -120,22 +125,30 @@ namespace KaliRiverSweeper.Player
             newGameLabel = newGameButton.GetComponentInChildren<Text>();
             newGameButton.gameObject.SetActive(false);
 
-            pause = Menu(root, "Pause", 460f, 526f);
+            pause = Menu(root, "Pause", 460f, 592f);
             Head(pause, 56, Kalkir.Ink, 0f, 26f, 460f, TextAnchor.UpperCenter).text = "Jeda";
             MenuButton(pause, "Lanjut", 108f, () => RiverGameManager.Instance?.TogglePause());
-            restartLabel = MenuButton(pause, "Ulang dari awal", 174f, ConfirmRestart).GetComponentInChildren<Text>();
-            MenuButton(pause, "Panduan", 240f, ToggleHelp);
-            MenuButton(pause, "Pengaturan", 306f, OpenSettings);
-            achievementsLabel = MenuButton(pause, "Pencapaian", 372f, OpenAchievements).GetComponentInChildren<Text>();
-            MenuButton(pause, "Menu utama", 438f, () => RiverGameManager.Instance?.ReturnToTitle());
+            stuckButton = MenuButton(pause, "Saya terjebak", 174f, OnStuckClicked);
+            stuckLabel = stuckButton.GetComponentInChildren<Text>();
+            restartLabel = MenuButton(pause, "Ulang dari awal", 240f, ConfirmRestart).GetComponentInChildren<Text>();
+            MenuButton(pause, "Panduan", 306f, ToggleHelp);
+            MenuButton(pause, "Pengaturan", 372f, OpenSettings);
+            achievementsLabel = MenuButton(pause, "Pencapaian", 438f, OpenAchievements).GetComponentInChildren<Text>();
+            MenuButton(pause, "Menu utama", 504f, () => RiverGameManager.Instance?.ReturnToTitle());
 
-            settings = Menu(root, "Settings", 520f, 404f);
+            settings = Menu(root, "Settings", 520f, 470f);
             Head(settings, 44, Kalkir.Ink, 0f, 24f, 520f, TextAnchor.UpperCenter).text = "Pengaturan";
             Bar(settings, 32f, 84f, 456f, 1f, Kalkir.Ink);
             sensValue = SettingRow(settings, 108f, "Sensitivitas mouse", () => StepSensitivity(-0.2f), () => StepSensitivity(0.2f));
             sfxValue = SettingRow(settings, 170f, "Volume suara", () => StepSfx(-0.1f), () => StepSfx(0.1f));
             musicValue = SettingRow(settings, 232f, "Volume musik", () => StepMusic(-0.1f), () => StepMusic(0.1f));
-            MenuButton(settings, "Kembali", 316f, () => settingsOpen = false);
+            MenuButton(settings, "Tampilkan Tutorial Lagi", 298f, () =>
+            {
+                KaliTutorial.ShowAgain();
+                settingsOpen = false;
+                RiverGameManager.Instance?.NotifyInfo("Tutorial akan ditampilkan ulang.");
+            }, 32f, 456f);
+            MenuButton(settings, "Kembali", 376f, () => settingsOpen = false);
 
             achievements = Kalkir.At(Kalkir.Sheet("Achievements", root, 0.98f), 0.5f, 0.5f, 0f, 0f, 620f, 660f);
             Kalkir.AddPlanks(achievements, 4, 18f, 12f);
@@ -301,6 +314,10 @@ namespace KaliRiverSweeper.Player
             wasPaused = showPause;
             if (!showPause) restartArmedUntil = 0f;
             restartLabel.text = Time.unscaledTime < restartArmedUntil ? ConfirmLabel : "Ulang dari awal";
+            bool canUnstuck = player != null && player.IsStuckUnlocked;
+            stuckButton.interactable = canUnstuck;
+            stuckLabel.text = canUnstuck ? "Saya terjebak" : "Saya terjebak (6d)";
+            stuckLabel.color = canUnstuck ? Kalkir.Ink : Kalkir.Dim;
             if (showTitle && !wasTitle) RefreshTitleSave();
             wasTitle = showTitle;
             newGameLabel.text = Time.unscaledTime < newGameArmedUntil ? ConfirmLabel : "Permainan baru  [N]";
