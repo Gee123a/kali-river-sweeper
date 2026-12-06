@@ -136,7 +136,7 @@ namespace KaliRiverSweeper.Editor
                         "Stopped crew (unpaid upkeep) triggers no pulls or bundle flights");
 
                     // (e) Monsoon storm hides workers after inland walk and shows them again when the storm clears.
-                    gm.rupiah = 500000;
+                    gm.rupiah = 1000000; // Gotong Royong costs Rp 750.000 and 200 APD
                     gm.apd = 500;
                     gm.communityTrust = 80;
                     Assert(gm.BuyCrew() && gm.crewLevel == 2 && workers.ActiveWorkerCount == 4 && workers.VisibleWorkerCount == 4,
