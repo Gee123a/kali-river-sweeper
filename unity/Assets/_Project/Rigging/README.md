@@ -73,6 +73,7 @@ rest localRotation is **identity** and their local axes equal the character's at
 Same rig and UV layout everywhere, so any recipe is: body FBX + optional accessory + palette texture.
 - Bodies: `SK_VillagerNPC.fbx` (caping + shorts, has all the clips), `SK_VillagerNPC_Bare.fbx` (no hat,
   hair shows, shorts; 1172 tris), `SK_VillagerNPC_Sarung.fbx` (no hat, ankle-length striped sarung; 1350 tris).
+  `SK_PlayerTPP.fbx` is Ivan, the player, in third person (see below).
   The two variants carry no takes: import them as **Humanoid** too and play the clips from
   `SK_VillagerNPC.fbx` (Humanoid retargeting, identical skeleton). Load them like `LoadVillagerClips`, by path.
 - Accessories (rigid, origin = `Head` bone): `SM_Villager_Hat_Peci`, `SM_Villager_Hat_Kerudung`,
@@ -91,9 +92,22 @@ Same rig and UV layout everywhere, so any recipe is: body FBX + optional accesso
 | Pak Darto | `SK_VillagerNPC` | (caping built in) | `T_Villager_Palette_PakDarto` | 1.0 | 1292 | caping, faded blue shirt, khaki shorts |
 | Raka | `SK_VillagerNPC_Bare` | `SM_Villager_Hat_Topi` | `T_Villager_Palette_Raka` | 0.64 | 1248 | blue cap, yellow shirt, red shorts |
 | Mbok Nah | `SK_VillagerNPC_Sarung` | `SM_Villager_Hair_Konde` | `T_Villager_Palette_MbokNah` | 0.97 | 1398 | hair bun, orange kebaya, brown sarung with gold stripes |
+| Ivan (player) | `SK_PlayerTPP` | - | `T_Villager_Palette_Ivan` | 1.0 | 1380 | navy relawan vest with two silver bands over an orange shirt, olive trousers, green rubber boots |
 
 The sarung is skinned to the hips and legs, so walking or running clips are fine, but deep poses
 (`Anim_Washer_CrouchedScrub`, `Anim_Fisher_Sitting*`) stretch it; that is why Bu Siti (a washer) wears trousers.
+
+### Ivan in third person (`SK_PlayerTPP.fbx`, 6 Dec)
+The player only has first-person arms in play, so cutscenes need a body. `SK_PlayerTPP` is a villager body variant: same
+21-bone rig, so every `SK_VillagerNPC` clip plays on it (`Idle`, `Wave`, `Talk_Gesture`, `Point_Forward`, `Cheer_Clap`,
+`Kid_Run` for running). The skin and the orange shirt match `T_PlayerArms_Palette`, so the arms in play and the body in a
+cutscene are the same person.
+- Use it like the quest givers: `SK_PlayerTPP.fbx` + `_BaseMap` = `T_Villager_Palette_Ivan.png` in a property block,
+  `clothingTint` white, Animator `avatar = null` and the clips sampled by path (as `KaliNpcBuilder` does for villagers).
+- Vest and boots reuse swatches this body does not use otherwise: `straw`/`straw_dark` (vest, reflective bands) and
+  `bag`/`bag_knot` (boots, sole). So the default villager palette on this body gives a straw vest and black boots: always
+  use the Ivan palette.
+- Not wired yet: `KaliVictoryCutscene` still copies a villager as the hero. Swapping it is in the cutscene code (Wesley/Ivan).
 
 ## Anim_PlayerToolSwing.fbx
 First-person swing clips. Hierarchy: `ToolSwingRig` (root) > `ToolHolder`, both identity at rest
