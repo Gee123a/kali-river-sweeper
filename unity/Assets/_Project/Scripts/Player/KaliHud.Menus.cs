@@ -138,7 +138,9 @@ namespace KaliRiverSweeper.Player
             MenuButton(settings, "Kembali", 316f, () => settingsOpen = false);
 
             achievements = Kalkir.At(Kalkir.Sheet("Achievements", root, 0.98f), 0.5f, 0.5f, 0f, 0f, 620f, 660f);
-            Kalkir.Tape(achievements, 0f, 1f, 42f, 0f, 6f);
+            Kalkir.AddPlanks(achievements, 4, 18f, 12f);
+            Kalkir.Nail(achievements, 0f, 1f, 14f, -14f, 18f);
+            Kalkir.Nail(achievements, 1f, 1f, -14f, -14f, 18f);
             Head(achievements, 40, Kalkir.Ink, 32f, 22f, 556f).text = "Pencapaian";
             Bar(achievements, 32f, 82f, 556f, 1f, Kalkir.Ink);
             achievementBody = Kalkir.TL(Kalkir.Text("Body", achievements, monoFont, 15, Kalkir.Ink, TextAnchor.UpperLeft, true), 32f, 100f, 556f, 440f);
@@ -154,7 +156,9 @@ namespace KaliRiverSweeper.Player
             Kalkir.At(savedLabel.rectTransform, 1f, 0f, -16f, 12f, 220f, 22f);
 
             help = Kalkir.At(Kalkir.Sheet("Help", root, 0.98f), 0.5f, 0.5f, 0f, 0f, 980f, 700f);
-            Kalkir.Tape(help, 0f, 1f, 42f, 0f, 6f);
+            Kalkir.AddPlanks(help, 4, 18f, 12f);
+            Kalkir.Nail(help, 0f, 1f, 14f, -14f, 18f);
+            Kalkir.Nail(help, 1f, 1f, -14f, -14f, 18f);
             Head(help, 40, Kalkir.Ink, 32f, 22f, 600f).text = "Panduan";
             Mono(help, 14, Kalkir.Dim, 648f, 40f, 300f, TextAnchor.UpperRight).text = "[H] tutup";
             Bar(help, 32f, 82f, 916f, 1f, Kalkir.Ink);
@@ -170,8 +174,9 @@ namespace KaliRiverSweeper.Player
         private RectTransform Menu(Transform root, string name, float w, float h)
         {
             RectTransform sheet = Kalkir.At(Kalkir.Sheet(name, root, 0.98f), 0.5f, 0.5f, 0f, 0f, w, h);
-            Kalkir.Tape(sheet, 0f, 1f, 42f, 0f, 6f);
-            Kalkir.Tape(sheet, 1f, 0f, -16f, 4f, 37f);
+            Kalkir.AddPlanks(sheet, 4, 18f, 12f);
+            Kalkir.Nail(sheet, 0f, 1f, 14f, -14f, 18f);
+            Kalkir.Nail(sheet, 1f, 1f, -14f, -14f, 18f);
             return sheet;
         }
 

@@ -43,6 +43,13 @@ namespace KaliRiverSweeper.Editor
             hud.wasteIcons = new Texture2D[waste.Length];
             for (int i = 0; i < waste.Length; i++)
                 hud.wasteIcons[i] = AssetDatabase.LoadAssetAtPath<Texture2D>($"Assets/_Project/HudArt/Icon_Pickup_{waste[i]}.png");
+
+            const string hudKit = "Assets/_Project/Branding/HUD/";
+            hud.woodBoard = AssetDatabase.LoadAssetAtPath<Sprite>(hudKit + "T_HUD_Board.png");
+            hud.woodPaper = AssetDatabase.LoadAssetAtPath<Sprite>(hudKit + "T_HUD_Paper.png");
+            hud.woodSign = AssetDatabase.LoadAssetAtPath<Sprite>(hudKit + "T_HUD_Sign.png");
+            hud.woodRack = AssetDatabase.LoadAssetAtPath<Sprite>(hudKit + "T_HUD_Rack.png");
+            hud.woodNail = AssetDatabase.LoadAssetAtPath<Sprite>(hudKit + "T_HUD_Nail.png");
         }
     }
 }
