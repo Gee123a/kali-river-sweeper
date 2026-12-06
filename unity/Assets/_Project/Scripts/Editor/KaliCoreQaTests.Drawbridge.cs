@@ -77,6 +77,7 @@ namespace KaliRiverSweeper.Editor
 
                     // LeafFootprint Z center uses full hinge.z (not half), and RestartRun from Paused closes the bridge.
                     KaliDrawbridge db = bridgeGo.AddComponent<KaliDrawbridge>();
+                    InvokeNonPublic(db, "Awake"); // edit mode does not run Awake: find the leaves and hinge axes by hand
                     InvokeNonPublic(db, "Start");
                     MethodInfo isBlocked = typeof(KaliDrawbridge).GetMethod("IsBlocked", BindingFlags.Instance | BindingFlags.NonPublic);
                     Assert((bool)isBlocked.Invoke(db, new object[] { new Vector3(-3.6f, 3.8f, 6f), null }),
