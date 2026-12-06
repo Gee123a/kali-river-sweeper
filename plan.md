@@ -8,13 +8,12 @@ Markers: **[agreed]** said by Ivan (not a promise from the task's owner) · **[d
 
 | Branch / PR | Holds | Compiles | Tests | Played |
 |---|---|---|---|---|
-| `main` (GitHub, `b63db3d`, 6 Dec) | everything of 1 Dec plus: save system with Continue and a safe new game (#19), guide path (#20), excavator drive and notice fixes (#21), JC's excavator animation (#18), branded bundles (#17), re-baked `Main.unity` with the 8 brands (#22), trash that flows around piers and dermaga (#24), hidden demo key `U` (#25), JC's tool-family clips and pick-up / put-away clips (#28), Wesley's price boards, bridge truss, sea past the map edge and save v2 | yes (last full check below) | **49/49 core suites, 5,097 asserts** on `main` `0813bf9` plus PRs 26 and 27, run 6 Dec headless and in the Unity editor. `main` has since gained #28 and Wesley's merges; Wesley reports 48/48 on his branch. Not re-run on `b63db3d` | briefly by Claude on Ivan's PC 6 Dec: Continue works, HUD is right, trash gathers at the bridge piers. A scripted check: excavator boards, drives, `Dig()` with 0 errors. **No person has played a full run yet** |
+| `main` (GitHub, `7639196`, 6 Dec) | everything of 1 Dec plus: JC's quest material prizes and waypoints (#29, J4), save system with Continue and a safe new game (#19), guide path (#20), excavator drive and notice fixes (#21), JC's excavator animation (#18), branded bundles (#17), re-baked `Main.unity` with the 8 brands (#22), trash that flows around piers and dermaga (#24), hidden demo key `U` (#25), JC's tool-family clips and pick-up / put-away clips (#28), Wesley's price boards, bridge truss, sea past the map edge and save v2 | yes (last full check below) | **49/49 core suites, 5,097 asserts** on `main` `0813bf9` plus PRs 26 and 27, run 6 Dec headless and in the Unity editor. `main` has since gained #28 and Wesley's merges; Wesley reports 48/48 on his branch. Not re-run on `7639196` (which also has #29) | briefly by Claude on Ivan's PC 6 Dec: Continue works, HUD is right, trash gathers at the bridge piers. A scripted check: excavator boards, drives, `Dig()` with 0 errors. **No person has played a full run yet** |
 | [PR 26](https://github.com/Gee123a/kali-river-sweeper/pull/26) `fix/flood-rescan-bridge-qa` (open) | obstacles rescanned when the water moves 0.25 m, drawbridge fixes (closes on a restart from pause), new `VerifyDrawbridgeGeometry` suite | yes | in the 49/49 above | not played |
-| [PR 27](https://github.com/Gee123a/kali-river-sweeper/pull/27) `chore/remove-evakuasi` (open) | removes the Evakuasi quest (five quests, Rp 180,000 in prizes), old saves still load | yes | in the 49/49 above | not played |
-| `fix/trash-full-width` (Agy, not pushed, stacks on PR 26) | trash fills the whole visible water width, measured from the real banks | not built yet | not run | not played |
-| `jc-quests` (JC, pushed, no PR) | J4: material prizes and waypoints for Belajar and Gotong | not checked | not run | not played |
+| [PR 27](https://github.com/Gee123a/kali-river-sweeper/pull/27) `chore/remove-evakuasi` (open, **conflicts with `main` since #29**) | removes the Evakuasi quest (five quests, Rp 180,000 in cash prizes), old saves still load | yes before #29 | in the 49/49 above, before #29 | not played |
+| `fix/trash-full-width` (Agy, not pushed, stacks on PR 26) | trash fills the whole visible water width, measured from the real banks | being checked | being checked | not played |
 
-**Conflict to settle:** `jc-quests` still has the Evakuasi quest, so it conflicts with PR 27 in `KaliQuestCatalog.cs`. JC rebases after PR 27 is merged and drops the Evakuasi prizes (Logam 30 of the 220 in that branch, so 190 Logam over five quests).
+**Conflict to settle:** JC's J4 (#29) was merged into `main` with the Evakuasi quest still in it (its prizes: 30 of the 220 Logam, APD and Plastik), so PR 27 now conflicts in `KaliQuestCatalog.cs`. PR 27 has to be brought up to date and must also drop the Evakuasi material prizes that #29 added; then 190 Logam remain over five quests.
 
 **What is still unchecked in the game:** the drawbridge lifting with the excavator and the model overlaps below, driving the excavator by hand, a storm and a flood with the new trash rules, and how materials and crew feel. Tests prove the rules, not the feel.
 
@@ -115,7 +114,7 @@ Unchanged from 29 Nov (full record with commits in the [archive](./docs/plan_his
 | Gotong Royong | 120 correct before the next storm | 80,000 |
 | ~~Evakuasi (storm)~~ | **removed 6 Dec, Ivan's decision, JC agreed**: PR 27 is open. Until it is merged `main` still has it. Five quests and Rp 180,000 in prizes remain | ~~20,000~~ |
 
-JC's `jc-quests` branch (J4) adds materials on top of the cash: 190 Logam over these five quests once Evakuasi is dropped (Gotong 80, Kail 40, Jarum 30, Belajar 20, Bola 20), plus Plastik and APD for some. It is not in `main` yet.
+JC's J4 (#29, in `main`) adds materials on top of the cash: 220 Logam over the six quests that `main` still has (Gotong 80, Kail 40, Jarum 30, Evakuasi 30, Belajar 20, Bola 20), plus Plastik and APD for some. Once Evakuasi is dropped, 190 Logam remain over five quests.
 
 ### Also in the game
 
@@ -175,7 +174,7 @@ Decisions for Ivan **[open]**: should stations also buy a parked excavator's loa
 | J1 | Excavator arm and movement clips (X3) | **Done** (#18) | none |
 | J2 | Tool use clips by family | **Done** (#28): cast net, rope bucket and magnet, grabber, pump and skimmer | check them in a real play |
 | J3 | Pick-up and put-away clips | **Done** (#28): pick-up, unload at a station or drop box, `Q` dump | check them in a real play |
-| J4 | Quests: material rewards, waypoints for Belajar and Gotong | Built on branch `jc-quests` (405f283), **no pull request**, not in `main` | rebase onto `main` after PR 27, drop the Evakuasi prizes (it conflicts in `KaliQuestCatalog.cs`), open the pull request |
+| J4 | Quests: material rewards, waypoints for Belajar and Gotong | **Done** (#29, merged 6 Dec): material prizes (220 Logam over six quests) and waypoints for Belajar and Gotong | play it once; the Evakuasi prizes in it go with PR 27 |
 | J5 | Branded bundles into the river, missing `.meta` files | **Done** (#17; the re-bake #22 put them in the scene: 8 brands, 178 to 219 each of 3,005 bundles) | none |
 | J6 | Report: props, rigging, lighting | not reported | write it |
 | J7 | Play check: quests, tools, villager skin with clothing tints | not reported | play it once |
@@ -219,7 +218,7 @@ Heads-up for Niki: PR 27 removes the two `evakuasi_*` rows from `NPC_DIALOGUE_KA
 
 ## 4. Order of work
 
-1. **Merge what is open (Ivan decides):** PR 26, then PR 27, then the trash full-width branch. JC then rebases `jc-quests` (J4) and opens its pull request. Ivan re-bakes `Main.unity` once, runs **KALI > QA > Run Core Verification**, commits `Icon_Item_6.png`, and pushes. Everyone pulls `main` and lets Unity re-import.
+1. **Merge what is open (Ivan decides):** PR 26, then PR 27 once it is brought up to date with #29 (conflict in `KaliQuestCatalog.cs`, Evakuasi prizes to drop), then the trash full-width branch. Ivan re-bakes `Main.unity` once, runs **KALI > QA > Run Core Verification**, commits `Icon_Item_6.png`, and pushes. Everyone pulls `main` and lets Unity re-import.
 2. **Everyone plays once** (**I7, J7, W9, N8**): this is the biggest gap, because nobody has played a full run. Drive the excavator, lift the drawbridge, go through a storm and a flood, buy tools, try Continue.
 3. **Fix what the plays show:** Wesley's bridge overlaps and jetty colliders (X7, W9), the excavator landing (W1, X4), Niki's excavator prompts and effects (N1, X5), layout checks (N4, N5), balance and the simulator's Pengepul rule (I3).
 4. **Frame rate and the open decisions:** 60 FPS on the demo laptop (I5), the four open design questions and the `U` key.
