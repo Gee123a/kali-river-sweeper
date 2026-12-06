@@ -139,7 +139,7 @@ for m in me.materials:
         and abs(bsdf.inputs["Roughness"].default_value - (1 - spec["smoothness"])) < 1e-3
     check(ok, f"material {m.name} PBR values")
 used = {p.material_index for p in me.polygons}
-check(used == {0, 1, 2}, f"all 3 material slots used {used}")
+check(used == set(range(len(S.MATERIAL_ORDER))), f"all {len(S.MATERIAL_ORDER)} material slots used {used}")
 mods = [m for m in mesh.modifiers if m.type == "ARMATURE"]
 check(len(mods) == 1 and mods[0].object == arm and mesh.parent == arm, "mesh skinned to armature")
 gnames = {g.index: g.name for g in mesh.vertex_groups}
@@ -155,7 +155,8 @@ check(not missing, f"every deform bone owns geometry (missing {missing})")
 xs = [v.co.x for v in me.vertices]; ys = [v.co.y for v in me.vertices]; zs = [v.co.z for v in me.vertices]
 hull = [v.co for v in me.vertices if gnames[v.groups[0].group] == "B_Root_Hull"]
 hx = max(c.x for c in hull) - min(c.x for c in hull); hy = max(c.y for c in hull) - min(c.y for c in hull)
-check(abs(hx - 4.8) < 0.15 and abs(hy - 7.2) < 0.15, f"hull footprint {hx:.2f} x {hy:.2f} (want 4.8 x 7.2)")
+ty = S.TRACK_Y[1] - S.TRACK_Y[0]  # track belts loop just past the floats
+check(abs(hx - 4.8) < 0.15 and abs(hy - ty) < 0.15, f"hull footprint {hx:.2f} x {hy:.2f} (want 4.8 x {ty:.2f})")
 bk = [v.co for v in me.vertices if gnames[v.groups[0].group] == "B_Tool_Bucket"]
 bw = max(c.x for c in bk) - min(c.x for c in bk)
 check(abs(bw - 1.4) < 0.15, f"bucket width {bw:.2f} (want 1.4)")

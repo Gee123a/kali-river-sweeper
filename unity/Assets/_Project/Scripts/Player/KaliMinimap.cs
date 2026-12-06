@@ -589,10 +589,12 @@ namespace KaliRiverSweeper.Player
             }
             RiverGameManager gm = RiverGameManager.Instance;
             bool show = player != null && gm != null && gm.State == KaliGameState.Playing && !player.IsShopOpen;
+            bool wasShown = group.alpha > 0f;
             group.alpha = show ? 1f : 0f;
             if (!show) { IsExpanded = false; open = 0f; return; }
 
-            ReadKeys();
+            // The key that brought the map up (the title's second [N]) is not also a map key.
+            if (wasShown) ReadKeys();
             if (cam == null) cam = Camera.main;
             float yaw = cam != null ? cam.transform.eulerAngles.y : player.transform.eulerAngles.y;
             Layout(player.transform.position, yaw, Time.unscaledDeltaTime);

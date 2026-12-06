@@ -80,6 +80,8 @@ namespace Kali.Props.EditorTools
         private const string ExcavatorBodyMatPath = RiggingMaterialFolder + "/M_Excavator_Body.mat";
         private const string ExcavatorSteelMatPath = RiggingMaterialFolder + "/M_Hydraulic_Steel.mat";
         private const string ExcavatorRubberMatPath = RiggingMaterialFolder + "/M_Pontoon_Rubber.mat";
+        private const string ExcavatorTrackMatPath = RiggingMaterialFolder + "/M_Pontoon_Track.mat";
+        private const string ExcavatorTrackTexPath = RiggingRoot + "/Textures/T_Excavator_Track.png";
         private const string ExcavatorPrefabPath = RiggingRoot + "/PF_ExcavatorAmfibi.prefab";
         private const string ExcavatorModelPath = RiggingRoot + "/SK_ExcavatorAmfibi.fbx";
 
@@ -889,6 +891,9 @@ namespace Kali.Props.EditorTools
             Material bodyMat = GetOrCreateExcavatorMaterial(ExcavatorBodyMatPath, shader, new Color(0.9176f, 0.6902f, 0.0314f), 0.15f, 0.45f); // #eab308
             Material steelMat = GetOrCreateExcavatorMaterial(ExcavatorSteelMatPath, shader, new Color(0.8863f, 0.9098f, 0.9412f), 0.95f, 0.90f); // #e2e8f0
             Material rubberMat = GetOrCreateExcavatorMaterial(ExcavatorRubberMatPath, shader, new Color(0.1176f, 0.1608f, 0.2314f), 0.0f, 0.20f);  // #1e293b
+            Material trackMat = GetOrCreateExcavatorMaterial(ExcavatorTrackMatPath, shader, Color.white, 0.6f, 0.35f);  // colour is in the cleat texture
+            trackMat.SetTexture("_BaseMap", AssetDatabase.LoadAssetAtPath<Texture2D>(ExcavatorTrackTexPath));
+            EditorUtility.SetDirty(trackMat);
 
             GameObject model = AssetDatabase.LoadAssetAtPath<GameObject>(ExcavatorModelPath);
             if (model == null)
@@ -917,11 +922,15 @@ namespace Kali.Props.EditorTools
                     for (int i = 0; i < oldMats.Length; i++)
                     {
                         string mName = oldMats[i] != null ? oldMats[i].name.ToLowerInvariant() : string.Empty;
-                        if (mName.Contains("steel") || mName.Contains("hydraulic") || mName.Contains("metal"))
+                        if (mName.Contains("track"))
+                        {
+                            newMats[i] = trackMat;   // KaliExcavatorRig scrolls it
+                        }
+                        else if (mName.Contains("steel") || mName.Contains("hydraulic") || mName.Contains("metal"))
                         {
                             newMats[i] = steelMat;
                         }
-                        else if (mName.Contains("rubber") || mName.Contains("pontoon") || mName.Contains("track"))
+                        else if (mName.Contains("rubber") || mName.Contains("pontoon"))
                         {
                             newMats[i] = rubberMat;
                         }
@@ -946,6 +955,8 @@ namespace Kali.Props.EditorTools
                 {
                     Debug.LogWarning(LogPrefix + "Excavator model has no mesh bounds; skipping BoxCollider generation.");
                 }
+
+                instance.AddComponent<KaliRiverSweeper.Rigging.KaliExcavatorRig>();   // arm idle / dig, turret aim, track scroll (J1)
 
                 bool success = SavePrefab(instance, ExcavatorPrefabPath);
                 Debug.Log(LogPrefix + (success ? "Successfully built excavator prefab at " + ExcavatorPrefabPath : "Failed to save excavator prefab."));

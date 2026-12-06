@@ -125,6 +125,7 @@ namespace KaliRiverSweeper.Editor
                 VerifyAudio,
                 VerifySettingsAndAchievements,
                 VerifyQuests,
+                VerifyGuideRoute,
                 VerifyEasterEggs,
                 VerifyVillagerFeet,
                 VerifyVillagerDialogue,
@@ -135,7 +136,9 @@ namespace KaliRiverSweeper.Editor
                 VerifyShop,
                 VerifyMaterialsAndCrew,
                 VerifyMovementRules,
-                VerifyDrawbridge
+                VerifyDrawbridge,
+                VerifySave,
+                VerifyBundleObstacles
             };
 
             assertCount = 0;

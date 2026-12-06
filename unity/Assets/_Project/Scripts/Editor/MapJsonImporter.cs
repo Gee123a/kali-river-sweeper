@@ -79,7 +79,9 @@ namespace KaliRiverSweeper.Editor
         private static KaliMapBackdropBuilder.SceneAssetCache activeAssetCache;
 
         // River bundles: JC's instancing set (under 100 triangles, one shared material), authored at river size.
-        private static readonly string[] NormalTrashNames = { "NormalKresek", "NormalBotol", "NormalStyrofoam", "NormalCampur" };
+        // Branded parody packs (J5) are normal waste too; they share the normal share of the river.
+        private static readonly string[] NormalTrashNames = { "NormalKresek", "NormalBotol", "NormalStyrofoam", "NormalCampur",
+            "BrandIndomy", "BrandMoli", "BrandBingo", "BrandSariBoti", "BrandGudangGula", "BrandSprit", "BrandLifeman", "BrandAquo" };
         private static readonly string[] MedicalTrashNames = { "Medis" };
         private static readonly string[] BiohazardTrashNames = { "Biohazard" };
 
