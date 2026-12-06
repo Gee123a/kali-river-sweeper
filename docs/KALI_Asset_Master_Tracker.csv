@@ -370,3 +370,5 @@ KaliVictoryCutscene.cs,Core Code,KaliVictoryCutscene,Ivan (Lead),Assets/_Project
 SK_PlayerTPP,Rigging & Animation,SK PlayerTPP,JC,Assets/_Project/Rigging/,FBX,Auto,FBX in main (Needs Unity Prefab + .meta),Auto-Discovered,Detected at unity/Assets/_Project/Rigging/SK_PlayerTPP.fbx
 KaliCrewWorkers.cs,Core Code,KaliCrewWorkers,Ivan (Lead),Assets/_Project/Scripts/Core/,CS,Auto,DONE (In main),Auto-Discovered,Detected at unity/Assets/_Project/Scripts/Core/KaliCrewWorkers.cs
 KaliCoreQaTests.CrewWorkers.cs,Core Code,KaliCoreQaTests.CrewWorkers,Ivan (Lead),Assets/_Project/Scripts/Editor/,CS,Auto,DONE (In main),Auto-Discovered,Detected at unity/Assets/_Project/Scripts/Editor/KaliCoreQaTests.CrewWorkers.cs
+SK_VillagerNPC_Ibu,Rigging & Animation,SK VillagerNPC Ibu,JC,Assets/_Project/Rigging/,FBX,Auto,In Branch (jc-village) - FBX Ready (Needs Prefab),Auto-Discovered,Detected at unity/Assets/_Project/Rigging/SK_VillagerNPC_Ibu.fbx
+SK_VillagerNPC_Tua,Rigging & Animation,SK VillagerNPC Tua,JC,Assets/_Project/Rigging/,FBX,Auto,In Branch (jc-village) - FBX Ready (Needs Prefab),Auto-Discovered,Detected at unity/Assets/_Project/Rigging/SK_VillagerNPC_Tua.fbx
