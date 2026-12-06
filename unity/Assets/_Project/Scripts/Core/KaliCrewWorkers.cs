@@ -598,15 +598,18 @@ namespace KaliRiverSweeper.Core
                 bool east = (i & 1) == 1;
                 float baseZ = PreferredSlotZ[i % PreferredSlotZ.Length];
                 Vector3 a = FindValidStandPoint(baseZ, east, waterY, i);
-                Vector3 b = FindPatrolPoint(a, east, waterY, i);
-                Vector3 retreat = FindRetreatPoint(a, east, waterY);
 
                 KaliRiverBanks.GetEdges(a.z, out float leftA, out float rightA);
                 float midX = 0.5f * (leftA + rightA);
+                bool actualEast = a.x >= midX;
+
+                Vector3 b = FindPatrolPoint(a, actualEast, waterY, i);
+                Vector3 retreat = FindRetreatPoint(a, actualEast, waterY);
+
                 Vector3 waterDir = new Vector3(midX - a.x, 0f, 0f);
                 Quaternion faceRot = waterDir.sqrMagnitude > 0.001f ? Quaternion.LookRotation(waterDir.normalized, Vector3.up) : Quaternion.identity;
 
-                workers[i].eastBank = east;
+                workers[i].eastBank = actualEast;
                 workers[i].standA = a;
                 workers[i].standB = b;
                 workers[i].retreatPos = retreat;
@@ -1136,8 +1139,6 @@ namespace KaliRiverSweeper.Core
                 a.enabled = true;
                 a.cullingMode = AnimatorCullingMode.CullUpdateTransforms;
                 a.applyRootMotion = false;
-                a.Rebind();
-                a.Update(0f);
             }
         }
 
