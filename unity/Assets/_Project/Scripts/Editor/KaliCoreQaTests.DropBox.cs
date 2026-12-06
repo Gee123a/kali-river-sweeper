@@ -23,6 +23,12 @@ namespace KaliRiverSweeper.Editor
                     Assert(c.name.Contains("Terrain") || c.name.Contains("Ground") || c.GetComponentInParent<KaliPlayerController>() != null, $"{box.hubName}: {c.name} blocks the stand point");
             }
 
+            Vector3 utaraPoint = new Vector3(11.08f, 1.4f, 68.5f);
+            Vector3 utaraBin = new Vector3(13.28f, 1.4f, 68.5f);
+            Vector3 utaraDir = KaliDropBoxManager.ResolveWalkDirection(utaraPoint, utaraBin);
+            Assert(!RiverMath.IsInRiver(utaraPoint + utaraDir * 3f), "W2 Utara Timur drop-box walk midpoint stays on dry land");
+            Assert(!RiverMath.IsInRiver(utaraPoint + utaraDir * 6f), "W2 Utara Timur drop-box walk endpoint stays on dry land");
+
             KaliMinimap map = UnityEngine.Object.FindObjectOfType<KaliMinimap>();
             Assert(map != null && map.footprints.Length > 50 && map.paths.Length > 5 && map.mountains.Length > 0, "Baked minimap has houses, paths and mountains");
 

@@ -36,7 +36,7 @@
 | B7 | `[x]` | Trash piling up at the downstream end (`Pintu Air`) still not right. | Water / Physics | Fixed in `KaliBundleField.cs` (`BarrierZ = 78f`, 3D mounding/tilt in `Draw`); Play Mode feel check pending |
 | B8 | `[x]` | Trash still does not spawn from inside `Gunung Sampah`. | Spawning | Fixed in `KaliBundleField.cs` (`SourceZ = -60f`, `6.5 m` pour scatter) & `KaliRiverBanks.cs` (ignore `Gunung`/`Sampah`/`Trash`); Play Mode feel check pending |
 | B9 | `[x]` | Trash does not spread around properly (water physics / lateral flow). | Water / Physics | Fixed in `KaliBundleField.cs` (`swirl` dispersion) & `KaliBundleObstacles.cs` (`hugLat` spread `0.45f`); Play Mode feel check pending |
-| B10 | `[ ]` | `"tutorial wrsley blm selesai"` (investigation item: clarify Wesley's tutorial status). | Investigation / Tutorial | 5-step HUD tutorial fixed in `416e9fe` (`ab3a6e7`); diegetic `Pak RT` spawn cue (`PROGRESSION_REDESIGN.md`) & Wesley `plan_wesley.md` `Step 4E`/`W1–W9` pending Play Mode verification |
+| B10 | `[ ]` | `"tutorial wrsley blm selesai"` (investigation item: clarify Wesley's tutorial status). | Investigation / Tutorial | 5-step HUD tutorial fixed in `416e9fe` (`ab3a6e7`); `Pak RT Agus` diegetic spawn nudge (`KaliNpcInteractable.PakRtSpawnGreeting`) now wired and verified alongside the 5-step HUD tutorial; only Wesley's own `plan_wesley.md` `Step 4E`/`W1` and `W3–W9` items remain for Wesley (live Play Mode verification pending) |
 
 ---
 
@@ -67,7 +67,7 @@
   - `MinBankOffsetM = 0.75f` and `SearchBankOffsets = { 0.80f..2.40f }` placed workers on the 45° concrete talud (`normal.y ~ 0.707`) instead of the flat bank top (`offset >= 2.40 m`, `y = 1.40 m`).
   - `StepSingleWorker` interpolated 3D `Vector3.Lerp` with zero downward ground raycast, walking through mid-air chords; `SampleGroundHeight` fallback returned `Mathf.Max(waterY + 0.35f, 1.40f)` (floating above floodwater); and `PickSourceVillager` preferred `CrouchedWasher` (`NPC_Washer_15`) carrying crouch rig offsets.
 - **B10 (`"tutorial wrsley blm selesai"`)**:
-  - The 5-step HUD tutorial (`KaliTutorial.cs`) was fixed in `416e9fe` (`ab3a6e7`) with `"Tampilkan Tutorial Lagi"` in Settings. What remains open is the diegetic `Pak RT` spawn cue from `docs/PROGRESSION_REDESIGN.md` plus Wesley's `plan_wesley.md` `Step 4E` and `W1–W9` playtest/scene items.
+  - The 5-step HUD tutorial (`KaliTutorial.cs`) was fixed in `416e9fe` (`ab3a6e7`) with `"Tampilkan Tutorial Lagi"` in Settings, and the `Pak RT Agus` diegetic spawn nudge (`KaliNpcInteractable.PakRtSpawnGreeting`) is now wired and verified alongside it. Only Wesley's own `plan_wesley.md` `Step 4E`, `W1`, and `W3–W9` items remain for Wesley.
 
 ### 2. Implementation Plan (Wave 2 Fix Mapping)
 
@@ -81,4 +81,4 @@
 ### 3. Wave 3 Verification Checklist
 - `[x]` Code / scene fixes verified against Section A (`A1–A7`) & Section B (`B1–B9`) items; headless Unity `2022.3.46f1` `MapJsonImporter.LoadDefaultMap` re-bake passed (exit code `0`, `0` compile errors/warnings, `Main.unity` updated).
 - `[x]` Automated EditMode QA (`KaliCoreQaTests.RunMainSceneCoreVerification` on Unity `2022.3.46f1`) passed cleanly: exit code `0`, `0` errors/warnings/failures, `[KALI QA] PASS: 53/53 core verification suites passed (5659 Assert calls).`
-- `[ ]` Human Play Mode & visual feel check pending (`A8` 20 m readability, `B1–B9` live feel, `B10` diegetic `Pak RT` cue & Wesley `Step 4E`/`W1–W9` items).
+- `[ ]` Human Play Mode & visual feel check pending (`A8` 20 m readability, `B1–B9` live feel, `B10` `Pak RT` spawn cue & Wesley `Step 4E`/`W1`, `W3–W9` items).
