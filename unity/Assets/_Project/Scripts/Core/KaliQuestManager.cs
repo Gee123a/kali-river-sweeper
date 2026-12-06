@@ -8,7 +8,7 @@ namespace KaliRiverSweeper.Core
 {
     /// <summary>
     /// Mini quests (PROGRESSION_REDESIGN section 5). Handlers and Tick are public so edit-mode tests can drive them.
-    /// Nothing acts unless gm.State is Playing. At most one normal quest plus the storm quest are active.
+    /// Nothing acts unless gm.State is Playing. At most one quest is active at a time.
     /// </summary>
     public sealed class KaliQuestManager : MonoBehaviour
     {
@@ -16,9 +16,6 @@ namespace KaliRiverSweeper.Core
         public const float BallSpeedStep = 0.5f;  // each further ball is this much faster
         public const float BallFloatY = 0.06f;    // same float offset as RiverFlowBuoyancy
         public const float ReachMeters = 3f;
-        public const float RescueSeconds = 3f;  // Evakuasi: stay with a child this long to get them out
-        public const float CallMeters = 10f;    // Evakuasi: a child calls out to a player this close
-        public const string CallLine = "Tolong! Dekati aku!";
         public const float BallLeadMeters = 12f; // the next ball appears this far downstream of the player
         public const float GrabRadius = 8f;
         public const float MarkerHeight = 2.6f;
@@ -37,17 +34,11 @@ namespace KaliRiverSweeper.Core
         private readonly bool[] done = new bool[All.Length];
         private readonly float[] timeLeft = new float[All.Length];
         private readonly int[] progress = new int[All.Length];
-        private readonly List<Transform> kids = new List<Transform>(); // Evakuasi targets
-        private int normalIndex = -1, stormIndex = -1;
+        private int normalIndex = -1;
         private int stage;             // Jarum: 0 grab medis, 1 deliver
         private readonly int[] stationCount = new int[3]; // Belajar: clean bundles per station (B, M, K)
         private int pricks;            // Jarum
-        private readonly List<Transform> reachedKids = new List<Transform>(); // Evakuasi
-        private float rescueTimer;
-        private int rescueCountdown;                                         // whole seconds last announced
-        private readonly HashSet<Transform> calledKids = new HashSet<Transform>(); // kids that already called out
         private int recycledSnapshot;  // RiverGameManager.recycledKg after the last receipt
-        private Transform rescueKid;   // Evakuasi: the child the dwell timer is running for
         private Vector3 anchor;        // Jarum / Kail spawn point
         private GameObject ball;       // Bola Hanyut
         private float lookupCooldown;
@@ -56,8 +47,8 @@ namespace KaliRiverSweeper.Core
 
         public GameObject Ball => ball;
         public GameObject Marker => questMarker;
-        public bool IsActive(int index) => normalIndex == index || stormIndex == index;
-        public bool IsDone(int index) => done[index];
+        public bool IsActive(int index) => normalIndex == index;
+        public bool IsDone(int index) => index >= 0 && index < done.Length && done[index];
 
         private static RiverGameManager Gm => RiverGameManager.Instance;
         private static bool Playing(RiverGameManager gm) => gm != null && gm.State == KaliGameState.Playing;
@@ -129,7 +120,7 @@ namespace KaliRiverSweeper.Core
                 case Kail: return $"{progress[i]}/{GoalOf(i)} diangkat";
                 case Bola: return $"{progress[i]}/{GoalOf(i)} bola";
                 case Gotong: return $"{progress[i]}/{GoalOf(i)} tersortir";
-                default: return $"{progress[i]}/{GoalOf(i)} anak" + (rescueTimer > 0f ? $"  menolong {Mathf.CeilToInt(RescueSeconds - rescueTimer)}s" : "");
+                default: return string.Empty;
             }
         }
 
@@ -158,8 +149,6 @@ namespace KaliRiverSweeper.Core
             }
 
             if (ball != null) MoveBall(gm, dt);
-
-            if (IsActive(Evakuasi) && player != null) ReachKids(player.position, dt);
         }
 
         // [E] on a giver starts its quest if it is available. Es teh seller is not a giver.
@@ -290,34 +279,53 @@ namespace KaliRiverSweeper.Core
         {
             if (!storm || !Playing(Gm)) return;
             if (normalIndex == Gotong) Fail(Gotong, $"Badai datang sebelum {GoalOf(Gotong)} sampah tersortir.");
-            if (CanStart(Evakuasi)) BeginQuest(Evakuasi);
         }
 
         public bool[] CaptureDone() => (bool[])done.Clone();
 
-        // Loaded run: finished quests stay finished; a quest that was in progress starts over.
-        public void RestoreDone(bool[] saved)
+        public string[] CaptureDoneIds()
         {
+            var ids = new List<string>(done.Length);
+            for (int i = 0; i < All.Length; i++)
+            {
+                if (done[i]) ids.Add(All[i].Id);
+            }
+            return ids.ToArray();
+        }
+
+        // Loaded run: finished quests stay finished; a quest that was in progress starts over.
+        public void RestoreDone(bool[] saved, string[] savedIds = null)
+        {
+            Array.Clear(done, 0, done.Length);
             for (int i = 0; saved != null && i < done.Length && i < saved.Length; i++) done[i] = saved[i];
+            if (savedIds != null && savedIds.Length > 0)
+            {
+                Array.Clear(done, 0, done.Length);
+                for (int s = 0; s < savedIds.Length; s++)
+                {
+                    string id = savedIds[s];
+                    if (string.IsNullOrEmpty(id)) continue;
+                    for (int i = 0; i < All.Length; i++)
+                    {
+                        if (All[i].Id == id) done[i] = true;
+                    }
+                }
+            }
             recycledSnapshot = Gm != null ? Gm.recycledKg : 0;
             RefreshMarker(Playing(Gm));
         }
 
-        // New run: everything is available again and no ball or kids are left over.
+        // New run: everything is available again and no ball is left over.
         public void ResetRun()
         {
             Array.Clear(done, 0, done.Length);
             Array.Clear(timeLeft, 0, timeLeft.Length);
             Array.Clear(progress, 0, progress.Length);
             normalIndex = -1;
-            stormIndex = -1;
             stage = 0;
             pricks = 0;
             Array.Clear(stationCount, 0, stationCount.Length);
-            reachedKids.Clear();
-            rescueTimer = 0f;
             recycledSnapshot = 0;
-            kids.Clear();
             ClearBall();
             RefreshMarker(Playing(Gm));
         }
@@ -326,7 +334,6 @@ namespace KaliRiverSweeper.Core
         {
             KaliQuestDef q = All[i];
             if (done[i]) return false;
-            if (q.Trigger == KaliQuestTrigger.Storm) return stormIndex < 0;
             if (normalIndex >= 0) return false;
             if (q.Prerequisite >= 0 && !done[q.Prerequisite]) return false;
             if (i == Gotong && Gm != null && Gm.isMonsoonStorm) return false; // Gotong must finish before the storm
@@ -337,15 +344,12 @@ namespace KaliRiverSweeper.Core
         {
             RiverGameManager gm = Gm;
             KaliQuestDef q = All[i];
-            if (q.Trigger == KaliQuestTrigger.Storm) stormIndex = i;
-            else normalIndex = i;
+            normalIndex = i;
             progress[i] = 0;
             timeLeft[i] = q.TimeLimit;
             stage = 0;
             pricks = 0;
             Array.Clear(stationCount, 0, stationCount.Length);
-            reachedKids.Clear();
-            rescueTimer = 0f;
 
             Transform giver = GiverTransform(q.GiverGroup);
             Vector3 spot = giver != null ? giver.position : Vector3.zero;
@@ -362,14 +366,6 @@ namespace KaliRiverSweeper.Core
                 case Bola:
                     SpawnBall(spot);
                     break;
-                case Evakuasi:
-                    kids.Clear();
-                    calledKids.Clear();
-                    foreach (KaliAmbientNpc npc in FindObjectsOfType<KaliAmbientNpc>())
-                    {
-                        if (npc.groupId == q.GiverGroup) kids.Add(npc.transform);
-                    }
-                    break;
             }
 
             gm.NotifyInfo($"{q.Title}: {q.Ask}");
@@ -384,7 +380,10 @@ namespace KaliRiverSweeper.Core
             End(i);
             gm.AddTrust(q.TrustReward);
             gm.GrantRupiah(q.RupiahReward);
-            gm.NotifyInfo($"Tugas selesai: {q.Title}! +Rp {q.RupiahReward:N0}, +{q.TrustReward} kepercayaan warga.");
+            gm.plastik += q.PlastikReward;
+            gm.apd += q.ApdReward;
+            gm.logam += q.LogamReward;
+            gm.NotifyInfo($"Tugas selesai: {q.Title}! +Rp {q.RupiahReward:N0}{MaterialPrize(q)}, +{q.TrustReward} kepercayaan warga.");
             OnQuestCompleted?.Invoke(q.Title);
         }
 
@@ -401,12 +400,14 @@ namespace KaliRiverSweeper.Core
         private void End(int i)
         {
             if (normalIndex == i) normalIndex = -1;
-            if (stormIndex == i) stormIndex = -1;
             if (i == Bola) ClearBall();
-            if (i == Evakuasi) kids.Clear();
         }
 
         private int GoalOf(int i) => All[i].Goal;
+
+        public static string MaterialPrize(KaliQuestDef q) =>
+            (q.LogamReward > 0 ? $", +{q.LogamReward} Logam" : "") + (q.PlastikReward > 0 ? $", +{q.PlastikReward} Plastik" : "")
+            + (q.ApdReward > 0 ? $", +{q.ApdReward} APD" : "");
 
         private void SpawnBall(Vector3 spot)
         {
@@ -475,17 +476,6 @@ namespace KaliRiverSweeper.Core
             position = Vector3.zero;
             label = null;
             if (!Playing(Gm)) return false;
-            // Evacuation wins while a child is still outside; with no child left, the other quests take over.
-            if (IsActive(Evakuasi))
-            {
-                Transform kid = FirstKid();
-                if (kid != null)
-                {
-                    position = kid.position;
-                    label = "Anak di air";
-                    return true;
-                }
-            }
             if (normalIndex == Jarum)
             {
                 if (stage == 0)
@@ -495,7 +485,12 @@ namespace KaliRiverSweeper.Core
                     return true;
                 }
                 label = "Pos Medis";
-                return TryFindMedisPoint(out position);
+                return TryFindServicePoint(label, out position);
+            }
+            if (normalIndex == Belajar || normalIndex == Gotong)
+            {
+                label = QuestStationFor(Gm);
+                if (label != null) return TryFindServicePoint(label, out position);
             }
             if (normalIndex == Kail)
             {
@@ -512,37 +507,47 @@ namespace KaliRiverSweeper.Core
             return false;
         }
 
-        private Transform medisPoint;
-        private bool medisSearched;
-        private readonly List<Transform> medisCandidates = new List<Transform>();
+        private readonly Dictionary<string, List<Transform>> servicePoints = new Dictionary<string, List<Transform>>();
 
-        // The Pos Medis service point, looked up once per scene (same "_ServicePoint" naming the minimap uses).
-        // Drop boxes also match "Pos Medis", so the candidate nearest the player wins.
-        private bool TryFindMedisPoint(out Vector3 position)
+        // Belajar / Gotong: the station for what the player carries (B3 first, as the path does);
+        // Belajar skips a station that already has its share. Empty-handed: null, the usual path takes over.
+        private string QuestStationFor(RiverGameManager gm)
         {
-            if (!medisSearched)
+            bool belajar = normalIndex == Belajar;
+            if (gm.biohazardCargo > 0 && !(belajar && stationCount[2] >= BelajarPerStation)) return "Karantina Biohazard";
+            if (gm.medicalCargo > 0 && !(belajar && stationCount[1] >= BelajarPerStation)) return "Pos Medis";
+            if (gm.normalCargo > 0 && !(belajar && stationCount[0] >= BelajarPerStation)) return "Bank Sampah";
+            return null;
+        }
+
+        // A station's service point, looked up once per scene (same "_ServicePoint" naming the minimap uses).
+        // Drop boxes share the station names, so the candidate nearest the player wins.
+        private bool TryFindServicePoint(string station, out Vector3 position)
+        {
+            if (!servicePoints.TryGetValue(station, out List<Transform> candidates))
             {
-                medisSearched = true;
+                candidates = new List<Transform>();
                 foreach (SphereCollider sphere in FindObjectsOfType<SphereCollider>())
                 {
-                    if (sphere.name.EndsWith(KaliPlayerController.ServicePointSuffix) && sphere.name.Contains("Pos Medis"))
-                        medisCandidates.Add(sphere.transform);
+                    if (sphere.name.EndsWith(KaliPlayerController.ServicePointSuffix) && sphere.name.Contains(station))
+                        candidates.Add(sphere.transform);
                 }
+                servicePoints[station] = candidates;
             }
-            medisPoint = null;
+            Transform best = null;
             float bestD = float.MaxValue;
             Vector3 from = player != null ? player.position : Vector3.zero;
-            foreach (Transform t in medisCandidates)
+            foreach (Transform t in candidates)
             {
                 if (t == null) continue;
                 Vector3 c = KaliPlayerController.ZoneCentre(t);
                 float d = (c.x - from.x) * (c.x - from.x) + (c.z - from.z) * (c.z - from.z);
-                if (medisPoint != null && d >= bestD) continue;
+                if (best != null && d >= bestD) continue;
                 bestD = d;
-                medisPoint = t;
+                best = t;
             }
-            position = medisPoint != null ? KaliPlayerController.ZoneCentre(medisPoint) : Vector3.zero;
-            return medisPoint != null;
+            position = best != null ? KaliPlayerController.ZoneCentre(best) : Vector3.zero;
+            return best != null;
         }
 
         // World positions currently carrying a "!" (the minimap pins them).
@@ -553,17 +558,12 @@ namespace KaliRiverSweeper.Core
                 if (marker != null && marker.activeSelf) into.Add(marker.transform.position);
         }
 
-        // A "!" over every giver with a quest on offer; during Evakuasi only the kid to reach is marked.
+        // A "!" over every giver with a quest on offer.
         private void RefreshMarker(bool playing)
         {
             if (questMarker == null) return;
             int shown = 0;
-            if (playing && IsActive(Evakuasi))
-            {
-                Transform kid = FirstKid();
-                if (kid != null) ShowMarker(shown++, kid);
-            }
-            else if (playing)
+            if (playing)
             {
                 for (int i = 0; i < All.Length; i++)
                 {
@@ -678,68 +678,6 @@ namespace KaliRiverSweeper.Core
             return mat;
         }
 
-        // A child still out in the water: not rescued yet and not already inside a house.
-        private bool IsOutside(Transform kid)
-        {
-            if (kid == null || reachedKids.Contains(kid)) return false;
-            KaliAmbientNpc npc = kid.GetComponent<KaliAmbientNpc>();
-            return npc == null || npc.IsShown;
-        }
-
-        private Transform FirstKid()
-        {
-            for (int i = 0; i < kids.Count; i++)
-            {
-                if (IsOutside(kids[i])) return kids[i];
-            }
-            return null;
-        }
-
-        // Evakuasi: stand near the nearest child for RescueSeconds; moving to another child restarts the timer.
-        private void ReachKids(Vector3 p, float dt)
-        {
-            Transform near = null;
-            float best = ReachMeters;
-            foreach (Transform kid in kids)
-            {
-                if (!IsOutside(kid)) continue;
-                float d = HorizontalDistance(kid.position, p);
-                if (d <= CallMeters && calledKids.Add(kid) && kid.TryGetComponent(out KaliNpcInteractable caller)) caller.Speak(CallLine);
-                if (d > best) continue;
-                best = d;
-                near = kid;
-            }
-            if (near != rescueKid)
-            {
-                rescueKid = near;
-                rescueTimer = 0f;
-                rescueCountdown = 0;
-            }
-            if (near == null) return;
-            rescueTimer += dt;
-            int left = Mathf.CeilToInt(RescueSeconds - rescueTimer);
-            if (left > 0 && left != rescueCountdown)
-            {
-                rescueCountdown = left; // say the seconds out loud and refresh the quest line
-                if (near.TryGetComponent(out KaliNpcInteractable counter)) counter.Speak($"Bertahan di sini… {left}");
-                OnQuestProgress?.Invoke(ProgressText(Evakuasi));
-            }
-            if (rescueTimer < RescueSeconds) return;
-            rescueTimer = 0f;
-            rescueKid = null;
-            reachedKids.Add(near);
-            progress[Evakuasi] = reachedKids.Count;
-            if (near.TryGetComponent(out KaliAmbientNpc walker)) walker.WalkHomeAfterRescue();
-            if (near.TryGetComponent(out KaliNpcInteractable talker)) talker.Speak("Makasih, Kak!");
-            OnQuestProgress?.Invoke(ProgressText(Evakuasi));
-            if (reachedKids.Count >= Mathf.Min(GoalOf(Evakuasi), kids.Count))
-            {
-                Complete(Evakuasi);
-                return;
-            }
-            Gm.NotifyInfo($"Anak diselamatkan {reachedKids.Count}/{GoalOf(Evakuasi)}. Cari anak berikutnya.");
-        }
-
         private static float HorizontalDistance(Vector3 a, Vector3 b)
         {
             return new Vector2(a.x - b.x, a.z - b.z).magnitude;
@@ -772,7 +710,7 @@ namespace KaliRiverSweeper.Core
                 if (!IsActive(i)) continue;
                 into.Add(new QuestStatus { Title = All[i].Title, Detail = ProgressText(i), Seconds = All[i].TimeLimit > 0f ? timeLeft[i] : -1f });
             }
-            if (normalIndex >= 0 || stormIndex >= 0 || player == null) return;
+            if (normalIndex >= 0 || player == null) return;
 
             string nearest = null;
             float best = float.MaxValue;

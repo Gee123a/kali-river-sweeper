@@ -1,18 +1,21 @@
 # KALI Master Plan: The Million-Piece River
 
-Updated **1 December 2026**. Where this plan conflicts with `docs/PRD.md`, `docs/MECHANICS_SPEC.md`, `docs/PROGRESSION_REDESIGN.md` or the open items in `plan_<member>.md`, **this plan wins**. The previous version (ownership record, balance history, Phase 0 findings) is in [docs/plan_history_2026-11-30.md](./docs/plan_history_2026-11-30.md).
+Updated **6 December 2026**. Where this plan conflicts with `docs/PRD.md`, `docs/MECHANICS_SPEC.md`, `docs/PROGRESSION_REDESIGN.md` or the open items in `plan_<member>.md`, **this plan wins**. The previous version (ownership record, balance history, Phase 0 findings) is in [docs/plan_history_2026-11-30.md](./docs/plan_history_2026-11-30.md).
 
 Markers: **[agreed]** said by Ivan (not a promise from the task's owner) · **[default]** proposed, change if wrong · **[open]** needs a decision.
 
 ## 1. Where the build stands
 
-| Branch | Holds | Compiles | Tests | Played |
+| Branch / PR | Holds | Compiles | Tests | Played |
 |---|---|---|---|---|
-| `main` (also on GitHub, `677ae9f`, 1 Dec) | 30 Nov playtest fixes, Wesley's items, JC's pull requests, higher excavator cab and key hints, recycled materials, Regu Warga crew, excavator driving, drawbridge, corrected balance simulator, re-baked `Main.unity` | yes, no errors | 59/59 groups, official check passes | **not yet** by a person; a script run before these merges passed 50 checks and failed 2 |
+| `main` (GitHub, `35c0cbc`, 6 Dec) | everything of 1 Dec plus: trash across the whole measured water width (#31), obstacles and banks measured again when the water moves 0.25 m and drawbridge fixes with a geometry check (#26), the Evakuasi quest removed (#27), JC's quest material prizes and waypoints (#29, J4), save system with Continue and a safe new game (#19), guide path (#20), excavator drive and notice fixes (#21), JC's excavator animation (#18), branded bundles (#17), re-baked `Main.unity` with the 8 brands (#22), trash that flows around piers and dermaga (#24), hidden demo key `U` (#25), JC's tool-family clips and pick-up / put-away clips (#28), Wesley's price boards, bridge truss, sea past the map edge and save v2 | yes | **51/51 core suites, 5,274 asserts** on `main` `35c0cbc` (all of the above merged), run 6 Dec headless; an earlier run in the Unity editor passed too | briefly by Claude on Ivan's PC 6 Dec: Continue works, HUD is right, trash gathers at the bridge piers. A scripted check: excavator boards, drives, `Dig()` with 0 errors. **No person has played a full run yet** |
+No open pull requests for game code at the time of writing (PR 26, 27 and 31 are merged; JC's J4, #29, was merged with Evakuasi still in it and PR 27 dropped its prizes: 190 Logam remain over five quests).
 
-The feature branches (`fix/excavator-view-hints`, `feature/materials-regu`, `feature/excavator-drive`, `feature/drawbridge`, `feature/balance-retune`, `bake/main-scene-2026-12-01`) are all inside `main` now and can be deleted.
+**Trash not drawn on another laptop (6 Dec, being investigated):** on a friend's laptop the river showed no trash at all. The scene's 14 bundle variants point at the meshes by GUID. If that copy of the project generated its own `.meta` files for `Props/Bundles/Meshes/` and `Branding/` before JC's committed ones arrived (5 Dec, #17), the GUIDs do not match, the meshes are missing, and the field draws nothing without an error. Check there: `git status` for untracked `.meta` files in those folders, and the `Managers` object's `KaliBundleField` variants for "None (Mesh)".
 
-**What is still unchecked in the game:** driving the excavator, the drawbridge lifting and its collision at the 0.2 m gap, villagers standing on a leaf when it lifts, and how materials and crew feel. Tests prove the rules, not the feel.
+**What is still unchecked in the game:** the drawbridge lifting with the excavator and the model overlaps below, driving the excavator by hand, a storm and a flood with the new trash rules, and how materials and crew feel. Tests prove the rules, not the feel.
+
+**Old branch on GitHub:** `niki-vfx` has 28 commits that are not in `main` (last commit 27 Nov): Niki to say whether anything in it is still needed.
 
 ## Who owns what now
 
@@ -44,7 +47,7 @@ Unchanged from 29 Nov (full record with commits in the [archive](./docs/plan_his
 
 ### Money and materials
 
-- Pay per bundle: normal Rp 200, medical Rp 450, B3 Rp 700. Gudang Pengepul takes everything for less. Eight drop boxes pay 70%.
+- Pay per bundle: normal Rp 200, medical Rp 450, B3 Rp 700. Gudang Pengepul pays a flat Rp 100 per bundle for every class (`KaliStorage.PengepulFlatPay`, since 6 Dec). Eight drop boxes pay 70% of the station rate.
 - **Materials** come only from correct sorting, 1 per bundle (70% at drop boxes, none at Pengepul):
 
 | Material | From | Used for |
@@ -98,7 +101,7 @@ Unchanged from 29 Nov (full record with commits in the [archive](./docs/plan_his
 | 2 Gotong Royong | Rp 750,000 + APD 200 | 50,000 | 60 | 3 | 30% money and plastik |
 | 3 Armada Warga | Rp 2,500,000 + APD 600 | 150,000 | 75 | 6 | 50% money and plastik |
 
-### Quests (JC; cash and trust, once each)
+### Quests (JC; 5 quests, total Rp 180,000; cash and trust, once each; Evakuasi removed 6 Dec, Ivan's decision)
 
 | Quest | Goal | Prize (Rp) |
 |---|---|---|
@@ -107,17 +110,23 @@ Unchanged from 29 Nov (full record with commits in the [archive](./docs/plan_his
 | Kail Nyangkut | 40 bundles at Dermaga 2 in 30 s | 30,000 |
 | Bola Hanyut | catch 3 balls | 25,000 |
 | Gotong Royong | 120 correct before the next storm | 80,000 |
-| Evakuasi (storm) | 3 children, 3 s beside each, 45 s | 20,000 |
+| ~~Evakuasi (storm)~~ | **removed 6 Dec** (Ivan's decision, JC agreed; PR 27 merged). Five quests and Rp 180,000 in cash prizes remain | ~~20,000~~ |
+
+JC's J4 (#29) adds materials on top of the cash: 190 Logam over the five quests (Gotong 80, Kail 40, Jarum 30, Belajar 20, Bola 20; it was 220 over six before Evakuasi went), plus Plastik and APD for some.
 
 ### Also in the game
 
 - Warung: seller inside behind the counter, closed during floods; `E` Es Teh (Rp 5,000, +30 HP), `R` Extra Joss (Rp 4,000, stamina 150 for 3 minutes).
 - Settings (sensitivity, volume, music), 9 achievements, skippable 5-step tutorial, dotted path with distance, quest pin, key-hint strip.
 - Villagers can be hit (they stagger and complain), go home at night, and do not walk through buildings.
+- **Saving (#19, save v2 by Wesley):** one autosave slot (every 30 s, on pause, on leaving to the title); `Lanjutkan` on the title; `[N]` twice for a new game. Save v2 also keeps the clock, the player's position and view, a boat or excavator ride, and where the excavator is parked. Version 1 saves are not loaded. A quest in progress starts again after Continue (on purpose).
+- **Trash (#24):** bundles flow around piers, dermaga pontoons, moored boats and guide posts, and jam against anything that blocks the whole width. The scan is repeated when the water moves 0.25 m (PR 26, open).
+- **Demo key (#25):** pressing `U` while playing gives Rp 1,000,000. It counts as earnings and moves the Kopdes milestones. **[open]** keep it for the Sidang demo or remove it before submission.
+- **First-person arms (#28):** one clip per tool family (cast net, rope bucket and magnet, grabber, pump and skimmer) and pick-up, unload and `Q` dump clips.
 
 ## 3. Must have: the amphibious excavator works
 
-**[agreed 1 Dec] The excavator must work.** Built on `main` (1 Dec): `E` boards, W/S drive and A/D turn on land and on the river, the cab is higher, and a swing scoops from the bucket's reach. It compiles and its rules pass the tests, but **nobody has driven it yet**. Unconfirmed assumptions: the nose of the model is +Z, the start position has room, and the height probe may climb onto a deck or roof.
+**[agreed 1 Dec] The excavator must work.** Built on `main` (1 Dec): `E` boards, W/S drive and A/D turn on land and on the river, the cab is higher, and a swing scoops from the bucket's reach. It compiles and its rules pass the tests. **Update 6 Dec:** drive fixes are in `main` (#21: it drives over low ground pieces, floats when parked, and says why it will not move or board), JC's arm and track animation is in (#18), and a scripted check boarded it, drove it and ran `Dig()` with 0 errors. **No person has driven it yet.** Unconfirmed assumptions: the nose of the model is +Z, the start position has room, and the height probe may climb onto a deck or roof.
 
 **[agreed 1 Dec]** It drives on land and on the river. This replaces the 29 Nov rule that it never moves. "Works" means all of the following.
 
@@ -129,73 +138,89 @@ Unchanged from 29 Nov (full record with commits in the [archive](./docs/plan_his
 | X4 | Landing and ramp it can drive down; collision shapes on banks and jetties that do not snag it | Wesley |
 | X5 | Boarding and driving prompts, splash and wake particles, engine sound hooked up (`SFX_ExcavatorEngine` exists) | Niki |
 | X6 | Restart, storm, pause and game end handled; tests added; played by two people | Ivan + any teammate |
-| X7 | Drawbridge: the two leaves of Jembatan Utama lift to 75 degrees for an excavator within 14 m along the river and close beyond 17 m. Built and merged; the file imports with both hinges right (±7.2 m) and the leaves swing up. **Open points for Wesley:** loose rope rails when open, the river pier posts overlapping the leaves' edges, the 0.2 m gap at each hinge | Wesley (model review), Ivan (code) |
+| X7 | Drawbridge: the two leaves of Jembatan Utama lift to 75 degrees for an excavator within 14 m along the river and close beyond 17 m. Built and merged. **Measured on the real scene 6 Dec (PR 26):** hinges at ±7.2 m, each leaf 7.23 m long and 4.45 m wide, hinge gap 0.20 m on both sides, both leaves lift upward and the tip is 6.97 m above the deck at 75 degrees. A restart from the pause menu used to leave it open; fixed in PR 26. No villager route reaches a leaf. **Model points for Wesley:** the leaves clip the river pier posts and caps (closed up to 15 cm, open up to 20 cm), the fixed rope rails (2 cm closed, 15 cm open), and the two inner rope-rail ends overlap by 3 cm at the centre. The numbers are printed by `VerifyDrawbridgeGeometry` as `DRAWBRIDGE NOTE` lines | Wesley (model review), Ivan (code) |
 
-Order: X4 and X1 first (placeholder arm), then X2, then X3 and X5, then X6.
+Status 6 Dec: X1 and X2 built and fixed, scripted check passes, not driven by a person. X3 done (#18). X4 ramp and pad exist from earlier, nothing new reported, needs a check with the driving excavator. X5 not on `main`. X6 not finished (play by two people). X7 code and geometry check done, model points open.
+
+Order of what is left: a person drives it (X1, X2, X6), then the X7 model points and X4, then X5.
 
 ## New assignments (1 December 2026)
 
-Assigned by Ivan; **[open]** until each member confirms. Points: S = 1, M = 2, L = 3. Everyone carries **13**. Report sections and one Play Mode round are included for everyone.
+The 1 Dec task list (points: S = 1, M = 2, L = 3, everyone 13) with its **status on 6 Dec**. The status comes from `main`, the open pull requests and each member's own plan notes; "not reported" means nothing in the repository says it was done, so the owner should say.
 
-### Ivan (13)
+### Ivan
 
-| ID | Task | Size |
-|---|---|---|
-| I1 | **Done 1 Dec:** compiled, tested (59/59, official check), merged into `main` and pushed | S |
-| I2 | Excavator driving and scooping (X1, X2): built; drive it, fix what breaks, finish X6 | L |
-| I3 | Balance: the simulator now matches the game (careful run about 32 min, new player wins); confirm by playing and tune from what you see | M |
-| I4 | **Done 2 Dec:** `PRD.md`, `MECHANICS_SPEC.md`, `ARCHITECTURE.md`, `AGENTS.md` match section 2 (prices, materials, crew, storms every 300 s, quest prizes, drawbridge and excavator name contracts) | M |
-| I5 | Frame rate on the demo laptop (8,000 bundles, 60 FPS) and the Unity version decision | S |
-| I6 | Report: core systems and balance | M |
-| I7 | Play check: money, materials, crew, boat, flood | S |
-| I8 | Drawbridge in the game: lift, close, the hinge gap, the collision with the leaves, villagers on a leaf (X7 code) | S |
+| ID | Task | Status 6 Dec | What is left |
+|---|---|---|---|
+| I1 | Compile, test, merge, push | **Done 1 Dec** | none |
+| I2 | Excavator driving and scooping (X1, X2) | Built and fixed (#21); scripted check passes | drive it by hand, fix what breaks, finish X6 |
+| I3 | Balance | Simulator matches the game (careful run about 32 min, new player wins) | tune from a real play. The simulator still assumes Pengepul pays 50% of each class price (`PENGEPUL_FRAC` in `docs/playtest/river_loop_sim.py`), the game now pays a flat Rp 100: same for normal (200), different for medical (450) and B3 (700). Update it |
+| I4 | Docs match the rules | **Done 2 Dec**; Pengepul flat pay added to the specs by Wesley 6 Dec | quest count is 5 since PR 27 |
+| I5 | Frame rate on the demo laptop, Unity version decision | not reported | measure 8,000 bundles on the laptop; decide the Unity version |
+| I6 | Report: core systems and balance | not reported | write it |
+| I7 | Play check: money, materials, crew, boat, flood | not done by a person | play it (the `U` key gives money for this) |
+| I8 | Drawbridge in the game | Code, tests and geometry check done, restart bug fixed (PR 26, merged) | lift it with the excavator in a real play |
 
-### JC (13)
+Done since 1 Dec: save system (#19), guide path (#20), excavator fixes (#21), re-bake with JC's 8 brands (#22), trash around obstacles (#24), demo key `U` (#25).
+Open work: PR 26, 27 and 31 are merged; re-bake `Main.unity` once (clears the leftover Evakuasi kids and the Quest_Manager link, and takes in all merged scene changes); commit `Icon_Item_6.png` (shop icon of tool #6; the scene already points at it but the file was never committed).
+Decisions for Ivan **[open]**: should stations also buy a parked excavator's load within about 20 m; a "Saya terjebak" button; a "show tutorial again" button; a 30/60 FPS limit; keep or remove the `U` demo key; Trash Boom counts as picking up (built as yes).
 
-| ID | Task | Size |
-|---|---|---|
-| J1 | Excavator arm and movement clips (X3) | M |
-| J2 | Tool use clips by family (scoop, thrown net, tongs, pump, hooks); today two swings serve 20 tools | L |
-| J3 | Pick-up and put-away clips (station, drop box, `Q` dump) | M |
-| J4 | Quests: material rewards **[default]**, mostly Logam; a waypoint for Belajar and Gotong; play Evakuasi to the end | M |
-| J5 | Put the branded bundles into the river; commit the missing `.meta` files for bundles and `Branding/` | S |
-| J6 | Report: props, rigging, lighting | M |
-| J7 | Play check: quests, tools, villager skin with clothing tints | S |
+### JC
 
-### Wesley (13)
+| ID | Task | Status 6 Dec | What is left |
+|---|---|---|---|
+| J1 | Excavator arm and movement clips (X3) | **Done** (#18) | none |
+| J2 | Tool use clips by family | **Done** (#28): cast net, rope bucket and magnet, grabber, pump and skimmer | check them in a real play |
+| J3 | Pick-up and put-away clips | **Done** (#28): pick-up, unload at a station or drop box, `Q` dump | check them in a real play |
+| J4 | Quests: material rewards, waypoints for Belajar and Gotong | **Done** (#29, merged 6 Dec): material prizes (190 Logam over five quests since PR 27) and waypoints for Belajar and Gotong | play it once; the Evakuasi prizes in it go with PR 27 |
+| J5 | Branded bundles into the river, missing `.meta` files | **Done** (#17; the re-bake #22 put them in the scene: 8 brands, 178 to 219 each of 3,005 bundles) | none |
+| J6 | Report: props, rigging, lighting | not reported | write it |
+| J7 | Play check: quests, tools, villager skin with clothing tints | not reported | play it once |
 
-| ID | Task | Size |
-|---|---|---|
-| W1 | Excavator landing, ramp and collision (X4) | M |
-| W2 | Drop-box officers at Utara Timur walk over the water | S |
-| W3 | Place the merged hills, jetties, trees, fences and paths in the map | M |
-| W4 | Karantina marker readable from far; final look at pos ronda | M |
-| W5 | Check in the scene: seller behind the counter, B3 kiosk zones, drum order | S |
-| W6 | River and jam readability when very full (water, foam, jam art) | S |
-| W7 | Transforms, lightmap UVs and `.meta` check for every environment prefab | S |
-| W8 | Report: environment and shaders | M |
-| W9 | Play check: walk every jetty, stilt house and the bridge; open the drawbridge and report the three model points under X7 | S |
+Also done by JC since 1 Dec: modelled hands, elbow-jointed arms and spear thrust (#15), HUD kit in the KALI logo style (#16).
+Heads-up: Evakuasi is removed (Ivan's decision, JC agreed), so J4 no longer needs to "play Evakuasi to the end".
 
-### Niki (13)
+### Wesley
 
-| ID | Task | Size |
-|---|---|---|
-| N1 | Excavator prompts, splash and wake effects, engine sound (X5) | M |
-| N2 | SDG report leftovers: word wrap, `Row_6` overlap, old copy, "Misi Warga" | M |
-| N3 | Sidang script for the 3-minute demo, matching the new rules | M |
-| N4 | Screen layout at 16:9 and 16:10: tutorial, key hints, materials line, crew card, help sheet, flood panel | M |
-| N5 | Logo on the welcome screen; shadow frame-rate check | S |
-| N6 | On-screen text for the B3 Geiger tick and flood siren | S |
-| N7 | Report: VFX, UI and narrative | M |
-| N8 | Play check: a first-time player run; note every confusing moment | S |
+| ID | Task | Status 6 Dec | What is left |
+|---|---|---|---|
+| W1 | Excavator landing, ramp and collision (X4) | ramp and pad exist from earlier; nothing new reported | check with the driving excavator that banks and jetties do not snag it |
+| W2 | Drop-box officers at Utara Timur walk over the water | not reported | say if done |
+| W3 | Place the merged hills, jetties, trees, fences and paths | in progress: 6 Dec bridge structure redone (deck truss, gapura on footings), riverside lanes run under the deck, sea sheet past the map edge | say what is left |
+| W4 | Karantina marker readable from far; final look at pos ronda | Karantina now faces the river (6 Dec); readability from far and pos ronda not reported | say if done |
+| W5 | Scene check: seller behind the counter, B3 kiosk zones, drum order | not reported | say if done |
+| W6 | River and jam readability when very full | the sea sheet hides the riverbed past Pintu Air (6 Dec); the rest not reported | check with 8,000 bundles |
+| W7 | Transforms, lightmap UVs, `.meta` check for every environment prefab | not reported | say if done |
+| W8 | Report: environment and shaders | not reported | write it |
+| W9 | Play check, and the three bridge model points (X7) | not done by a person | walk it once; fix the overlaps in the X7 row (leaves into pier posts and caps, rope rails) |
+
+Also done by Wesley since 1 Dec: price boards now show the game's own numbers and Gudang Pengepul pays a flat Rp 100 (specs and QA test updated), walkway under Jembatan Utama kept open (Niki got wedged there; 0 blocked spots, all 26 villager routes still clear), minimap legend only with the big map, save v2 (clock, position and view, boat or excavator ride, excavator pose; his branch reports QA 48/48).
+New work from the trash fix, for Wesley: the kampung jetty prefab `PF_Env_JettyKayu` has a collider only on its deck (about 1.3 m above the water), so the posts standing in the water have none and the trash passes through them; `PF_Env_KampungDressing` has no colliders at all.
+Note: save v2 changed Ivan's files (`KaliSave.cs`, `RiverGameManager.Save.cs`, `KaliPlayerController.cs` and the save tests); Ivan reviews. PR 27 (merged) also added a `doneQuestIds` field to `KaliSave` next to save v2.
+
+### Niki
+
+| ID | Task | Status 6 Dec | What is left |
+|---|---|---|---|
+| N1 | Excavator prompts, splash and wake, engine sound (X5) | no commit in `main` | build it, or say it is somewhere else (old branch `niki-vfx`, 28 commits not in `main`, last 27 Nov) |
+| N2 | SDG report leftovers | checked clean on `main` (1 Dec); on 6 Dec the screen rendered the same before and after the re-bake | end-of-run visual check |
+| N3 | Sidang script for the 3-minute demo, matching the new rules | only an old draft (27 Nov) on a local branch `agy/sidang-play3d` on Ivan's machine, not pushed | rewrite it for the new rules (Pengepul Rp 100, five quests, drawbridge, save, `U` key) |
+| N4 | Screen layout at 16:9 and 16:10 | code updated 2 Dec | check in Play Mode at both ratios |
+| N5 | Logo on the welcome screen; shadow frame-rate check | logo wired 2 Dec | build `KALI > UI > Build Canvas_StartMenu`, 60 FPS shadow check |
+| N6 | Text for the B3 Geiger tick and flood siren | **Done 2 Dec** (`GeigerChip`, `SIAGA 1/2 · SIRINE BANJIR` status) | none |
+| N7 | Report: VFX, UI and narrative | not reported | write it |
+| N8 | Play check: a first-time player run | not reported | play it; note every confusing moment |
+
+Also done by Niki 2 to 3 Dec: start menu clean-up, `Pengaturan` (settings) replaces `Panduan` on the main menu and is saved, settings submenu from Pause, compact hotbar footer, centred launch tutorial, toast margins, floating `!` quest markers.
+Heads-up for Niki: PR 27 (merged) removed the two `evakuasi_*` rows from `NPC_DIALOGUE_KALI.csv` (both copies stay identical).
 
 ## 4. Order of work
 
-1. **I1** is done. Everyone pulls `main`, lets Unity re-import, and plays once before building on it.
-2. Excavator: **W1, I2, I8** → **J1, N1** → X6.
-3. Balance (**I3, J4**) from what the first plays show.
-4. Art and layout (**J2, J3, W3, W4, N4**) in parallel.
-5. Play checks (**I7, J7, W9, N8**) → fixes → report sections → Sidang rehearsal.
+1. **Done 6 Dec:** PR 26, 27 and 31 are merged and `main` passes 51/51. **Next:** sort out why the trash is not drawn on the friend's laptop (see section 1). Ivan re-bakes `Main.unity` once, runs **KALI > QA > Run Core Verification**, commits `Icon_Item_6.png`, and pushes. Everyone pulls `main` and lets Unity re-import.
+2. **Everyone plays once** (**I7, J7, W9, N8**): this is the biggest gap, because nobody has played a full run. Drive the excavator, lift the drawbridge, go through a storm and a flood, buy tools, try Continue.
+3. **Fix what the plays show:** Wesley's bridge overlaps and jetty colliders (X7, W9), the excavator landing (W1, X4), Niki's excavator prompts and effects (N1, X5), layout checks (N4, N5), balance and the simulator's Pengepul rule (I3).
+4. **Frame rate and the open decisions:** 60 FPS on the demo laptop (I5), the four open design questions and the `U` key.
+5. **Writing:** report sections (**I6, J6, W8, N7**), the new Sidang script (N3), then a Sidang rehearsal. No dates are in this plan: Ivan sets them.
 
 Every task ends with: compiles, **KALI > QA > Run Core Verification** passes, played once, committed by its owner. Push to `main` only with Ivan's OK; pull before editing, and after pushes (the asset-tracker job adds a commit).
 
@@ -205,11 +230,15 @@ Every task ends with: compiles, **KALI > QA > Run Core Verification** passes, pl
 |---|---|
 | Balance | **Corrected 1 Dec.** The simulator's "built" preset was stale (20,000 bundles). The game already has 50,000 bundles, pour 30/s and a 120 lift cap; with those values the simulator passes every target: careful players win in about 32 minutes, a slow new player wins, material waits stay under 3 minutes. It models rules only, so a real playtest decides. |
 | Pompa Skimmer | **[open]** The old "3% of the mountain left" figure came from the stale preset; re-check it in the simulator before relying on it. |
-| New shop icon | Done: `Main.unity` was re-baked headless (commit `677ae9f`) and the shop test passes. Re-bake again after anyone changes the map or shop icons. |
-| Evakuasi (rescue kids) | **2 Dec, not played:** players did not understand it. It only starts at a storm and needs standing within 3 m of each child for 3 s. Children now call out within 10 m and count down (`fbad98a`). JC owns the quest files: tell JC. Still **[open]:** a marker or arrow on the child. |
+| New shop icon | `Main.unity` was re-baked on 6 Dec (#22) and the shop test passes. The scene points at the icon of tool #6 (`Icon_Item_6.png`, `Serok Saringan`) but that file was never committed, so the shop shows a missing icon for it until it is added to `HudArt/Tools/` (Ivan's folder). Re-bake again after anyone changes the map or shop icons. |
+| Evakuasi (rescue kids) | **Removed 6 Dec** (Ivan's decision, JC agreed; PR 27 merged, code, dialogue, tests, docs and simulator). The `Main.unity` still holds `NPC_Kids_03/04/05_npc_kids_east_shallow` and the Quest_Manager link to that group; the code ignores them, they behave as ordinary river kids. Clear them at the next re-bake. |
+| Trash width | **Found 6 Dec in Play Mode, fixed in PR 31 (merged):** a strip of water along each bank stayed empty, because trash was spread over only 85% of a computed river width. Now the real water edge is measured per 2 m slice (`KaliRiverBanks`): on the real scene the water is 18.8 to 24.5 m wide against 16.4 to 21.5 m for the old band, 0 slices fell back to the formula. **Not seen in Play Mode yet.** Boat movement and swimming still use the old formula width (`RiverMath`), so a boat may stop at the old edge while trash floats up to about 0.6 m inside the measured edge. |
+| Flood and obstacles | Obstacles and banks are measured again when the water moves 0.25 m (PR 26 and PR 31, merged). Not seen in a real flood yet. |
+| Colliders missing for the trash | Kampung jetty posts (`PF_Env_JettyKayu`) and `PF_Env_KampungDressing`: the trash passes through them. Wesley adds colliders. |
+| Demo key `U` | Gives Rp 1,000,000 while playing (#25). **[open]** keep for the Sidang demo or remove before submission. |
 | HUD intro (tutorial) | It shows once and is then saved as done (`kali_tutorial_done`). A tester who finished or skipped it, or an earlier test run, hides it for good on that machine. Delete that setting to see it again. |
 | Unity licence | A headless run needs Unity Hub signed in; a signed-out Hub stops it with "No valid Unity Editor license". |
 | Voices | **Paused.** The Mac voice and the TTSMaker Javanese voices were rejected. |
-| Saving | **Written 4 Dec on `feature/save-system`; compiled and tested 5 Dec, not played by hand.** One autosave slot (every 30 s, on pause, on menu and on quit), `Lanjutkan` on the title screen, `[N]` twice for a new game, an ending deletes the save. Positions and a running quest are not saved. `Lanjutkan` is on the `KaliHud` title; Niki's `Canvas_StartMenu` (not in `Main.unity`) does not have it. Edits JC's `KaliQuestManager`: tell JC. |
+| Saving | **In `main` (#19) and extended by Wesley (save v2).** One autosave slot (every 30 s, on pause, on menu and on quit), `Lanjutkan` on the title screen (seen working in Play Mode 6 Dec), `[N]` twice for a new game, an ending deletes the save. Save v2 also keeps the clock, the position and view, a boat or excavator ride, and the excavator pose; a quest in progress restarts (on purpose); version 1 saves are not loaded. `Lanjutkan` is on the `KaliHud` title; Niki's `Canvas_StartMenu` (not in `Main.unity`) does not have it. Edits JC's `KaliQuestManager`: tell JC. |
 | Trash Boom | **[open]** Counts as picking up (built as yes). |
 | Not planned now | Truck service, kampung projects, map rebalancing, driving the boat onto land |

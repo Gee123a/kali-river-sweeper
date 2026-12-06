@@ -137,6 +137,114 @@ namespace KaliRiverSweeper.Editor
                     Assert(!KaliBundleObstacles.ContainsPoint(KaliBundleField.SliceOf(42f), QaCenter(42f).x, 42f),
                         "Rebuild ignores Ground* colliders");
                 }
+
+                // (f) Flood water-level rescan: threshold 0.25 m up or down, at most once per crossing.
+                using (QaContext ctx = new QaContext())
+                {
+                    KaliBundleField field = QaField;
+                    GameObject floodDeck = ctx.Track(new GameObject("QA_FloodDeck"));
+                    Vector3 deckAt = QaCenter(32f);
+                    // Bottom at 1.25 m (above 0 m water band +-0.3, inside 1.15 m flood band +-0.3).
+                    floodDeck.transform.position = new Vector3(deckAt.x, 1.35f, deckAt.z);
+                    floodDeck.AddComponent<BoxCollider>().size = new Vector3(2f, 0.2f, 2f);
+                    Physics.SyncTransforms();
+
+                    KaliBundleObstacles.ClearTestOverride();
+                    field.Step(0.1f, 0f, 1f);
+                    int initialBuilds = KaliBundleObstacles.RebuildCount;
+                    Assert(initialBuilds == 1, $"Initial Step builds obstacles once (got {initialBuilds})");
+                    AssertApprox(0f, KaliBundleObstacles.LastBuiltWaterY, 0.0001f, "LastBuiltWaterY starts at 0");
+                    Assert(!KaliBundleObstacles.ContainsPoint(KaliBundleField.SliceOf(32f), deckAt.x, 32f),
+                        "Deck at y=1.25..1.45 is ignored at water 0");
+
+                    field.Step(0.1f, 0f, 1f);
+                    field.Step(0.1f, 0.1f, 1f);
+                    field.Step(0.1f, 0.2f, 1f);
+                    Assert(KaliBundleObstacles.RebuildCount == initialBuilds,
+                        $"Water 0, 0.1, 0.2 stays within 0.25 m and causes no extra rebuild (got {KaliBundleObstacles.RebuildCount})");
+
+                    field.Step(0.1f, 0.26f, 1f);
+                    Assert(KaliBundleObstacles.RebuildCount == initialBuilds + 1,
+                        $"Crossing 0.25 m to 0.26 causes exactly one rebuild (got {KaliBundleObstacles.RebuildCount})");
+                    AssertApprox(0.26f, KaliBundleObstacles.LastBuiltWaterY, 0.0001f, "LastBuiltWaterY updates to 0.26");
+
+                    // Staying at 0.26 m must not rebuild again on subsequent frames.
+                    field.Step(0.1f, 0.26f, 1f);
+                    field.Step(0.1f, 0.26f, 1f);
+                    Assert(KaliBundleObstacles.RebuildCount == initialBuilds + 1,
+                        $"Staying at 0.26 m causes no per-frame rebuild (got {KaliBundleObstacles.RebuildCount})");
+
+                    // Going back below 0.26 - 0.25 (to 0 m) triggers one more rebuild.
+                    field.Step(0.1f, 0f, 1f);
+                    Assert(KaliBundleObstacles.RebuildCount == initialBuilds + 2,
+                        $"Dropping water back to 0 triggers one more rebuild (got {KaliBundleObstacles.RebuildCount})");
+                    AssertApprox(0f, KaliBundleObstacles.LastBuiltWaterY, 0.0001f, "LastBuiltWaterY returns to 0");
+
+                    // Rising flood brings the y=1.25 deck into the water band; falling removes it again.
+                    field.Step(0.1f, 1.15f, 1f);
+                    Assert(KaliBundleObstacles.ContainsPoint(KaliBundleField.SliceOf(32f), deckAt.x, 32f),
+                        "Flood water at 1.15 m rescans and includes y=1.25 deck");
+                    field.Step(0.1f, 0f, 1f);
+                    Assert(!KaliBundleObstacles.ContainsPoint(KaliBundleField.SliceOf(32f), deckAt.x, 32f),
+                        "Falling flood back to 0 m rescans and removes y=1.25 deck");
+                }
+
+                // (g) SetFootprintsForTest is protected from automatic flood-level rebuilds in Step and run resets.
+                using (QaContext ctx = new QaContext())
+                {
+                    KaliBundleField field = QaField;
+                    float midX = QaCenter(16f).x;
+                    KaliBundleObstacles.ClearTestOverride();
+                    field.Step(0.1f, 0f, 1f);
+                    int countBeforeOverride = KaliBundleObstacles.RebuildCount;
+
+                    KaliBundleObstacles.SetFootprintsForTest(new[]
+                    {
+                        new KaliBundleObstacles.Footprint(midX - 2f, midX + 2f, 15f, 17f)
+                    });
+                    Assert(KaliBundleObstacles.IsTestOverride && KaliBundleObstacles.FootprintCount == 1,
+                        "SetFootprintsForTest activates override with 1 footprint");
+
+                    field.Clear();
+                    field.AddAt(WasteClass.Normal, QaCenter(14f), 20);
+                    for (int s = 0; s < 20; s++) field.Step(0.5f, 1.5f, 1f);
+                    Assert(KaliBundleObstacles.RebuildCount == countBeforeOverride,
+                        "Automatic Step rescan does not run while test override is active");
+                    Assert(KaliBundleObstacles.IsTestOverride && KaliBundleObstacles.FootprintCount == 1
+                        && KaliBundleObstacles.ContainsPoint(KaliBundleField.SliceOf(16f), midX, 16f),
+                        "Test footprints remain intact across water level changes");
+                    Assert(!field.AnyBundleInsideObstacle(),
+                        "Bundles still avoid injected test footprints during flood water steps");
+
+                    ctx.Manager.RestartRun();
+                    Assert(KaliBundleObstacles.RebuildCount == countBeforeOverride && KaliBundleObstacles.IsTestOverride
+                        && KaliBundleObstacles.FootprintCount == 1 && !field.AnyBundleInsideObstacle(),
+                        "RestartRun preserves active test override footprints");
+                }
+
+                // (h) RestartRun ("play again") resets cached flood footprints and rescans at water 0.
+                using (QaContext ctx = new QaContext())
+                {
+                    RiverGameManager gm = ctx.Manager;
+                    KaliBundleField field = QaField;
+                    KaliBundleObstacles.ClearTestOverride();
+
+                    GameObject floodDeck = ctx.Track(new GameObject("QA_RestartFloodDeck"));
+                    Vector3 deckAt = QaCenter(34f);
+                    floodDeck.transform.position = new Vector3(deckAt.x, 1.35f, deckAt.z);
+                    floodDeck.AddComponent<BoxCollider>().size = new Vector3(2f, 0.2f, 2f);
+                    Physics.SyncTransforms();
+
+                    field.Step(0.1f, 1.15f, 1f);
+                    AssertApprox(1.15f, KaliBundleObstacles.LastBuiltWaterY, 0.0001f, "Before restart: scanned at flood 1.15 m");
+                    Assert(KaliBundleObstacles.ContainsPoint(KaliBundleField.SliceOf(34f), deckAt.x, 34f),
+                        "Before restart: flood deck is cached as an obstacle");
+
+                    gm.RestartRun();
+                    AssertApprox(0f, KaliBundleObstacles.LastBuiltWaterY, 0.0001f, "RestartRun resets obstacle scan back to water 0");
+                    Assert(!KaliBundleObstacles.ContainsPoint(KaliBundleField.SliceOf(34f), deckAt.x, 34f),
+                        "RestartRun drops stale flood-level footprints");
+                }
             }
             finally
             {

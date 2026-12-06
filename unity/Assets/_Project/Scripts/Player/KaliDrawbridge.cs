@@ -67,12 +67,17 @@ namespace KaliRiverSweeper.Player
             {
                 lastState = gm.State;
                 gm.OnGameStateChanged += OnGameStateChanged;
+                gm.OnRunReset += CloseImmediately;
             }
         }
 
         private void OnDestroy()
         {
-            if (gm != null) gm.OnGameStateChanged -= OnGameStateChanged;
+            if (gm != null)
+            {
+                gm.OnGameStateChanged -= OnGameStateChanged;
+                gm.OnRunReset -= CloseImmediately;
+            }
         }
 
         private void Update()
@@ -100,12 +105,16 @@ namespace KaliRiverSweeper.Player
             }
         }
 
-        // Title, or a restart from the end screen, puts the bridge back to closed.
+        // Title, or a restart from any state (including Paused/Ended), puts the bridge back to closed.
         private void OnGameStateChanged(KaliGameState next)
         {
             bool fresh = next == KaliGameState.Title || (next == KaliGameState.Playing && lastState == KaliGameState.Ended);
             lastState = next;
-            if (!fresh) return;
+            if (fresh) CloseImmediately();
+        }
+
+        private void CloseImmediately()
+        {
             commandOpen = false;
             angle = 0f;
             ApplyAngle();
@@ -155,7 +164,7 @@ namespace KaliRiverSweeper.Player
         private void LeafFootprint(Transform leaf, out Vector2 center, out Vector2 half)
         {
             Vector3 hinge = transform.InverseTransformPoint(leaf.position);
-            center = new Vector2(hinge.x * 0.5f, hinge.z * 0.5f);
+            center = new Vector2(hinge.x * 0.5f, hinge.z);
             half = new Vector2(Mathf.Abs(hinge.x) * 0.5f, LeafHalfWidth);
         }
 
@@ -193,13 +202,19 @@ namespace KaliRiverSweeper.Player
         }
 
         // Horizontal hinge axis: the leaf's short side (its width). Its sign is chosen so a positive angle lifts the free end.
-        private static Vector3 LiftAxis(Transform leaf)
+        public static Vector3 LiftAxis(Transform leaf)
         {
-            Mesh mesh = leaf.GetComponent<MeshFilter>().sharedMesh;
+            MeshFilter mf = leaf != null ? leaf.GetComponent<MeshFilter>() : null;
+            Mesh mesh = mf != null ? mf.sharedMesh : null;
+            if (mesh == null) return Vector3.forward;
             Vector3 size = mesh.bounds.size;
             bool widthIsZ = size.z <= size.x;
             Vector3 axis = Vector3.ProjectOnPlane(leaf.TransformDirection(widthIsZ ? Vector3.forward : Vector3.right), Vector3.up).normalized;
-            Vector3 free = Vector3.ProjectOnPlane(leaf.TransformDirection(new Vector3(Mathf.Sign(mesh.bounds.center.x), 0f, 0f)), Vector3.up);
+            float freeCoord = widthIsZ ? mesh.bounds.center.x : mesh.bounds.center.z;
+            Vector3 localFree = widthIsZ
+                ? new Vector3(Mathf.Sign(freeCoord), 0f, 0f)
+                : new Vector3(0f, 0f, Mathf.Sign(freeCoord));
+            Vector3 free = Vector3.ProjectOnPlane(leaf.TransformDirection(localFree), Vector3.up);
             if (Vector3.Dot(Vector3.Cross(axis, free), Vector3.up) < 0f) axis = -axis;
             return axis;
         }
@@ -213,7 +228,11 @@ namespace KaliRiverSweeper.Player
                 // Body first: Unity rejects a non-kinematic body on a concave mesh collider.
                 if (leaf.GetComponent<Rigidbody>() == null) leaf.gameObject.AddComponent<Rigidbody>().isKinematic = true;
                 if (leaf.GetComponent<Collider>() == null)
-                    leaf.gameObject.AddComponent<MeshCollider>().sharedMesh = leaf.GetComponent<MeshFilter>().sharedMesh;
+                {
+                    MeshFilter mf = leaf.GetComponent<MeshFilter>();
+                    if (mf != null && mf.sharedMesh != null)
+                        leaf.gameObject.AddComponent<MeshCollider>().sharedMesh = mf.sharedMesh;
+                }
             }
         }
 

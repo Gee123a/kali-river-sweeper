@@ -56,7 +56,7 @@ namespace KaliRiverSweeper.RiggingEditor
             importer.animationType = ModelImporterAnimationType.Generic;
             importer.avatarSetup = ModelImporterAvatarSetup.CreateFromThisModel;
             ModelImporterClipAnimation[] clips = importer.defaultClipAnimations;
-            foreach (ModelImporterClipAnimation c in clips) c.loopTime = c.name == "Idle_Hold";
+            foreach (ModelImporterClipAnimation c in clips) c.loopTime = c.name == "Idle_Hold" || c.name == "Idle_Hang";
             importer.clipAnimations = clips;   // defaultClipAnimations = every take in the FBX, so new takes come in
             importer.SaveAndReimport();
 
@@ -85,18 +85,43 @@ namespace KaliRiverSweeper.RiggingEditor
             AnimatorState rest = sm.AddState(hasIdle ? "Idle_Hold" : "Rest");
             rest.motion = idle;                       // null for the holder rig: bone stays at its rest pose
             sm.defaultState = rest;
+            // Buckets, the cast net and pumps hang from the fist (Idle_Hang); their takes start and end there.
+            AnimationClip hangClip = all.FirstOrDefault(c => c.name == "Idle_Hang");
+            AnimatorState hang = null;
+            if (hasIdle && hangClip != null)
+            {
+                hang = sm.AddState("Idle_Hang");
+                hang.motion = hangClip;
+                foreach (int family in HangFamilies)
+                {
+                    AnimatorStateTransition toHang = rest.AddTransition(hang);
+                    toHang.hasExitTime = false;
+                    toHang.duration = 0.2f;
+                    toHang.AddCondition(AnimatorConditionMode.Equals, family, Rigging.KaliArmsDriver.FamilyParam);
+                }
+                AnimatorStateTransition toHold = hang.AddTransition(rest);
+                toHold.hasExitTime = false;
+                toHold.duration = 0.2f;
+                foreach (int family in HangFamilies)
+                    toHold.AddCondition(AnimatorConditionMode.NotEqual, family, Rigging.KaliArmsDriver.FamilyParam);
+            }
             // One state per family take; Scoop or Hook enters the take of the current ToolFamily.
             for (int family = 0; family < FamilyTakes.Length; family++)
             {
-                AnimatorState s = AddSwing(sm, rest, Clip(FamilyTakes[family]), null);
+                AnimatorState home = hang != null && System.Array.IndexOf(HangFamilies, family) >= 0 ? hang : rest;
+                AnimatorState s = AddSwing(sm, home, Clip(FamilyTakes[family]), null);
                 foreach (string trig in new[] { ScoopTrigger, HookTrigger })
-                    Enter(rest, s, trig).AddCondition(AnimatorConditionMode.Equals, family, Rigging.KaliArmsDriver.FamilyParam);
+                    Enter(home, s, trig).AddCondition(AnimatorConditionMode.Equals, family, Rigging.KaliArmsDriver.FamilyParam);
                 if (FamilyTakes[family] == "SerokanScoop" || FamilyTakes[family] == "GancoHookSwing")   // no driver: old routing
                     Enter(rest, s, FamilyTakes[family] == "SerokanScoop" ? ScoopTrigger : HookTrigger)
                         .AddCondition(AnimatorConditionMode.Less, 0f, Rigging.KaliArmsDriver.FamilyParam);
                 if (FamilyTakes[family] == "TombakThrust") Enter(rest, s, ThrustTrigger);
             }
-            foreach (var e in EventTakes) AddSwing(sm, rest, Clip(e.take), e.trigger);
+            foreach (var e in EventTakes)
+            {
+                AnimatorState s = AddSwing(sm, rest, Clip(e.take), e.trigger);
+                if (hang != null) Enter(hang, s, e.trigger);   // ends on Idle_Hold, which hands back to Idle_Hang
+            }
 
             var src = AssetDatabase.LoadAssetAtPath<GameObject>(fbxPath);
             var go = (GameObject)PrefabUtility.InstantiatePrefab(src);
@@ -113,6 +138,9 @@ namespace KaliRiverSweeper.RiggingEditor
             Object.DestroyImmediate(go);
             return true;
         }
+
+        // KaliArmsDriver.Family values whose tools hang from the fist: RopeBucket, CastNet, Pump.
+        private static readonly int[] HangFamilies = { 1, 2, 4 };
 
         // Index = KaliArmsDriver.Family.
         private static readonly string[] FamilyTakes =

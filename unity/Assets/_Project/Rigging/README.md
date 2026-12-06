@@ -131,6 +131,7 @@ Import: **Generic**, Avatar Create From This Model, Root node None. Clips:
 | Clip | Frames (s) | Loop | Notes |
 |---|---|---|---|
 | `Idle_Hold` | 60 (2.0) | yes | slight breathing sway of the held tool |
+| `Idle_Hang` | 60 (2.0) | yes | same sway for hanging tools: fist low on the right, the load hangs below it, left hand free |
 | `SerokanScoop` | 24 (0.8) | no | identical ToolHolder motion to `Anim_PlayerToolSwing` |
 | `GancoHookSwing` | 21 (0.7) | no | identical ToolHolder motion to `Anim_PlayerToolSwing` |
 | `TombakThrust` | 18 (0.6) | no | identical ToolHolder motion to `Anim_PlayerToolSwing` |
@@ -152,6 +153,12 @@ across the body: **the tool sits lower-left of where it sat before.** The left h
 `Thumb1-2`, `Index/Middle/Ring/Pinky1-3`. `blender/tests/qa_rigging_check.py` checks every frame of every take:
 joints inside the limits, no elbow flips, hand on screen at rest.
 
+**Changed 6 Dec (J7 play check):** in the shaft hold the `-Z` tools (`Euler(-18, -8, 0)`: buckets, cast net, siphon,
+engine pump, magnet) reached back into the camera and filled the screen. The rope-bucket, cast-net and pump families
+(`EmberLempar`, `JalaTebar`, `PompaSedot`) now rest in `Idle_Hang`: the right arm in a fixed pose (`HANG_Q`), the
+tool not welded to the hand but sitting in the fist turned so its load hangs down (`HANG_HOLDER_EULER`), the left
+hand free. The skimmer (#20) is in the pump family, so it is held low across the bottom right.
+
 Camera setup:
 1. Put the `SK_PlayerArms` model under `Main Camera/ToolSocket` with localPosition 0, localRotation 0
    (`ToolSocket` at camera-local `(0.30, -0.22, 0.68)`, see `KaliToolSwingSetup`). Add an `Animator`
@@ -168,13 +175,16 @@ The sleeves run on behind the shoulders, so their ends stay outside a 60 deg fie
 ## Task 5C: tool swing wiring (`Editor/KaliToolSwingBuilder.cs`)
 
 Menu **KALI > JC > Build Tool Swing Rig** (run in the team's Unity 2022.3):
-- sets `SK_PlayerArms.fbx` and `Anim_PlayerToolSwing.fbx` to Generic, loops only `Idle_Hold`;
+- sets `SK_PlayerArms.fbx` and `Anim_PlayerToolSwing.fbx` to Generic, loops only `Idle_Hold` and `Idle_Hang`;
 - builds `Animation/AC_PlayerArms.controller` and `Animation/AC_PlayerToolSwing.controller`: default state
   `Idle_Hold` (or `Rest` for the arm-less rig), one-shot `SerokanScoop` on trigger `Scoop`, `GancoHookSwing` on
   trigger `Hook` and `TombakThrust` on trigger `Thrust`, all returning to the default state at the end of the clip;
 - J2/J3: int `ToolFamily` (default -1) makes `Scoop` / `Hook` play that family's take (0 SerokanScoop, 1 EmberLempar,
   2 JalaTebar, 3 CapitJepit, 4 PompaSedot, 5 GancoHookSwing, 6 TombakThrust); at -1 the old Scoop/Hook clips play.
-  Triggers `PickUp` > `AmbilAlat`, `PutAway` > `SetorMuatan`, `Dump` > `BuangMuatan`, from any state;
+  Triggers `PickUp` > `AmbilAlat`, `PutAway` > `SetorMuatan`, `Dump` > `BuangMuatan`, from either idle;
+- arms rig: `ToolFamily` 1, 2 or 4 cross-fades `Idle_Hold` to `Idle_Hang` (0.2 s) and any other value back; those
+  families' takes start from and return to `Idle_Hang`. The arm-less `PF_ToolHolderRig` has no `Idle_Hang`, so its
+  hanging takes start with a jump from `Rest` (it is only a fallback);
 - saves `PF_PlayerArms.prefab` and `PF_ToolHolderRig.prefab` (Animator, no root motion, never culled,
   `Scripts/KaliArmsDriver`).
 

@@ -15,43 +15,24 @@ namespace KaliRiverSweeper.Editor
             public KaliQuestManager Quests;
         }
 
-        private const string QaKidsGroup = "npc_kids_east_shallow";
         private static readonly Vector3 QaFarAway = new Vector3(-200f, 0f, -200f); // far from every target
 
-        // The baked scene kids share the storm group; hide them so only the three spaced-out rig kids are Evakuasi targets.
-        private sealed class QaOnlyRigKids : System.IDisposable
-        {
-            private readonly List<GameObject> hidden = new List<GameObject>();
-
-            public QaOnlyRigKids(QaQuestRig rig)
-            {
-                foreach (KaliAmbientNpc npc in UnityEngine.Object.FindObjectsOfType<KaliAmbientNpc>())
-                {
-                    if (npc.groupId == QaKidsGroup && !npc.transform.IsChildOf(rig.Root)) hidden.Add(npc.gameObject);
-                }
-                foreach (GameObject go in hidden) go.SetActive(false);
-            }
-
-            public void Dispose()
-            {
-                foreach (GameObject go in hidden)
-                {
-                    if (go != null) go.SetActive(true);
-                }
-            }
-        }
-
-        // Quests: catalog, talk and storm starts, cash + trust rewards, fail/retry paths, run reset, baked givers.
+        // Quests: catalog, talk and storm behavior, cash + trust rewards, fail/retry paths, run reset, baked givers.
         private static void VerifyQuests()
         {
             KaliQuestDef[] defs = KaliQuestCatalog.All;
             var ids = new HashSet<string>();
-            foreach (KaliQuestDef d in defs) ids.Add(d.Id);
-            Assert(defs.Length == 6 && ids.Count == 6, "quest catalog has 6 quests with unique ids");
+            int totalPrize = 0;
+            foreach (KaliQuestDef d in defs)
+            {
+                ids.Add(d.Id);
+                totalPrize += d.RupiahReward;
+            }
+            Assert(defs.Length == 5 && ids.Count == 5 && !ids.Contains("evakuasi"), "quest catalog has 5 quests with unique ids and no evakuasi");
+            Assert(totalPrize == 180000, $"quest prize total is Rp 180,000 (got {totalPrize})");
 
             VerifyQuestBelajarAndGotong();
-            VerifyQuestGotongStormAndEvakuasi();
-            VerifyQuestEvakuasiFailAndRetry();
+            VerifyQuestGotongStormAndStormNoSideEffects();
             VerifyQuestJarumDeliveryAndPrick();
             VerifyQuestKailRewardAndTimeout();
             VerifyQuestBolaCatchAndMissed();
@@ -62,7 +43,7 @@ namespace KaliRiverSweeper.Editor
             VerifyBakedQuestGivers();
         }
 
-        // Fake giver and kids NPCs at the baked group ids, placed on the river centre line, then the real Setup.
+        // Fake giver NPCs at the baked group ids, placed on the river centre line, then the real Setup.
         private static QaQuestRig QaBuildQuestRig(QaContext ctx)
         {
             var npcs = new (string group, string suffix, float mapY)[]
@@ -70,10 +51,7 @@ namespace KaliRiverSweeper.Editor
                 ("npc_chatter_east_warung", "", 600f),
                 ("npc_washer_west_mid", "", 800f),
                 ("npc_fisher_jetty2", "", 900f),
-                ("npc_kids_west_jetty3", "", 720f),
-                (QaKidsGroup, "", 1000f),
-                (QaKidsGroup, "_2", 1060f), // 7.5 m apart, so one spot never reaches two kids
-                (QaKidsGroup, "_3", 1120f)
+                ("npc_kids_west_jetty3", "", 720f)
             };
 
             GameObject root = ctx.Track(new GameObject("QA_QuestRoot"));
@@ -128,23 +106,22 @@ namespace KaliRiverSweeper.Editor
             QaDeliver(gm, qm, DiscardStationType.KarantinaBiohazard, KaliQuestCatalog.BelajarPerStation);
         }
 
-        private static (int rupiah, int earnings, string hotbar) QaWallet(RiverGameManager gm) =>
-            (gm.rupiah, gm.cumulativeEarnings, string.Join(",", gm.hotbar));
+        private static (int rupiah, int earnings, string hotbar, int plastik, int apd, int logam) QaWallet(RiverGameManager gm) =>
+            (gm.rupiah, gm.cumulativeEarnings, string.Join(",", gm.hotbar), gm.plastik, gm.apd, gm.logam);
 
-        // Quest prizes are cash only: it counts as earnings, and no tool, boat or machine is handed out.
-        private static void QaAssertCashOnly(RiverGameManager gm, (int rupiah, int earnings, string hotbar) before, int cash, string title)
+        // Quest prizes are cash (counted as earnings) plus the catalog's materials (J4); no tool, boat or machine is handed out.
+        // A title that is not in the catalog (a failed quest) expects no materials.
+        private static void QaAssertCashOnly(RiverGameManager gm, (int rupiah, int earnings, string hotbar, int plastik, int apd, int logam) before,
+            int cash, string title)
         {
             Assert(gm.rupiah == before.rupiah + cash && gm.cumulativeEarnings == before.earnings + cash,
                 $"{title} pays Rp {cash} that counts toward cumulative earnings");
+            KaliQuestDef q = System.Array.Find(KaliQuestCatalog.All, d => d.Title == title);
+            int plastik = q?.PlastikReward ?? 0, apd = q?.ApdReward ?? 0, logam = q?.LogamReward ?? 0;
+            Assert(gm.plastik == before.plastik + plastik && gm.apd == before.apd + apd && gm.logam == before.logam + logam,
+                $"{title} gives {logam} Logam, {plastik} Plastik, {apd} APD");
             Assert(string.Join(",", gm.hotbar) == before.hotbar, $"{title} grants no tool");
             Assert(!gm.sampanUnlocked && !gm.trashBoomActive, $"{title} grants no sampan or Trash Boom");
-        }
-
-        // Stay 1 m from a rig kid long enough to help them out.
-        private static void QaReachKid(QaQuestRig rig, string suffix)
-        {
-            rig.Player.position = QaNpc(rig, QaKidsGroup + suffix).position + new Vector3(1f, 0f, 0f);
-            rig.Quests.Tick(KaliQuestManager.RescueSeconds);
         }
 
         // Stand 2 m from the ball for one short tick, then walk far away again.
@@ -170,6 +147,13 @@ namespace KaliRiverSweeper.Editor
                 var wallet = QaWallet(gm);
                 QaDeliver(gm, qm, DiscardStationType.BankSampah, 15);
                 Assert(!qm.IsDone(KaliQuestCatalog.Belajar), "15 bundles at one station do not complete Belajar Memilah");
+                Assert(!qm.TryGetObjective(out _, out _), "Belajar with empty hands sets no quest waypoint");
+                gm.normalCargo = 1;
+                Assert(!qm.TryGetObjective(out _, out _), "Belajar: no waypoint to Bank Sampah once it has its 5");
+                gm.biohazardCargo = 1;
+                qm.TryGetObjective(out _, out string belajarStation);
+                Assert(belajarStation == "Karantina Biohazard", $"Belajar points carried B3 at Karantina (got {belajarStation})");
+                gm.normalCargo = gm.biohazardCargo = 0;
                 QaDeliver(gm, qm, DiscardStationType.PosMedisB3, 5);
                 QaDeliver(gm, qm, DiscardStationType.KarantinaBiohazard, 4);
                 QaDeliver(gm, qm, DiscardStationType.GudangPengepul, 5);
@@ -183,6 +167,10 @@ namespace KaliRiverSweeper.Editor
 
                 QaTalk(rig, "npc_chatter_east_warung");
                 Assert(qm.IsActive(KaliQuestCatalog.Gotong), "after Belajar the same giver offers Gotong Royong");
+                gm.normalCargo = 1;
+                qm.TryGetObjective(out _, out string gotongStation);
+                Assert(gotongStation == "Bank Sampah", $"Gotong points carried normal waste at Bank Sampah (got {gotongStation})");
+                gm.normalCargo = 0;
 
                 gm.communityTrust = 40;
                 wallet = QaWallet(gm);
@@ -199,18 +187,38 @@ namespace KaliRiverSweeper.Editor
             }
         }
 
-        private static void VerifyQuestGotongStormAndEvakuasi()
+        private static void VerifyQuestGotongStormAndStormNoSideEffects()
         {
             using (QaContext ctx = new QaContext())
             {
                 RiverGameManager gm = ctx.Manager;
                 QaQuestRig rig = QaBuildQuestRig(ctx);
-                using (new QaOnlyRigKids(rig))
-                {
-                    KaliQuestManager qm = rig.Quests;
-                    qm.player = rig.Player;
-                    gm.communityTrust = 40;
+                KaliQuestManager qm = rig.Quests;
+                qm.player = rig.Player;
+                gm.communityTrust = 40;
 
+                int questEvents = 0;
+                System.Action<string> countEvent = _ => questEvents++;
+                KaliQuestManager.OnQuestStarted += countEvent;
+                KaliQuestManager.OnQuestCompleted += countEvent;
+                KaliQuestManager.OnQuestFailed += countEvent;
+                try
+                {
+                    // Storm starts and ends with no Gotong active: zero quest side effects.
+                    var walletBefore = QaWallet(gm);
+                    int trustBefore = gm.communityTrust;
+                    gm.SetWeather(true);
+                    qm.OnWeather(true);
+                    qm.Tick(10f);
+                    gm.SetWeather(false);
+                    qm.OnWeather(false);
+                    var statuses = new List<KaliQuestManager.QuestStatus>();
+                    qm.GetStatus(statuses);
+                    Assert(questEvents == 0 && gm.rupiah == walletBefore.rupiah && gm.communityTrust == trustBefore,
+                        "Storm start and end cause no quest events, cash or trust side effects");
+                    Assert(statuses.TrueForAll(s => s.Offer), "No storm quest becomes active during a storm");
+
+                    // Gotong Royong still fails on storm and can be retried after storm clears.
                     QaTalk(rig, "npc_chatter_east_warung");
                     QaCompleteBelajar(gm, qm);
                     QaTalk(rig, "npc_chatter_east_warung");
@@ -220,65 +228,17 @@ namespace KaliRiverSweeper.Editor
                     qm.OnWeather(true);
                     Assert(!qm.IsActive(KaliQuestCatalog.Gotong) && !qm.IsDone(KaliQuestCatalog.Gotong),
                         "a storm fails Gotong Royong and leaves it retryable");
-                    Assert(qm.IsActive(KaliQuestCatalog.Evakuasi), "a storm starts Evakuasi automatically");
-
-                    gm.communityTrust = 40;
-                    var wallet = QaWallet(gm);
-                    QaReachKid(rig, "");
-                    QaReachKid(rig, "_2");
-                    QaReachKid(rig, ""); // the same kid again
-                    Assert(qm.IsActive(KaliQuestCatalog.Evakuasi) && !qm.IsDone(KaliQuestCatalog.Evakuasi)
-                        && qm.ProgressText(KaliQuestCatalog.Evakuasi) == "2/3 anak",
-                        "two of three kids do not complete Evakuasi, and each kid counts once");
-                    QaReachKid(rig, "_3");
-                    Assert(qm.IsDone(KaliQuestCatalog.Evakuasi), "reaching all three kids within 3 m completes Evakuasi");
-                    Assert(gm.communityTrust == 48, "Evakuasi pays +8 trust");
-                    QaAssertCashOnly(gm, wallet, 20000, "Evakuasi");
 
                     gm.SetWeather(false);
                     QaTalk(rig, "npc_chatter_east_warung");
                     Assert(qm.IsActive(KaliQuestCatalog.Gotong) && qm.ProgressText(KaliQuestCatalog.Gotong) == "0/120 tersortir",
                         "a storm-failed Gotong Royong is retried from zero");
-                    gm.SetWeather(true);
-                    qm.OnWeather(true);
-                    Assert(!qm.IsActive(KaliQuestCatalog.Evakuasi), "a finished Evakuasi does not start again");
                 }
-            }
-        }
-
-        private static void VerifyQuestEvakuasiFailAndRetry()
-        {
-            using (QaContext ctx = new QaContext())
-            {
-                RiverGameManager gm = ctx.Manager;
-                QaQuestRig rig = QaBuildQuestRig(ctx);
-                using (new QaOnlyRigKids(rig))
+                finally
                 {
-                    KaliQuestManager qm = rig.Quests;
-                    qm.player = rig.Player;
-                    gm.communityTrust = 5;
-                    var wallet = QaWallet(gm);
-
-                    gm.SetWeather(true);
-                    qm.OnWeather(true);
-                    QaReachKid(rig, "");
-                    QaReachKid(rig, "_2");
-                    rig.Player.position = QaFarAway;
-                    Assert(qm.TryGetObjective(out _, out string kidLabel) && kidLabel == "Anak di air",
-                        "Evakuasi points the path at the next child still outside");
-                    qm.Tick(38f); // 44 s in total with the two 3 s rescues
-                    Assert(qm.IsActive(KaliQuestCatalog.Evakuasi), "Evakuasi is still running before 45 s");
-                    qm.Tick(1f);
-                    Assert(!qm.IsActive(KaliQuestCatalog.Evakuasi) && !qm.IsDone(KaliQuestCatalog.Evakuasi),
-                        "Evakuasi fails after 45 s with only two kids reached");
-                    Assert(gm.communityTrust == 0, "Evakuasi failure costs 10 trust, clamped at 0");
-                    QaAssertCashOnly(gm, wallet, 0, "a failed Evakuasi");
-
-                    gm.SetWeather(false);
-                    gm.SetWeather(true);
-                    qm.OnWeather(true);
-                    Assert(qm.IsActive(KaliQuestCatalog.Evakuasi) && qm.ProgressText(KaliQuestCatalog.Evakuasi) == "0/3 anak",
-                        "a failed Evakuasi is retried from zero on the next storm");
+                    KaliQuestManager.OnQuestStarted -= countEvent;
+                    KaliQuestManager.OnQuestCompleted -= countEvent;
+                    KaliQuestManager.OnQuestFailed -= countEvent;
                 }
             }
         }
@@ -500,36 +460,27 @@ namespace KaliRiverSweeper.Editor
                 qm.player = rig.Player;
 
                 Assert(qm.KeepVisible("npc_chatter_east_warung"), "Belajar giver stays visible while its quest can start");
-                Assert(!qm.KeepVisible("npc_kids_east_shallow"), "storm kids stay hidden when no Evakuasi is active");
+                Assert(!qm.KeepVisible("npc_kids_east_shallow"), "former storm kids group is not kept visible in calm weather");
+
+                gm.SetWeather(true);
+                qm.OnWeather(true);
+                Assert(!qm.KeepVisible("npc_kids_east_shallow"), "former storm kids group stays hidden even in a storm");
+                gm.SetWeather(false);
+
+                qm.Tick(0f);
+                if (qm.Marker == null)
+                {
+                    Debug.LogWarning("[KALI QA] QuestMarker prefab missing; marker-over-giver check skipped.");
+                }
+                else
+                {
+                    Assert(qm.Marker.activeSelf && QaMarkerOver(qm, QaNpc(rig, "npc_chatter_east_warung")),
+                        "the ! marker sits over an offered quest giver");
+                }
 
                 QaTalk(rig, "npc_washer_west_mid");
                 Assert(qm.KeepVisible("npc_washer_west_mid"), "washer stays visible while Jarum is active");
-                Assert(!qm.KeepVisible("npc_fisher_jetty2"), "fisher is not kept visible while another normal quest is active");
-
-                using (new QaOnlyRigKids(rig))
-                {
-                    gm.SetWeather(true);
-                    qm.OnWeather(true);
-                    Assert(qm.KeepVisible(QaKidsGroup), "storm kids stay visible while Evakuasi is active");
-                    qm.Tick(0f);
-                    if (qm.Marker == null)
-                    {
-                        Debug.LogWarning("[KALI QA] QuestMarker prefab missing; marker-over-kid check skipped.");
-                    }
-                    else
-                    {
-                        bool overKid = false;
-                        foreach (string suffix in new[] { "", "_2", "_3" })
-                            overKid |= QaMarkerOver(qm, QaNpc(rig, QaKidsGroup + suffix));
-                        Assert(qm.Marker.activeSelf && overKid, "the ! marker sits over an Evakuasi kid");
-
-                        QaReachKid(rig, "");
-                        QaReachKid(rig, "_2");
-                        qm.Tick(0f); // the marker refreshes at the start of the next tick
-                        Assert(qm.Marker.activeSelf && QaMarkerOver(qm, QaNpc(rig, QaKidsGroup + "_3")),
-                            "the ! marker moves to the kid not yet reached");
-                    }
-                }
+                Assert(!qm.KeepVisible("npc_fisher_jetty2"), "fisher is not kept visible while another quest is active");
             }
         }
 

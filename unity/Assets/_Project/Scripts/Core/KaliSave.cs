@@ -35,6 +35,7 @@ namespace KaliRiverSweeper.Core
         public bool objPickup, objDeposit, objHazard, objTool;
         public float objHazardTimer;
         public bool[] questsDone;
+        public string[] doneQuestIds;
         public int[] boxPending;
         public float[] boxTimeLeft;
         // clock and positions (version 2, Wesley 6 Dec)
