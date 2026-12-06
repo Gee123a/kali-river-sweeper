@@ -67,7 +67,11 @@ namespace KaliRiverSweeper.Core
                 data.riverMedical = field.CountOf(WasteClass.Medical);
                 data.riverBiohazard = field.CountOf(WasteClass.Biohazard);
             }
-            if (KaliQuestManager.Instance != null) data.questsDone = KaliQuestManager.Instance.CaptureDone();
+            if (KaliQuestManager.Instance != null)
+            {
+                data.questsDone = KaliQuestManager.Instance.CaptureDone();
+                data.doneQuestIds = KaliQuestManager.Instance.CaptureDoneIds();
+            }
             if (KaliDropBoxManager.Instance != null)
                 KaliDropBoxManager.Instance.CapturePending(out data.boxPending, out data.boxTimeLeft);
             if (KaliDayNightCycle.Instance != null) data.clockHour = KaliDayNightCycle.Instance.CurrentHour;
@@ -126,8 +130,8 @@ namespace KaliRiverSweeper.Core
             objPickup = data.objPickup; objDeposit = data.objDeposit; objHazard = data.objHazard; objTool = data.objTool;
             objHazardTimer = data.objHazardTimer;
 
-            // Quests first, so a finished storm quest does not start again when the storm comes back.
-            if (KaliQuestManager.Instance != null) KaliQuestManager.Instance.RestoreDone(data.questsDone);
+            // Quests before weather restoration.
+            if (KaliQuestManager.Instance != null) KaliQuestManager.Instance.RestoreDone(data.questsDone, data.doneQuestIds);
             if (KaliDropBoxManager.Instance != null)
                 KaliDropBoxManager.Instance.RestorePending(data.boxPending, data.boxTimeLeft);
 
