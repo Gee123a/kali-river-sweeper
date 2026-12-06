@@ -31,24 +31,73 @@ namespace KaliRiverSweeper.Player
         private Text sensValue, sfxValue, musicValue, achievementsLabel, achievementBody;
         private RectTransform achievements, settings;
         private bool achievementsOpen, settingsOpen;
+        private const float ConfirmSeconds = 3f, TitleWidth = 560f, TitleHeight = 480f, TitleHeightWithSave = 552f;
+        private const string ConfirmLabel = "Yakin? Simpanan terhapus";
+        private Text restartLabel, savedLabel, startLabel, newGameLabel, titleSaveLabel;
+        private Button newGameButton;
+        private float restartArmedUntil, newGameArmedUntil;
+        private bool hasSave, wasTitle;
+
+        // Restarting and starting over both delete the save, so they take a second press.
+        private static bool ConfirmedPress(ref float armedUntil)
+        {
+            if (Time.unscaledTime >= armedUntil)
+            {
+                armedUntil = Time.unscaledTime + ConfirmSeconds;
+                return false;
+            }
+            armedUntil = 0f;
+            return true;
+        }
+
+        private void ConfirmRestart()
+        {
+            if (ConfirmedPress(ref restartArmedUntil)) RiverGameManager.Instance?.RestartRun();
+        }
+
+        private void ConfirmNewGame()
+        {
+            RiverGameManager gm = RiverGameManager.Instance;
+            if (gm == null || !ConfirmedPress(ref newGameArmedUntil)) return;
+            KaliSave.Delete();
+            hasSave = false;
+            KaliNpcDialogue.Restart(); // a new game starts every conversation over, like RestartRun
+            gm.StartRun(); // nothing to load, and the run behind the title is already reset
+        }
+
+        // Read each time the title comes up: playing and returning here writes a new save.
+        private void RefreshTitleSave()
+        {
+            KaliSaveData save = KaliSave.Read();
+            hasSave = save != null;
+            newGameArmedUntil = 0f;
+            startLabel.text = hasSave ? "Lanjutkan  [Enter]" : "Mulai  [Enter]";
+            titleSaveLabel.text = hasSave ? "Tersimpan " + save.savedAt : string.Empty;
+            newGameButton.gameObject.SetActive(hasSave);
+            title.sizeDelta = new Vector2(TitleWidth, hasSave ? TitleHeightWithSave : TitleHeight);
+        }
 
         private void Update()
         {
             RiverGameManager gm = RiverGameManager.Instance;
-            bool toggleHelp = false, start = false;
+            bool toggleHelp = false, start = false, newGame = false;
 #if ENABLE_INPUT_SYSTEM
             Keyboard k = Keyboard.current;
             if (k != null)
             {
                 toggleHelp = k.hKey.wasPressedThisFrame || k.f1Key.wasPressedThisFrame;
                 start = k.enterKey.wasPressedThisFrame || k.numpadEnterKey.wasPressedThisFrame;
+                newGame = k.nKey.wasPressedThisFrame;
             }
 #elif ENABLE_LEGACY_INPUT_MANAGER
             toggleHelp = Input.GetKeyDown(KeyCode.H) || Input.GetKeyDown(KeyCode.F1);
             start = Input.GetKeyDown(KeyCode.Return) || Input.GetKeyDown(KeyCode.KeypadEnter);
+            newGame = Input.GetKeyDown(KeyCode.N);
 #endif
             if (toggleHelp) ToggleHelp();
-            if (start && gm != null && gm.State == KaliGameState.Title && !otherStartMenu) gm.StartRun();
+            bool onTitle = gm != null && gm.State == KaliGameState.Title && !otherStartMenu;
+            if (start && onTitle) gm.StartRun();
+            else if (newGame && onTitle && hasSave && !helpOpen) ConfirmNewGame();
         }
 
         private void BuildMenus()
@@ -60,17 +109,21 @@ namespace KaliRiverSweeper.Player
             menuDim.raycastTarget = true;
             Kalkir.Stretch(menuDim);
 
-            title = Menu(root, "Title", 560f, 480f);
+            title = Menu(root, "Title", TitleWidth, TitleHeight);
             Head(title, 120, Kalkir.Ink, 0f, 26f, 560f, TextAnchor.UpperCenter).text = "KALI";
             Mono(title, 20, Kalkir.Dim, 0f, 170f, 560f, TextAnchor.UpperCenter).text = "PENYAPU SUNGAI";
-            MenuButton(title, "Mulai  [Enter]", 232f, () => RiverGameManager.Instance?.StartRun());
+            titleSaveLabel = Mono(title, 16, Kalkir.Dim, 0f, 202f, TitleWidth, TextAnchor.UpperCenter);
+            startLabel = MenuButton(title, "Mulai  [Enter]", 232f, () => RiverGameManager.Instance?.StartRun()).GetComponentInChildren<Text>();
             MenuButton(title, "Panduan  [H]", 304f, ToggleHelp);
             MenuButton(title, "Keluar", 376f, Application.Quit);
+            newGameButton = MenuButton(title, "Permainan baru  [N]", 448f, ConfirmNewGame);
+            newGameLabel = newGameButton.GetComponentInChildren<Text>();
+            newGameButton.gameObject.SetActive(false);
 
             pause = Menu(root, "Pause", 460f, 526f);
             Head(pause, 56, Kalkir.Ink, 0f, 26f, 460f, TextAnchor.UpperCenter).text = "Jeda";
             MenuButton(pause, "Lanjut", 108f, () => RiverGameManager.Instance?.TogglePause());
-            MenuButton(pause, "Ulang dari awal", 174f, () => RiverGameManager.Instance?.RestartRun());
+            restartLabel = MenuButton(pause, "Ulang dari awal", 174f, ConfirmRestart).GetComponentInChildren<Text>();
             MenuButton(pause, "Panduan", 240f, ToggleHelp);
             MenuButton(pause, "Pengaturan", 306f, OpenSettings);
             achievementsLabel = MenuButton(pause, "Pencapaian", 372f, OpenAchievements).GetComponentInChildren<Text>();
@@ -95,6 +148,10 @@ namespace KaliRiverSweeper.Player
             ended = Kalkir.At(Kalkir.Node("Ended", root), 0.5f, 0f, 0f, 24f, 520f, 56f);
             endRestart = MenuButton(ended, "Main lagi  [R]", 0f, () => RiverGameManager.Instance?.RestartRun(), 0f, 250f);
             MenuButton(ended, "Menu utama", 0f, () => RiverGameManager.Instance?.ReturnToTitle(), 270f, 250f);
+
+            savedLabel = Mono(root, 16, Kalkir.Cream, 0f, 0f, 220f, TextAnchor.LowerRight);
+            savedLabel.text = "Tersimpan otomatis";
+            Kalkir.At(savedLabel.rectTransform, 1f, 0f, -16f, 12f, 220f, 22f);
 
             help = Kalkir.At(Kalkir.Sheet("Help", root, 0.98f), 0.5f, 0.5f, 0f, 0f, 980f, 700f);
             Kalkir.Tape(help, 0f, 1f, 42f, 0f, 6f);
@@ -237,6 +294,12 @@ namespace KaliRiverSweeper.Player
             if (showPause != wasPaused && !helpOpen) KaliCues.Play(showPause ? KaliCue.PaperOpen : KaliCue.PaperClose);
             if (showPause && !wasPaused) RefreshSettingLabels();
             wasPaused = showPause;
+            if (!showPause) restartArmedUntil = 0f;
+            restartLabel.text = Time.unscaledTime < restartArmedUntil ? ConfirmLabel : "Ulang dari awal";
+            if (showTitle && !wasTitle) RefreshTitleSave();
+            wasTitle = showTitle;
+            newGameLabel.text = Time.unscaledTime < newGameArmedUntil ? ConfirmLabel : "Permainan baru  [N]";
+            savedLabel.enabled = gm != null && state != KaliGameState.Title && Time.unscaledTime - gm.LastSavedAt < 2f;
             title.gameObject.SetActive(showTitle && !helpOpen);
             if (!showPause) { achievementsOpen = false; settingsOpen = false; }
             pause.gameObject.SetActive(showPause && !helpOpen && !achievementsOpen && !settingsOpen);

@@ -136,8 +136,19 @@ MATERIALS = {
     "M_Excavator_Body":  {"color_hex": "#eab308", "metallic": 0.15, "smoothness": 0.45},
     "M_Hydraulic_Steel": {"color_hex": "#e2e8f0", "metallic": 0.95, "smoothness": 0.90},
     "M_Pontoon_Rubber":  {"color_hex": "#1e293b", "metallic": 0.0,  "smoothness": 0.20},
+    "M_Pontoon_Track":   {"color_hex": "#3a3f45", "metallic": 0.6,  "smoothness": 0.35},
 }
-MATERIAL_ORDER = ["M_Excavator_Body", "M_Hydraulic_Steel", "M_Pontoon_Rubber"]
+MATERIAL_ORDER = ["M_Excavator_Body", "M_Hydraulic_Steel", "M_Pontoon_Rubber", "M_Pontoon_Track"]
+
+# ---- Pontoon tracks (J1): a steel cleat belt loops round each float ------
+# Profile is a rounded rectangle in the YZ plane; V of the track UVs runs along the loop,
+# one texture tile per cleat, so Unity scrolls the texture to make the belt move.
+TRACK_Y = (-3.72, 3.75)
+TRACK_Z = (HULL_BOTTOM_Z - 0.07, HULL_DECK_Z + 0.05)
+TRACK_CORNER = 0.3
+TRACK_THICK = 0.05
+TRACK_PITCH = 0.25          # metres of belt per cleat (one V tile)
+TRACK_TEX_PATH = "unity/Assets/_Project/Rigging/Textures/T_Excavator_Track.png"
 TRI_BUDGET = (4000, 6000)
 
 # ---- Output paths (relative to repo root) --------------------------------

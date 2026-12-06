@@ -46,6 +46,7 @@ namespace KaliRiverSweeper.Player
 
         public bool IsInBoat => isInBoat;
         public bool IsAboardExcavator => isAboardExcavator;
+        public Transform Excavator => ParkedExcavator();
         public bool IsSwimming => isSwimming;
         public bool IsFreeCam => isFreeCam;
         public float NextScoopTime => nextScoopTime;
@@ -185,6 +186,9 @@ namespace KaliRiverSweeper.Player
                 scoopHolding = false;
                 return;
             }
+
+            // demo only: U = +Rp 1.000.000 (counts as earnings)
+            if (gm != null && WasKeyPressed(KeyAction.U)) gm.GrantRupiah(1000000);
 
             if (toolSwingTimer > 0f && toolSocket != null)
             {
@@ -358,6 +362,8 @@ namespace KaliRiverSweeper.Player
                 }
                 return;
             }
+
+            if (gm != null && gm.excavatorUnlocked) FloatParkedExcavator(gm, dt);
 
             float waterY = gm != null ? gm.currentWaterLevelY : 0f;
             float stormMult = gm != null && gm.isMonsoonStorm ? 2.2f : 1f;
@@ -926,6 +932,11 @@ namespace KaliRiverSweeper.Player
         private const float ExcavatorGroundClearance = 0.6f; // the collider bottom sits 0.6 m under the pivot
         private const float ExcavatorFloatOffset = 0.2f;     // pivot above the water level while floating in the channel
         private const float ExcavatorHeightRate = 8f;        // height eases toward its target at this rate (1/s)
+        // The collider bottom sits on the ground, so without this every path slab or ramp seam it had not touched
+        // yet counted as a wall. Anything lower than this is driven over.
+        private const float ExcavatorStepHeight = 0.6f;
+        private const float ExcavatorBlockedNoticeSeconds = 3f;
+        private float nextBlockedNotice;
         private const float ExcavatorRayTop = 3f, ExcavatorRayDepth = 12f; // height probe starts this far above the pivot
         private Transform parkedExcavator;
         private Vector3 parkedStartPos;
@@ -997,6 +1008,8 @@ namespace KaliRiverSweeper.Player
             Vector3 scale = parked.lossyScale;
             Vector3 centre = pivot + rot * Vector3.Scale(box.center, scale);
             Vector3 half = Vector3.Scale(box.size, scale) * 0.5f;
+            centre += Vector3.up * (ExcavatorStepHeight * 0.5f); // lift the underside, keep the roof where it is
+            half.y -= ExcavatorStepHeight * 0.5f;
             int count;
             while ((count = Physics.OverlapBoxNonAlloc(centre, half, buf, rot, ~0, QueryTriggerInteraction.Ignore)) == buf.Length)
                 buf = new Collider[count * 2];
@@ -1059,6 +1072,7 @@ namespace KaliRiverSweeper.Player
             int nowCount = box != null ? CollectMachineBlockers(ref machineNow, parked, box, pos, rot) : 0;
 
             float turn = ExcavatorTurnStep(axis.x, dt);
+            bool blocked = false;
             if (turn != 0f)
             {
                 Quaternion turned = Quaternion.AngleAxis(turn, Vector3.up) * rot;
@@ -1068,14 +1082,35 @@ namespace KaliRiverSweeper.Player
                     yaw += turn;
                     transform.rotation = Quaternion.Euler(0f, yaw, 0f);
                 }
+                else blocked = true;
             }
 
             Vector3 flatForward = Vector3.ProjectOnPlane(rot * Vector3.forward, Vector3.up).normalized;
             Vector3 step = ClampStepToWorldBounds(pos, ExcavatorDriveStep(flatForward, axis.y, afloat, dt));
-            if (box != null && step.sqrMagnitude > 0f && PoseBlocked(parked, box, pos + step, rot, nowCount)) step = Vector3.zero;
+            if (box != null && step.sqrMagnitude > 0f && PoseBlocked(parked, box, pos + step, rot, nowCount))
+            {
+                step = Vector3.zero;
+                blocked = true;
+            }
+            if (blocked && gm != null && Time.time >= nextBlockedNotice)
+            {
+                nextBlockedNotice = Time.time + ExcavatorBlockedNoticeSeconds;
+                gm.NotifyInfo("Ekskavator terhalang. Mundur atau belok.", true);
+            }
 
             float y = Mathf.Lerp(pos.y, targetY, 1f - Mathf.Exp(-ExcavatorHeightRate * dt));
             parked.SetPositionAndRotation(new Vector3(pos.x + step.x, y, pos.z + step.z), rot);
+        }
+
+        // Left in the channel, the machine keeps floating: the water rises in a storm and drains afterwards.
+        private void FloatParkedExcavator(RiverGameManager gm, float dt)
+        {
+            Transform parked = ParkedExcavator();
+            if (parked == null || !RiverMath.IsInRiver(parked.position)) return;
+            float targetY = ExcavatorTargetY(parked, parked.position, gm.currentWaterLevelY, out _);
+            Vector3 pos = parked.position;
+            pos.y = Mathf.Lerp(pos.y, targetY, 1f - Mathf.Exp(-ExcavatorHeightRate * dt));
+            parked.position = pos;
         }
 
         // Leaving tries left, right, back, then front of the collider; the first spot with ground or water and free room for the player wins.
@@ -1154,6 +1189,15 @@ namespace KaliRiverSweeper.Player
                 return true;
             }
 
+            if (gm != null && !gm.excavatorUnlocked && !isInBoat)
+            {
+                Transform forSale = ParkedExcavator();
+                if (forSale != null && DistanceToMachine(forSale) <= ExcavatorBoardReach)
+                {
+                    gm.NotifyInfo("Ekskavator ini belum milikmu. Beli dulu di Kopdes.");
+                    return true;
+                }
+            }
             if (!CanBoardExcavator(gm)) return false;
             if (gm.UnloadExcavator() > 0) return true; // the load comes off first; once nothing more fits, [E] boards
 
@@ -1552,7 +1596,7 @@ namespace KaliRiverSweeper.Player
                     ? "Sampah biasa: 1 per serok — SEROK [1] lebih cepat" : string.Empty;
         }
 
-        private enum KeyAction { E, Q, F, R, T, X, Space, Digit1, Digit2, Digit3, BracketLeft, BracketRight, Escape }
+        private enum KeyAction { E, Q, F, R, T, X, Space, Digit1, Digit2, Digit3, BracketLeft, BracketRight, Escape, U }
 
         private static Vector2 GetMoveAxis()
         {
@@ -1704,6 +1748,7 @@ namespace KaliRiverSweeper.Player
                     KeyAction.BracketLeft => Keyboard.current.leftBracketKey.wasPressedThisFrame,
                     KeyAction.BracketRight => Keyboard.current.rightBracketKey.wasPressedThisFrame,
                     KeyAction.Escape => Keyboard.current.escapeKey.wasPressedThisFrame,
+                    KeyAction.U => Keyboard.current.uKey.wasPressedThisFrame,
                     _ => false
                 };
                 if (hit) return true;
@@ -1725,6 +1770,7 @@ namespace KaliRiverSweeper.Player
                 KeyAction.BracketLeft => KeyCode.LeftBracket,
                 KeyAction.BracketRight => KeyCode.RightBracket,
                 KeyAction.Escape => KeyCode.Escape,
+                KeyAction.U => KeyCode.U,
                 _ => KeyCode.None
             };
             if (kc != KeyCode.None && Input.GetKeyDown(kc)) return true;

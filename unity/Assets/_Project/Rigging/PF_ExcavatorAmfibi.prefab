@@ -121,6 +121,7 @@ SkinnedMeshRenderer:
   - {fileID: 2100000, guid: c037c18e11d0244b6add47a627cd57b6, type: 2}
   - {fileID: 2100000, guid: 91b202e2ad9bb4e05ab5216cf16f1f79, type: 2}
   - {fileID: 2100000, guid: d416d37b5da8c4bdcaf86853ff5bea31, type: 2}
+  - {fileID: 2100000, guid: c516a9c307c3476487bcbebc39c3d139, type: 2}
   m_StaticBatchInfo:
     firstSubMesh: 0
     subMeshCount: 0
@@ -246,6 +247,7 @@ GameObject:
   m_Component:
   - component: {fileID: 6131256473414423053}
   - component: {fileID: 6692903740323030321}
+  - component: {fileID: 700248159438134571}
   m_Layer: 0
   m_Name: PF_ExcavatorAmfibi
   m_TagString: Untagged
@@ -291,6 +293,22 @@ BoxCollider:
   serializedVersion: 3
   m_Size: {x: 4.8, y: 5.693291, z: 9.337011}
   m_Center: {x: 0, y: 2.2466457, z: 1.0685055}
+--- !u!114 &700248159438134571
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 3314014099316766952}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: af78dafa3fe740559024901c0a3558da, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: 
+  slewSpeed: 90
+  digDuration: 1.4
+  trackPitch: 0.25
+  trackHalfGauge: 1.8
 --- !u!1 &4020973383654510733
 GameObject:
   m_ObjectHideFlags: 0
