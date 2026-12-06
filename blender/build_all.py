@@ -68,12 +68,13 @@ def build_excavator(root, report):
     report["assets"].append(entry)
     try:
         from kali_blender.excavator_rig import build_rig
-        from kali_blender.excavator_mesh import build_mesh
+        from kali_blender.excavator_mesh import build_mesh, write_track_texture
         _reset()
         rig = build_rig()
         mesh = build_mesh(rig)
         _save_blend(blend_abs)
         export_excavator(rig, mesh, fbx_abs)
+        write_track_texture(os.path.join(root, S.TRACK_TEX_PATH))
         expected_bones = [name for (name, _h, _t, _p, deform) in S.BONES if deform]
         info = verify_fbx(fbx_abs, expected_bones=expected_bones, expected_meshes=[S.MESH_NAME])
         entry["bones"], entry["meshes"] = info["bones"], info["meshes"]
