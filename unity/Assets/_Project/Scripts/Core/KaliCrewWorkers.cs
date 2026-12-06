@@ -379,7 +379,9 @@ namespace KaliRiverSweeper.Core
 
         private void OnManagerChanged()
         {
-            SyncNow();
+            // The manager announces every money, trust and crew tick: rebuild only when the crew level really changed,
+            // otherwise the workers and the flying bundles would be thrown away every second.
+            SyncIfNeeded();
         }
 
         private void OnManagerRunReset()
@@ -392,11 +394,15 @@ namespace KaliRiverSweeper.Core
 
         private void OnManagerGameStateChanged(KaliGameState state)
         {
-            SyncNow();
+            SyncIfNeeded();
             if (state != KaliGameState.Playing && state != KaliGameState.Paused)
             {
                 SetAllWorkersVisible(false);
                 ClearFlights();
+            }
+            else if (boundGm != null && !boundGm.isMonsoonStorm)
+            {
+                SetAllWorkersVisible(true); // back from the title or a pause; a storm keeps them hidden until it ends
             }
         }
 
