@@ -141,7 +141,8 @@ namespace KaliRiverSweeper.Editor
                 VerifySave,
                 VerifyBundleObstacles,
                 VerifyRiverBanksAndWidth,
-                VerifyRiverBanksRealScene
+                VerifyRiverBanksRealScene,
+                VerifyCrewWorkers
             };
 
             assertCount = 0;
