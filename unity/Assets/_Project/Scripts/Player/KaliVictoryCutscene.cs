@@ -44,7 +44,23 @@ namespace KaliRiverSweeper.Player
             Camera playerCam = player != null ? player.GetComponentInChildren<Camera>() : null;
             if (playerCam == null) return false;
 
-            var cs = new GameObject("KALI_VictoryCutscene").AddComponent<KaliVictoryCutscene>();
+            KaliVictoryCutscene cs = FindObjectOfType<KaliVictoryCutscene>(true);
+            bool fromScene = cs != null;
+            if (!fromScene)
+            {
+                cs = new GameObject("KALI_VictoryCutscene").AddComponent<KaliVictoryCutscene>();
+            }
+            else
+            {
+                cs.gameObject.SetActive(true);
+                cs.enabled = true;
+            }
+            cs.destroyOnFinish = !fromScene;
+            cs.finished = false;
+            cs.hiddenCanvases.Clear();
+            cs.hiddenPlayerRenderers.Clear();
+            cs.hiddenNpcs.Clear();
+            cs.actors.Clear();
             cs.player = player;
             cs.playerCam = playerCam;
             cs.done = done;
@@ -52,6 +68,12 @@ namespace KaliRiverSweeper.Player
             cs.routine = cs.StartCoroutine(cs.Run());
             return true;
         }
+
+        [Header("Player TPP Actor (Baked by MapJsonImporter)")]
+        [SerializeField] private GameObject playerTppPrefab;
+        [SerializeField] private Texture2D playerPalette;
+        [SerializeField] private AnimationClip playerIdleClip;
+        [SerializeField] private AnimationClip playerTalkClip;
 
         // ---------------- state ----------------
 
@@ -62,6 +84,8 @@ namespace KaliRiverSweeper.Player
         private Action done;
         private Coroutine routine;
         private bool finished;
+        private bool destroyOnFinish = true;
+        private Canvas uiCanvas;
 
         private readonly List<Canvas> hiddenCanvases = new List<Canvas>();
         private readonly List<Renderer> hiddenPlayerRenderers = new List<Renderer>();
@@ -135,12 +159,14 @@ namespace KaliRiverSweeper.Player
             Setup(gm);
 
             KaliAmbientNpc rtSource = FindPakRt();
-            KaliAmbientNpc heroSource = FindVillager(rtSource);
+            KaliAmbientNpc heroSource = playerTppPrefab != null ? null : FindVillager(rtSource);
             KaliAmbientNpc lifeSource = FindVillager(rtSource, heroSource);
 
-            // the player's stand-in: a villager copy standing where the player stood (the player only has arms)
+            // Ivan in third person (SK_PlayerTPP + T_Villager_Palette_Ivan) when wired, falling back to a villager clone.
             Vector3 heroAt = feet;
-            Actor hero = MakeActor(heroSource, heroAt, fwd);
+            Actor hero = playerTppPrefab != null
+                ? MakeHeroFromPlayerTpp(heroAt, fwd, rtSource != null ? rtSource : lifeSource)
+                : MakeActor(heroSource, heroAt, fwd);
 
             // 1. establishing shot over the clean river
             float riverX = RiverX(feet.z);
@@ -264,14 +290,14 @@ namespace KaliRiverSweeper.Player
 
         private void Update()
         {
-            if (finished) return;
+            if (!IsPlaying || finished) return;
             for (int i = 0; i < actors.Count; i++) actors[i].Tick(Dt);
             if (SkipPressed()) Finish();
         }
 
         private void LateUpdate()
         {
-            if (finished) return;
+            if (!IsPlaying || finished) return;
             for (int i = 0; i < actors.Count; i++) Stride(actors[i]);
         }
 
@@ -365,7 +391,17 @@ namespace KaliRiverSweeper.Player
                 if (endGroup != null) endGroup.alpha = a1 * k;
                 yield return null;
             }
-            Destroy(gameObject);
+            if (destroyOnFinish)
+            {
+                Destroy(gameObject);
+                yield break;
+            }
+            if (uiCanvas != null)
+            {
+                Destroy(uiCanvas.gameObject);
+                uiCanvas = null;
+            }
+            enabled = false;
         }
 
         private void OnDestroy()
@@ -484,12 +520,53 @@ namespace KaliRiverSweeper.Player
             t.rotation = Quaternion.LookRotation(facing, Vector3.up);
             t.localScale = source.transform.lossyScale; // this object sits at the origin with scale 1
 
+            return BuildActor(clone.transform, source.idleClip, source.talkClip != null ? source.talkClip : source.idleClip);
+        }
+
+        private Actor MakeHeroFromPlayerTpp(Vector3 at, Vector3 facing, KaliAmbientNpc clipFallback)
+        {
+            GameObject clone = Instantiate(playerTppPrefab, transform);
+            clone.name = "Cutscene_Ivan_PlayerTPP";
+            clone.SetActive(true);
+            foreach (MonoBehaviour mb in clone.GetComponentsInChildren<MonoBehaviour>(true)) DestroyImmediate(mb);
+            foreach (Collider c in clone.GetComponentsInChildren<Collider>(true)) DestroyImmediate(c);
+            foreach (Rigidbody rb in clone.GetComponentsInChildren<Rigidbody>(true)) DestroyImmediate(rb);
+
+            var block = new MaterialPropertyBlock();
+            block.SetColor("_BaseColor", Color.white);
+            block.SetColor("_Color", Color.white);
+            if (playerPalette != null) block.SetTexture("_BaseMap", playerPalette);
+            foreach (Renderer r in clone.GetComponentsInChildren<Renderer>(true))
+            {
+                r.SetPropertyBlock(block);
+                r.enabled = true;
+            }
+
+            Transform t = clone.transform;
+            t.position = new Vector3(at.x, GroundY(at, groundY), at.z);
+            t.rotation = Quaternion.LookRotation(facing, Vector3.up);
+            t.localScale = Vector3.one;
+
+            AnimationClip idle = playerIdleClip != null ? playerIdleClip : (clipFallback != null ? clipFallback.idleClip : null);
+            AnimationClip talk = playerTalkClip != null ? playerTalkClip : (clipFallback != null && clipFallback.talkClip != null ? clipFallback.talkClip : idle);
+            return BuildActor(t, idle, talk);
+        }
+
+        private Actor BuildActor(Transform t, AnimationClip idle, AnimationClip talk)
+        {
+            Animator anim = t.GetComponent<Animator>();
+            if (anim == null) anim = t.gameObject.AddComponent<Animator>();
+            anim.cullingMode = AnimatorCullingMode.AlwaysAnimate;
+            anim.applyRootMotion = false;
+            // SK_VillagerNPC / SK_PlayerTPP clips target plain bone paths; a humanoid avatar folds the knees in Play Mode.
+            anim.avatar = null;
+
             var actor = new Actor
             {
                 root = t,
-                animator = clone.GetComponent<Animator>(),
-                idle = source.idleClip,
-                talk = source.talkClip != null ? source.talkClip : source.idleClip,
+                animator = anim,
+                idle = idle,
+                talk = talk,
                 hips = t.Find("VillagerRig/Hips"),
                 lUpLeg = t.Find("VillagerRig/Hips/LeftUpperLeg"),
                 rUpLeg = t.Find("VillagerRig/Hips/RightUpperLeg"),
@@ -499,11 +576,6 @@ namespace KaliRiverSweeper.Player
                 rUpArm = t.Find("VillagerRig/Hips/Spine/Chest/RightShoulder/RightUpperArm"),
                 head = t.Find("VillagerRig/Hips/Spine/Chest/Neck/Head"),
             };
-            if (actor.animator != null)
-            {
-                actor.animator.cullingMode = AnimatorCullingMode.AlwaysAnimate;
-                actor.animator.applyRootMotion = false;
-            }
             actor.Play(actor.idle);
             actors.Add(actor);
             return actor;
@@ -744,6 +816,7 @@ namespace KaliRiverSweeper.Player
         private void BuildUi()
         {
             Canvas canvas = Kalkir.NewCanvas("CutsceneCanvas", transform, 60);
+            uiCanvas = canvas;
 
             barTop = Kalkir.Box("BarTop", canvas.transform, Color.black);
             Kalkir.At(barTop, 0.5f, 1f, 0f, 0f, 0f, BarH);
