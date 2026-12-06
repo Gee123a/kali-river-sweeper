@@ -1,6 +1,27 @@
 # AI Implementation Plan: Niki (VFX, UI & Narrative Lead)
 
-## Update 1 December 2026: read this first
+## Update 6 December 2026: read this first
+
+The build state, the open pull requests and the test results are in [plan.md](./plan.md) section 1; where this file conflicts with `plan.md`, `plan.md` wins. Below is Niki's status as of 6 December, copied from `plan.md`. "not reported" means nothing in the repository says it was done, so the owner should say.
+
+**Pull `main`, let Unity re-import, and play once before you build on it.**
+
+| ID | Task | Status 6 Dec | What is left |
+|---|---|---|---|
+| N1 | Excavator prompts, splash and wake, engine sound (X5) | no commit in `main` | build it, or say it is somewhere else (old branch `niki-vfx`, 28 commits not in `main`, last 27 Nov) |
+| N2 | SDG report leftovers | checked clean on `main` (1 Dec); on 6 Dec the screen rendered the same before and after the re-bake | end-of-run visual check |
+| N3 | Sidang script for the 3-minute demo, matching the new rules | only an old draft (27 Nov) on a local branch `agy/sidang-play3d` on Ivan's machine, not pushed | rewrite it for the new rules (Pengepul Rp 100, five quests, drawbridge, save, `U` key) |
+| N4 | Screen layout at 16:9 and 16:10 | code updated 2 Dec | check in Play Mode at both ratios |
+| N5 | Logo on the welcome screen; shadow frame-rate check | logo wired 2 Dec | build `KALI > UI > Build Canvas_StartMenu`, 60 FPS shadow check |
+| N6 | Text for the B3 Geiger tick and flood siren | **Done 2 Dec** (`GeigerChip`, `SIAGA 1/2 · SIRINE BANJIR` status) | none |
+| N7 | Report: VFX, UI and narrative | not reported | write it |
+| N8 | Play check: a first-time player run | not reported | play it; note every confusing moment |
+
+Also done by Niki 2 to 3 Dec: start menu clean-up, `Pengaturan` (settings) replaces `Panduan` on the main menu and is saved, settings submenu from Pause, compact hotbar footer, centred launch tutorial, toast margins, floating `!` quest markers.
+Heads-up for Niki: PR 27 (merged) removed the two `evakuasi_*` rows from `NPC_DIALOGUE_KALI.csv` (both copies stay identical).
+
+<details>
+<summary>Update 1 December 2026 (old, kept for reference)</summary>
 
 `main` on GitHub is at `677ae9f` and holds everything built so far (materials, Regu Warga crew, excavator driving, drawbridge, re-baked `Main.unity`). It compiles and passes 59/59 test groups, but **nobody has played it yet**. **Pull `main`, let Unity re-import, and play once before you build on it.** The master plan [plan.md](./plan.md) wins over anything older below; the tasks here are copied from it (everyone carries 13 points, **[open]** until you confirm).
 
@@ -16,6 +37,9 @@
 | N6 | On-screen text for the B3 Geiger tick and flood siren *(added `GeigerChip` & `SIAGA 1/2 · SIRINE BANJIR` status in `KaliHud.cs`)* | S |
 | N7 | Report: VFX, UI and narrative | M |
 | N8 | Play check: a first-time player run; note every confusing moment | S |
+
+</details>
+
 
 ---
 
