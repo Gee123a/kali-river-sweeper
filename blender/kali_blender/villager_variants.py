@@ -56,7 +56,7 @@ RECIPES.update({
                   {"skin": "#9A6342", "skin_dark": "#7A4C31", "shirt": "#7A4E9C", "shirt_trim": "#55356E",
                    "shorts": "#3D3A55", "bin": "#E9C46A", "bin_dark": "#B8953F"}, 0.96),
     "WargaBapakA": ("SK_VillagerNPC", None, {"shirt": "#5B8DB8", "shirt_trim": "#3E6A8E", "shorts": "#5A5248"}, 1.0),
-    "WargaIbuB": ("SK_VillagerNPC_Ibu", "SM_Villager_Hair_Konde",
+    "WargaIbuB": ("SK_VillagerNPC_Ibu", "SM_Villager_Hair_Panjang",
                   {"shirt": "#C2553F", "shirt_trim": "#8E3B2B", "shorts": "#4A3B2E"}, 0.95),
     "WargaTua": ("SK_VillagerNPC_Tua", "SM_Villager_Hat_Topi",      # grey hair and kumis; not a peci (hair-coloured)
                  {"skin": "#7E5034", "skin_dark": "#5E3A25", "hair": "#A39E98", "shirt": "#E6E0CF",
@@ -115,7 +115,8 @@ def _kerudung(mb):
         la = math.radians(lat)
         s = math.cos(la) ** 0.8
         jaw = max(0.0, -math.sin(la))
-        rx = V.HEAD_R[0] * s * (1 - 0.10 * jaw) + off
+        side = 0.03 if abs(lat) < 40 else 0.0           # room for the ears (they reach x 0.19 at ear height)
+        rx = V.HEAD_R[0] * s * (1 - 0.10 * jaw) + off + side
         ry = V.HEAD_R[1] * s * (1 - 0.05 * jaw) + off
         c = V.HEAD_C + Vector((0, 0.012 * jaw, V.HEAD_R[2] * math.sin(la)))
         rings.append(rc.ring(c, -Z, X, rx, Y, ry, 12, 2.3, math.pi / 12))
@@ -144,11 +145,22 @@ def _konde(mb):
     mb.fan(ids[-1], c + Vector((0, 0, 0.048)), W_HEAD, "hair")
 
 
+def _rambut_panjang(mb):
+    """Long hair falling behind the shoulders: wider than the head, so it frames the face from the front too."""
+    rows = [(1.300, 0.150, 0.100, 0.050), (1.200, 0.205, 0.115, 0.070), (1.080, 0.190, 0.080, 0.100),
+            (0.950, 0.160, 0.045, 0.125)]   # z, half-width, half-depth, y centre (+Y = back)
+    rings = [rc.ring((0, yc, z), -Z, X, a, Y, b, 12, 2.4) for z, a, b, yc in rows]
+    ids = mb.loft(rings, [W_HEAD] * len(rows), ["hair"] * (len(rows) - 1))
+    mb.fan(ids[0], (0, 0.03, 1.36), W_HEAD, "hair", flip=True)
+    mb.fan(ids[-1], (0, 0.13, 0.94), W_HEAD, "hair")
+
+
 ACCESSORIES = {
     "SM_Villager_Hat_Peci": _peci,
     "SM_Villager_Hat_Topi": _topi,
     "SM_Villager_Hat_Kerudung": _kerudung,
     "SM_Villager_Hair_Konde": _konde,
+    "SM_Villager_Hair_Panjang": _rambut_panjang,
 }
 
 
