@@ -41,7 +41,9 @@ namespace KaliRiverSweeper.Player
 #if UNITY_EDITOR
             const string dir = "Assets/_Project/Branding/HUD/";
             if (woodBoard == null) woodBoard = UnityEditor.AssetDatabase.LoadAssetAtPath<Sprite>(dir + "T_HUD_Board.png");
-            if (woodPaper == null) woodPaper = UnityEditor.AssetDatabase.LoadAssetAtPath<Sprite>(dir + "T_HUD_Paper.png");
+            if (woodPaper == null || woodPaper.name == "T_HUD_Paper")
+                woodPaper = UnityEditor.AssetDatabase.LoadAssetAtPath<Sprite>("Assets/_Project/UI/Sprites/T_HUD_Paper_Clean.png")
+                    ?? UnityEditor.AssetDatabase.LoadAssetAtPath<Sprite>(dir + "T_HUD_Paper.png");
             if (woodSign == null) woodSign = UnityEditor.AssetDatabase.LoadAssetAtPath<Sprite>(dir + "T_HUD_Sign.png");
             if (woodRack == null) woodRack = UnityEditor.AssetDatabase.LoadAssetAtPath<Sprite>(dir + "T_HUD_Rack.png");
             if (woodNail == null) woodNail = UnityEditor.AssetDatabase.LoadAssetAtPath<Sprite>(dir + "T_HUD_Nail.png");
