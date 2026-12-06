@@ -371,18 +371,29 @@ namespace KaliRiverSweeper.UI
         {
             if (card == null) return;
             Kalkir.AddPlanks(card, planks, 18f, 12f);
-            if (Kalkir.WoodPaper != null && card.TryGetComponent(out Image bg))
+            if (Kalkir.WoodPaper != null)
             {
-                bg.sprite = Kalkir.WoodPaper;
-                bg.type = Image.Type.Sliced;
-                bg.color = Color.white;
+                Transform paperT = card.Find("Paper");
+                Image bg = paperT != null ? paperT.GetComponent<Image>() : card.GetComponent<Image>();
+                if (bg != null)
+                {
+                    bg.sprite = Kalkir.WoodPaper;
+                    bg.type = Image.Type.Sliced;
+                    bg.color = Color.white;
+                    bg.rectTransform.anchorMin = Vector2.zero;
+                    bg.rectTransform.anchorMax = Vector2.one;
+                    bg.rectTransform.offsetMin = new Vector2(-10f, -8f);
+                    bg.rectTransform.offsetMax = new Vector2(10f, 8f);
+                }
                 Transform border = card.Find("Border");
                 if (border != null) border.gameObject.SetActive(false);
+                Transform shadow = card.Find("Shadow");
+                if (shadow != null) shadow.gameObject.SetActive(false);
             }
-            foreach (string tapeName in new[] { "Tape_TL", "Tape_BR", "Tape_Sub" })
+            for (int i = 0; i < card.childCount; i++)
             {
-                Transform t = card.Find(tapeName);
-                if (t != null) t.gameObject.SetActive(false);
+                Transform child = card.GetChild(i);
+                if (child.name.StartsWith("Tape")) child.gameObject.SetActive(false);
             }
             Kalkir.Nail(card, 0f, 1f, 14f, -14f, 18f);
             Kalkir.Nail(card, 1f, 1f, -14f, -14f, 18f);
