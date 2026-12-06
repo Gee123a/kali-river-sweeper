@@ -13,6 +13,9 @@ namespace KaliRiverSweeper.Core
         public const float FacingDot = 0.5f; // same rule as station counters: horizontal dot(forward, toNpc) >= 0.5
         private const float MaxVerticalGap = 3f;
         private const float SpeechSeconds = 4f;
+        public const string PakRtSpawnGreeting = "Nak, sampah di Tangga Cuci itu dulu ya!";
+        private const float SpawnGreetingRange = 10f;
+        private const float SpawnGreetingSeconds = 6f;
 
         public string npcName = "Warga";
         public bool isEsTehSeller;
@@ -31,6 +34,10 @@ namespace KaliRiverSweeper.Core
 
         private string speech = string.Empty;
         private float speechUntil = -1f;
+        private bool spawnGreeted;
+        private Transform cachedPlayer;
+        private float nextPlayerLookup;
+        private RiverGameManager subscribedReset;
 
         private void OnEnable()
         {
@@ -39,8 +46,77 @@ namespace KaliRiverSweeper.Core
 
         private void OnDisable()
         {
+            if (subscribedReset != null)
+            {
+                subscribedReset.OnRunReset -= HandleRunReset;
+                subscribedReset = null;
+            }
             Registry.Remove(this);
             speechUntil = -1f;
+        }
+
+        private void HandleRunReset() => spawnGreeted = false;
+
+        /// <summary>Resets all spawn greetings so Pak RT Agus can greet the player again on a fresh run.</summary>
+        public static void ResetSpawnGreetings()
+        {
+            for (int i = 0; i < Registry.Count; i++)
+                Registry[i].spawnGreeted = false;
+        }
+
+        /// <summary>Triggers Pak RT Agus's diegetic spawn tutorial nudge once per run before the first scoop.</summary>
+        public bool TryTriggerSpawnGreeting(RiverGameManager gm)
+        {
+            if (gm == null || spawnGreeted || gm.State != KaliGameState.Playing || gm.totalScooped > 0)
+                return false;
+            spawnGreeted = true;
+            Say(PakRtSpawnGreeting, SpawnGreetingSeconds);
+            KaliAmbientNpc ambient = GetComponent<KaliAmbientNpc>();
+            if (ambient != null) ambient.PlayTalk();
+            return true;
+        }
+
+        private void Update()
+        {
+            if (speechUntil > 0f && Time.unscaledTime >= speechUntil)
+            {
+                speech = string.Empty;
+                speechUntil = -1f;
+            }
+
+            if (!Application.isPlaying || hitOnly || npcName != "Pak RT Agus") return;
+
+            RiverGameManager gm = RiverGameManager.Instance;
+            if (gm == null) return;
+
+            if (subscribedReset != gm)
+            {
+                if (subscribedReset != null) subscribedReset.OnRunReset -= HandleRunReset;
+                subscribedReset = gm;
+                subscribedReset.OnRunReset += HandleRunReset;
+            }
+
+            if (gm.State == KaliGameState.Title)
+            {
+                spawnGreeted = false;
+                return;
+            }
+
+            if (spawnGreeted || gm.State != KaliGameState.Playing || gm.totalScooped > 0) return;
+
+            if (cachedPlayer == null && Time.unscaledTime >= nextPlayerLookup)
+            {
+                nextPlayerLookup = Time.unscaledTime + 1f;
+                var player = FindObjectOfType<KaliRiverSweeper.Player.KaliPlayerController>();
+                if (player != null) cachedPlayer = player.transform;
+            }
+
+            if (cachedPlayer == null) return;
+
+            float dx = cachedPlayer.position.x - transform.position.x;
+            float dz = cachedPlayer.position.z - transform.position.z;
+            if (dx * dx + dz * dz <= SpawnGreetingRange * SpawnGreetingRange)
+                TryTriggerSpawnGreeting(gm);
         }
 
         /// <summary>[R] at an es teh seller: buy an Extra Joss (stamina). False when no seller is in reach.</summary>
@@ -219,10 +295,13 @@ namespace KaliRiverSweeper.Core
             return pool[i];
         }
 
-        private void Say(string line, bool notify = true)
+        /// <summary>Shows a speech bubble for a custom duration in seconds.</summary>
+        public void Say(string line, float duration) => Say(line, notify: true, duration: duration);
+
+        private void Say(string line, bool notify = true, float duration = SpeechSeconds)
         {
             speech = npcName + ": " + line;
-            speechUntil = Time.unscaledTime + SpeechSeconds;
+            speechUntil = Time.unscaledTime + duration;
             KaliAmbientNpc ambient = GetComponent<KaliAmbientNpc>();
             if (ambient != null) ambient.PlayTalk();
             if (notify) OnSpoke?.Invoke(this, line);

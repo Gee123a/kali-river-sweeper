@@ -889,7 +889,9 @@ namespace KaliRiverSweeper.Player
             if (gm.State != KaliGameState.Playing || who.IsInBoat) return null;
             string egg = eggs != null ? eggs.PromptFor(who.transform.position) : null;
             if (egg != null && egg.StartsWith("[E]")) return egg; // E handles the egg before the machine
-            string machine = who.IsAboardExcavator ? "[E] Turun dari ekskavator" : who.CanBoardExcavator(gm) ? (gm.CanUnloadExcavator ? "[E] Ambil muatan ekskavator" : "[E] Naik ekskavator") : null;
+            string machine = !who.IsAboardExcavator && who.CanBoardExcavator(gm)
+                ? (gm.CanUnloadExcavator ? "[E] Ambil muatan ekskavator" : "[E] Naik ekskavator")
+                : null;
             if (machine != null) return machine;
             if (!who.IsSwimming && KaliNpcInteractable.TryGetPrompt(who.transform, out string talk)) return talk;
             return egg;

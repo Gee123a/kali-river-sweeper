@@ -66,8 +66,15 @@ namespace KaliRiverSweeper.Editor
                         Assert(sp.z >= KaliCrewWorkers.MinStandZ && sp.z <= KaliCrewWorkers.MaxStandZ,
                             $"Crew_Worker_{i + 1} stands near gate z in [56, 73] (z={sp.z:F2})");
                         KaliRiverBanks.GetEdges(sp.z, out float edgeL, out float edgeR);
-                        Assert(sp.x < edgeL || sp.x > edgeR,
-                            $"Crew_Worker_{i + 1} stands outside water edges [{edgeL:F2}, {edgeR:F2}] (x={sp.x:F2})");
+                        float bankClearance = sp.x < edgeL ? edgeL - sp.x : sp.x - edgeR;
+                        Assert(KaliCrewWorkers.MinBankOffsetM >= 2.40f && bankClearance >= KaliCrewWorkers.MinBankOffsetM - 0.01f,
+                            $"Crew_Worker_{i + 1} stands >= {KaliCrewWorkers.MinBankOffsetM:F2} m outside water edges [{edgeL:F2}, {edgeR:F2}] (x={sp.x:F2}, clearance={bankClearance:F2})");
+                        if (GameObject.Find("SM_Env_RiverValleyTerrain") != null
+                            && Physics.Raycast(new Vector3(sp.x, sp.y + 2f, sp.z), Vector3.down, out RaycastHit groundHit, 5f, ~0, QueryTriggerInteraction.Ignore))
+                        {
+                            Assert(groundHit.normal.y >= 0.85f,
+                                $"Crew_Worker_{i + 1} stands on flat bank top (normal.y={groundHit.normal.y:F2})");
+                        }
                         Assert(!KaliBundleObstacles.ContainsPoint(KaliBundleField.SliceOf(sp.z), sp.x, sp.z),
                             $"Crew_Worker_{i + 1} stand point clears obstacle footprints");
 
@@ -154,6 +161,17 @@ namespace KaliRiverSweeper.Editor
                     workers.StepWorkers(0.5f);
                     Assert(workers.VisibleWorkerCount == 4,
                         $"End of storm restores all 4 crew workers (visible={workers.VisibleWorkerCount})");
+
+                    // High floodwater (waterY >= 1.35 m) retreats and hides workers instead of hovering over water.
+                    gm.currentWaterLevelY = 1.40f;
+                    for (int s = 0; s < 8; s++) workers.StepWorkers(0.5f);
+                    Assert(workers.VisibleWorkerCount == 0 && workers.ActiveFlightCount == 0,
+                        $"High floodwater (waterY >= 1.35 m) retreats workers onto dry ground (visible={workers.VisibleWorkerCount})");
+                    gm.currentWaterLevelY = 0f;
+                    workers.StepWorkers(0.5f);
+                    workers.StepWorkers(0.5f);
+                    Assert(workers.VisibleWorkerCount == 4,
+                        $"Receding floodwater restores all 4 crew workers (visible={workers.VisibleWorkerCount})");
 
                     // (f) Restart removes workers; ApplySave restores crew count.
                     gm.RestartRun();
