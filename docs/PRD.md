@@ -88,7 +88,7 @@ Shop tools cost Rupiah and can be bought whenever the player has the money (`Buy
 
 On foot the sack replaces hands; the sampan hold works only while aboard. A click grabs `min(lift, free storage, bundles in reach)`. Trash Boom `Rp 499,000`. Galah 4 m (`Rp 20,000`) has no gameplay use, so the shop shows it as not sold.
 
-**Village quests (`KaliQuestCatalog.cs`)**: prizes are cash and trust only.
+**Village quests (`KaliQuestCatalog.cs`)**: five quests, total cash prize `Rp 180,000` (prizes are cash and trust only; `Evakuasi` removed 6 Dec, Ivan's decision).
 
 | Quest | Goal | Prize |
 | :--- | :--- | :--- |
@@ -97,7 +97,6 @@ On foot the sack replaces hands; the sampan hold works only while aboard. A clic
 | Kail Nyangkut | 40 bundles at jetty 2 in 30 s | `Rp 30,000`, +6 trust |
 | Bola Hanyut | catch 3 balls in a row, each faster | `Rp 25,000`, +5 trust |
 | Gotong Royong | sort 120 correctly before the storm | `Rp 80,000`, +12 trust |
-| Evakuasi (storm) | stand within 3 m of each of 3 kids for 3 s, in 45 s; the kids call out and count down | `Rp 20,000`, +8 / -10 trust |
 
 ---
 
