@@ -28,7 +28,7 @@ namespace KaliRiverSweeper.Core
         public const float SourceZ = -52f; // pour point just downstream of the mountain
         public const float BarrierZ = 76f; // Pintu Air
 
-        private const float SliceLen = 2f;
+        internal const float SliceLen = 2f;
         // Map balance 2026-11-30: 0.75 swept the whole river to Pintu Air in under 3 minutes and left the south empty.
         private const float DriftSpeed = 0.15f;
         private const float FloatOffset = 0.06f;
@@ -37,7 +37,7 @@ namespace KaliRiverSweeper.Core
         private const float ChannelFill = 0.85f;
         private const float NearDrawDist = 45f;
         private const int BatchSize = 1023;
-        private static readonly int SliceCount = Mathf.CeilToInt((BarrierZ - SourceZ) / SliceLen);
+        internal static readonly int SliceCount = Mathf.CeilToInt((BarrierZ - SourceZ) / SliceLen);
 
         private struct Bundle
         {
@@ -216,11 +216,13 @@ namespace KaliRiverSweeper.Core
             return best;
         }
 
-        // Drift +Z; a bundle stops before a full slice and at Pintu Air (jammed), and resumes when there is room.
+        // Drift +Z; a bundle stops before a full slice, before a full-width obstacle, and at Pintu Air (jammed),
+        // steers around partial obstacles, and resumes when there is room.
         public void Step(float dt, float waterY, float flowMultiplier)
         {
             EnsureInit();
             lastWaterY = waterY;
+            KaliBundleObstacles.EnsureBuilt(waterY);
             float drift = DriftSpeed * flowMultiplier * dt;
             int cap = SliceCap;
             jamCount = 0;
@@ -248,12 +250,21 @@ namespace KaliRiverSweeper.Core
                     // Reuse the stable bob phase to spread the queue, without jitter or a shared edge line.
                     target = SourceZ + to * SliceLen + Mathf.Lerp(0.001f, SliceLen - 0.001f, b.phase / (Mathf.PI * 2f));
                 }
+
+                bool hitObstacle = KaliBundleObstacles.ResolveStep(b.pos.z, target, b.phase, ref b.lateral, out float obsZ, out bool latChanged);
+                if (hitObstacle)
+                {
+                    target = obsZ;
+                    to = SliceOf(target);
+                    blockedIn = to;
+                }
+
                 if (to != from)
                 {
                     sliceCount[from]--;
                     sliceCount[to]++;
                 }
-                if (target != b.pos.z) b.pos = ChannelPoint(target, b.lateral * 0.5f + 0.5f);
+                if (target != b.pos.z || latChanged) b.pos = ChannelPoint(target, b.lateral * 0.5f + 0.5f);
                 b.jammed = blockedIn >= 0;
                 if (b.jammed) jamCount++;
                 items[i] = b;
@@ -333,6 +344,10 @@ namespace KaliRiverSweeper.Core
 
         private void Add(WasteClass c, Vector3 p)
         {
+            KaliBundleObstacles.EnsureBuilt(lastWaterY);
+            KaliBundleObstacles.ResolveSpawnPoint(p.x, p.z, out float sx, out float sz);
+            p = new Vector3(sx, 0f, sz);
+
             int v = PickVariant(c);
             items.Add(new Bundle
             {
@@ -346,6 +361,32 @@ namespace KaliRiverSweeper.Core
             });
             sliceCount[SliceOf(p.z)]++;
             classCount[(int)c]++;
+        }
+
+        public bool AnyBundleInsideObstacle()
+        {
+            EnsureInit();
+            for (int i = 0; i < items.Count; i++)
+            {
+                Bundle b = items[i];
+                if (KaliBundleObstacles.ContainsPoint(SliceOf(b.pos.z), b.pos.x, b.pos.z)) return true;
+            }
+            return false;
+        }
+
+        public void GetZBoundsForTest(out float minZ, out float maxZ, out int countInBand, float bandMinZ, float bandMaxZ)
+        {
+            EnsureInit();
+            minZ = float.MaxValue;
+            maxZ = float.MinValue;
+            countInBand = 0;
+            for (int i = 0; i < items.Count; i++)
+            {
+                float z = items[i].pos.z;
+                if (z < minZ) minZ = z;
+                if (z > maxZ) maxZ = z;
+                if (z >= bandMinZ && z <= bandMaxZ) countInBand++;
+            }
         }
 
         private void Remove(int index)
@@ -375,14 +416,14 @@ namespace KaliRiverSweeper.Core
 
         private int SliceCap => Mathf.CeilToInt(Capacity / (float)SliceCount);
 
-        private static int SliceOf(float z) => Mathf.Clamp(Mathf.FloorToInt((z - SourceZ) / SliceLen), 0, SliceCount - 1);
+        public static int SliceOf(float z) => Mathf.Clamp(Mathf.FloorToInt((z - SourceZ) / SliceLen), 0, SliceCount - 1);
 
         private static float MapYOf(float z) => z / RiverMath.MapScale + RiverMath.WorldH * 0.5f;
 
-        private static float ChannelCenterX(float z) =>
+        internal static float ChannelCenterX(float z) =>
             (RiverMath.RiverCenterMapX(MapYOf(z)) - RiverMath.WorldW * 0.5f) * RiverMath.MapScale;
 
-        private static float ChannelHalfWidth(float z) =>
+        internal static float ChannelHalfWidth(float z) =>
             RiverMath.RiverHalfWidthMap(MapYOf(z)) * RiverMath.MapScale * ChannelFill;
 
         private static Vector3 ChannelPoint(float z, float lateral01)
