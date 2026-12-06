@@ -187,6 +187,9 @@ namespace KaliRiverSweeper.Player
                 return;
             }
 
+            // demo only: U = +Rp 1.000.000 (counts as earnings)
+            if (gm != null && WasKeyPressed(KeyAction.U)) gm.GrantRupiah(1000000);
+
             if (toolSwingTimer > 0f && toolSocket != null)
             {
                 toolSwingTimer = Mathf.Max(0f, toolSwingTimer - Time.deltaTime * 4f);
@@ -1593,7 +1596,7 @@ namespace KaliRiverSweeper.Player
                     ? "Sampah biasa: 1 per serok — SEROK [1] lebih cepat" : string.Empty;
         }
 
-        private enum KeyAction { E, Q, F, R, T, X, Space, Digit1, Digit2, Digit3, BracketLeft, BracketRight, Escape }
+        private enum KeyAction { E, Q, F, R, T, X, Space, Digit1, Digit2, Digit3, BracketLeft, BracketRight, Escape, U }
 
         private static Vector2 GetMoveAxis()
         {
@@ -1745,6 +1748,7 @@ namespace KaliRiverSweeper.Player
                     KeyAction.BracketLeft => Keyboard.current.leftBracketKey.wasPressedThisFrame,
                     KeyAction.BracketRight => Keyboard.current.rightBracketKey.wasPressedThisFrame,
                     KeyAction.Escape => Keyboard.current.escapeKey.wasPressedThisFrame,
+                    KeyAction.U => Keyboard.current.uKey.wasPressedThisFrame,
                     _ => false
                 };
                 if (hit) return true;
@@ -1766,6 +1770,7 @@ namespace KaliRiverSweeper.Player
                 KeyAction.BracketLeft => KeyCode.LeftBracket,
                 KeyAction.BracketRight => KeyCode.RightBracket,
                 KeyAction.Escape => KeyCode.Escape,
+                KeyAction.U => KeyCode.U,
                 _ => KeyCode.None
             };
             if (kc != KeyCode.None && Input.GetKeyDown(kc)) return true;
