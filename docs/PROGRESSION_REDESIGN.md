@@ -24,9 +24,9 @@ Goal: every unlock is **earned** through how well you clean, sort and help the k
   - correct delivery: `+1` per 5 bundles (min 1, max 10)
   - wrong station: `-1` per 5 bundles (min 1, max 10) plus a fine. The fine path is not reached by `[E]`.
   - Pengepul or Q-dump of hazards outside Sell-Lock: `-1` per 5 hazard bundles (max 10)
-  - quest done: see §5 (`+10` to `+20`); Evakuasi failed: `-10`
+  - quest done: see §5 (`+10` to `+20`)
   - Kampung Bins purchase: `+25`
-  - Not built: prick or infection `-5`; kids evacuated `+10` (only via the Evakuasi quest)
+  - Not built: prick or infection `-5`
 - **Combo streak:** *cancelled*, not built.
 - **Upgrades:** Sampan (Kail quest reward, or `Rp 40,000` at Kopdes), Trash Boom (Gotong Royong reward, or `Rp 75,000`), Excavator (`Rp 120,000`; its Tier 3 gate is cancelled).
 
@@ -37,7 +37,7 @@ Goal: every unlock is **earned** through how well you clean, sort and help the k
 - **Reward cadence:** quest markers sit along the river, so there is always something within ~40 m. *Not verified.*
 - **Storm as climax:**
   - *partly built:* the storm speeds the upstream drift ×1.5 (was "surge 5 s → 1.5 s").
-  - kids caught in the water become an **evacuation** moment (Evakuasi, built)
+  - *(Note: the storm Evakuasi quest was removed 6 Dec, Ivan's decision; kids still hurry home during storms as ambient NPCs.)*
   - Siaga 2 should be reachable for active players. *Not verified.*
 - **Fewer, bigger toasts:** *cancelled.* The "Tier Baru Terbuka!" banner is not built. The code still raises one alert per tool whose price is crossed (`CheckToolMilestones`).
 
@@ -58,10 +58,10 @@ Goal: every unlock is **earned** through how well you clean, sort and help the k
 - **NPC↔NPC:**
   - **Chatters:** pairs at the warungs swap 1-line gossip that matches the state ("Katanya Gunung Sampah makin tinggi").
   - **Kids:** a kid runs to the nearest fisher, the fisher points and the kids follow (a scripted 6 s chain every ~45 s).
-  - **Washers:** a washer calls her kids out of the water during a storm. This is the evacuation quest hook.
+  - **Washers:** a washer calls her kids inside when a storm starts. *(The separate Evakuasi quest was removed 6 Dec, Ivan's decision.)*
 
 ## 5. Quests (as built)
-Six quests, from `Scripts/Core/KaliQuestCatalog.cs`. Giver names in brackets are the design names; the code uses only the group IDs.
+Five quests, from `Scripts/Core/KaliQuestCatalog.cs` (`Evakuasi` removed 6 Dec, Ivan's decision). Giver names in brackets are the design names; the code uses only the group IDs.
 
 | Quest | Giver (`groupId`) | Starts | Ask and goal (as built) | Reward |
 |---|---|---|---|---|
@@ -70,10 +70,9 @@ Six quests, from `Scripts/Core/KaliQuestCatalog.cs`. Giver names in brackets are
 | **Kail Nyangkut** | `npc_fisher_jetty2` (Pak Darto) | Talk | Spawns 6 Normal at the giver. Grab 6 within 8 m in 60 s. | +15 trust, **Sampan** (free), tool **#13 Ganco Ganda Winch** |
 | **Bola Hanyut** | `npc_kids_west_jetty3` | Talk | A ball drifts `+Z` at 1.2 m/s. Get within 3 m of it before it reaches Pintu Air. No timer. | +10 trust, tool **#12 Serokan Jumbo 4.5m** |
 | **Gotong Royong** | `npc_chatter_east_warung` (Pak RT) | Talk, after Belajar | Sort 15 bundles at stations (not Pengepul) before a storm. A storm starting fails it, and it cannot start during a storm. | +20 trust, **Trash Boom** |
-| **Evakuasi** | `npc_kids_east_shallow` | Automatically when a storm starts | Reach a kid in the water within 20 s (3 m). | +10 trust, tool **#18 Pompa Mesin Rumput 49cc**. Failed: −10 trust. |
 
 Rules (as built):
-- At most 1 normal quest plus 1 storm quest at a time.
+- At most 1 quest at a time.
 - Failed quests are not marked done, so they can be retried.
 - Givers show a "!" marker.
 - Quest tools use `GrantTool`. If the role slot already holds a tool with a bigger lift, the grant is refused, the quest still completes, and the reward is lost. *Gap, see the report.*

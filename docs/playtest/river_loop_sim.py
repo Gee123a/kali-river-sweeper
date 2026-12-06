@@ -109,9 +109,9 @@ GAME_TOOLS = {**{f"TOOL.{i}.{f}": v for i, (lift, price) in GAME_LIFT_PRICE.item
               **{"TOOL.11.role": "Ganco", "TOOL.15.role": "Capit", "TOOL.18.role": "Capit", "TOOL.19.role": "Ganco", "TOOL.20.role": "Capit",
                  "TOOL.11.reach": 8.0, "TOOL.11.cooldown": 0.32, "TOOL.17.reach": 12.6, "TOOL.17.cooldown": 0.17}}
 IDLE_NOT_BEFORE = 1250.0    # an idle river must not flood sooner than today (about 21.7 minutes)
-QUESTS_ON = 1               # Careful and Optimizer do the six quests
-QUEST_CASH = {"belajar": 2000, "jarum": 6000, "kail": 5000, "bola": 4000, "gotong": 15000, "evakuasi": 3000}
-QUEST_TIMES = {"jarum": 300.0, "kail": 240.0, "bola": 360.0, "evakuasi": 420.0}   # ASSUMPTION: when they finish
+QUESTS_ON = 1               # Careful and Optimizer do the five quests
+QUEST_CASH = {"belajar": 2000, "jarum": 6000, "kail": 5000, "bola": 4000, "gotong": 15000}
+QUEST_TIMES = {"jarum": 300.0, "kail": 240.0, "bola": 360.0}   # ASSUMPTION: when they finish
 # Sampan is left out of the buy lists: its hold only works while aboard and no sale point is in reach of the water.
 # Excavator left out as with sampan: as built its hold works only aboard and the model has no scoop, so it is only a cost.
 BUILT_CAREFUL_BUY = [2, 11, "sack", 4, 10, 6, "crew1", 8, 9, 12, 13, 14, "crew2", 18, 17, 7, 15, 20, "crew3"]
@@ -199,7 +199,7 @@ PRESETS = {
                  "SAMPAN_PRICE": stretched(40000), "EXC_PRICE": dearer(stretched(120000)),
                  "BOOM_PRICE": stretched(75000), "BINS_PRICE": stretched(30000),
                  **{f"QUEST_CASH.{k}": v for k, v in (("belajar", 10000), ("jarum", 35000), ("kail", 30000),
-                                                      ("bola", 25000), ("gotong", 80000), ("evakuasi", 20000))}},
+                                                      ("bola", 25000), ("gotong", 80000))}},
     # 2026-11-30: slot 4 (Garuk) removed. #15 #18 #20 become Capit, #11 #19 become Ganco; both ladders lift more.
     "slot3": {},
     "alt": {**DROP_NEAR, "STORM_RISE": 1000, "EXC_ALL": 1, "SAMPAN_PRICE": 25000, "SAMPAN_CAP": 1000, "HANDS_CAP": 60},
