@@ -34,6 +34,7 @@ TAKES = {
     "Cheer_Clap": 40,                   # 1.33 s loop, 4 claps
     "Call_Out": 60,                     # 2.0 s loop, cupped hands, 2 calls
     "Kid_Run": 20,                      # 0.67 s loop, run in place
+    "PullFromRiver": 27,                # 0.9 s one-shot (J8): reach down, haul a bundle up to the chest, settle to Idle
     "Angry_Shake": 36,                  # 1.2 s one-shot: raise a fist, shake it at the player, lower (hit reaction)
     "Walk": 25,                         # 0.83 s loop, 2 steps, in place (paced for KaliAmbientNpc WalkSpeed 1.25 m/s)
     "Kid_Celebrate": 45,                # 1.5 s loop, 2 hops with arms up
@@ -547,6 +548,30 @@ def kid_celebrate(arm, f):
     return _pose(arm, r, dz)
 
 
+PULL_KEYS = [  # frame, crouch deg, leg splay, Spine, Chest pitch, Chest yaw, Head, RightUpperArm (3), RightLowerArm z
+    (0.0, 0, 0, 0, 0, 0, 0, -4, -68, 0, 12),             # = Idle rest
+    (7.5, 20, 7, 36, 16, 0, -24, -78, -80, -14, 10),        # 0.25 s: hinge at hips and spine, both arms reach down-forward
+    (18.0, 8, 5, -4, -2, 10, 2, -22, -80, -28, 78),      # 0.60 s: braced back, elbows bent, bundle at waist / chest, twist
+    (27.0, 0, 0, 0, 0, 0, 0, -4, -68, 0, 12),             # 0.90 s: back to the Idle rest, no snap
+]
+
+
+def pull_from_river(arm, f):
+    """J8: a Regu Warga worker pulls floating debris out of the river. In place, no root motion, no loop;
+    starts and ends on the Idle rest pose so it can cut in and out of Idle."""
+    v = rc.hermite_keys([(t, k) for t, *k in PULL_KEYS], f)
+    a, splay, spine, chest, yaw, head = v[0:6]
+    r = V._relaxed()
+    _legs(r, -a, 2 * a, -a, splay=splay)
+    r["Spine"] = (spine, 0, 0)
+    r["Chest"] = (chest, 0, yaw)
+    r["Head"] = (head, 0, -0.5 * yaw)                     # eyes stay on the bundle as the chest twists
+    ua, la = tuple(v[6:9]), (0, 0, v[9])
+    r["RightUpperArm"], r["RightLowerArm"] = ua, la
+    r["LeftUpperArm"], r["LeftLowerArm"] = V._mirror(ua), V._mirror(la)
+    return _pose(arm, r, _squat_dz(a))
+
+
 def angry_shake(arm, f):
     """Hit reaction: right fist raised and shaken at the player, head shaking, a lean in; the left arm hangs.
     Eases in over the first 0.2 s and out over the last 0.2 s, so it blends from and back to any standing clip."""
@@ -611,5 +636,5 @@ POSE_FNS.update({
     "Head_Look": head_look,
     "Talk_Gesture": talk_gesture, "Wave": wave, "Point_Forward": point_forward, "Cheer_Clap": cheer_clap,
     "Call_Out": call_out, "Kid_Run": kid_run, "Kid_Celebrate": kid_celebrate, "Walk": walk,
-    "Angry_Shake": angry_shake,
+    "Angry_Shake": angry_shake, "PullFromRiver": pull_from_river,
 })
