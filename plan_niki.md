@@ -1,5 +1,10 @@
 # AI Implementation Plan: Niki (VFX, UI & Narrative Lead)
 
+## Update 6 December 2026: Wooden HUD Kit & Start Menu
+
+- **Wooden HUD & Menus (`Kalkir.cs`, `KaliPlayerHudSetup.cs`, `KaliHud.cs`, `KaliHud.Menus.cs`, `KaliMinimap.cs`, `KaliStartMenuController.cs`):** Applied JC's wooden HUD kit (`T_HUD_Board`, `T_HUD_Paper`, `T_HUD_Sign`, `T_HUD_Rack`, `T_HUD_Nail`) across the in-game HUD (`Survival`, `Objective`, `Ecology`, `Rack`, `Aim`, `Station`, `KeyHintStrip`, `Flood`, `GeigerChip`, `Tutorial`, `Alert0`, `Toast0`), pause/settings/achievements/help menus, minimap/legend, and `Canvas_StartMenu` (`menuCard` & `subCard`). Adjusted proportions for `Ecology`, `Rack`, `Survival`, `Objective`, `Tutorial`, `KeyHintStrip`, and center `Aim` popup padding.
+- **Start Menu Logo Fix (`Canvas_StartMenu.prefab`):** Fixed `Logo_KALI` `m_Texture` GUID to match `T_Logo_KALI.png.meta` (`3b05361412405814b94a3056fa23944c`).
+
 ## Update 6 December 2026: read this first
 
 The build state, the open pull requests and the test results are in [plan.md](./plan.md) section 1; where this file conflicts with `plan.md`, `plan.md` wins. Below is Niki's status as of 6 December, copied from `plan.md`. "not reported" means nothing in the repository says it was done, so the owner should say.
