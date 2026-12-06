@@ -58,6 +58,9 @@ EQUIPMENT_MODULES = [
     "equip_19_truk_sampah",
     "equip_20_easter_egg_mound",
     "equip_21_easter_egg_glint",
+    # 6 Dec stretch (plan_jc Priority 3); no free atlas cell, so each borrows rows 2-3 of a 3-swatch cell
+    "equip_22_spill_barrier_float",
+    "equip_23_pump_generator",
 ]
 
 
