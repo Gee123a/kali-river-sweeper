@@ -89,6 +89,7 @@ namespace KaliRiverSweeper.Player
 
         private readonly List<Canvas> hiddenCanvases = new List<Canvas>();
         private readonly List<Renderer> hiddenPlayerRenderers = new List<Renderer>();
+        private readonly List<KaliWaypointChevrons> hiddenGuides = new List<KaliWaypointChevrons>();
         private readonly List<GameObject> hiddenNpcs = new List<GameObject>();
         private readonly List<Actor> actors = new List<Actor>();
 
@@ -115,6 +116,7 @@ namespace KaliRiverSweeper.Player
             public AnimationClipPlayable playable;
             public AnimationClip current;
             public float clipTime;
+            public float rate = 1f;   // clip playback speed (walk and run clips are matched to the move speed)
             public Transform hips, lUpLeg, rUpLeg, lLowLeg, rLowLeg, lUpArm, rUpArm;
             public float walk;       // 0 = standing, 1 = full stride
             public float phase;
@@ -139,7 +141,7 @@ namespace KaliRiverSweeper.Player
             public void Tick(float dt)
             {
                 if (!graph.IsValid() || current == null) return;
-                clipTime = (clipTime + dt) % Mathf.Max(0.1f, current.length);
+                clipTime = (clipTime + dt * rate) % Mathf.Max(0.1f, current.length);
                 playable.SetTime(clipTime);
                 graph.Evaluate(0f);
             }
@@ -159,8 +161,9 @@ namespace KaliRiverSweeper.Player
             Setup(gm);
 
             KaliAmbientNpc rtSource = FindPakRt();
+            FindGaitClips(rtSource);
             KaliAmbientNpc heroSource = playerTppPrefab != null ? null : FindVillager(rtSource);
-            KaliAmbientNpc lifeSource = FindVillager(rtSource, heroSource);
+            KaliAmbientNpc lifeSource = FindLifeBody(rtSource, heroSource);
 
             // Ivan in third person (SK_PlayerTPP + T_Villager_Palette_Ivan) when wired, falling back to a villager clone.
             Vector3 heroAt = feet;
@@ -218,7 +221,7 @@ namespace KaliRiverSweeper.Player
             // 5. Life runs in from the side: wide shot of all three
             Vector3 lifeEnd = heroAt + fwd * 0.9f + right * 1.5f;
             Vector3 lifeStart = heroAt + right * 11f + fwd * 2.5f;
-            Actor life = MakeActor(lifeSource, lifeStart, -right);
+            Actor life = MakeLife(lifeSource, rtSource, lifeStart, -right);
             Vector3 wide = Clear(heroAt + fwd * 0.8f + Vector3.up * 1f, heroAt + fwd * 0.8f - right * 5.5f + Vector3.up * 2.1f);
             Place(wide, heroAt + fwd * 0.8f + right * 2.5f + Vector3.up * 0.9f);
             if (life != null)
@@ -227,7 +230,7 @@ namespace KaliRiverSweeper.Player
                 life.swing = 34f;
                 FaceTowards(hero, lifeStart);
                 StartCoroutine(Say(life, "???", "Permisi! Permisi! Tunggu sebentar!", false));
-                yield return Walk(life, lifeStart, lifeEnd, 3.6f);
+                yield return Walk(life, lifeStart, lifeEnd, 3f);
                 FaceTowards(life, heroAt);
                 FaceTowards(hero, lifeEnd);
                 if (rt != null) FaceTowards(rt, lifeEnd);
@@ -291,6 +294,8 @@ namespace KaliRiverSweeper.Player
         private void Update()
         {
             if (!IsPlaying || finished) return;
+            // hold the golden hour: the clock keeps running while the scene plays and would turn it to dusk
+            if (KaliDayNightCycle.Instance != null) KaliDayNightCycle.Instance.SetHour(GoldenHour);
             for (int i = 0; i < actors.Count; i++) actors[i].Tick(Dt);
             if (SkipPressed()) Finish();
         }
@@ -311,26 +316,36 @@ namespace KaliRiverSweeper.Player
                 foreach (GunungNodeController node in FindObjectsOfType<GunungNodeController>()) node.gameObject.SetActive(false);
             if (KaliDayNightCycle.Instance != null) KaliDayNightCycle.Instance.SetHour(GoldenHour);
 
-            player.ResetToInitialSpawn(); // out of the boat or water, back on the kampung path
             player.enabled = false;       // no movement, no tools, no Esc pause
             playerBody = player.GetComponent<CharacterController>();
             if (playerBody != null && playerBody.enabled) playerBody.enabled = false; // or the stand-in stands on its capsule
             else playerBody = null;
             foreach (Renderer r in player.GetComponentsInChildren<Renderer>())
                 if (r.enabled) { r.enabled = false; hiddenPlayerRenderers.Add(r); }
+            // the guide chevrons and their "Bank Sampah · 34 m" label are game UI, not part of the film
+            foreach (KaliWaypointChevrons guide in FindObjectsOfType<KaliWaypointChevrons>())
+            {
+                if (!guide.enabled) continue;
+                guide.enabled = false;
+                hiddenGuides.Add(guide);
+                foreach (Renderer r in guide.GetComponentsInChildren<Renderer>())
+                    if (r.enabled) { r.enabled = false; hiddenPlayerRenderers.Add(r); }
+            }
 
-            eye = playerCam.transform.position;
-            groundY = GroundY(player.transform.position, player.transform.position.y - 1f);
-            feet = new Vector3(eye.x, groundY, eye.z);
-            ChooseStageDirection();
+            // Wesley 6 Dec: the scene is staged on dry kampung ground near Pak RT, wherever the player is (boat,
+            // excavator, river). Every walk (Pak RT in, Life in, the two walking off) is checked to stay on land.
+            KaliAmbientNpc rtHome = FindPakRt();
+            Vector3 origin = rtHome != null ? rtHome.transform.position : player.transform.position;
+            waterY = gm != null ? gm.currentWaterLevelY : float.NegativeInfinity;
+            ChooseStage(origin);
+            eye = feet + Vector3.up * 1.6f;
 
             cam = new GameObject("CutsceneCamera").AddComponent<Camera>();
             cam.transform.SetParent(transform, false);
             cam.CopyFrom(playerCam);
-            cam.depth = playerCam.depth + 5f;
+            cam.depth = 50f; // above the player and menu cameras; they are left as they are
             cam.fieldOfView = 55f;
             CopyUrpSettings(playerCam, cam);
-            playerCam.enabled = false;
 
             foreach (Canvas c in FindObjectsOfType<Canvas>())
                 if (c.isRootCanvas && c.enabled && c.renderMode != RenderMode.WorldSpace) { c.enabled = false; hiddenCanvases.Add(c); }
@@ -365,8 +380,9 @@ namespace KaliRiverSweeper.Player
             actors.Clear();
             foreach (GameObject go in hiddenNpcs) if (go != null) go.SetActive(true);
             foreach (Renderer r in hiddenPlayerRenderers) if (r != null) r.enabled = true;
+            foreach (KaliWaypointChevrons g in hiddenGuides) if (g != null) g.enabled = true;
+            hiddenGuides.Clear();
             foreach (Canvas c in hiddenCanvases) if (c != null) c.enabled = true;
-            if (playerCam != null) playerCam.enabled = true;
             if (playerBody != null) playerBody.enabled = true;
             if (player != null) player.enabled = true;
             if (cam != null) Destroy(cam.gameObject);
@@ -412,30 +428,59 @@ namespace KaliRiverSweeper.Player
 
         // ---------------- stage ----------------
 
-        // Starts from where the player looks and turns in 30 degree steps until there are 8 m of open, walkable ground.
-        private void ChooseStageDirection()
+        private float waterY;
+
+        // Tries spots around 'origin' (Pak RT's place) and 12 headings, both sides. A stage counts when the hero's spot,
+        // Pak RT's 8 m walk in, and Life's 13 m run in from the side (the same line the two walk off along) are all
+        // open, dry land: no wall in the way, ground found, not in the river or under the water line, no steps.
+        private void ChooseStage(Vector3 origin)
         {
             Vector3 baseFwd = Vector3.ProjectOnPlane(player.transform.forward, Vector3.up).normalized;
             if (baseFwd.sqrMagnitude < 0.01f) baseFwd = Vector3.forward;
-            Vector3 chest = feet + Vector3.up * 1.2f;
+            float best = -1f;
+            feet = origin;
+            groundY = GroundY(origin, origin.y);
             fwd = baseFwd;
-            for (int i = 0; i < 12; i++)
+            right = Vector3.Cross(Vector3.up, fwd);
+            Vector3[] offsets = { Vector3.zero, new Vector3(3f, 0f, 0f), new Vector3(-3f, 0f, 0f), new Vector3(0f, 0f, 3f),
+                new Vector3(0f, 0f, -3f), new Vector3(5f, 0f, 5f), new Vector3(-5f, 0f, 5f), new Vector3(5f, 0f, -5f), new Vector3(-5f, 0f, -5f) };
+            foreach (Vector3 off in offsets)
             {
-                float yaw = ((i + 1) / 2) * 30f * (i % 2 == 0 ? 1f : -1f);
-                Vector3 dir = Quaternion.Euler(0f, yaw, 0f) * baseFwd;
-                if (Physics.SphereCast(chest, 0.45f, dir, out _, 8.5f, ~0, QueryTriggerInteraction.Ignore)) continue;
-                bool flat = true;
-                for (float d = 2f; d <= 8f && flat; d += 2f)
+                Vector3 spot = origin + off;
+                float y0 = GroundY(spot, float.NaN);
+                if (float.IsNaN(y0) || !Dry(spot, y0)) continue;
+                spot.y = y0;
+                for (int i = 0; i < 12; i++)
                 {
-                    float y = GroundY(feet + dir * d, float.NaN);
-                    if (float.IsNaN(y) || Mathf.Abs(y - groundY) > 1.2f || RiverMath.IsInRiver(feet + dir * d)) flat = false;
+                    Vector3 f = Quaternion.Euler(0f, i * 30f, 0f) * baseFwd;
+                    for (int side = 1; side >= -1; side -= 2)
+                    {
+                        Vector3 r = Vector3.Cross(Vector3.up, f) * side;
+                        float score = LineScore(spot, f, 8.5f, y0) + LineScore(spot + f * 0.9f, r, 13f, y0) + LineScore(spot, -r, 5f, y0) * 0.25f;
+                        if (score > best) { best = score; feet = spot; groundY = y0; fwd = f; right = r; }
+                        if (score >= 2.24f) return; // all three lines fully clear
+                    }
                 }
-                if (!flat) continue;
-                fwd = dir;
-                break;
             }
-            right = Vector3.Cross(Vector3.up, fwd).normalized;
         }
+
+        // 1 when the whole line is open and dry, less for each blocked or wet sample along it.
+        private float LineScore(Vector3 from, Vector3 dir, float length, float y0)
+        {
+            Vector3 chest = from + Vector3.up * 1.2f;
+            if (Physics.SphereCast(chest, 0.35f, dir, out RaycastHit hit, length, ~0, QueryTriggerInteraction.Ignore))
+                return hit.distance / length * 0.5f;
+            int ok = 0, n = 0;
+            for (float d = 1f; d <= length; d += 1f, n++)
+            {
+                Vector3 p = from + dir * d;
+                float y = GroundY(p, float.NaN);
+                if (!float.IsNaN(y) && Mathf.Abs(y - y0) < 0.8f && Dry(p, y)) ok++;
+            }
+            return n == 0 ? 0f : ok / (float)n;
+        }
+
+        private bool Dry(Vector3 p, float groundAt) => !RiverMath.IsInRiver(p) && groundAt > waterY + 0.25f;
 
         private static float RiverX(float worldZ)
         {
@@ -478,6 +523,58 @@ namespace KaliRiverSweeper.Player
                 pool.Add(npc);
             }
             return pool.Count > 0 ? pool[UnityEngine.Random.Range(0, pool.Count)] : null;
+        }
+
+        private const string LifePalette = "T_Villager_Palette_Life";
+
+        // Life is a man: a grown villager body without a hat or hair piece of its own (bare or the caping body).
+        private static KaliAmbientNpc FindLifeBody(params KaliAmbientNpc[] not)
+        {
+            KaliAmbientNpc caping = null;
+            foreach (KaliAmbientNpc npc in FindObjectsOfType<KaliAmbientNpc>())
+            {
+                if (Array.IndexOf(not, npc) >= 0 || npc.role == AmbientNpcRole.Kids || npc.baseUniformScale < 0.9f) continue;
+                KaliNpcInteractable talk = npc.GetComponent<KaliNpcInteractable>();
+                if (talk != null && (talk.hitOnly || talk.isEsTehSeller)) continue;
+                SkinnedMeshRenderer skin = npc.GetComponentInChildren<SkinnedMeshRenderer>(true);
+                string body = skin != null && skin.sharedMesh != null ? skin.sharedMesh.name : string.Empty;
+                if (body == "SK_VillagerNPC_Bare") return npc;
+                if (body == "SK_VillagerNPC" && caping == null) caping = npc;
+            }
+            return caping != null ? caping : FindVillager(not);
+        }
+
+        private Actor MakeLife(KaliAmbientNpc body, KaliAmbientNpc clipsFrom, Vector3 at, Vector3 facing)
+        {
+            Actor a = MakeActor(body, at, facing);
+            if (a == null) return null;
+            // no fishing rod, carry bin, kerudung or hair bun from whoever lent the body
+            foreach (Transform c in a.root.GetComponentsInChildren<Transform>(true))
+            {
+                string n = c.name;
+                if (n.Contains("Hat_") || n.Contains("Hair_") || n.Contains("Rod") || n.Contains("Bobber") || n.Contains("Prop") || n.Contains("Bin") || n.Contains("Ember"))
+                    c.gameObject.SetActive(false);
+            }
+            Texture2D palette = Resources.Load<Texture2D>(LifePalette);
+            if (palette != null)
+            {
+                var block = new MaterialPropertyBlock();
+                foreach (Renderer r in a.root.GetComponentsInChildren<Renderer>(true))
+                {
+                    r.GetPropertyBlock(block);
+                    block.SetTexture("_BaseMap", palette);
+                    r.SetPropertyBlock(block);
+                }
+            }
+            a.root.localScale = Vector3.one;
+            if (clipsFrom != null && clipsFrom.idleClip != null)
+            {
+                a.idle = clipsFrom.idleClip;
+                a.talk = clipsFrom.talkClip != null ? clipsFrom.talkClip : clipsFrom.idleClip;
+                a.current = null;
+                a.Play(a.idle);
+            }
+            return a;
         }
 
         private Actor MakeActor(KaliAmbientNpc source, Vector3 at, Vector3 facing)
@@ -597,6 +694,25 @@ namespace KaliRiverSweeper.Player
             if (a.hips != null) a.hips.position += Vector3.up * (Mathf.Abs(Mathf.Cos(a.phase)) * 0.04f * a.walk);
         }
 
+        // JC's villager clips: Walk is paced for 1.25 m/s, Kid_Run for about 3 m/s at full size (Rigging/README).
+        private const float WalkClipSpeed = 1.25f;
+        private const float RunClipSpeed = 3f;
+        private AnimationClip walkClip, runClip;
+
+        private void FindGaitClips(KaliAmbientNpc preferred)
+        {
+            walkClip = preferred != null ? preferred.walkClip : null;
+            foreach (KaliAmbientNpc npc in FindObjectsOfType<KaliAmbientNpc>(true))
+            {
+                if (walkClip == null && npc.walkClip != null) walkClip = npc.walkClip;
+                foreach (AnimationClip c in new[] { npc.poseClip, npc.idleClip, npc.walkClip, npc.carryBinClip })
+                    if (runClip == null && c != null && c.name.Contains("Run")) runClip = c;
+                if (walkClip != null && runClip != null) break;
+            }
+        }
+
+        // Moves an actor at a steady pace and plays the real walk (or run) clip in step with it, so the feet do not
+        // slide. Without the clips it falls back to the procedural leg swing.
         private IEnumerator Walk(Actor a, Vector3 from, Vector3 to, float speed)
         {
             if (a == null) yield break;
@@ -604,14 +720,27 @@ namespace KaliRiverSweeper.Player
             float dist = flatDir.magnitude;
             if (dist < 0.05f) yield break;
             a.root.rotation = Quaternion.LookRotation(flatDir, Vector3.up);
+
+            if (runClip == null) speed = Mathf.Min(speed, 2f); // no run clip: a brisk walk reads better than a sped-up one
+            bool running = speed > 2.2f && runClip != null;
+            AnimationClip gait = running ? runClip : walkClip;
+            if (gait != null)
+            {
+                a.Play(gait);
+                a.rate = speed / (running ? RunClipSpeed : WalkClipSpeed) / Mathf.Max(0.5f, a.root.lossyScale.y);
+            }
+
             float time = dist / speed;
             for (float t = 0f; t < time; t += Dt)
             {
                 float k = t / time;
-                float ease = Mathf.Clamp01(Mathf.Min(k / 0.12f, (1f - k) / 0.18f));
-                a.walk = Mathf.Lerp(0.25f, 1f, ease);
-                a.phase += Dt * speed / a.stride * Mathf.PI;
-                Vector3 p = Vector3.Lerp(from, to, Mathf.SmoothStep(0f, 1f, k) * 0.3f + k * 0.7f);
+                if (gait == null)
+                {
+                    float ease = Mathf.Clamp01(Mathf.Min(k / 0.12f, (1f - k) / 0.18f));
+                    a.walk = Mathf.Lerp(0.25f, 1f, ease);
+                    a.phase += Dt * speed / a.stride * Mathf.PI;
+                }
+                Vector3 p = Vector3.Lerp(from, to, k);
                 p.y = GroundY(p, groundY);
                 a.root.position = p;
                 yield return null;
@@ -620,6 +749,8 @@ namespace KaliRiverSweeper.Player
             end.y = GroundY(to, groundY);
             a.root.position = end;
             a.walk = 0f;
+            a.rate = 1f;
+            a.Play(a.idle);
         }
 
         private static void FaceTowards(Actor a, Vector3 target)
