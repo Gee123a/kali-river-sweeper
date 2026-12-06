@@ -2002,7 +2002,9 @@ namespace KaliRiverSweeper.Core
             MoveLoad(KaliStorage.Holder.Excavator, CargoHolder);
             LoadHolder();
             int moved = cargoCount - before;
-            if (moved > 0) RaiseAlert($"Muatan ekskavator diambil: {moved}.", false);
+            if (moved <= 0) return 0;
+            RaiseAlert($"Muatan ekskavator diambil: {moved}.", false);
+            NotifyState();
             return moved;
         }
 
