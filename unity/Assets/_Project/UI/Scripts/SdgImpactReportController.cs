@@ -106,16 +106,8 @@ namespace KaliRiverSweeper.UI
 
         private void HandleEnding(GameEnding ending)
         {
-            if (manager == null) return;
-            if (ending == GameEnding.None)
-            {
-                SetVisible(false);
-                return;
-            }
-
-            FillCopy(ending);
-            FillStats();
-            SetVisible(true);
+            // Laporan SDG disabled for now; KaliHud.Menus shows the Game Over / End card instead.
+            SetVisible(false);
         }
 
         public void OnPlayAgainClicked()
