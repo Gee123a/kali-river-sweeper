@@ -24,6 +24,8 @@ namespace KaliRiverSweeper.Player
         private Image menuDim;
         private RectTransform title, pause, ended, help;
         private Button endRestart;
+        private Text endTitle, endCauseTitle, endCauseBody;
+        private static readonly Color GameOverRed = new Color32(0xB9, 0x1C, 0x1C, 255);
         private bool helpOpen, wasPaused;
         private CanvasGroup report;
         private bool otherStartMenu, otherPauseMenu;
@@ -85,7 +87,7 @@ namespace KaliRiverSweeper.Player
         private void Update()
         {
             RiverGameManager gm = RiverGameManager.Instance;
-            bool toggleHelp = false, start = false, newGame = false;
+            bool toggleHelp = false, start = false, newGame = false, restartEnd = false;
 #if ENABLE_INPUT_SYSTEM
             Keyboard k = Keyboard.current;
             if (k != null)
@@ -93,16 +95,19 @@ namespace KaliRiverSweeper.Player
                 toggleHelp = k.hKey.wasPressedThisFrame || k.f1Key.wasPressedThisFrame;
                 start = k.enterKey.wasPressedThisFrame || k.numpadEnterKey.wasPressedThisFrame;
                 newGame = k.nKey.wasPressedThisFrame;
+                restartEnd = k.rKey.wasPressedThisFrame;
             }
 #elif ENABLE_LEGACY_INPUT_MANAGER
             toggleHelp = Input.GetKeyDown(KeyCode.H) || Input.GetKeyDown(KeyCode.F1);
             start = Input.GetKeyDown(KeyCode.Return) || Input.GetKeyDown(KeyCode.KeypadEnter);
             newGame = Input.GetKeyDown(KeyCode.N);
+            restartEnd = Input.GetKeyDown(KeyCode.R);
 #endif
             if (toggleHelp) ToggleHelp();
             bool onTitle = gm != null && gm.State == KaliGameState.Title && !otherStartMenu;
             if (start && onTitle) gm.StartRun();
             else if (newGame && onTitle && hasSave && !helpOpen) ConfirmNewGame();
+            else if (restartEnd && gm != null && gm.State == KaliGameState.Ended) gm.RestartRun();
         }
 
         private void BuildMenus()
@@ -160,9 +165,15 @@ namespace KaliRiverSweeper.Player
             achievementBody.lineSpacing = 1.15f;
             MenuButton(achievements, "Kembali", 556f, () => achievementsOpen = false);
 
-            ended = Kalkir.At(Kalkir.Node("Ended", root), 0.5f, 0f, 0f, 24f, 520f, 56f);
-            endRestart = MenuButton(ended, "Main lagi  [R]", 0f, () => RiverGameManager.Instance?.RestartRun(), 0f, 250f);
-            MenuButton(ended, "Menu utama", 0f, () => RiverGameManager.Instance?.ReturnToTitle(), 270f, 250f);
+            ended = Menu(root, "Ended", 560f, 396f);
+            endTitle = Head(ended, 76, GameOverRed, 0f, 26f, 560f, TextAnchor.UpperCenter);
+            endTitle.text = "GAME OVER";
+            Bar(ended, 40f, 118f, 480f, 1.5f, Kalkir.Ink);
+            endCauseTitle = Head(ended, 32, Kalkir.Ink, 40f, 134f, 480f, TextAnchor.UpperCenter);
+            endCauseBody = Kalkir.TL(Kalkir.Text("CauseBody", ended, monoFont, 18, Kalkir.Dim, TextAnchor.UpperCenter, true), 44f, 180f, 472f, 64f);
+            endCauseBody.lineSpacing = 1.2f;
+            endRestart = MenuButton(ended, "Main lagi", 254f, () => RiverGameManager.Instance?.RestartRun(), -1f, 340f);
+            MenuButton(ended, "Menu utama", 318f, () => RiverGameManager.Instance?.ReturnToTitle(), -1f, 340f);
 
             savedLabel = Mono(root, 16, Kalkir.Cream, 0f, 0f, 220f, TextAnchor.LowerRight);
             savedLabel.text = "Tersimpan otomatis";
@@ -327,13 +338,46 @@ namespace KaliRiverSweeper.Player
             pause.gameObject.SetActive(showPause && !helpOpen && !achievementsOpen && !settingsOpen);
             settings.gameObject.SetActive(showPause && settingsOpen && !helpOpen && !achievementsOpen);
             achievements.gameObject.SetActive(showPause && achievementsOpen && !helpOpen);
+            if (showEnd) RefreshEndedCard(gm);
             ended.gameObject.SetActive(showEnd);
-            menuCanvas.sortingOrder = showEnd ? 35 : 15; // the report (30) dims the whole screen and would eat the clicks
+            menuCanvas.sortingOrder = showEnd ? 35 : 15;
             help.gameObject.SetActive(helpOpen && !showEnd);
-            menuDim.gameObject.SetActive(showTitle || showPause);
-            // The report brings its own Main Lagi; then only Menu utama is added.
-            bool reportRestarts = report != null && report.transform.Find("Card/Btn_PlayAgain") != null;
-            endRestart.gameObject.SetActive(!reportRestarts);
+            menuDim.gameObject.SetActive(showTitle || showPause || showEnd);
+            endRestart.gameObject.SetActive(true);
+        }
+
+        private void RefreshEndedCard(RiverGameManager gm)
+        {
+            GameEnding ending = gm != null ? gm.activeEnding : GameEnding.None;
+            if (ending == GameEnding.TrueSdgVictory)
+            {
+                endTitle.color = Kalkir.Teal;
+                endTitle.text = "MISI SELESAI";
+                endCauseTitle.text = "SUNGAI KEMBALI BERSIH";
+                endCauseBody.text = "Gunung Sampah berhasil dibersihkan dan kampung selamat dari banjir.";
+                return;
+            }
+
+            endTitle.color = GameOverRed;
+            endTitle.text = "GAME OVER";
+            if (ending == GameEnding.FloodFail)
+            {
+                endCauseTitle.text = "BANJIR MELUAP";
+                endCauseBody.text = "Air sungai melewati batas maksimal dan merendam seluruh desa.";
+            }
+            else if (ending == GameEnding.CompromisedOceanFlush)
+            {
+                endCauseTitle.text = "PINTU AIR DIBUKA";
+                endCauseBody.text = "Desa selamat dari banjir, tetapi limbah mengalir ke laut.";
+            }
+            else
+            {
+                bool drowned = gm != null && (gm.IsDrowning || (!string.IsNullOrEmpty(gm.LastEndingDiagnosis) && gm.LastEndingDiagnosis.IndexOf("tenggelam", StringComparison.OrdinalIgnoreCase) >= 0));
+                endCauseTitle.text = drowned ? "TENGGELAM" : "KEHABISAN NYAWA";
+                endCauseBody.text = drowned
+                    ? "Kamu kehabisan stamina renang dan tenggelam di sungai."
+                    : "Darahmu habis akibat paparan limbah berbahaya.";
+            }
         }
     }
 }
