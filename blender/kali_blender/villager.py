@@ -76,13 +76,24 @@ def _w(**kw):
     return kw
 
 
-def _torso(mb, vest=False):
+# torso row multipliers (half-width, half-depth) and forward shift per row index, by body shape
+SHAPES = {
+    "male": {},
+    "female": {0: (1.08, 1.04, 0), 1: (1.08, 1.04, 0), 2: (0.90, 0.98, 0), 3: (0.92, 1.0, 0), 4: (0.92, 1.14, -0.012),
+               5: (0.90, 1.05, -0.004), 6: (0.88, 1.0, 0)},
+    "belly": {2: (1.08, 1.30, -0.028), 3: (1.12, 1.42, -0.040), 4: (1.06, 1.18, -0.016)},
+}
+
+
+def _torso(mb, vest=False, shape="male"):
     n, p = 10, 2.2
     rows = [  # z, half-width, half-depth, y offset
         (0.535, 0.160, 0.115, 0.0), (0.565, 0.165, 0.118, 0.0), (0.640, 0.150, 0.108, 0.0),
         (0.730, 0.152, 0.110, -0.004), (0.840, 0.160, 0.106, -0.003), (0.905, 0.155, 0.099, 0.0),
         (0.972, 0.132, 0.086, 0.005), (0.998, 0.066, 0.058, 0.008),
     ]
+    rows = [(z, a * SHAPES[shape].get(k, (1, 1, 0))[0], b * SHAPES[shape].get(k, (1, 1, 0))[1],
+             yo + SHAPES[shape].get(k, (1, 1, 0))[2]) for k, (z, a, b, yo) in enumerate(rows)]
 
     def shoulder_w(base, k):
         def f(co):
@@ -109,7 +120,8 @@ def _torso(mb, vest=False):
         rings = [rc.ring((0, yo, z), Z, X, a + 0.012, Y, b + 0.012, n, p) for z, ((a, b, yo), _w_) in zip(zs, vrows)]
         mb.loft(rings, [w for _r, w in vrows], ["straw", "straw_dark", "straw", "straw_dark", "straw"])
     # shorts body (under the shirt hem)
-    rows = [(0.44, 0.118, 0.085), (0.50, 0.150, 0.105), (0.58, 0.148, 0.104)]
+    hip = 1.06 if shape == "female" else 1.0
+    rows = [(0.44, 0.118 * hip, 0.085), (0.50, 0.150 * hip, 0.105), (0.58, 0.148 * hip, 0.104)]
 
     def crotch_w(co):
         if abs(co.x) < 0.03:
@@ -122,7 +134,7 @@ def _torso(mb, vest=False):
     mb.loft(rings, [_w(Chest=0.5, Neck=0.5), _w(Neck=0.3, Head=0.7)], ["skin"])
 
 
-def _leg(mb, S, s, boots=False):
+def _leg(mb, S, s, boots=False, long=False):
     """boots=True (player TPP): trousers to the ankle, loose over the shin, and rubber boots ('bag' swatch)."""
     n, ph = 8, math.pi / 8
     cx = s * 0.08
@@ -137,10 +149,11 @@ def _leg(mb, S, s, boots=False):
         (0.190, 0.054, 0.059, 0.008, {L: 1.0}),
         (0.085, 0.038, 0.040, 0.0, {L: 1.0}),
     ]
-    if boots:   # trouser cloth hangs loose below the knee
+    long = long or boots
+    if long:   # trouser cloth hangs loose below the knee
         rows = [r if k < 3 else (r[0], r[1] * 1.22, r[2] * 1.22) + r[3:] for k, r in enumerate(rows)]
     rings = [rc.ring((cx, yo, z), -Z, X, a, Y, b, n, 2.0, ph) for z, a, b, yo, _w_ in rows]
-    cols = ["shorts"] * 7 if boots else ["shorts", "shorts", "shorts", "skin", "skin", "skin", "skin"]
+    cols = ["shorts"] * 7 if long else ["shorts", "shorts", "shorts", "skin", "skin", "skin", "skin"]
     mb.loft(rings, [r[4] for r in rows], cols, cap0="shorts", cap1=cols[-1])
     # foot (skin) with an inflated strap band, along -Y
     F = S + "Foot"
@@ -204,7 +217,7 @@ def _head_ring(lat):
     return rc.ring(c, Z, X, rx, Y, ry, 12, 2.3, math.pi / 12)
 
 
-def _head(mb):
+def _head(mb, mustache=False):
     lats = [math.radians(a) for a in (-62, -36, -12, 12, 36, 62)]
     f0 = len(mb.faces)
     ids = mb.loft([_head_ring(l) for l in lats], [_w(Head=1.0)] * 6, ["skin"] * 5)
@@ -256,6 +269,8 @@ def _head(mb):
         front_disc(s * 0.062, 1.188, 0.021, 0.030, 6, "eye", 0.004, True)
     front_disc(0.0, 1.150, 0.012, 0.011, 4, "skin_dark", 0.012, False)      # nose
     front_disc(0.0, 1.112, 0.017, 0.006, 4, "mouth", 0.002, False)          # mouth
+    if mustache:
+        front_disc(0.0, 1.127, 0.032, 0.008, 6, "hair", 0.005, False)
     for s in (1, -1):    # ears: flat ovals just behind the cheek
         c = Vector((0, 0.016, 1.178))
         rings = [rc.ring((s * 0.150, c.y, c.z), X * s, Y, 0.018, Z, 0.028, 6),
@@ -298,16 +313,17 @@ def _sarung(mb):
     mb.loft(rings, [w(r[0]) for r in rows], [r[3] for r in rows[:-1]], cap0="shorts")
 
 
-def build_mesh(material, name=NAME, hat=True, lower="shorts", vest=False):
+def build_mesh(material, name=NAME, hat=True, lower="shorts", vest=False, boots=False, shape="male", mustache=False):
     """Body mesh. Variants (villager_variants.py): hat=False leaves the hair visible for hat accessories,
-    lower="sarung" adds an ankle-length sarung over the legs, lower="trousers" long trousers in rubber boots,
-    vest=True a relawan vest over the shirt (player TPP)."""
+    lower="sarung" adds an ankle-length sarung over the legs, lower="trousers" long trousers (boots=True: in rubber
+    boots), vest=True a relawan vest over the shirt (player TPP), shape="female" / "belly" reshape the torso,
+    mustache=True a kumis in the hair colour."""
     mb = rc.MeshBuilder(PALETTE)
-    _torso(mb, vest)
+    _torso(mb, vest, shape)
     for S, s in SIDES:
-        _leg(mb, S, s, boots=lower == "trousers")
+        _leg(mb, S, s, boots=boots, long=lower == "trousers")
         _arm(mb, S, s)
-    _head(mb)
+    _head(mb, mustache)
     if hat:
         _caping(mb)
     if lower == "sarung":

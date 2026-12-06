@@ -11,7 +11,8 @@ Author: Jason Christopher (JC). Task J6 in `plan.md`. Numbers are from `main` on
 | Clean products | 9 shop and world items matching the trash brands | Kopdes shelves, warung |
 | Tools | 20 tools of the `ToolCatalog` ladder (spoon to hydraulic skimmer) + 2 spares | held in first person; 3 are buried as easter eggs |
 | Equipment | 21 props: sampan, rakit, Trash Boom, kampung bin, garbage truck, solar interceptor, quest props (ball, tangled hook, needle box), villager props, quest marker, easter-egg mounds | boats, upgrades, quests |
-| Villagers | `SK_VillagerNPC` (1,292 tris, Humanoid), 2 body variants, 4 hats/hair, 19 clips (fisher, washer, kids, chatter, reactions) | 26 villagers in `Main.unity` |
+| Villagers | `SK_VillagerNPC` (1,292 tris, Humanoid), 4 body variants (bare, sarung, ibu, bapak tua), 4 hats/hair, 20 clips (fisher, washer, kids, chatter, reactions, walk), 5 quest-giver and 9 crowd palettes | 26 villagers in `Main.unity` |
+| Player in third person | `SK_PlayerTPP` (1,380 tris): Ivan for cutscenes, same rig and clips as the villagers | cutscenes (to be wired) |
 | First-person arms | `SK_PlayerArms` (2,328 tris, 35 bones with finger chains), 12 clips | every tool swing, pick-up, unload, `Q` dump |
 | Excavator | `SK_ExcavatorAmfibi` (4,554 tris, 4 materials, IK arm with hydraulic pistons) + `KaliExcavatorRig` | dig, aim, tracks (J1) |
 | Lighting props | `PF_Lantern_Warung` (flicker) and `PF_WarningBeacon_PintuAir` (rotating amber beacon) | on every warung and on the sluice gate |
@@ -35,11 +36,11 @@ Author: Jason Christopher (JC). Task J6 in `plan.md`. Numbers are from `main` on
 
 | Category | Budget (tris) | Measured | Note |
 |---|---|---|---|
-| Small trash | 150-400 | 188-588 | `PF_Trash_BundleKresek` 470 and `PF_Trash_RaftBotol` 588 are over: both are several items in one mesh |
+| Small trash | 150-400 | 188-372 | inside since 7 Dec: `PF_Trash_BundleKresek` 470 to 340 (6-sided bags) and `PF_Trash_RaftBotol` 588 to 360 (nine bottles instead of twelve) |
 | Tools | 300-1,200 | 364-1,120 | all inside |
 | Vessels and automation | 500-2,500 | sampan 916, rakit 704, truck 1,054, solar interceptor 1,698 | inside; the Trash Boom is one 268-tri segment repeated along the river |
 | Excavator | 4,000-6,000 | 4,554 | inside, 4 material slots (body, hydraulic steel, pontoon rubber, track) |
-| Villager | 1,200-1,800 | 1,172-1,350 by body | the bare body is just under 1,200 |
+| Villager | 1,200-1,800 | 1,220-1,398 assembled | every look with its hat or hair is inside; the bare bodies alone are 1,172-1,380 |
 | First-person arms | 800-2,400 | 2,328 | inside |
 | Bundles | not set | 24-96 | instanced thousands of times |
 
@@ -67,7 +68,6 @@ Author: Jason Christopher (JC). Task J6 in `plan.md`. Numbers are from `main` on
 
 ## 6. Known gaps
 
-- The villager clothing tint also colours the skin and hats. Found in the J7 play check; the fix proposal is in [J7_PLAYCHECK_2026-12-06.md](../playtest/J7_PLAYCHECK_2026-12-06.md).
-- Two trash meshes are over the small-trash budget (section 3).
-- The arm-less fallback rig `PF_ToolHolderRig` has no `Idle_Hang`, so its hanging takes start with a jump. The game uses `PF_PlayerArms`.
+- Fixed 7 Dec, but only in the game after Ivan re-bakes `Main.unity`: the clothing tint also coloured the skin and hats (J7 play check). Unnamed villagers now wear crowd looks (body + hat or hair + palette) instead.
+- The arm-less rig `PF_ToolHolderRig` was never used and was removed on 7 Dec.
 - Nothing above has been played by a person since J2-J4 were merged; the J7 file lists the check still to do.

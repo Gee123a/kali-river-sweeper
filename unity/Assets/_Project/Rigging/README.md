@@ -60,6 +60,7 @@ All sockets have an identity rest frame in Unity, so props need no rotation offs
 | `Cheer_Clap` | 40 (1.33) | yes | clean-combo reaction, 4 claps with a knee dip |
 | `Call_Out` | 60 (2.0) | yes | washer calling kids in the storm: cupped hands at the mouth, 2 calls |
 | `Kid_Run` | 20 (0.67) | yes | run in place (Bola Hanyut chase); paced for ~3 m/s at full size, ~2 m/s at kid scale 0.64 |
+| `Walk` | 25 (0.83) | yes | unhurried walk in place, 2 steps of 0.52 m: paced for `KaliAmbientNpc` `WalkSpeed` 1.25 m/s (the walk home). Played as `walkClip` while `IsWalking`; without it the old procedural stride runs |
 | `Kid_Celebrate` | 45 (1.5) | yes | 2 hops with both arms up (hops lift the hips up to +0.10 m) |
 | `Head_Look` | 120 (4.0) | yes | keys ONLY `Neck` + `Head` (all other bones have no channels = rest), yaw 0 -> +60 (left) -> 0 -> -60 (right) -> 0, 35 % Neck / 65 % Head. Mask to Neck+Head or layer additively over any clip |
 
@@ -74,6 +75,12 @@ Same rig and UV layout everywhere, so any recipe is: body FBX + optional accesso
 - Bodies: `SK_VillagerNPC.fbx` (caping + shorts, has all the clips), `SK_VillagerNPC_Bare.fbx` (no hat,
   hair shows, shorts; 1172 tris), `SK_VillagerNPC_Sarung.fbx` (no hat, ankle-length striped sarung; 1350 tris).
   `SK_PlayerTPP.fbx` is Ivan, the player, in third person (see below).
+  `SK_VillagerNPC_Ibu.fbx` (7 Dec: narrower shoulders, fuller chest and hips, long trousers so she can crouch to wash;
+  1172 tris) and `SK_VillagerNPC_Tua.fbx` (belly, kumis in the hair colour, long trousers; 1178 tris).
+- Crowd looks (7 Dec): the unnamed villagers no longer get a whole-body `clothingTint` (it coloured the skin and hats too).
+  `KaliNpcBuilder.CrowdLookFor` maps the old tint roll to a look from `villager_variants.CROWD_ADULTS` / `CROWD_KIDS`:
+  `WargaIbuA/B/C` (Ibu body, kerudung or konde), `WargaBapakA/B` (caping body), `WargaTua` (Tua body, cap),
+  `WargaAnakA/B/C` (kid palettes). Fishers keep the caping body (`WargaBapakA/B`), since the seat clips fit it.
   The two variants carry no takes: import them as **Humanoid** too and play the clips from
   `SK_VillagerNPC.fbx` (Humanoid retargeting, identical skeleton). Load them like `LoadVillagerClips`, by path.
 - Accessories (rigid, origin = `Head` bone): `SM_Villager_Hat_Peci`, `SM_Villager_Hat_Kerudung`,
@@ -110,6 +117,8 @@ cutscene are the same person.
 - Not wired yet: `KaliVictoryCutscene` still copies a villager as the hero. Swapping it is in the cutscene code (Wesley/Ivan).
 
 ## Anim_PlayerToolSwing.fbx
+The arm-less rig built from it (`PF_ToolHolderRig`, `AC_PlayerToolSwing`) was never used in the game and was removed
+on 7 Dec; the FBX stays as the source of the swing takes that `SK_PlayerArms` re-uses.
 First-person swing clips. Hierarchy: `ToolSwingRig` (root) > `ToolHolder`, both identity at rest
 (no -90 deg X: the rig is pre-rotated in Blender). No mesh.
 
@@ -189,17 +198,16 @@ The sleeves run on behind the shoulders, so their ends stay outside a 60 deg fie
 ## Task 5C: tool swing wiring (`Editor/KaliToolSwingBuilder.cs`)
 
 Menu **KALI > JC > Build Tool Swing Rig** (run in the team's Unity 2022.3):
-- sets `SK_PlayerArms.fbx` and `Anim_PlayerToolSwing.fbx` to Generic, loops only `Idle_Hold` and `Idle_Hang`;
-- builds `Animation/AC_PlayerArms.controller` and `Animation/AC_PlayerToolSwing.controller`: default state
-  `Idle_Hold` (or `Rest` for the arm-less rig), one-shot `SerokanScoop` on trigger `Scoop`, `GancoHookSwing` on
+- sets `SK_PlayerArms.fbx` to Generic, loops only `Idle_Hold` and `Idle_Hang`;
+- builds `Animation/AC_PlayerArms.controller`: default state
+  `Idle_Hold`, one-shot `SerokanScoop` on trigger `Scoop`, `GancoHookSwing` on
   trigger `Hook` and `TombakThrust` on trigger `Thrust`, all returning to the default state at the end of the clip;
 - J2/J3: int `ToolFamily` (default -1) makes `Scoop` / `Hook` play that family's take (0 SerokanScoop, 1 EmberLempar,
   2 JalaTebar, 3 CapitJepit, 4 PompaSedot, 5 GancoHookSwing, 6 TombakThrust); at -1 the old Scoop/Hook clips play.
   Triggers `PickUp` > `AmbilAlat`, `PutAway` > `SetorMuatan`, `Dump` > `BuangMuatan`, from either idle;
 - arms rig: `ToolFamily` 1, 2 or 4 cross-fades `Idle_Hold` to `Idle_Hang` (0.2 s) and any other value back; those
-  families' takes start from and return to `Idle_Hang`. The arm-less `PF_ToolHolderRig` has no `Idle_Hang`, so its
-  hanging takes start with a jump from `Rest` (it is only a fallback);
-- saves `PF_PlayerArms.prefab` and `PF_ToolHolderRig.prefab` (Animator, no root motion, never culled,
+  families' takes start from and return to `Idle_Hang`;
+- saves `PF_PlayerArms.prefab` (Animator, no root motion, never culled,
   `Scripts/KaliArmsDriver`).
 
 `KaliArmsDriver` needs no player code: it maps the equipped tool (`ToolCatalog` index) to a family on

@@ -90,7 +90,7 @@ namespace KaliRiverSweeper.Editor
             { "npc_warung_seller_west_south", new NamedVillager { name = "Bu Ijah", isEsTehSeller = true, body = BareFbxPath, accessory = "SM_Villager_Hat_Kerudung.fbx", palette = "T_Villager_Palette.png", scale = 0.98f } },
             { "npc_warung_seller_east_mid", new NamedVillager { name = "Pak Udin", isEsTehSeller = true, body = SarungFbxPath, accessory = "SM_Villager_Hat_Peci.fbx", palette = "T_Villager_Palette.png", scale = 1.0f } },
             { "npc_warung_seller_east_north", new NamedVillager { name = "Mak Ros", isEsTehSeller = true, body = SarungFbxPath, accessory = "SM_Villager_Hair_Konde.fbx", palette = "T_Villager_Palette.png", scale = 0.96f } },
-            { PakRtGroupId, new NamedVillager { name = "Pak RT", body = SarungFbxPath, accessory = "SM_Villager_Hat_Peci.fbx", palette = "T_Villager_Palette_PakRT.png", scale = 1.0f } }
+            { PakRtGroupId, new NamedVillager { name = "Pak RT Agus", body = SarungFbxPath, accessory = "SM_Villager_Hat_Peci.fbx", palette = "T_Villager_Palette_PakRT.png", scale = 1.0f } }
         };
 
         public static bool IsInBoatLane(Vector3 worldPos)
@@ -418,7 +418,8 @@ namespace KaliRiverSweeper.Editor
             {
                 ExpandedNpc spec = npcs[i];
                 bool named = NamedVillagerByGroup.TryGetValue(spec.groupId, out NamedVillager look) && namedGroups.Add(spec.groupId);
-                GameObject bodyPrefab = named ? (AssetDatabase.LoadAssetAtPath<GameObject>(look.body) ?? villagerPrefab) : villagerPrefab;
+                NamedVillager crowdLook = CrowdLookFor(spec);
+                GameObject bodyPrefab = AssetDatabase.LoadAssetAtPath<GameObject>(named ? look.body : crowdLook.body) ?? villagerPrefab;
                 GameObject npcGo = fallbackMode
                     ? CreateStandInVillager(parent, standInMat)
                     : (GameObject)PrefabUtility.InstantiatePrefab(bodyPrefab, parent);
@@ -430,6 +431,11 @@ namespace KaliRiverSweeper.Editor
                     spec.uniformScale = look.scale;
                     spec.clothingTint = Color.white; // palette texture carries the colours
                     if (!fallbackMode) palette = ApplyNamedLook(npcGo, look);
+                }
+                else
+                {
+                    spec.clothingTint = Color.white; // the crowd palette carries the colours on the clothes only
+                    if (!fallbackMode) palette = ApplyNamedLook(npcGo, crowdLook);
                 }
                 StripAllColliders(npcGo);
 
@@ -507,6 +513,7 @@ namespace KaliRiverSweeper.Editor
                 npc.phaseOffset = spec.phaseOffset;
                 npc.clothingTint = spec.clothingTint;
                 npc.idleClip = ClipNamed(clips, "Idle");
+                npc.walkClip = ClipNamed(clips, "Walk");
                 npc.carryBinClip = ClipNamed(clips, "CarryBin");
                 npc.throwTrashClip = ClipNamed(clips, "ThrowTrash");
                 npc.poseClip = PoseClipFor(spec.subBehavior, clips);
@@ -682,6 +689,31 @@ namespace KaliRiverSweeper.Editor
         }
 
         // Accessory spawn only; the palette is applied per renderer by KaliAmbientNpc (MaterialPropertyBlock).
+        // JC 7 Dec: unnamed villagers wear a crowd look (body + accessory + palette, villager_variants.py CROWD_*), picked
+        // from their tint roll. It replaces the whole-body tint, which also coloured the skin and hats (J7 play check).
+        private const string IbuFbxPath = RiggingDir + "SK_VillagerNPC_Ibu.fbx";
+        private const string TuaFbxPath = RiggingDir + "SK_VillagerNPC_Tua.fbx";
+        private static readonly NamedVillager[] CrowdAdults =
+        {
+            new NamedVillager { body = IbuFbxPath, accessory = "SM_Villager_Hat_Kerudung.fbx", palette = "T_Villager_Palette_WargaIbuA.png" },
+            new NamedVillager { body = VillagerFbxPath, palette = "T_Villager_Palette_WargaBapakA.png" },
+            new NamedVillager { body = IbuFbxPath, accessory = "SM_Villager_Hair_Konde.fbx", palette = "T_Villager_Palette_WargaIbuB.png" },
+            new NamedVillager { body = TuaFbxPath, accessory = "SM_Villager_Hat_Topi.fbx", palette = "T_Villager_Palette_WargaTua.png" },
+            new NamedVillager { body = IbuFbxPath, accessory = "SM_Villager_Hat_Kerudung.fbx", palette = "T_Villager_Palette_WargaIbuC.png" },
+            new NamedVillager { body = VillagerFbxPath, palette = "T_Villager_Palette_WargaBapakB.png" },
+        };
+        private static readonly string[] CrowdKidPalettes =
+            { "T_Villager_Palette_WargaAnakA.png", "T_Villager_Palette_WargaAnakB.png", "T_Villager_Palette_WargaAnakC.png" };
+
+        private static NamedVillager CrowdLookFor(ExpandedNpc spec)
+        {
+            int i = Mathf.Max(0, System.Array.IndexOf(ClothingTints, spec.clothingTint));
+            if (spec.role == AmbientNpcRole.Kids)
+                return new NamedVillager { body = VillagerFbxPath, palette = CrowdKidPalettes[i % CrowdKidPalettes.Length] };
+            if (spec.role == AmbientNpcRole.Fisher) return CrowdAdults[i % 2 == 0 ? 1 : 5]; // fishers keep the caping body: the seat clips are fitted to it
+            return CrowdAdults[i];
+        }
+
         private static Texture2D ApplyNamedLook(GameObject npcGo, NamedVillager look)
         {
             if (look.accessory != null)
