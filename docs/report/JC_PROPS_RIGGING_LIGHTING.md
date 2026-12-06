@@ -7,12 +7,12 @@ Author: Jason Christopher (JC). Task J6 in `plan.md`. Numbers are from `main` on
 | Subsystem | Assets | In the game |
 |---|---|---|
 | River trash | 19 trash prefabs: Indonesian packaging (Aqua bottle and galon, Indomy, Sari Boti, Bingo kecap, Moli and Risol sachets, styrofoam, kresek, cigarette box), medical B3 (syringe box, medical bag, medis bundle), biohazard drums, raft of bottles | spawned by `MapJsonImporter`; the waste class is read from the name (Normal, Medical, Biohazard) |
-| Trash bundles | 19 instanced bundles (4 normal, medis, biohazard, 8 branded, 5 organic and bulky: eceng gondok, banana trunk, flip-flops, tyre, kapok mattress) | the river's `KaliBundleField` draws them with GPU instancing (J5); the 5 newest need Ivan to add their names to the importer |
+| Trash bundles | 19 instanced bundles (4 normal, medis, biohazard, 8 branded, 5 organic and bulky: eceng gondok, banana trunk, flip-flops, tyre, kapok mattress) | the river's `KaliBundleField` draws them with GPU instancing (J5); all 5 organic bundle names (`BanBekas`, `BatangPisang`, `EcengGondok`, `KasurKapuk`, `SandalSwallow`) are wired into `MapJsonImporter.NormalTrashNames` and baked into `Main.unity` |
 | Clean products | 9 shop and world items matching the trash brands | Kopdes shelves, warung |
 | Tools | 20 tools of the `ToolCatalog` ladder (spoon to hydraulic skimmer) + 2 spares | held in first person; 3 are buried as easter eggs |
-| Equipment | 23 props: sampan, rakit, Trash Boom, spill barrier, pump generator, kampung bin, garbage truck, solar interceptor, quest props (ball, tangled hook, needle box), villager props, quest marker, easter-egg mounds | boats, upgrades, quests; spill barrier and pump not placed yet |
+| Equipment | 23 props: sampan, rakit, Trash Boom, spill barrier, pump generator, kampung bin, garbage truck, solar interceptor, quest props (ball, tangled hook, needle box), villager props, quest marker, easter-egg mounds | boats, upgrades, quests; `PF_Prop_SpillBarrierFloat` (`SpillBarrierFloat_1/2`) and `PF_Prop_PumpGenerator` (`PumpGenerator_PosMedis`) are wired in `MapJsonImporter` and baked into `Main.unity` |
 | Villagers | `SK_VillagerNPC` (1,292 tris, Humanoid), 4 body variants (bare, sarung, ibu, bapak tua), 4 hats/hair, 20 clips (fisher, washer, kids, chatter, reactions, walk), 5 quest-giver and 9 crowd palettes | 26 villagers in `Main.unity` |
-| Player in third person | `SK_PlayerTPP` (1,380 tris): Ivan for cutscenes, same rig and clips as the villagers | cutscenes (to be wired) |
+| Player in third person | `SK_PlayerTPP` (1,380 tris): Ivan for cutscenes, same rig and clips as the villagers | wired into `KaliVictoryCutscene` (`MapJsonImporter`) and baked into `Main.unity` |
 | First-person arms | `SK_PlayerArms` (2,328 tris, 35 bones with finger chains), 12 clips | every tool swing, pick-up, unload, `Q` dump |
 | Excavator | `SK_ExcavatorAmfibi` (4,554 tris, 4 materials, IK arm with hydraulic pistons) + `KaliExcavatorRig` | dig, aim, tracks (J1) |
 | Lighting props | `PF_Lantern_Warung` (flicker) and `PF_WarningBeacon_PintuAir` (rotating amber beacon) | on every warung and on the sluice gate |
