@@ -41,13 +41,13 @@ KEYS = {
         (17, (0.01, -0.03, -0.12), (22, 0, 0)),
         (21, (0, 0, 0), (0, 0, 0)),
     ],
-    "TombakThrust": [          # 0.6 s: level the spear, draw back, stab straight forward, hold, pull out
-        (0, (0, 0, 0), (0, 0, 0)),
-        (5, (0.02, 0.02, -0.17), (30, 0, 0)),
-        (8, (-0.03, -0.04, 0.22), (34, -2, 0)),
-        (10, (-0.04, -0.06, 0.30), (35, -3, 0)),
-        (12, (-0.04, -0.06, 0.28), (35, -3, 0)),
-        (15, (0, 0, -0.05), (20, 0, 0)),
+    "TombakThrust": [          # 0.6 s pike-pole pull: raise and level, reach forward-down to the water, tilt so the
+        (0, (0, 0, 0), (0, 0, 0)),                  # hook bites the rim, brief hold, strong pull back, settle
+        (4, (0.02, 0.06, -0.10), (-30, 0, 4)),
+        (8, (0.00, -0.04, 0.22), (40, -2, -3)),
+        (10, (-0.01, -0.09, 0.30), (52, -3, -5)),
+        (12, (-0.01, -0.09, 0.30), (52, -3, -5)),
+        (15, (0.00, 0.03, -0.20), (-8, 0, 2)),
         (18, (0, 0, 0), (0, 0, 0)),
     ],
     # J2: one take per tool family, each copied from how the real tool is used. The tool (ToolHolder) may leave the
