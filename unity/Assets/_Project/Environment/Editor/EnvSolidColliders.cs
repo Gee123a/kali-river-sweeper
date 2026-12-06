@@ -44,9 +44,9 @@ namespace KaliRiverSweeper.EnvEditor
         {
             ("PF_Env_RumahBiasa_B", "Rumah_Drum", new Vector3(3.1f, 0.2f, 3.05f), new Vector3(0.6f, 1.4f, 0.6f)),   // = rumah_varian.json
             ("PF_Env_WarungMadura", "Warung_Drum", new Vector3(-2.9f, 0.6f, -2.0f), new Vector3(0.64f, 0.8f, 0.64f)), // warung_madura.py back drum
-            ("PF_Env_KarantinaBiohazard", "Karantina_Tugu", new Vector3(1.5f, 3.3f, 6.4f), new Vector3(0.3f, 7.0f, 2.9f)), // karantina_biohazard.py pylon (after TURN_180)
-            ("PF_Env_KarantinaBiohazard", "Karantina_ShowerKiri", new Vector3(-4.3f, 1.4f, 1.3f), new Vector3(0.14f, 2.4f, 0.14f)),   // decon arch posts
-            ("PF_Env_KarantinaBiohazard", "Karantina_ShowerKanan", new Vector3(-4.3f, 1.4f, -1.3f), new Vector3(0.14f, 2.4f, 0.14f)),
+            ("PF_Env_KarantinaBiohazard", "Karantina_Tugu", new Vector3(-1.5f, 3.3f, -6.4f), new Vector3(0.3f, 7.0f, 2.9f)), // karantina_biohazard.py pylon (TURN_180 off, 6 Dec)
+            ("PF_Env_KarantinaBiohazard", "Karantina_ShowerKiri", new Vector3(4.3f, 1.4f, -1.3f), new Vector3(0.14f, 2.4f, 0.14f)),   // decon arch posts
+            ("PF_Env_KarantinaBiohazard", "Karantina_ShowerKanan", new Vector3(4.3f, 1.4f, 1.3f), new Vector3(0.14f, 2.4f, 0.14f)),
             ("PF_Env_WarungMadura", "Warung_Kursi", new Vector3(2.7f, 0.41f, -0.8f), new Vector3(0.3f, 0.42f, 0.9f)),     // two red stools
             ("PF_Env_WarungMadura", "Warung_Krat", new Vector3(2.5f, 0.55f, 0.975f), new Vector3(0.5f, 0.7f, 0.45f)),    // bottle crate, tall enough not to step on
             ("PF_Env_RumahPanggung", "Rumah_JemuranTeras", new Vector3(2.25f, 3.0f, -2.5f), new Vector3(1.9f, 0.6f, 0.24f)), // rumah_panggung.py veranda laundry
@@ -191,6 +191,68 @@ namespace KaliRiverSweeper.EnvEditor
             {
                 PrefabUtility.UnloadPrefabContents(root);
             }
+        }
+
+        // Jembatan Utama (jembatan.py, bridge-local metres): deck top 3.8, ramps from |x| 14.375 down to the 1.4 m bank
+        // at |x| 22.875, deck 3.8 m wide. Under the deck over the bank there is 1.9-2.2 m, enough for the 1.8 m player to
+        // walk under the bridge (Wesley 6 Dec: keep that open). Under the ramps the gap shrinks to nothing and the player
+        // got wedged there running and jumping (Niki), so 1 m steps fill the ramps from where the gap drops under 2 m.
+        // Each step's top sits under the ramp at its lower end, leaving at most ~0.3 m, too small for the 0.4 m capsule.
+        private const float BridgeHalfSpan = 14.375f, BridgeRampLen = 8.5f, BridgeDeckTop = 3.8f, BridgeBankY = 1.4f;
+        private const float BridgeHalfW = 2.1f, BridgeStepFrom = 14.9f, BridgeUnderRamp = 0.55f;
+        private const float BridgeGapuraFrom = 13.75f, BridgeGapuraTop = 3.15f;  // gapura foundation (posts + footings), up to the sill beam
+        // Deck truss (Wesley 6 Dec): a triangle web under each stringer line from the river pier to the bank edge.
+        // One solid wall per truss so nobody gets caught between the diagonals.
+        private const float BridgePierX = 7.2f, BridgeTrussEndX = 10.6f, BridgeStringerZ = 1.55f, BridgeStringerBottom = 3.36f;
+
+        /// <summary>Adds (or refreshes) the Jembatan_Kolong steps under both ramps of the bridge instance.</summary>
+        public static void AddBridgeKolong(Transform bridge)
+        {
+            if (bridge == null) return;
+            for (int i = bridge.childCount - 1; i >= 0; i--)
+                if (bridge.GetChild(i).name.StartsWith("Jembatan_Kolong")) Object.DestroyImmediate(bridge.GetChild(i).gameObject);
+
+            float slope = (BridgeDeckTop - BridgeBankY) / BridgeRampLen;
+            float foot = BridgeHalfSpan + BridgeRampLen;
+            const float bottom = BridgeBankY - 1f;                         // sunk 1 m into the bank
+            foreach (int s in new[] { -1, 1 })
+            {
+                string side = s < 0 ? "Barat" : "Timur";
+                // Gapura foundation: the tall gate posts now stand on footings; one block covers posts, footings and sill.
+                SetBox(bridge, $"Jembatan_Kolong_{side}_Gapura", new Vector3(s * (BridgeGapuraFrom + BridgeStepFrom) * 0.5f, (BridgeGapuraTop + bottom) * 0.5f, 0f),
+                    Quaternion.identity, new Vector3(BridgeStepFrom - BridgeGapuraFrom, BridgeGapuraTop - bottom, BridgeHalfW * 2f + 1.4f));
+                const float trussBottom = -2.5f;                           // below the riverbed
+                foreach (int zs in new[] { -1, 1 })
+                    SetBox(bridge, $"Jembatan_Kolong_{side}_Rangka_{(zs < 0 ? "Kiri" : "Kanan")}",
+                        new Vector3(s * (BridgePierX + BridgeTrussEndX) * 0.5f, (BridgeStringerBottom + trussBottom) * 0.5f, zs * BridgeStringerZ),
+                        Quaternion.identity, new Vector3(BridgeTrussEndX - BridgePierX, BridgeStringerBottom - trussBottom, 0.4f));
+                int n = 0;
+                for (float x0 = BridgeStepFrom; x0 < foot - 0.01f; x0 += 1f, n++)
+                {
+                    float x1 = Mathf.Min(x0 + 1f, foot);
+                    float top = BridgeDeckTop - slope * (x1 - BridgeHalfSpan) - BridgeUnderRamp;
+                    SetBox(bridge, $"Jembatan_Kolong_{side}_{n}", new Vector3(s * (x0 + x1) * 0.5f, (top + bottom) * 0.5f, 0f),
+                        Quaternion.identity, new Vector3(x1 - x0, top - bottom, BridgeHalfW * 2f));
+                }
+            }
+        }
+
+        private static void SetBox(Transform parent, string name, Vector3 localPos, Quaternion localRot, Vector3 size)
+        {
+            Transform t = parent.Find(name);
+            if (t == null)
+            {
+                t = new GameObject(name).transform;
+                t.SetParent(parent, false);
+                t.gameObject.isStatic = true;
+            }
+            t.localPosition = localPos;
+            t.localRotation = localRot;
+            t.localScale = Vector3.one;
+            BoxCollider box = t.GetComponent<BoxCollider>();
+            if (box == null) box = t.gameObject.AddComponent<BoxCollider>();
+            box.center = Vector3.zero;
+            box.size = size;
         }
 
         /// <summary>One box around all meshes under root (in root space), replacing an earlier box of the same name.</summary>
