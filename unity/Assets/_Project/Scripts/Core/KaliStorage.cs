@@ -82,7 +82,9 @@ namespace KaliRiverSweeper.Core
         public static decimal PayPerBundle(WasteClass wasteClass, int trust, bool underAudit) =>
             PayPerBundle(wasteClass) * (trust >= 70 ? 1.15m : underAudit ? 0.75m : 1m);
 
-        public static int PengepulPayPerBundle(WasteClass wasteClass) => PayPerBundle(wasteClass) / 2;
+        // Wesley 6 Dec: Gudang Pengepul pays a flat Rp 100 for every bundle of any class (no trust bonus or audit cut).
+        public const int PengepulFlatPay = 100;
+        public static int PengepulPayPerBundle(WasteClass wasteClass) => PengepulFlatPay;
 
         public static int TrustDelta(int bundleCount, bool correctStation)
         {

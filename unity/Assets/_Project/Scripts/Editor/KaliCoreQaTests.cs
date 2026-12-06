@@ -423,17 +423,17 @@ namespace KaliRiverSweeper.Editor
                 Assert(payoutMed == 450 && gm.medicalWasteSecured == 1, "Pos Medis B3 payout");
                 AssertApprox(hpBeforeHeal + 10f, gm.playerHealth, 0.01f, "Pos Medis B3 +10 HP heal");
 
-                // Pengepul bulk sell: half price 100 + 225 + 350 = 675, -1 Trust (2 hazard bundles, minimum 1)
+                // Pengepul bulk sell: flat Rp 100 per bundle, 100 + 100 + 100 = 300, -1 Trust (2 hazard bundles, minimum 1)
                 QaPickup(gm, WasteClass.Normal, 1);
                 QaPickup(gm, WasteClass.Medical, 1);
                 QaPickup(gm, WasteClass.Biohazard, 1);
                 int trustBeforePengepul = gm.communityTrust;
                 int pengepulPay = gm.SellAllAtPengepul();
-                Assert(pengepulPay == 675 && gm.pengepulHazardDumped == 2, "SellAllAtPengepul payout & hazard counter");
+                Assert(pengepulPay == 300 && gm.pengepulHazardDumped == 2, "SellAllAtPengepul payout & hazard counter");
                 Assert(gm.communityTrust == trustBeforePengepul - 1 && gm.cargoCount == 0, "SellAllAtPengepul trust penalty & cargo clear");
                 QaPickup(gm, WasteClass.Medical, 1);
                 Assert(gm.GetDepositPreview(DiscardStationType.GudangPengepul).Contains("-1 Trust"), "Pengepul preview warns about hazard trust loss");
-                Assert(gm.DiscardLegalAtStation(DiscardStationType.GudangPengepul) == 225 && gm.cargoCount == 0, "Pengepul still sells all");
+                Assert(gm.DiscardLegalAtStation(DiscardStationType.GudangPengepul) == 100 && gm.cargoCount == 0, "Pengepul still sells all");
             }
         }
 
@@ -2319,9 +2319,9 @@ namespace KaliRiverSweeper.Editor
                 Assert(gm.DiscardLegalAtStation(DiscardStationType.BankSampah) == 0 && gm.normalCargo == 10, "Bank Sampah is closed during Sell-Lock");
                 Assert(gm.DiscardLegalAtStation(DiscardStationType.GudangPengepul) == 1000 && gm.cargoCount == 0 && gm.communityTrust == 40, "Pengepul stays open during Sell-Lock at Rp 100 per Normal");
                 load(0, 4, 0);
-                Assert(gm.DiscardWasteAtStation(DiscardStationType.GudangPengepul, WasteClass.Medical) == 900, "Pengepul single class: Rp 225 per Medical");
+                Assert(gm.DiscardWasteAtStation(DiscardStationType.GudangPengepul, WasteClass.Medical) == 400, "Pengepul single class: flat Rp 100 per Medical");
                 load(0, 0, 20);
-                Assert(gm.DiscardAllAtStation(DiscardStationType.GudangPengepul) == 7000 && gm.communityTrust == 35, "Pengepul: Rp 350 per Biohazard, -4 trust for 20");
+                Assert(gm.DiscardAllAtStation(DiscardStationType.GudangPengepul) == 2000 && gm.communityTrust == 35, "Pengepul: flat Rp 100 per Biohazard, -4 trust for 20");
             }
 
             using (QaContext ctx = new QaContext())

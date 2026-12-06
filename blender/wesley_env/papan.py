@@ -114,18 +114,19 @@ def ledger(img, box):
     head = font("BarlowCondensed-Bold.ttf", 58)
     body = font("IBMPlexMono-SemiBold.ttf", 25)
     small = font("BarlowCondensed-SemiBold.ttf", 28)
-    text_center(c, (x0, y0 + 26, x1, y0 + 90), "SALDO NASABAH", head, 255)
+    # Wesley 6 Dec: every number is the game's own rule (KaliStorage.PayPerBundle, RiverGameManager).
+    text_center(c, (x0, y0 + 26, x1, y0 + 90), "DAFTAR HARGA SETOR", head, 255)
     c.line([(x0 + 60, y0 + 98), (x1 - 60, y0 + 98)], fill=230, width=3)
-    rows = [("Bu Sri", "12,5 kg", "Rp 37.500"), ("Pak Darto", " 8,0 kg", "Rp 16.000"),
-            ("Mbak Ina", " 4,2 kg", "Rp 12.600"), ("Dek Yanto", " 2,5 kg", "Rp  5.000"),
-            ("Pak RT", " 6,8 kg", "Rp 20.400")]
-    for i, (n, kg, rp) in enumerate(rows):
+    rows = [("Sampah biasa", "Rp 200 / ikat"), ("Warga percaya (70+)", "Rp 230 / ikat"),
+            ("Sidak DLH (di bawah 25)", "Rp 150 / ikat"), ("Lewat kotak titip", "Rp 140 / ikat"),
+            ("Bonus bahan", "+1 Plastik / ikat")]
+    for i, (n, rp) in enumerate(rows):
         y = y0 + 118 + i * 40
         c.text((x0 + 56, y), n, font=body, fill=235)
-        c.text((x0 + 300, y), kg, font=body, fill=235)
-        c.text((x0 + 486, y), rp, font=body, fill=235)
+        l, t, r, b = c.textbbox((0, 0), rp, font=body)
+        c.text((x1 - 56 - (r - l), y), rp, font=body, fill=235)
     c.line([(x0 + 60, y1 - 72), (x1 - 60, y1 - 72)], fill=200, width=2)
-    text_center(c, (x0, y1 - 66, x1, y1 - 26), "HARGA/kg  PET 3.000  •  KARDUS 1.500  •  KRESEK 500", small, 235)
+    text_center(c, (x0, y1 - 66, x1, y1 - 26), "SETOR DI SINI: KEPERCAYAAN WARGA NAIK", small, 235)
     rng = random.Random(5)
     grain = Image.effect_noise(img.size, 70).point(lambda v: 255 if v > 110 else int(v * 1.6))
     chalk = ImageChops.multiply(chalk, grain).filter(ImageFilter.GaussianBlur(0.6))
@@ -388,10 +389,12 @@ def pos_medis():
     text_center(d, (20, by0 + 280, 230, by0 + 320), "KANTONG KUNING", font("BarlowCondensed-Bold.ttf", 34), BLACK)
     text_center(d, (280, by0 + 280, 470, by0 + 320), "KOTAK JARUM", font("BarlowCondensed-Bold.ttf", 34), BLACK)
     d.rectangle((bx0 + 24, by0 + 344, bx0 + 488, by0 + 420), fill=CROSS_RED)
-    t = "WAJIB PAKAI CAPIT ULAR!"
-    text_center(d, (bx0 + 24, by0 + 344, bx0 + 488, by0 + 420), t, fit_font(d, t, "BarlowCondensed-Bold.ttf", 420, 56, 60), (255, 255, 255))
-    t = "Bukan sampah biasa • Denda bila salah setor"
-    text_center(d, (bx0, by0 + 430, bx0 + 512, by0 + 500), t, fit_font(d, t, "BarlowCondensed-SemiBold.ttf", 440, 40, 40), INK)
+    t = "Rp 450 / IKAT"
+    text_center(d, (bx0 + 24, by0 + 344, bx0 + 488, by0 + 420), t, fit_font(d, t, "BarlowCondensed-Bold.ttf", 420, 62, 70), (255, 255, 255))
+    t = "+10 HP  •  +1 APD  •  WAJIB CAPIT"
+    text_center(d, (bx0, by0 + 424, bx0 + 512, by0 + 466), t, fit_font(d, t, "BarlowCondensed-Bold.ttf", 460, 38, 40), INK)
+    t = "Warga percaya (70+) +15%  •  Sidak DLH -25%"
+    text_center(d, (bx0, by0 + 462, bx0 + 512, by0 + 500), t, fit_font(d, t, "BarlowCondensed-SemiBold.ttf", 460, 30, 32), INK)
     d.rectangle((bx0, by0, bx0 + 511, by0 + 511), outline=BLACK, width=8)
     # red-cross decal (528,240)-(784,496): bins + gable
     d.rectangle((528, 240, 784, 496), fill=HAZ_YELLOW)
@@ -414,7 +417,7 @@ def karantina():
     stamp(img, biohazard_mask(150), (22, 15), BLACK)
     d = ImageDraw.Draw(img)
     text_center(d, (190, 10, 1006, 128), "KARANTINA BIOHAZARD", fit_font(d, "KARANTINA BIOHAZARD", "BarlowCondensed-Bold.ttf", 800, 112), BLACK)
-    text_center(d, (190, 124, 1006, 172), "SETOR DRUM BIOHAZARD & RADIOAKTIF DI SINI", font("BarlowCondensed-SemiBold.ttf", 38), BLACK)
+    text_center(d, (190, 124, 1006, 172), "SETOR DRUM BIOHAZARD DI SINI  •  Rp 700 / IKAT", font("BarlowCondensed-SemiBold.ttf", 38), BLACK)
     # fence warning sign (0,224)-(512,736)
     x0, y0 = 0, 224
     d.rectangle((x0, y0, x0 + 512, y0 + 512), fill=BLACK)
@@ -424,8 +427,8 @@ def karantina():
     stamp(img, biohazard_mask(230), (x0 + 141, y0 + 128), BLACK)
     d = ImageDraw.Draw(img)
     d.rectangle((x0 + 14, y0 + 372, x0 + 498, y0 + 498), fill=BLACK)
-    text_center(d, (x0, y0 + 374, x0 + 512, y0 + 440), "AREA KARANTINA", font("BarlowCondensed-Bold.ttf", 66), HAZ_YELLOW)
-    text_center(d, (x0, y0 + 436, x0 + 512, y0 + 494), "DILARANG MASUK TANPA APD", font("BarlowCondensed-SemiBold.ttf", 40), HAZ_YELLOW)
+    text_center(d, (x0, y0 + 374, x0 + 512, y0 + 440), "Rp 700 / IKAT", font("BarlowCondensed-Bold.ttf", 66), HAZ_YELLOW)
+    text_center(d, (x0, y0 + 436, x0 + 512, y0 + 494), "+1 LOGAM  •  WAJIB GANCO", font("BarlowCondensed-SemiBold.ttf", 40), HAZ_YELLOW)
     # radiation sign (528,224)-(784,480)
     d.rectangle((528, 224, 784, 480), fill=BLACK)
     d.rectangle((536, 232, 776, 472), fill=HAZ_YELLOW)
@@ -520,14 +523,14 @@ def warung():
     d.rectangle((12, 12, 1012, 184), fill=(250, 240, 205))
     for i, cx in enumerate((60, 964)):                                    # leaf corners like the reference
         leaf(d, cx, 98, 36, (44, 150, 70))
-    text_center(d, (100, 14, 924, 58), "SEMBAKO  •  BUKA 24 JAM", font("BarlowCondensed-Bold.ttf", 40), (24, 120, 60))
+    text_center(d, (100, 14, 924, 58), "ES TEH  •  EXTRA JOSS  •  BUKA 24 JAM", font("BarlowCondensed-Bold.ttf", 40), (24, 120, 60))
     text_center(d, (100, 52, 924, 182), "WARUNG MADURA", fit_font(d, "WARUNG MADURA", "BarlowCondensed-Bold.ttf", 800, 122), (206, 30, 36),
                 shadow=(120, 20, 20))
     # banner (0,212)-(1024,306)
     d.rectangle((0, 212, 1024, 306), fill=(247, 196, 30))
     d.rectangle((0, 212, 1024, 220), fill=(206, 30, 36))
     d.rectangle((0, 298, 1024, 306), fill=(206, 30, 36))
-    t = "SEDIA PULSA • KUOTA • TOKEN LISTRIK • GAS • GALON • ES BATU"
+    t = "ES TEH Rp 5.000 (+30 HP)  •  EXTRA JOSS Rp 4.000 (STAMINA 150, 3 MENIT)"
     text_center(d, (8, 220, 1016, 298), t, fit_font(d, t, "BarlowCondensed-Bold.ttf", 990, 64, 70), (180, 20, 26))
     # goods shelf (0,320)-(512,832) and etalase (528,320)-(1024,576)
     goods_shelf(img, (0, 320, 512, 832), 21, rows=5)
@@ -543,9 +546,10 @@ def warung():
     # A-frame BUKA 24 JAM (528,592)-(784,976)
     d.rectangle((528, 592, 784, 976), fill=(206, 30, 36))
     d.rectangle((544, 608, 768, 960), fill=(250, 248, 240))
-    text_center(d, (544, 620, 768, 720), "BUKA", font("BarlowCondensed-Bold.ttf", 92), (206, 30, 36))
-    text_center(d, (544, 712, 768, 870), "24", font("BarlowCondensed-Bold.ttf", 170), (206, 30, 36))
-    text_center(d, (544, 870, 768, 950), "JAM", font("BarlowCondensed-Bold.ttf", 80), (206, 30, 36))
+    text_center(d, (544, 616, 768, 704), "BUKA", font("BarlowCondensed-Bold.ttf", 84), (206, 30, 36))
+    text_center(d, (544, 696, 768, 840), "24", font("BarlowCondensed-Bold.ttf", 150), (206, 30, 36))
+    text_center(d, (544, 832, 768, 900), "JAM", font("BarlowCondensed-Bold.ttf", 70), (206, 30, 36))
+    text_center(d, (544, 900, 768, 950), "TUTUP SAAT BANJIR", fit_font(d, "TUTUP SAAT BANJIR", "BarlowCondensed-Bold.ttf", 210, 40, 40), INK)
     # awning stripes (800,592)-(1024,816): 8 red / white bands
     for i in range(8):
         d.rectangle((800 + i * 28, 592, 828 + i * 28, 816), fill=(214, 40, 40) if i % 2 == 0 else (250, 246, 236))
@@ -623,20 +627,20 @@ def pengepul():
     text_center(d, (20, 20, 1004, 140), "GUDANG", font("BarlowCondensed-Bold.ttf", 120), (250, 238, 210), shadow=(92, 58, 20))
     text_center(d, (20, 130, 1004, 270), "PENGEPUL", font("BarlowCondensed-Bold.ttf", 150), (250, 238, 210), shadow=(92, 58, 20))
     d.rectangle((60, 282, 964, 288), fill=(250, 238, 210))
-    text_center(d, (20, 292, 1004, 380), "TERIMA SEMUA SAMPAH • SEKALI SETOR", font("BarlowCondensed-Bold.ttf", 64), (40, 26, 10))
+    text_center(d, (20, 292, 1004, 380), "TERIMA SEMUA JENIS  •  Rp 100 / IKAT", font("BarlowCondensed-Bold.ttf", 64), (40, 26, 10))
     # price board (0,416)-(640,816)
     d.rectangle((0, 416, 640, 816), fill=(92, 58, 20))
     d.rectangle((12, 428, 628, 804), fill=(246, 238, 218))
     d.rectangle((12, 428, 628, 512), fill=AMBER)
-    text_center(d, (12, 432, 628, 510), "HARGA BORONGAN", font("BarlowCondensed-Bold.ttf", 70), (250, 238, 210))
-    rows = (("NORMAL", "Rp 2.000"), ("MEDIS", "Rp 3.000"), ("BIOHAZARD", "Rp 4.500"))
+    text_center(d, (12, 432, 628, 510), "HARGA PER IKAT", font("BarlowCondensed-Bold.ttf", 70), (250, 238, 210))
+    rows = (("NORMAL", "Rp 100"), ("MEDIS", "Rp 100"), ("BIOHAZARD", "Rp 100"))   # KaliStorage.PengepulFlatPay
     for i, (k, v) in enumerate(rows):
         y = 524 + i * 64
         d.text((48, y), k, font=font("BarlowCondensed-Bold.ttf", 56), fill=(40, 26, 10))
         l, t, r, b = d.textbbox((0, 0), v, font=font("IBMPlexMono-Bold.ttf", 46))
         d.text((592 - (r - l), y + 6), v, font=font("IBMPlexMono-Bold.ttf", 46), fill=(40, 26, 10))
     d.rectangle((12, 724, 628, 804), fill=(206, 30, 36))
-    t = "TANPA DENDA - TAPI WARGA KECEWA KALAU B3 DICAMPUR"
+    t = "TANPA BAHAN  •  JUAL B3 DI SINI: KEPERCAYAAN WARGA TURUN"
     text_center(d, (20, 728, 620, 800), t, fit_font(d, t, "BarlowCondensed-Bold.ttf", 590, 60, 50), (255, 255, 255))
     # rack stacks: plastic bales (656,416)-(1024,656), cardboard (656,672)-(1024,912), sacks (0,832)-(640,1024)
     bale_stack(img, (656, 416, 1024, 656), 31, "plastik")
@@ -802,11 +806,11 @@ def landmark():
 
 # ---------------------------------------------------------------- service-point marks (Core Mechanics v2, spec A)
 LAYANAN_ROWS = [   # key, title, action line, board colour, text colour, icon; must match layanan.py
-    ("BankSampah", "BANK SAMPAH", "[E]  SETOR SAMPAH BIASA", GREEN_DEEP, (250, 250, 246), "leaf"),
+    ("BankSampah", "BANK SAMPAH", "[E]  SETOR SAMPAH BIASA  \u2022  Rp 200 / IKAT", GREEN_DEEP, (250, 250, 246), "leaf"),
     ("Kopdes", "KOPDES", "[E]  BELI ALAT & UPGRADE", (217, 119, 6), (250, 250, 246), "kopdes"),
-    ("Pengepul", "GUDANG PENGEPUL", "[E]  JUAL SEMUA SEKALIGUS", (168, 112, 24), (250, 250, 246), "rp"),
-    ("PosMedis", "POS MEDIS B3", "[E]  SETOR LIMBAH MEDIS", HAZ_YELLOW, INK, "cross"),
-    ("Karantina", "KARANTINA", "[E]  SETOR BIOHAZARD", BIO_PURPLE, (250, 250, 246), "bio"),
+    ("Pengepul", "GUDANG PENGEPUL", "TAHAN [E]  JUAL SEMUA  \u2022  Rp 100 / IKAT", (168, 112, 24), (250, 250, 246), "rp"),
+    ("PosMedis", "POS MEDIS B3", "[E]  SETOR LIMBAH MEDIS  \u2022  Rp 450 / IKAT", HAZ_YELLOW, INK, "cross"),
+    ("Karantina", "KARANTINA", "[E]  SETOR BIOHAZARD  \u2022  Rp 700 / IKAT", BIO_PURPLE, (250, 250, 246), "bio"),
 ]
 LAYANAN_ROW_H, LAYANAN_PITCH = 176, 192
 LAYANAN_EDGE = {"wood": (0, 960, 256, 1024), "white": (256, 960, 512, 1024)}
@@ -938,8 +942,8 @@ def dropoff():
     t = "SETOR LIMBAH B3"   # was "DROP-OFF B3", read as odd in the playtest (30 Nov)
     text_center(d, (x0 + 190, y0 + 22, x1 - 190, y0 + 122), t, fit_font(d, t, "BarlowCondensed-Bold.ttf", 620, 96), HAZ_YELLOW)
     text_center(d, (x0 + 190, y0 + 118, x1 - 190, y1 - 24), "[E]  MEDIS (KIRI)  \u2022  BIOHAZARD (KANAN)", font("BarlowCondensed-SemiBold.ttf", 40), (250, 250, 246))
-    dropoff_label(img, R["medis"], BIN_YELLOW, "LIMBAH MEDIS B3", "JARUM \u2022 KASA \u2022 OBAT", _icon_cross, CROSS_RED)
-    dropoff_label(img, R["bio"], BIN_PURPLE, "BIOHAZARD", "JANGAN DIBUKA!", _icon_bio, BIO_PURPLE)
+    dropoff_label(img, R["medis"], BIN_YELLOW, "LIMBAH MEDIS B3", "Rp 450 / IKAT  \u2022  +10 HP", _icon_cross, CROSS_RED)
+    dropoff_label(img, R["bio"], BIN_PURPLE, "BIOHAZARD", "Rp 700 / IKAT  \u2022  +1 LOGAM", _icon_bio, BIO_PURPLE)
     d = ImageDraw.Draw(img)
     d.rectangle(R["kuning"], fill=BIN_YELLOW)
     d.rectangle(R["ungu"], fill=BIN_PURPLE)
@@ -981,7 +985,7 @@ def dropoff_sampah():
     _icon_leaf(img, (x0 + 80, y0 + 96, x0 + 288, y0 + 304))
     d = ImageDraw.Draw(img)
     text_center(d, (x0 + 310, y0 + 70, x1 - 70, y0 + 200), "BANK SAMPAH", fit_font(d, "BANK SAMPAH", "BarlowCondensed-Bold.ttf", 600, 130), GREEN_DEEP)
-    text_center(d, (x0 + 310, y0 + 200, x1 - 70, y0 + 270), "PLASTIK \u2022 BOTOL \u2022 KERTAS \u2022 KALENG", font("BarlowCondensed-SemiBold.ttf", 48), (60, 60, 64))
+    text_center(d, (x0 + 310, y0 + 200, x1 - 70, y0 + 270), "Rp 200 / IKAT  \u2022  +1 PLASTIK", font("BarlowCondensed-SemiBold.ttf", 48), (60, 60, 64))
     text_center(d, (x0 + 310, y0 + 270, x1 - 70, y0 + 340), "BUANG DI SINI, BUKAN DI KALI!", font("BarlowCondensed-Bold.ttf", 46), CROSS_RED)
     d.rectangle(R["hijau"], fill=(30, 150, 72))
     d.rectangle(R["karung"], fill=(226, 214, 180))
