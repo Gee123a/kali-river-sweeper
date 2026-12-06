@@ -38,6 +38,15 @@ namespace KaliRiverSweeper.Core
         public string[] doneQuestIds;
         public int[] boxPending;
         public float[] boxTimeLeft;
+        // clock and positions (version 2, Wesley 6 Dec)
+        public float clockHour;
+        public bool hasPose;
+        public Vector3 playerPos;
+        public float playerYaw, playerPitch;
+        public bool inBoat, aboardExcavator;
+        public bool hasExcavatorPose;
+        public Vector3 excavatorPos;
+        public Quaternion excavatorRot;
     }
 
     /// <summary>
@@ -46,7 +55,7 @@ namespace KaliRiverSweeper.Core
     /// </summary>
     public static class KaliSave
     {
-        public const int Version = 1; // raise it, and migrate in Read, when a field changes meaning
+        public const int Version = 2; // raise it, and migrate in Read, when a field changes meaning
 
         public static string PathOverride; // tests only
 

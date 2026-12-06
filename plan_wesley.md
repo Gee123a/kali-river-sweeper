@@ -297,3 +297,48 @@ Gudang Pengepul sign and board were repositioned (`Tanda_Pengepul` x -22.69, boa
 
 ### Ivan: hand-over connected (2026-11-29)
 All five are wired in `MapJsonImporter` / `KaliEasterEggSetup` and survive a re-bake: drop-off kiosk, jam art at the gate (the zone marker has no collider any more, nothing used it), excavator on `Excavator_Park`, truck parked as scenery on `Truck_Park` (calling it is not built), eggs on spots 1-3 (spot 4 unused, there are three eggs), Dermaga pontoons and boats float with the water.
+
+## Price boards tell the truth (2026-12-06)
+- Gudang Pengepul now pays a flat **Rp 100 per ikat** for every class (`KaliStorage.PengepulFlatPay`). The QA test and the PRD, PHASE2 and MECHANICS specs were updated to match.
+- Every station board shows the game's own numbers (`papan.py`):
+
+| Board | Price shown |
+|---|---|
+| Gudang Pengepul | Rp 100 per ikat (Normal, Medis, Biohazard); no materials; B3 lowers trust |
+| Bank Sampah ledger | Rp 200, or Rp 230 at trust 70+, Rp 150 under Sidak DLH, Rp 140 via the drop box; +1 Plastik |
+| Pos Medis B3 | Rp 450 per ikat; +10 HP, +1 APD; Capit required; +15% / -25% |
+| Karantina | Rp 700 per ikat; +1 Logam; Ganco required |
+| Warung Madura | Es Teh Rp 5.000 (+30 HP); Extra Joss Rp 4.000 (stamina 150 for 3 minutes); open 24 hours, closed during floods |
+| B3 and Bank Sampah kiosks, service-point posts | Price of their own class |
+| Drop boxes (kotak titip) | 70% of the station rate, Rp 140 / 315 / 490, paid when the petugas collects |
+
+- Removed claims the game does not do:
+  - per-kg prices;
+  - "denda bila salah setor", because [E] only takes the right class;
+  - "dilarang masuk tanpa APD";
+  - pulsa, kuota and other goods the warung does not sell.
+- Warung stall boards (`PF_Env_WarungStall_*`) are not placed in the map, so they were left unchanged.
+
+## Bridge, kids, Karantina and the sea (2026-12-06)
+- **Under Jembatan Utama:** Niki got wedged there while running and jumping. The walkway under the deck stays open (1.9-2.2 m, the player is 1.8 m). Only the spots where the gap drops under 2 m are filled: a block at each gapura foot plus 8 one-metre steps under each ramp. `EnvSolidColliders.AddBridgeKolong` builds them and `MapJsonImporter` adds them on every bake.
+- **Bridge structure redone (Wesley's sketch):**
+  - the bank bents at +-12 m are gone; they stood in the walkway;
+  - the tall gapura posts now reach the ground on footings, with a sill beam under the deck;
+  - a Warren deck truss (triangles) runs under each stringer from the river pier to the bank edge (7.2-10.6 m). It stops at the pier, so the drawbridge opening stays clear.
+  - References: timber deck truss and knee-braced trestle.
+  - Each truss has one solid box collider, so nobody gets caught in the diagonals.
+  - The riverside lanes (`Lane_klane_west/east_tepi`) now run through under the deck. `KaliKampungBuilder.UnderBridge` only cuts paths from the gapura foundations outward (|x| >= 13.75 m).
+- **Checks for the bridge:**
+  - walking under the deck: 0 blocked spots;
+  - no deck or ramp standing spot touches a step;
+  - all 26 villager routes are still clear.
+- **Kids in the water hit by the player:** they stagger like every other villager (no special flip any more).
+- **Karantina Biohazard faces the river:** `TURN_180` is off in `karantina_biohazard.py`, because the map rotation of 180 already turns it. The airlock, signs and floor mark now face the water, and the prefab colliders were turned with it.
+- **Sea past the map edge:** `bukit.py` adds a flat water sheet at y 0 (submesh 5, `M_KaliWater`) beside Ivan's up- and downstream river ribbons, out to 420 m. The carved valley mud is now under water. Mud is only drawn below the water line, so no riverbed shows past Pintu Air.
+- QA: 45/45 suites pass (5,016 asserts).
+
+## Save keeps the clock and positions (2026-12-06)
+- Save version 2 (`KaliSave.Version`): the clock hour, the player's position and view, riding the boat or the excavator, and where the excavator is parked. Version 1 saves are not loaded (Wesley: fine to drop old saves).
+- Still every 30 s, on pause and on leaving to the title. A quest in progress starts again after Continue, and there is one save slot (both on purpose).
+- `KaliPlayerController.CaptureSavePose / ApplySavePose`. A pose outside the map or NaN keeps the spawn point.
+- Checked: QA 48/48 (new asserts in `KaliCoreQaTests.Save.cs`). Play Mode test: player, excavator and 06:30 all come back after Continue.

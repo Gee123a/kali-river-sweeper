@@ -1263,7 +1263,7 @@ namespace KaliRiverSweeper.Core
 
         private const string SellLockMessage = "SELL-LOCK! Stasiun terendam banjir. Jual ke Gudang Pengepul atau tahan [Q] di daratan tinggi!";
 
-        // Gudang Pengepul: half price for every class; hazardous waste also costs trust like a wrong delivery.
+        // Gudang Pengepul: flat Rp 100 per bundle for every class; hazardous waste also costs trust like a wrong delivery.
         private static int PengepulPayout(int normal, int medical, int biohazard) =>
             normal * KaliStorage.PengepulPayPerBundle(WasteClass.Normal)
             + medical * KaliStorage.PengepulPayPerBundle(WasteClass.Medical)

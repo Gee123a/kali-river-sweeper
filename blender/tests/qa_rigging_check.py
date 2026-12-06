@@ -8,7 +8,7 @@ import sys
 REPO = os.path.abspath(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", ".."))
 sys.path.insert(0, os.path.join(REPO, "blender"))
 import bpy  # noqa: E402
-from mathutils import Matrix  # noqa: E402
+from mathutils import Matrix, Quaternion  # noqa: E402
 
 from kali_blender import rigging_common as rc  # noqa: E402
 from kali_blender import tool_swing as T  # noqa: E402
@@ -200,9 +200,10 @@ bpy.ops.wm.read_factory_settings(use_empty=True)
 bpy.ops.import_scene.fbx(filepath=fbx)
 arms = [o for o in bpy.data.objects if o.type == "ARMATURE"]
 ms = [o for o in bpy.data.objects if o.type == "MESH"]
-ARM_BONES = ["ToolHolder", "R_Hand", "L_Hand", "R_Arm", "L_Arm", "R_Forearm", "L_Forearm"]
-check(len(arms) == 1 and sorted(arms[0].data.bones.keys()) == sorted(ARM_BONES),
-      "SK_PlayerArms bones ToolHolder, R/L_Hand, R/L_Arm, R/L_Forearm")
+FINGER_BONES = [b[0] for sd in "RL" for b in PA.FINGER_META[sd]]
+ARM_BONES = ["ToolHolder", "R_Hand", "L_Hand", "R_Arm", "L_Arm", "R_Forearm", "L_Forearm"] + FINGER_BONES
+check(len(FINGER_BONES) == 28 and len(arms) == 1 and sorted(arms[0].data.bones.keys()) == sorted(ARM_BONES),
+      "SK_PlayerArms bones ToolHolder, R/L_Hand, R/L_Arm, R/L_Forearm + 14 finger bones per hand")
 check(len(ms) == 1 and PA.TRI_BUDGET[0] <= tris(ms[0]) <= PA.TRI_BUDGET[1], f"SK_PlayerArms tris {tris(ms[0]) if ms else None}")
 check(bool(ms) and skin_stats(ms[0], ARM_BONES)[0] == 0, "SK_PlayerArms unweighted 0")
 for name, frames in PA.TAKES.items():
@@ -239,13 +240,55 @@ for take, frames in PA.TAKES.items():
 check(gap < 1e-3 and stretch < 1e-3, f"wrist stays on the hand (gap {gap:.5f} m), forearm length fixed (err {stretch:.5f} m)")
 check(min(bend) > 10 and max(bend) < 145, f"elbow bent on every frame, inside 10-145 (min {min(bend):.1f}, max {max(bend):.1f} deg)")
 check(max(olec_up) < 0.0, f"elbow points down on every frame (highest olecranon z {max(olec_up):+.2f})")
-for sd, gz in (("R", 0.0), ("L", PA.LEFT_ON_SHAFT)):
-    _o, _a, _b, _w, _f = PA._hand_frame(sd, gz)
-    e, r = PA.wrist_angles(sd, _a, _b, _w, _f)
-    lim = PA.WRIST_LIMITS
-    check(-lim["flex"] <= e <= lim["ext"] and -lim["ulnar"] <= r <= lim["radial"], f"{sd} wrist inside anatomical range (ext {e:+.1f}, radial {r:+.1f})")
-    thumb = (_a * 0.5 - _b).normalized()
-    check(thumb.z > 0.2, f"{sd} thumb on top of the grip (up {thumb.z:+.2f})")
+# every take starts and ends with the hands on the tool grip, fingers closed round it
+home = 0.0
+for take, frames in PA.TAKES.items():
+    rc.set_take(rig, take)
+    for fr in (0, frames) if take != "AmbilAlat" else (frames,):
+        bpy.context.scene.frame_set(fr)
+        for b in ["R_Hand", "L_Hand"] + FINGER_BONES:
+            pb = rig.pose.bones[b]
+            home = max(home, (pb.matrix_basis.to_quaternion().rotation_difference(Quaternion()).angle), pb.location.length)
+check(home < 1e-3, f"hands and fingers back on the grip at the start / end of every take (err {home:.5f})")
+# the cast net opens the right hand: index fingertip moves away from the palm when the net is let go
+rc.set_take(rig, "JalaTebar")
+tip = {}
+for fr in (20, 28):
+    bpy.context.scene.frame_set(fr)
+    pb = rig.pose.bones
+    tip[fr] = (pb["R_Index3"].tail - pb["R_Hand"].head).length
+check(tip[28] > tip[20] + 0.02, f"JalaTebar opens the hand on release (index tip {tip[20]:.3f} -> {tip[28]:.3f} m)")
+_o, _a, _b, _w, _f = PA._hand_frame("R", 0.0)
+thumb = (_a * 0.5 - _b).normalized()
+check(thumb.z > 0.2, f"R thumb on top of the grip (up {thumb.z:+.2f})")   # the left hand holds the shaft from below
+# every joint of both arms inside human range on every frame of every take (a real arm could hold each pose):
+# the right arm by its joint angles, the left arm by the joints its IK found on the shaft
+lim, (sup, pro) = PA.WRIST_LIMITS, PA.PRONATION_LIMITS
+for sd in "RL":
+    worst, jump, viol = {}, 0.0, 0.0
+    for take in PA.TAKES:
+        prev = None
+        for fr in PA.take_states(take):
+            st = fr[sd][1]
+            for k in ("ext", "rad", "pron", "slack"):
+                lo, hi = worst.get(k, (1e9, -1e9))
+                worst[k] = (min(lo, st[k]), max(hi, st[k]))
+            viol = max(viol, PA.arm_violation(st))
+            if prev is not None:      # the elbow never flicks faster than the hand moves (no IK flips)
+                jump = max(jump, (st["el"] - prev[0]).length - (st["wrist"] - prev[1]).length)
+            prev = (st["el"].copy(), st["wrist"].copy())
+    e, r, p, sl = worst["ext"], worst["rad"], worst["pron"], worst["slack"]
+    check(-lim["flex"] <= e[0] and e[1] <= lim["ext"], f"{sd} wrist flex/ext inside -{lim['flex']:.0f}..{lim['ext']:.0f} on every frame ({e[0]:+.0f}..{e[1]:+.0f})")
+    check(-lim["ulnar"] <= r[0] and r[1] <= lim["radial"], f"{sd} wrist ulnar/radial inside -{lim['ulnar']:.0f}..{lim['radial']:.0f} on every frame ({r[0]:+.0f}..{r[1]:+.0f})")
+    check(sup <= p[0] and p[1] <= pro, f"{sd} forearm rotation inside {sup:.0f}..{pro:.0f} on every frame ({p[0]:+.0f}..{p[1]:+.0f})")
+    check(sl[1] <= PA.SHOULDER_SLACK, f"{sd} shoulder moves at most {PA.SHOULDER_SLACK:.2f} m (max {sl[1]:.3f})")
+    check(viol < 0.01, f"{sd} elbow hangs down, bends 12-145 deg, forearm turn in range on every frame (violation {viol:.2f})")
+    check(jump < 0.08, f"{sd} elbow follows the hand without flips (elbow step at most hand step + {jump:.3f} m)")
+q = PA.rest_fk()
+check(all(lo <= x <= hi for x, (lo, hi) in zip(q, PA.FK_LIMITS)), f"right arm rest angles inside FK_LIMITS {[round(x) for x in q]}")
+w = PA.take_states("Idle_Hold")[0]["R"][1]["wrist"]
+cam = (-w.x + T.SOCKET_IN_CAMERA[0], w.z + T.SOCKET_IN_CAMERA[1], -w.y + T.SOCKET_IN_CAMERA[2])
+check(cam[2] > 0.25 and abs(cam[0]) / cam[2] < 0.95 and -cam[1] / cam[2] < 0.5, f"right hand on screen at rest (camera {tuple(round(x, 2) for x in cam)})")
 
 print(f"\n{len(fails)} FAIL(s)")
 sys.exit(1 if fails else 0)
