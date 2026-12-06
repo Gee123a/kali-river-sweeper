@@ -336,3 +336,9 @@ All five are wired in `MapJsonImporter` / `KaliEasterEggSetup` and survive a re-
 - **Karantina Biohazard faces the river:** `TURN_180` is off in `karantina_biohazard.py`, because the map rotation of 180 already turns it. The airlock, signs and floor mark now face the water, and the prefab colliders were turned with it.
 - **Sea past the map edge:** `bukit.py` adds a flat water sheet at y 0 (submesh 5, `M_KaliWater`) beside Ivan's up- and downstream river ribbons, out to 420 m. The carved valley mud is now under water. Mud is only drawn below the water line, so no riverbed shows past Pintu Air.
 - QA: 45/45 suites pass (5,016 asserts).
+
+## Save keeps the clock and positions (2026-12-06)
+- Save version 2 (`KaliSave.Version`): the clock hour, the player's position and view, riding the boat or the excavator, and where the excavator is parked. Version 1 saves are not loaded (Wesley: fine to drop old saves).
+- Still every 30 s, on pause and on leaving to the title. A quest in progress starts again after Continue, and there is one save slot (both on purpose).
+- `KaliPlayerController.CaptureSavePose / ApplySavePose`. A pose outside the map or NaN keeps the spawn point.
+- Checked: QA 48/48 (new asserts in `KaliCoreQaTests.Save.cs`). Play Mode test: player, excavator and 06:30 all come back after Continue.
