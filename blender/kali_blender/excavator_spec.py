@@ -50,6 +50,18 @@ def _dir(deg):
     return (0.0, -cos(radians(deg)), sin(radians(deg)))
 
 
+# ---- Operator cab (the player sits in it) ----------------------------------
+# Left of the boom (+X), 1.0 x 1.4 m floor, 1.6 m to the roof. The seat bone's head is the cushion top centre; the
+# game puts the camera CAB_EYE_ABOVE_SEAT above it (KaliPlayerController).
+CAB_X = (0.62, 1.62)
+CAB_Y = (-1.05, 0.35)
+CAB_FLOOR_Z = 1.56
+CAB_ROOF_Z = 3.16
+CAB_SILL_Z = 2.2
+CAB_SEAT = (1.12, -0.1, 1.98)
+CAB_SEAT_BONE = "B_Cab_Seat"
+CAB_EYE_ABOVE_SEAT = 0.78
+
 TURRET_HEAD = (0.0, 0.6, SLEW_RING_TOP_Z)
 TURRET_TAIL = (0.0, 0.6, SLEW_RING_TOP_Z + 1.2)
 BOOM_HEAD = (0.0, -0.6, 2.2)
@@ -113,6 +125,7 @@ BONES = [
     ("B_Root_Hull", (0.0, 0.0, 0.0), (0.0, 0.0, 1.0), None, True),
     ("B_Turret_Slew", TURRET_HEAD, TURRET_TAIL, "B_Root_Hull", True),
     ("B_Arm_Boom", BOOM_HEAD, BOOM_TAIL, "B_Turret_Slew", True),
+    (CAB_SEAT_BONE, CAB_SEAT, (CAB_SEAT[0], CAB_SEAT[1], CAB_SEAT[2] + 0.3), "B_Turret_Slew", True),
     ("B_Arm_Stick", BOOM_TAIL, STICK_TAIL, "B_Arm_Boom", True),
     ("B_Tool_Bucket", STICK_TAIL, BUCKET_TAIL, "B_Arm_Stick", True),
 ] + _piston_bones() + [
