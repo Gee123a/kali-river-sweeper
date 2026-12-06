@@ -177,7 +177,37 @@ namespace KaliRiverSweeper.Core
             s.graph.Play();
         }
 
-        // The petugas comes from the river side (kept clear of buildings), t = 0 far .. 1 at the box.
+        /// <summary>
+        /// Picks a dry-land walk direction from the drop box so officers stay on the bank instead of walking over water.
+        /// </summary>
+        public static Vector3 ResolveWalkDirection(Vector3 pointPos, Vector3 binPos)
+        {
+            Vector3 away = pointPos - binPos;
+            away.y = 0f;
+            away = away.sqrMagnitude > 0.001f ? away.normalized : Vector3.right;
+            if (IsDryPath(pointPos, away)) return away;
+            if (IsDryPath(pointPos, Vector3.forward)) return Vector3.forward;
+            if (IsDryPath(pointPos, Vector3.back)) return Vector3.back;
+            if (IsDryPath(pointPos, -away)) return -away;
+            return away;
+        }
+
+        private static bool IsDryPath(Vector3 pointPos, Vector3 dir) =>
+            IsDryPoint(pointPos + dir * (WalkDistance * 0.5f)) &&
+            IsDryPoint(pointPos + dir * WalkDistance);
+
+        private static bool IsDryPoint(Vector3 p)
+        {
+            if (RiverMath.IsInRiver(p)) return false;
+            if (KaliRiverBanks.IsBuilt)
+            {
+                KaliRiverBanks.GetEdges(p.z, out float l, out float r);
+                if (p.x >= l && p.x <= r) return false;
+            }
+            return true;
+        }
+
+        // The petugas comes from a dry bank path, t = 0 far .. 1 at the box.
         private void Walk(State s, Box box, float t, bool leaving, float dt)
         {
             if (s.collector == null || box.bin == null || box.point == null) return;
@@ -186,13 +216,17 @@ namespace KaliRiverSweeper.Core
                 s.walkTime += dt;
                 s.clip.SetTime(s.walkTime % Mathf.Max(0.1f, walkClip.length));
             }
-            Vector3 away = box.point.position - box.bin.position;
-            away.y = 0f;
-            away = away.sqrMagnitude > 0.001f ? away.normalized : Vector3.right;
-            Vector3 atBox = box.point.position - away * 0.7f;
-            Vector3 far = box.point.position + away * WalkDistance;
+            Vector3 toPoint = box.point.position - box.bin.position;
+            toPoint.y = 0f;
+            Vector3 atDir = toPoint.sqrMagnitude > 0.001f ? toPoint.normalized : Vector3.right;
+            Vector3 walkDir = ResolveWalkDirection(box.point.position, box.bin.position);
+            Vector3 atBox = box.point.position - atDir * 0.7f;
+            Vector3 far = box.point.position + walkDir * WalkDistance;
             s.collector.transform.position = Vector3.Lerp(far, atBox, t);
-            s.collector.transform.rotation = Quaternion.LookRotation(leaving ? away : -away);
+            Vector3 look = leaving ? (far - atBox) : (atBox - far);
+            look.y = 0f;
+            if (look.sqrMagnitude < 0.0001f) look = leaving ? walkDir : -walkDir;
+            s.collector.transform.rotation = Quaternion.LookRotation(look);
         }
 
         private static Transform FindDeep(Transform t, string name)

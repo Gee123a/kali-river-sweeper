@@ -172,7 +172,12 @@ namespace KaliRiverSweeper.Editor
                 KaliBundleObstacles.Rebuild(0f);
 
                 int count = KaliRiverBanks.SliceCount;
+                Assert(Mathf.Approximately(KaliBundleField.SourceZ, -60f) && Mathf.Approximately(KaliBundleField.BarrierZ, 78f),
+                    $"RiverBanks real scene uses SourceZ=-60 and BarrierZ=78 (got {KaliBundleField.SourceZ}..{KaliBundleField.BarrierZ})");
+                Assert(count == Mathf.CeilToInt((KaliBundleField.BarrierZ - KaliBundleField.SourceZ) / 2f),
+                    $"RiverBanks SliceCount ({count}) matches 2 m span over [-60, 78]");
                 int fallbackCount = 0;
+                int toeFallbackCount = 0;
                 float rawWidthSum0 = 0f;
 
                 for (int s = 0; s < count; s++)
@@ -187,7 +192,11 @@ namespace KaliRiverSweeper.Editor
                     float usableW = inR - inL;
                     rawWidthSum0 += rawW;
                     bool fb = KaliRiverBanks.IsSliceFallback(s);
-                    if (fb) fallbackCount++;
+                    if (fb)
+                    {
+                        fallbackCount++;
+                        if (z >= -60f && z <= -52f) toeFallbackCount++;
+                    }
 
                     Assert(rawW >= KaliRiverBanks.MinPlausibleWidth && rawW <= KaliRiverBanks.MaxPlausibleWidth,
                         $"Real scene slice {s} z={z:F1} has plausible raw width (got {rawW:F2} m)");
@@ -200,6 +209,7 @@ namespace KaliRiverSweeper.Editor
                     }
                 }
 
+                Assert(toeFallbackCount == 0, $"Real scene measured Gunung Sampah toe slices [-60, -52] without fallback (toeFallbacks={toeFallbackCount})");
                 Assert(fallbackCount == 0, $"Real scene measured all {count} slices without fallback (fallbacks={fallbackCount})");
 
                 using (QaContext ctx = new QaContext())
