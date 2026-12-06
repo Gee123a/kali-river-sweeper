@@ -1,8 +1,8 @@
 """Ganco kecil - short Indonesian hand gancu (porter / drum hand hook), +Z head.
 
-Wooden grip (0.13 m x 0.035 m) held in the fist, forged steel shank (0.25 m), ONE curved hook
-with an inner opening of ~0.06 m whose sharpened point curls back toward the hand.
-Origin at the centre of the grip. Total length ~0.43 m.
+Wooden grip (0.13 m x 0.035 m) held in the fist, forged steel shank (0.25 m), ONE J-shaped hook
+(~190 deg curl) with a ~0.05 m throat between the sharpened point and the shank; the point is
+aimed back toward the hand. Origin at the centre of the grip. Total length ~0.42 m.
 """
 import bpy  # must be first
 from math import cos, radians, sin
@@ -24,8 +24,9 @@ SPEC = {
 GRIP_HALF = 0.065              # grip 0.13 m long, centred on the origin
 GRIP_R = 0.0175                # 0.035 m diameter
 SHANK_TOP = 0.315              # shank 0.25 m long above the grip
-HOOK_R = 0.040                 # centreline radius of the hook -> inner opening ~0.063 m
+HOOK_R = 0.032                 # centreline radius of the hook; bowl fits the 0.035 m grip
 WIRE_R = 0.0085
+HOOK_END = -20                 # hook sweeps 200 deg (180 -> -20), tip aimed back toward the hand
 HOOK_CZ = SHANK_TOP            # hook arc centre height; arc centre sits at x = HOOK_R so its left point meets the shank
 
 
@@ -60,9 +61,9 @@ def build():
     # forged shank, straight up +Z to the hook
     parts.append(tc.tag(_seg((0, 0, GRIP_HALF + 0.01), (0, 0, SHANK_TOP), 0.0085, verts=8), 1))
 
-    # ONE hook: arc in the XZ plane starting at the shank top (180 deg), over the top (90),
-    # down the outside (0, -90) and curling back toward the hand (-120). Tapers to a point.
-    angles = [180 - 20 * i for i in range(16)]          # 180 .. -120
+    # ONE J-hook: arc in the XZ plane from the shank top (180 deg) over the top (90), down the outside
+    # (0 deg) and back toward the hand, ending at -10 deg. The throat is the gap between the point and the shank.
+    angles = list(range(180, HOOK_END - 1, -10))        # 180 .. -10 (20 points)
     n = len(angles) - 1
     pts = [(HOOK_R + HOOK_R * cos(radians(a)), 0.0, HOOK_CZ + HOOK_R * sin(radians(a))) for a in angles]
     for i, (p, q) in enumerate(zip(pts[:-1], pts[1:])):
@@ -70,7 +71,7 @@ def build():
         r1 = WIRE_R - (WIRE_R - 0.0045) * (i + 1) / n
         parts.append(tc.tag(_seg(p, q, r0, r1, verts=8), 2))
 
-    # sharpened point: short cone continuing the arc's tangent at the tip
+    # sharpened point: short cone continuing the arc's tangent at the tip (heads back toward the hand)
     a = radians(angles[-1])
     tangent = Vector((sin(a), 0.0, -cos(a))).normalized()   # direction of decreasing angle
     tip = Vector(pts[-1])
