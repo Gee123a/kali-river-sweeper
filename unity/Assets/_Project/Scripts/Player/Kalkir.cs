@@ -10,17 +10,43 @@ namespace KaliRiverSweeper.Player
     /// </summary>
     public static class Kalkir
     {
-        public static readonly Color Ink = new Color32(0x1E, 0x1F, 0x1D, 255);
-        public static readonly Color Dim = new Color32(0x54, 0x53, 0x4E, 255);
-        public static readonly Color Line = new Color32(0xAA, 0xA6, 0x9B, 255);
-        public static readonly Color Paper = new Color32(0xF4, 0xF2, 0xEC, 255);
-        public static readonly Color Cream = new Color32(0xFF, 0xFA, 0xF0, 255);
-        public static readonly Color Track = new Color32(0xDC, 0xDA, 0xD2, 255);
-        public static readonly Color Teal = new Color32(0x0F, 0x66, 0x5A, 255);
-        public static readonly Color Alarm = new Color32(0xA8, 0x0D, 0x65, 255); // danger only
+        public static readonly Color Ink = new Color32(0x2A, 0x1A, 0x0E, 255);      // warm wood-ink (#2A1A0E)
+        public static readonly Color Dim = new Color32(0x5E, 0x4B, 0x3C, 255);
+        public static readonly Color Line = new Color32(0xB5, 0xA8, 0x90, 255);
+        public static readonly Color Paper = new Color32(0xE6, 0xDD, 0xC8, 255);    // aged paper (#E6DDC8)
+        public static readonly Color Cream = new Color32(0xF0, 0xE8, 0xD6, 255);
+        public static readonly Color WoodText = new Color32(0xF3, 0xE6, 0xC9, 255); // cream text on wood (#F3E6C9)
+        public static readonly Color Track = new Color32(0x3A, 0x2B, 0x20, 255);
+        public static readonly Color Teal = new Color32(0x1B, 0x6B, 0x63, 255);     // kampung teal (#1B6B63)
+        public static readonly Color HpRed = new Color32(0xCE, 0x4A, 0x3E, 255);    // red HP tabs
+        public static readonly Color Alarm = new Color32(0xA8, 0x0D, 0x65, 255);    // danger only
 
         private static Sprite square, disc, ring;
+        private static Sprite woodBoard, woodPaper, woodSign, woodRack, woodNail;
         private static Texture2D hatch, dash;
+
+        public static Sprite WoodBoard => woodBoard;
+        public static Sprite WoodPaper => woodPaper;
+        public static Sprite WoodSign => woodSign;
+        public static Sprite WoodRack => woodRack;
+        public static Sprite WoodNail => woodNail;
+
+        public static void InitWoodKit(Sprite board, Sprite paper, Sprite sign, Sprite rack, Sprite nail)
+        {
+            if (board != null) woodBoard = board;
+            if (paper != null) woodPaper = paper;
+            if (sign != null) woodSign = sign;
+            if (rack != null) woodRack = rack;
+            if (nail != null) woodNail = nail;
+#if UNITY_EDITOR
+            const string dir = "Assets/_Project/Branding/HUD/";
+            if (woodBoard == null) woodBoard = UnityEditor.AssetDatabase.LoadAssetAtPath<Sprite>(dir + "T_HUD_Board.png");
+            if (woodPaper == null) woodPaper = UnityEditor.AssetDatabase.LoadAssetAtPath<Sprite>(dir + "T_HUD_Paper.png");
+            if (woodSign == null) woodSign = UnityEditor.AssetDatabase.LoadAssetAtPath<Sprite>(dir + "T_HUD_Sign.png");
+            if (woodRack == null) woodRack = UnityEditor.AssetDatabase.LoadAssetAtPath<Sprite>(dir + "T_HUD_Rack.png");
+            if (woodNail == null) woodNail = UnityEditor.AssetDatabase.LoadAssetAtPath<Sprite>(dir + "T_HUD_Nail.png");
+#endif
+        }
 
         public static Color Fade(Color c, float alpha) => new Color(c.r, c.g, c.b, alpha);
 
@@ -196,27 +222,79 @@ namespace KaliRiverSweeper.Player
             return text;
         }
 
-        /// <summary>Translucent vellum sheet: offset shadow, paper, ink hairline.</summary>
-        public static RectTransform Sheet(string name, Transform parent, float alpha = 0.93f)
+        /// <summary>Paper note (T_HUD_Paper sliced when loaded, or vellum fallback) with soft shadow.</summary>
+        public static RectTransform Sheet(string name, Transform parent, float alpha = 0.96f)
         {
+            InitWoodKit(null, null, null, null, null);
             RectTransform root = Node(name, parent);
-            Image shadow = Box("Shadow", root, new Color(0.12f, 0.12f, 0.11f, 0.2f));
+            Image shadow = Box("Shadow", root, new Color(0.08f, 0.05f, 0.03f, 0.28f));
             Stretch(shadow, 4f, 5f, -4f, -5f);
-            Stretch(Box("Paper", root, Fade(Paper, alpha)));
-            Border(root, Ink);
+            if (woodPaper != null)
+            {
+                Image paper = Image("Paper", root, woodPaper, new Color(1f, 1f, 1f, alpha));
+                paper.type = UnityEngine.UI.Image.Type.Sliced;
+                Stretch(paper, -10f, -8f, -10f, -8f);
+            }
+            else
+            {
+                Stretch(Box("Paper", root, Fade(Paper, alpha)));
+                Border(root, Ink);
+            }
             return root;
         }
 
-        public static Image Tape(Transform parent, float ax, float ay, float x, float y, float angle)
+        /// <summary>Stacks 1..N sliced T_HUD_Board planks behind a container (inserted at index 0).</summary>
+        public static RectTransform AddPlanks(Transform parent, int count, float bleedX = 14f, float bleedY = 8f)
         {
-            Image tape = Box("Tape", parent, new Color32(0xFD, 0xF8, 0xDE, 0xD0));
-            RectTransform rt = tape.rectTransform;
+            InitWoodKit(null, null, null, null, null);
+            RectTransform holder = Node("Planks", parent);
+            holder.SetAsFirstSibling();
+            Stretch(holder, -bleedX, -bleedY, -bleedX, -bleedY);
+            for (int i = 0; i < count; i++)
+            {
+                Image plank = woodBoard != null
+                    ? Image("Plank" + i, holder, woodBoard, Color.white)
+                    : Box("Plank" + i, holder, new Color32(0x8C, 0x60, 0x39, 255));
+                if (woodBoard != null) plank.type = UnityEngine.UI.Image.Type.Sliced;
+                RectTransform prt = plank.rectTransform;
+                float y0 = 1f - (float)(i + 1) / count;
+                float y1 = 1f - (float)i / count;
+                prt.anchorMin = new Vector2(0f, y0);
+                prt.anchorMax = new Vector2(1f, y1);
+                prt.offsetMin = new Vector2(0f, -2f);
+                prt.offsetMax = new Vector2(0f, 2f);
+            }
+            return holder;
+        }
+
+        /// <summary>Single hanging T_HUD_Sign wooden board.</summary>
+        public static RectTransform WoodSignPanel(string name, Transform parent)
+        {
+            InitWoodKit(null, null, null, null, null);
+            RectTransform root = Node(name, parent);
+            Image img = woodSign != null
+                ? Image("Sign", root, woodSign, Color.white)
+                : Box("Sign", root, new Color32(0x8C, 0x60, 0x39, 255));
+            Stretch(img);
+            return root;
+        }
+
+        /// <summary>Spare nail pin (T_HUD_Nail) replacing masking tape.</summary>
+        public static Image Nail(Transform parent, float ax, float ay, float x, float y, float size = 18f)
+        {
+            InitWoodKit(null, null, null, null, null);
+            Image nail = woodNail != null
+                ? Image("Nail", parent, woodNail, Color.white)
+                : Image("Nail", parent, Disc, new Color32(0x4A, 0x48, 0x45, 255));
+            RectTransform rt = nail.rectTransform;
             rt.anchorMin = rt.anchorMax = new Vector2(ax, ay);
             rt.anchoredPosition = new Vector2(x, y);
-            rt.sizeDelta = new Vector2(58f, 18f);
-            rt.localRotation = Quaternion.Euler(0f, 0f, angle);
-            return tape;
+            rt.sizeDelta = new Vector2(size, size);
+            return nail;
         }
+
+        public static Image Tape(Transform parent, float ax, float ay, float x, float y, float angle) =>
+            Nail(parent, ax, ay, x, y, 18f);
 
         public static string Rp(int amount) =>
             "Rp " + amount.ToString("#,0", System.Globalization.CultureInfo.InvariantCulture).Replace(',', '.');
