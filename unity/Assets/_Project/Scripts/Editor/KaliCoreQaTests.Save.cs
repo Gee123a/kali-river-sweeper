@@ -48,6 +48,27 @@ namespace KaliRiverSweeper.Editor
                     File.WriteAllText(path, "{\"version\":999}");
                     File.Delete(path + ".bak");
                     Assert(KaliSave.Read() == null, "Save: an unknown version is not loaded");
+
+                    // Older save compatibility: 6-element questsDone and "evakuasi"/unknown quest IDs load cleanly without throwing.
+                    GameObject qmGo = ctx.Track(new GameObject("QA_SaveQuestManager"));
+                    KaliQuestManager qm = qmGo.AddComponent<KaliQuestManager>();
+                    InvokeNonPublic(qm, "Awake");
+
+                    KaliSaveData legacyBoolSave = gm.CaptureSave();
+                    legacyBoolSave.questsDone = new[] { true, false, false, false, false, true };
+                    legacyBoolSave.doneQuestIds = null;
+                    KaliSave.Write(legacyBoolSave);
+                    gm.ApplySave(KaliSave.Read());
+                    Assert(qm.IsDone(KaliQuestCatalog.Belajar) && qm.CaptureDone().Length == KaliQuestCatalog.All.Length,
+                        "Save: legacy 6-bool questsDone restores Belajar and trims removed index cleanly");
+
+                    KaliSaveData legacyIdSave = gm.CaptureSave();
+                    legacyIdSave.doneQuestIds = new[] { "evakuasi", "unknown_removed_quest", "jarum_tangga_cuci" };
+                    KaliSave.Write(legacyIdSave);
+                    gm.ApplySave(KaliSave.Read());
+                    Assert(qm.IsDone(KaliQuestCatalog.Jarum) && !qm.IsDone(KaliQuestCatalog.Belajar)
+                        && qm.CaptureDoneIds().Length == 1 && qm.CaptureDoneIds()[0] == "jarum_tangga_cuci",
+                        "Save: unknown and removed quest ids (evakuasi) are ignored while valid quests restore");
                 }
             }
             finally
