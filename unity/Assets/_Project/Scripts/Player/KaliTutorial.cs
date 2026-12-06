@@ -49,6 +49,13 @@ namespace KaliRiverSweeper.Player
             dismissed = PlayerPrefs.GetInt(PrefKey, 0) == 1;
         }
 
+        public static void ShowAgain()
+        {
+            PlayerPrefs.DeleteKey(PrefKey);
+            PlayerPrefs.Save();
+            KaliHud.Instance?.RestartTutorial();
+        }
+
         public void Notify(Milestone milestone)
         {
             if (!Visible || Finished || milestone != Needs[step]) return;
