@@ -137,7 +137,8 @@ namespace KaliRiverSweeper.Editor
                 VerifyMaterialsAndCrew,
                 VerifyMovementRules,
                 VerifyDrawbridge,
-                VerifySave
+                VerifySave,
+                VerifyBundleObstacles
             };
 
             assertCount = 0;
