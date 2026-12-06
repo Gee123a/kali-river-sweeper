@@ -1,4 +1,5 @@
-"""Raft of PET bottles (~0.95 x 0.38 m): twelve 1.5 L bottles in four rows of three, tied with yellow nylon rope
+"""Raft of PET bottles (~0.95 x 0.29 m): nine 1.5 L bottles in three rows of three (was twelve: 588 tris, over the
+small-trash budget), tied with yellow nylon rope
 bands; pale green / blue / clear tints with red, blue and orange caps. A floating multi-unit pickup that reads
 on brown water.
 
@@ -29,14 +30,14 @@ SPEC = {
 }
 
 R, L = 0.045, 0.31
-BOTTLE = [(0.0, 0.035), (0.02, R), (0.22, R), (0.29, 0.016), (0.31, 0.015)]
+BOTTLE = [(0.0, R), (0.22, R), (0.29, 0.016), (L, 0.016)]   # one lathe: body bands 0-1, cap band 2
 
 
 def build():
     geo = ts.Geo()
     n = 0
-    for row in range(4):
-        y = (row - 1.5) * 2 * R
+    for row in range(3):
+        y = (row - 1.0) * 2 * R
         for col in range(3):
             x0 = (col - 1.5) * L + (0.03 if row % 2 else 0.0)
             flip = (row + col) % 2
@@ -44,12 +45,11 @@ def build():
             rot = Matrix.Rotation(math.radians(-90 if flip else 90), 4, "Y")             # lathe Z -> +/-X
             x = x0 + (L if flip else 0.0)
             geo.xform = Matrix.Translation((x, y, 0.0)) @ rot
-            ts.lathe(geo, [(z, r, r) for z, r in BOTTLE[:-1]], 5, lambda r, b=body: b, cap0=body)
-            ts.lathe(geo, [BOTTLE[-2][:1] + (0.016, 0.016), (L, 0.016, 0.016)], 5, lambda r, c=cap: c, cap1=cap)
+            ts.lathe(geo, [(z, r, r) for z, r in BOTTLE], 5, lambda r, b=body, c=cap: c if r == 2 else b, cap0=body, cap1=cap)
             n += 1
     geo.xform = None
     for x in (-0.33, 0.0, 0.33):                                                      # rope bands round the raft
-        ts.box(geo, 6, (x - 0.012, -4 * R - 0.006, -R - 0.006), (x + 0.012, 4 * R + 0.006, R + 0.006))
+        ts.box(geo, 6, (x - 0.012, -3 * R - 0.006, -R - 0.006), (x + 0.012, 3 * R + 0.006, R + 0.006))
     ts.crumple(geo, 0.004, 12.0, seed=16)
     geo.recentre(keep_z=True)
     geo.deform(lambda co: (co.x, co.y, co.z + R * 0.35))                              # a third under water

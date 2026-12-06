@@ -34,6 +34,7 @@ TAKES = {
     "Cheer_Clap": 40,                   # 1.33 s loop, 4 claps
     "Call_Out": 60,                     # 2.0 s loop, cupped hands, 2 calls
     "Kid_Run": 20,                      # 0.67 s loop, run in place
+    "Walk": 25,                         # 0.83 s loop, 2 steps, in place (paced for KaliAmbientNpc WalkSpeed 1.25 m/s)
     "Kid_Celebrate": 45,                # 1.5 s loop, 2 hops with arms up
     "Head_Look": 120,                   # 4.0 s loop, keys ONLY Neck + Head (mask / layer over any other clip)
 }
@@ -545,6 +546,34 @@ def kid_celebrate(arm, f):
     return _pose(arm, r, dz)
 
 
+def walk(arm, f):
+    """Unhurried walk in place: 2 steps of 0.52 m per 0.83 s (= 1.25 m/s, the walk home). The planted leg sets the
+    hip height, the swing knee lifts, arms hang relaxed and counter-swing."""
+    n = TAKES["Walk"]
+    ph = _cyc(f, n)
+    s, c = math.sin(ph), math.cos(ph)
+    r = V._relaxed()
+    ext = []
+    for S, sgn in (("Left", 1.0), ("Right", -1.0)):
+        th = -24 * s * sgn
+        knee = 5 + 40 * max(0.0, c * sgn) ** 1.5
+        r[S + "UpperLeg"] = (th, 0, 0)
+        r[S + "LowerLeg"] = (knee, 0, 0)
+        r[S + "Foot"] = (-(th + knee) * 0.7, 0, 0)
+        a1 = math.radians(th)
+        ext.append(L1 * math.cos(a1) + L2 * math.cos(a1 + math.radians(knee)))
+    dz = max(ext) - (L1 + L2)
+    r["Hips"] = (0, 1.5 * c, -4 * s)
+    r["Spine"] = (3, 0, 3 * s)
+    r["Chest"] = (0, 0, -3 * s)
+    r["Head"] = (-2, 0, 2 * s)
+    for S, sgn in (("Left", 1.0), ("Right", -1.0)):
+        left = (-4 + 22 * s * sgn, 68, 0)            # hangs down, swings opposite its leg
+        r[S + "UpperArm"] = left if S == "Left" else V._mirror(left)
+        r[S + "LowerArm"] = (0, 0, -14) if S == "Left" else (0, 0, 14)
+    return _pose(arm, r, dz)
+
+
 HEAD_LOOK_YAW = 60.0     # peak total yaw (deg), 35 % Neck / 65 % Head, inside the +-70 deg README limit
 
 
@@ -558,5 +587,5 @@ def head_look(arm, f):
 POSE_FNS.update({
     "Head_Look": head_look,
     "Talk_Gesture": talk_gesture, "Wave": wave, "Point_Forward": point_forward, "Cheer_Clap": cheer_clap,
-    "Call_Out": call_out, "Kid_Run": kid_run, "Kid_Celebrate": kid_celebrate,
+    "Call_Out": call_out, "Kid_Run": kid_run, "Kid_Celebrate": kid_celebrate, "Walk": walk,
 })

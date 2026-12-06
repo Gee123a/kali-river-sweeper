@@ -9,10 +9,9 @@ namespace KaliRiverSweeper.RiggingEditor
     /// <summary>
     /// Task 5C: wires the first-person tool swing.
     /// Menu: KALI > JC > Build Tool Swing Rig.
-    ///   Rigging/Animation/AC_PlayerToolSwing.controller  (Generic: Idle_Hold default, SerokanScoop / GancoHookSwing
+    ///   Rigging/Animation/AC_PlayerArms.controller       (Generic: Idle_Hold default, SerokanScoop / GancoHookSwing
     ///                                                     one-shots via triggers "Scoop" / "Hook", back to Idle_Hold)
     ///   Rigging/PF_PlayerArms.prefab                      (SK_PlayerArms + Animator, tools go under .../ToolHolder)
-    ///   Rigging/PF_ToolHolderRig.prefab                   (Anim_PlayerToolSwing without arms, same controller layout)
     /// J2 / J3: int ToolFamily (set by KaliArmsDriver from the equipped tool) picks which take a Scoop / Hook trigger plays;
     /// PickUp / PutAway / Dump play AmbilAlat / SetorMuatan / BuangMuatan. Without a family (-1) Scoop / Hook keep the
     /// old SerokanScoop / GancoHookSwing.
@@ -24,9 +23,7 @@ namespace KaliRiverSweeper.RiggingEditor
     {
         private const string Root = "Assets/_Project/Rigging";
         private const string ArmsFbx = Root + "/SK_PlayerArms.fbx";
-        private const string HolderFbx = Root + "/Anim_PlayerToolSwing.fbx";
         private const string ArmsController = Root + "/Animation/AC_PlayerArms.controller";
-        private const string HolderController = Root + "/Animation/AC_PlayerToolSwing.controller";
         public const string ScoopTrigger = "Scoop";
         public const string HookTrigger = "Hook";
         public const string ThrustTrigger = "Thrust";
@@ -37,10 +34,9 @@ namespace KaliRiverSweeper.RiggingEditor
             if (!AssetDatabase.IsValidFolder(Root + "/Animation")) AssetDatabase.CreateFolder(Root, "Animation");
 
             bool arms = BuildOne(ArmsFbx, ArmsController, Root + "/PF_PlayerArms.prefab", hasIdle: true);
-            bool holder = BuildOne(HolderFbx, HolderController, Root + "/PF_ToolHolderRig.prefab", hasIdle: false);
 
             AssetDatabase.SaveAssets();
-            Debug.Log("[KALI] Tool swing rig: PF_PlayerArms=" + arms + ", PF_ToolHolderRig=" + holder);
+            Debug.Log("[KALI] Tool swing rig: PF_PlayerArms=" + arms); // JC 7 Dec: the unused arm-less PF_ToolHolderRig is gone
         }
 
         private static bool BuildOne(string fbxPath, string controllerPath, string prefabPath, bool hasIdle)

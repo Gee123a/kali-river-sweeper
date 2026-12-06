@@ -1936,7 +1936,7 @@ namespace KaliRiverSweeper.Editor
 
         private static void VerifyBakedSceneVillagersAndDirector()
         {
-            string[] expected = { "Pak RT", "Bu Siti", "Pak Darto", "Raka", "Mbok Nah" };
+            string[] expected = { "Pak RT Agus", "Bu Siti", "Pak Darto", "Raka", "Mbok Nah" };
             KaliNpcInteractable[] npcs = UnityEngine.Object.FindObjectsOfType<KaliNpcInteractable>(true);
             foreach (string name in expected)
             {

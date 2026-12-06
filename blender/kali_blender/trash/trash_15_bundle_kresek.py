@@ -26,7 +26,7 @@ SPEC = {
     ],
 }
 
-BAG = [(-0.10, 0.05), (-0.07, 0.11), (0.0, 0.13), (0.07, 0.10), (0.11, 0.045), (0.14, 0.02), (0.19, 0.035)]
+BAG = [(-0.10, 0.05), (-0.06, 0.115), (0.02, 0.13), (0.09, 0.08), (0.14, 0.02), (0.19, 0.035)]   # 6 rings x 6 sides: 340 tris (small-trash budget 150-400)
 BAGS = [  # (x, y, z, tilt about x, tilt about y, spin, scale, swatch)
     (0.00, 0.00, 0.02, 0.2, 0.1, 0.0, 1.15, 0),
     (0.20, 0.06, 0.00, 1.3, 0.3, 0.8, 1.0, 1),
@@ -41,7 +41,7 @@ def build():
     for x, y, z, rx, ry, rz, s, key in BAGS:
         geo.xform = (Matrix.Translation((x, y, z)) @ Matrix.Rotation(rz, 4, "Z") @ Matrix.Rotation(ry, 4, "Y")
                      @ Matrix.Rotation(rx, 4, "X") @ Matrix.Scale(s, 4))
-        ts.lathe(geo, [(zz, r, r * 0.85) for zz, r in BAG], 7, lambda r, k=key: k, cap0=key, cap1=key)
+        ts.lathe(geo, [(zz, r, r * 0.85) for zz, r in BAG], 6, lambda r, k=key: k, cap0=key, cap1=key)
     geo.xform = None
     ts.crumple(geo, 0.018, 9.0, seed=15)
     geo.recentre(keep_z=True)

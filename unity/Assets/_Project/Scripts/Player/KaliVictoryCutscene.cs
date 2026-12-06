@@ -172,7 +172,7 @@ namespace KaliRiverSweeper.Player
             }
 
             // 3. Pak RT speaks: over the hero's shoulder, then the reverse onto the hero
-            string rtName = "Pak RT";
+            string rtName = "Pak RT Agus";
             OverShoulder(hero, rt, 1f);
             yield return Say(rt, rtName, "Nak! Lihat kalinya... jernih lagi. Ikan-ikan sudah kembali.");
             OverShoulder(rt, hero, -1f);
@@ -424,7 +424,7 @@ namespace KaliRiverSweeper.Player
         private static KaliAmbientNpc FindPakRt()
         {
             foreach (KaliNpcInteractable npc in FindObjectsOfType<KaliNpcInteractable>())
-                if (npc.npcName == "Pak RT" && npc.GetComponent<KaliAmbientNpc>() != null) return npc.GetComponent<KaliAmbientNpc>();
+                if (npc.npcName == "Pak RT Agus" && npc.GetComponent<KaliAmbientNpc>() != null) return npc.GetComponent<KaliAmbientNpc>();
             foreach (KaliAmbientNpc npc in FindObjectsOfType<KaliAmbientNpc>())
                 if (npc.role == AmbientNpcRole.Chatter) return npc;
             return null;

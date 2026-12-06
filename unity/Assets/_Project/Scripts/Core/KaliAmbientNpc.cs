@@ -64,6 +64,8 @@ namespace KaliRiverSweeper.Core
 
         [Header("Clips & Props (Read-Only Assets)")]
         public AnimationClip idleClip;
+        [Tooltip("JC 7 Dec: in-place walk for the walk home; null = procedural stride over the idle clip.")]
+        public AnimationClip walkClip;
         public AnimationClip carryBinClip;
         public AnimationClip throwTrashClip;
         [Tooltip("Role clip from SK_VillagerNPC.fbx; when set, procedural bone offsets are skipped.")]
@@ -591,6 +593,7 @@ namespace KaliRiverSweeper.Core
 
         private AnimationClip SelectActiveClip()
         {
+            if (IsWalking && walkClip != null) return walkClip;
             if (IsWalking && idleClip != null) return idleClip; // upright base; legs and arms swing on top
             if (poseClip != null) return poseClip;
             if (subBehavior == AmbientNpcSubBehavior.KidChaser && carryBinClip != null)
@@ -853,7 +856,7 @@ namespace KaliRiverSweeper.Core
         {
             if (IsWalking)
             {
-                ApplyWalkCycle(forceApply);
+                if (walkClip == null) ApplyWalkCycle(forceApply);
                 return;
             }
             // Role clip already holds the pose; offsets are fallback only when it is missing.

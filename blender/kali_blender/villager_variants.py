@@ -20,7 +20,9 @@ from . import villager as V
 BODIES = {   # name: build_mesh kwargs
     "SK_VillagerNPC_Bare": {"hat": False, "lower": "shorts"},
     "SK_VillagerNPC_Sarung": {"hat": False, "lower": "sarung"},
-    "SK_PlayerTPP": {"hat": False, "lower": "trousers", "vest": True},   # Ivan in third person (cutscenes)
+    "SK_PlayerTPP": {"hat": False, "lower": "trousers", "boots": True, "vest": True},   # Ivan in third person (cutscenes)
+    "SK_VillagerNPC_Ibu": {"hat": False, "lower": "trousers", "shape": "female"},   # kebaya + long trousers (crouches)
+    "SK_VillagerNPC_Tua": {"hat": False, "lower": "trousers", "shape": "belly", "mustache": True},
 }
 HEAD_ORIGIN = Vector((0, 0, 1.04))      # Head bone head = accessory origin
 
@@ -45,6 +47,28 @@ RECIPES = {  # quest giver: body, accessory, palette overrides (sRGB), uniform s
               "shorts": "#4A5240", "bag": "#2F5D3A", "bag_knot": "#1C241F",
               "straw": "#22395C", "straw_dark": "#D5DCE3"}, 1.0),
 }
+# Crowd looks for the unnamed villagers (KaliNpcBuilder picks one per villager from its old tint roll), so the colours
+# sit on the clothes only; the old whole-body tint also coloured the skin and hats (J7 play check).
+CROWD_ADULTS = ("WargaIbuA", "WargaBapakA", "WargaIbuB", "WargaTua", "WargaIbuC", "WargaBapakB")
+CROWD_KIDS = ("WargaAnakA", "WargaAnakB", "WargaAnakC")
+RECIPES.update({
+    "WargaIbuA": ("SK_VillagerNPC_Ibu", "SM_Villager_Hat_Kerudung",
+                  {"skin": "#9A6342", "skin_dark": "#7A4C31", "shirt": "#7A4E9C", "shirt_trim": "#55356E",
+                   "shorts": "#3D3A55", "bin": "#E9C46A", "bin_dark": "#B8953F"}, 0.96),
+    "WargaBapakA": ("SK_VillagerNPC", None, {"shirt": "#5B8DB8", "shirt_trim": "#3E6A8E", "shorts": "#5A5248"}, 1.0),
+    "WargaIbuB": ("SK_VillagerNPC_Ibu", "SM_Villager_Hair_Konde",
+                  {"shirt": "#C2553F", "shirt_trim": "#8E3B2B", "shorts": "#4A3B2E"}, 0.95),
+    "WargaTua": ("SK_VillagerNPC_Tua", "SM_Villager_Hat_Topi",      # grey hair and kumis; not a peci (hair-coloured)
+                 {"skin": "#7E5034", "skin_dark": "#5E3A25", "hair": "#A39E98", "shirt": "#E6E0CF",
+                  "shirt_trim": "#B9B19A", "shorts": "#5B5145", "bin": "#4A4F57", "bin_dark": "#33373D"}, 0.97),
+    "WargaIbuC": ("SK_VillagerNPC_Ibu", "SM_Villager_Hat_Kerudung",
+                  {"shirt": "#2F8F6B", "shirt_trim": "#1F6A4E", "shorts": "#5A4632", "bin": "#F4F1EA",
+                   "bin_dark": "#C9C3B5"}, 0.96),
+    "WargaBapakB": ("SK_VillagerNPC", None, {"shirt": "#8C6A4A", "shirt_trim": "#6B4F35", "shorts": "#2F3B55"}, 1.0),
+    "WargaAnakA": ("SK_VillagerNPC", None, {"shirt": "#E74C3C", "shirt_trim": "#B03A2E", "shorts": "#2C3E50"}, 0.64),
+    "WargaAnakB": ("SK_VillagerNPC", None, {"shirt": "#27AE60", "shirt_trim": "#1E8449", "shorts": "#D4AC0D"}, 0.64),
+    "WargaAnakC": ("SK_VillagerNPC", None, {"shirt": "#3498DB", "shirt_trim": "#2471A3", "shorts": "#7B7D7D"}, 0.64),
+})
 X, Y, Z = Vector((1, 0, 0)), Vector((0, 1, 0)), Vector((0, 0, 1))
 W_HEAD = {"Head": 1.0}
 
