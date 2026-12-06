@@ -268,9 +268,16 @@ for fr in (20, 28):
     pb = rig.pose.bones
     tip[fr] = (pb["R_Index3"].tail - pb["R_Hand"].head).length
 check(tip[28] > tip[20] + 0.02, f"JalaTebar opens the hand on release (index tip {tip[20]:.3f} -> {tip[28]:.3f} m)")
-_o, _a, _b, _w, _f = PA._hand_frame("R", 0.0)
-thumb = (_a * 0.5 - _b).normalized()
-check(thumb.z > 0.2, f"R thumb on top of the grip (up {thumb.z:+.2f})")   # the left hand holds the shaft from below
+# palm-out grip (7 Dec, JC's spoon / gayung references): the player sees the curled fingers round the handle, not the
+# back of the hand (the old 165 deg grip scored -0.039 m here)
+rc.set_take(rig, "Idle_Hold")
+bpy.context.scene.frame_set(0)
+pb, _m = rig.pose.bones, rig.matrix_world
+_names = ("Index", "Middle", "Ring", "Pinky")
+_knuck = sum((_m @ pb[f"R_{n}1"].head for n in _names), Vector()) / 4
+_curl = sum((_m @ pb[f"R_{n}2"].tail for n in _names), Vector()) / 4
+_face = (_curl - _knuck).dot((PA._cam((0, 0, 0)) - _knuck).normalized())
+check(_face > -0.02, f"R grip palm-out: curled fingers turned to the eye, not the back of the hand ({_face:+.3f} m)")
 # every joint of both arms inside human range on every frame of every take (a real arm could hold each pose):
 # the right arm by its joint angles, the left arm by the joints its IK found on the shaft
 lim, (sup, pro) = PA.WRIST_LIMITS, PA.PRONATION_LIMITS

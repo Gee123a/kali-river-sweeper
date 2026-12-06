@@ -3,14 +3,13 @@
 Solid-walled cup (no holes) with a thick rolled rim. A straight plastic handle runs along +Z
 from a hollow-looking end ring (grip at the origin) into the cup's side wall just under the
 rim, like the real dipper. The cup sits at the +Z end of the handle with its axis on X and
-its opening on +X, tilted CUP_TILT deg back towards the grip.
-7 Dec: the hand (ToolHolder + the controller's Euler(65, -8, 0)) turns tool +X up, so the open
+its opening on +X.
+7 Dec: the hand (ToolHolder + the controller's Euler(65, -8, 0) and -90 deg handle roll) turns tool +X up, so the open
 side now faces up and the dipper scoops and lifts water. It used to open on +Y, which faced
 right in first person, with the cup beside the handle instead of at its end.
 """
 import bpy  # must be first
 from math import radians
-from mathutils import Matrix
 from kali_blender import tools_common as tc
 
 SPEC = {
@@ -32,8 +31,6 @@ H_BOT, H_TOP = -0.08, 0.10              # handle from the butt ring into the cup
 CUP_Z = H_TOP + CUP_R - 0.006           # cup axis height: the handle end sinks into the side wall
 CUP_X = -(CUP_H / 2 - 0.028)            # handle axis meets the wall 2.8 cm under the rim
 RIM_X = CUP_X + CUP_H / 2
-CUP_TILT = 15                           # handle rises from the rim towards the hand, like the real one: the
-                                        # cup stays upright while the player looks down at the water (~25 deg)
 
 
 def _add(op, **kw):
@@ -59,11 +56,6 @@ def build():
     rim = _add("torus", major_segments=16, minor_segments=4, major_radius=CUP_R,
                minor_radius=0.0085, location=(RIM_X, 0, CUP_Z), rotation=on_x)
     parts.append(tc.tag(rim, 2))
-
-    joint = (0, 0, CUP_Z - CUP_R)       # where the handle meets the side wall
-    tilt = Matrix.Translation(joint) @ Matrix.Rotation(radians(CUP_TILT), 4, "Y") @ Matrix.Translation(tuple(-c for c in joint))
-    for p in parts:
-        p.matrix_world = tilt @ p.matrix_world
 
     # straight plastic handle along Z, its top end inside the cup's side wall
     handle = _add("cylinder", vertices=10, radius=HANDLE_R, depth=H_TOP - H_BOT,
