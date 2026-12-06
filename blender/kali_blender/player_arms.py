@@ -64,8 +64,8 @@ PHOTO_BACK = (0.80, 0.10, -0.60)
 # Solved 5 Dec by a search over these values against the anatomy checks (wrist ext 10-40, ulnar <= 25, elbow 20-120
 # deg and pointing down, thumb on top): back-of-hand roll about the shaft from the photo pose, oblique angle, which
 # way the shaft runs, wrist extension and deviation (+ radial, - ulnar).
-GRIP = {"R": {"roll": 165, "oblique": 20, "sign": 1, "ext": 25, "dev": 10},
-        "L": {"roll": 105, "oblique": 20, "sign": -1, "ext": 25, "dev": 0}}
+GRIP = {"R": {"roll": 345, "oblique": 20, "sign": 1, "ext": 25, "dev": 10},
+        "L": {"roll": 165, "oblique": 20, "sign": -1, "ext": 25, "dev": 0}}
 # Anatomical ranges (deg) checked by the QA: wrist extension 70 / flexion 80 / radial 25 / ulnar 40; elbow 0..145.
 WRIST_LIMITS = {"ext": 70.0, "flex": 80.0, "radial": 25.0, "ulnar": 40.0}
 

@@ -1,6 +1,6 @@
 """Gayung saringan bambu - perforated plastic dipper taped to a 3 m bamboo pole, +Z head.
 
-7 Dec: the cup opens on +X, which the hand (ToolHolder + the controller's Euler(65, -8, 0)) turns up,
+7 Dec: the cup opens on +X, which the hand (ToolHolder + the controller's Euler(65, -8, 0) and -90 deg handle roll) turns up,
 so it scoops with its open side. It used to open on +Y, sideways in first person.
 """
 import bpy  # must be first

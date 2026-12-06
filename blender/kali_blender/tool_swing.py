@@ -119,8 +119,11 @@ KEYS = {
     ],
 }
 TAKES = {name: keys[-1][0] for name, keys in KEYS.items()}
-# KaliPlayerController parents +Z-head tools with this localRotation (kept under ToolHolder).
+# KaliPlayerController parents +Z-head tools with this localRotation (kept under ToolHolder), then turns them
+# TOOL_ROLL deg about their own handle (Unity local up): the palm-out grip (player_arms GRIP roll 345, 7 Dec) turned
+# the hand round the shaft, and the roll keeps every tool facing as before (tool +X data = up in the hand).
 TOOL_LOCAL_EULER = (65, -8, 0)
+TOOL_ROLL = -90
 SOCKET_IN_CAMERA = (0.30, -0.22, 0.68)      # KaliToolSwingSetup.cs
 
 
@@ -134,7 +137,8 @@ def unity_bone_world(pos, euler):
 
 def tool_world(holder_world, euler=TOOL_LOCAL_EULER):
     """World matrix of a tool mesh (Blender data, grip at origin) parented under ToolHolder in Unity."""
-    m = (holder_world.to_3x3() @ S_FLIP @ rc.unity_euler_matrix(euler) @ rc._F).to_4x4()
+    roll = rc.unity_euler_matrix((0, TOOL_ROLL, 0)) if euler == TOOL_LOCAL_EULER else rc.unity_euler_matrix((0, 0, 0))
+    m = (holder_world.to_3x3() @ S_FLIP @ rc.unity_euler_matrix(euler) @ roll @ rc._F).to_4x4()
     m.translation = holder_world.translation
     return m
 

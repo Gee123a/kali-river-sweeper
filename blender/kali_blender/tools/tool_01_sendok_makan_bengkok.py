@@ -4,7 +4,7 @@ Grip on the flat handle at the origin; the oval bowl sits at +Z after a ~25 deg 
 5 Dec: one lofted body shaped like a real spoon instead of a cylinder + lens: flat handle widening to its end, thin
 neck, egg-shaped bowl, rounded underneath (cembung).
 7 Dec: the hollow (cekung) faces +X and the bend tips the bowl towards it. The hand (ToolHolder + the
-controller's Euler(65, -8, 0)) turns tool +X up, so the spoon digs and lifts with its hollow, like a ladle.
+controller's Euler(65, -8, 0) and -90 deg handle roll) turns tool +X up, so the spoon digs and lifts with its hollow, like a ladle.
 On +Y it faced right in first person and scooped with its back.
 """
 import bpy  # must be first
