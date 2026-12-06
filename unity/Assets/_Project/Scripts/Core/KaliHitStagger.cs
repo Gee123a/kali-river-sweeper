@@ -4,9 +4,9 @@ namespace KaliRiverSweeper.Core
 {
     /// <summary>
     /// Wesley (playtest 30 Nov): a stagger when the player swings at a character. The whole body (Hips bone) tips
-    /// away from the player and sways back upright within half a second. Kids in the water spin over several times, play
-    /// on upside down for a moment, then roll back upright quickly (about 2 s). The body shifts at most 12 cm, so nobody is thrown, and the offset is undone
-    /// before every animation frame, so it can never pile up and leave someone off their spot or upside down.
+    /// away from the player and sways back upright within half a second; kids in the water too (6 Dec: no more flip).
+    /// The body shifts at most 12 cm, so nobody is thrown, and the offset is undone before every animation frame, so it
+    /// can never pile up and leave someone off their spot.
     /// Added on the first hit by KaliNpcInteractable.
     /// </summary>
     public sealed class KaliHitStagger : MonoBehaviour
@@ -16,18 +16,9 @@ namespace KaliRiverSweeper.Core
         private const float LeanDeg = 22f;
         private const float Shift = 0.12f;       // was 0.28 m and could add up: the "thrown" look
 
-        // Kids in the water (Wesley 30 Nov, like the first version): spin over two and a half times, keep playing
-        // (circling) upside down for a moment, then roll back upright quickly.
-        private const float FlipIn = 0.7f;       // 900 degrees: two full turns, ending upside down
-        private const float FlipHold = 1.0f;     // upside down, still circling
-        private const float FlipOut = 0.35f;     // quick roll back upright
-        private const float FlipDuration = FlipIn + FlipHold + FlipOut;
-        private const float FlipSpins = 900f;
-
         private Transform hips;
         private Vector3 away = Vector3.forward;
         private float startedAt = -10f;
-        private bool flip;
 
         // What the animation gave the hips this frame and what we wrote over it; restored in Update, before the
         // animation runs, so an animator that skips frames (culled, paused) cannot let the stagger accumulate.
@@ -35,13 +26,10 @@ namespace KaliRiverSweeper.Core
         private Quaternion animatedRot, writtenRot;
         private bool wrote;
 
-        public bool IsStaggering => Time.time - startedAt < (flip ? FlipDuration : Duration);
+        public bool IsStaggering => Time.time - startedAt < Duration;
 
-        /// <param name="tumble">Kids playing in the water (Wesley: "lucu"): spin over, play on upside down for 1 s,
-        /// roll back upright in 0.35 s; ends exactly upright.</param>
-        public void Stagger(Vector3 fromPlayer, bool tumble = false)
+        public void Stagger(Vector3 fromPlayer)
         {
-            flip = tumble;
             fromPlayer.y = 0f;
             away = fromPlayer.sqrMagnitude > 0.0001f ? fromPlayer.normalized : transform.forward;
             startedAt = Time.time;
@@ -54,22 +42,7 @@ namespace KaliRiverSweeper.Core
         {
             if (hips == null) return;
             float t = Time.time - startedAt;
-            if (t >= (flip ? FlipDuration : Duration)) return;
-
-            if (flip)
-            {
-                float angle;
-                if (t < FlipIn) angle = FlipSpins * Mathf.SmoothStep(0f, 1f, t / FlipIn);
-                else if (t < FlipIn + FlipHold) angle = FlipSpins;
-                else angle = FlipSpins + 180f * Mathf.SmoothStep(0f, 1f, (t - FlipIn - FlipHold) / FlipOut);
-                animatedPos = hips.localPosition;
-                animatedRot = hips.localRotation;
-                hips.rotation = Quaternion.AngleAxis(angle, Vector3.Cross(Vector3.up, away)) * hips.rotation;
-                writtenPos = hips.localPosition;
-                writtenRot = hips.localRotation;
-                wrote = true;
-                return;
-            }
+            if (t >= Duration) return;
 
             float c = t < PeakTime ? Mathf.SmoothStep(0f, 1f, t / PeakTime)
                 : 1f - Mathf.SmoothStep(0f, 1f, (t - PeakTime) / (Duration - PeakTime));

@@ -184,3 +184,15 @@ Menu **KALI > JC > Build Tool Swing Rig** (run in the team's Unity 2022.3):
 Player code: put `PF_PlayerArms` under `Main Camera/ToolSocket` at local 0, parent the equipped `PF_Tool_*` under
 `PlayerArmsRig/ToolHolder` at `Euler(65, -8, 0)`, call `animator.SetTrigger("Scoop")` for nets/scoops and
 `SetTrigger("Hook")` for hooks/sickles/rakes, `SetTrigger("Thrust")` for the spear (#17), and switch off the procedural `ToolSocket` rock.
+
+## PF_ExcavatorAmfibi: arm and tracks (J1)
+
+`Scripts/KaliExcavatorRig.cs` on the prefab root moves the rig from code; there is no Animator.
+
+- **Idle**: while the player is aboard, the boom and bucket breathe slightly. A parked machine rests.
+- **Dig**: each scoop from the cab plays one 1.4 s dig: reach down into the water, curl, lift, swing 70 degrees aside, dump, back.
+- **Aim**: the turret turns toward `KaliPlayerController.AimPoint` at 90 deg/s.
+- **Pistons**: each Base / Rod pair re-aims at the other every frame (the Damped Track pairs from Blender).
+- **Tracks**: a steel cleat belt loops round each float (`M_Pontoon_Track`, `Textures/T_Excavator_Track.png`, slot 4). V runs along the belt, one tile per 0.25 m. The script scrolls the texture with the machine's speed, and also while it turns on the spot.
+
+Rebuild: `blender -b --factory-startup -P blender/build_all.py -- --only excavator`, then **KALI > JC > Build Excavator Prefab**. The belts are built after the first rubber part, so Unity keeps the submesh order Body, Steel, Rubber, Track.

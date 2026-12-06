@@ -32,7 +32,7 @@ Lift (`BatchCount`) per click:
 - `grab = min(lift, free space, bundles in reach)`.
 - The shop shows lift and warns "lifts more than you can carry".
 
-**Pay per bundle:** Normal 200, Medical 450, Biohazard 700, times the trust multiplier (1.15 at trust 70+, 0.75 under audit). Pengepul pays 50% for any class and stays open in high water.
+**Pay per bundle:** Normal 200, Medical 450, Biohazard 700, times the trust multiplier (1.15 at trust 70+, 0.75 under audit). Pengepul pays a flat Rp 100 per bundle for any class and stays open in high water.
 
 **Trust and fines, rescaled for large loads (new):** correct delivery +1 trust per 5 bundles (min 1, max 10 per delivery). Wrong station: fine 20 / 40 / 60 per bundle, trust -1 per 5 bundles (min 1, max 10).
 
