@@ -172,6 +172,7 @@ namespace KaliRiverSweeper.Core
             npc.Say(PickHitLine(fromExcavator ? ExcavatorHitLines
                     : npc.hitOnly ? PetugasHitLines : kid ? KidHitLines : npc.isEsTehSeller ? SellerHitLines : HitLines),
                 notify: false); // not a talk: no quest start
+            if (body != null && !fromExcavator) body.PlayAngry(); // JC 7 Dec: shakes a fist at the player
             KaliHitStagger stagger = npc.GetComponent<KaliHitStagger>();
             if (stagger == null) stagger = npc.gameObject.AddComponent<KaliHitStagger>();
             if (fromExcavator) stagger.Squash(ExcavatorImpactDelay);          // Wesley 6 Dec: flat, then hop back up

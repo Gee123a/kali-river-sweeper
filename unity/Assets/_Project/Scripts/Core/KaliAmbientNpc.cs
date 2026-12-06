@@ -72,6 +72,8 @@ namespace KaliRiverSweeper.Core
         public AnimationClip poseClip;
         [Tooltip("Played once on PlayTalk (Talk_Gesture). Leave null for seated/swimming/jumping roles.")]
         public AnimationClip talkClip;
+        [Tooltip("JC 7 Dec: one-shot when the player hits this villager (fist shake); null = talkClip.")]
+        public AnimationClip angryClip;
         [Tooltip("Per-NPC palette, set as _BaseMap via MaterialPropertyBlock.")]
         public Texture2D paletteTexture;
         public Transform rodPivot;
@@ -118,6 +120,7 @@ namespace KaliRiverSweeper.Core
         private bool graphInitialized;
         private AnimationClip graphClip;
         private float talkUntil;
+        private AnimationClip oneShotClip; // talkClip or angryClip, played until talkUntil
 
         private float animTimer;
         private bool visualsActive = true;
@@ -267,7 +270,7 @@ namespace KaliRiverSweeper.Core
             transform.localScale = new Vector3(baseUniformScale, baseUniformScale, baseUniformScale);
             SetPropsShown(!IsWalking);
 
-            AnimationClip wanted = animTimer < talkUntil ? talkClip : SelectActiveClip();
+            AnimationClip wanted = animTimer < talkUntil && oneShotClip != null ? oneShotClip : SelectActiveClip();
             if (graphInitialized && wanted != graphClip) SetupPlayableGraph(wanted);
 
             if (graphInitialized && clipPlayable.IsValid())
@@ -494,10 +497,16 @@ namespace KaliRiverSweeper.Core
         }
 
         /// <summary>Plays talkClip once (its full length), then the ambient clip resumes.</summary>
-        public void PlayTalk()
+        public void PlayTalk() => PlayOnce(talkClip);
+
+        /// <summary>Plays angryClip once (talkClip when there is none), then the ambient clip resumes.</summary>
+        public void PlayAngry() => PlayOnce(angryClip != null ? angryClip : talkClip);
+
+        private void PlayOnce(AnimationClip clip)
         {
-            if (talkClip == null) return;
-            talkUntil = animTimer + talkClip.length;
+            if (clip == null) return;
+            oneShotClip = clip;
+            talkUntil = animTimer + clip.length;
         }
 
         private double ComputeClipTime(float speed)

@@ -34,6 +34,7 @@ TAKES = {
     "Cheer_Clap": 40,                   # 1.33 s loop, 4 claps
     "Call_Out": 60,                     # 2.0 s loop, cupped hands, 2 calls
     "Kid_Run": 20,                      # 0.67 s loop, run in place
+    "Angry_Shake": 36,                  # 1.2 s one-shot: raise a fist, shake it at the player, lower (hit reaction)
     "Walk": 25,                         # 0.83 s loop, 2 steps, in place (paced for KaliAmbientNpc WalkSpeed 1.25 m/s)
     "Kid_Celebrate": 45,                # 1.5 s loop, 2 hops with arms up
     "Head_Look": 120,                   # 4.0 s loop, keys ONLY Neck + Head (mask / layer over any other clip)
@@ -546,6 +547,28 @@ def kid_celebrate(arm, f):
     return _pose(arm, r, dz)
 
 
+def angry_shake(arm, f):
+    """Hit reaction: right fist raised and shaken at the player, head shaking, a lean in; the left arm hangs.
+    Eases in over the first 0.2 s and out over the last 0.2 s, so it blends from and back to any standing clip."""
+    n = TAKES["Angry_Shake"]
+    t = f / n
+    w = min(1.0, t / 0.17, (1.0 - t) / 0.17)
+    w = w * w * (3 - 2 * w)
+    shake = math.sin(2 * math.pi * 5 * t)
+    r = V._relaxed()
+    _standing(r, _cyc(f, n), 0.5)
+
+    def mix(a, b):
+        return tuple(x + (y - x) * w for x, y in zip(a, b))
+    r["RightUpperArm"] = mix((-4, -68, 0), (-100 + 8 * shake, -72, -10))
+    r["RightLowerArm"] = mix((0, 0, 12), (0, 0, 70 + 12 * shake))
+    r["RightHand"] = mix((0, 0, 4), (0, 0, 20))
+    r["Spine"] = mix((0, 0, 0), (6, 0, 0))
+    r["Chest"] = mix((0, 0, 0), (4, 0, -6))
+    r["Head"] = mix((0, 0, 0), (-4, 0, 12 * math.sin(2 * math.pi * 3 * t)))
+    return _pose(arm, r, 0.0)
+
+
 def walk(arm, f):
     """Unhurried walk in place: 2 steps of 0.52 m per 0.83 s (= 1.25 m/s, the walk home). The planted leg sets the
     hip height, the swing knee lifts, arms hang relaxed and counter-swing."""
@@ -588,4 +611,5 @@ POSE_FNS.update({
     "Head_Look": head_look,
     "Talk_Gesture": talk_gesture, "Wave": wave, "Point_Forward": point_forward, "Cheer_Clap": cheer_clap,
     "Call_Out": call_out, "Kid_Run": kid_run, "Kid_Celebrate": kid_celebrate, "Walk": walk,
+    "Angry_Shake": angry_shake,
 })

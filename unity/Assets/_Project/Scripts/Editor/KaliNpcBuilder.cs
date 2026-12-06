@@ -518,6 +518,7 @@ namespace KaliRiverSweeper.Editor
                 npc.throwTrashClip = ClipNamed(clips, "ThrowTrash");
                 npc.poseClip = PoseClipFor(spec.subBehavior, clips);
                 npc.talkClip = spec.subBehavior == AmbientNpcSubBehavior.Standard ? ClipNamed(clips, "Talk_Gesture") : null;
+                npc.angryClip = spec.subBehavior == AmbientNpcSubBehavior.Standard ? ClipNamed(clips, "Angry_Shake") : null; // standing only, like talk
                 npc.paletteTexture = palette;
                 npc.propRoot = propRoot;
                 npc.chaseAxisWorld = spec.chaseAxisWorld;
@@ -697,7 +698,7 @@ namespace KaliRiverSweeper.Editor
         {
             new NamedVillager { body = IbuFbxPath, accessory = "SM_Villager_Hat_Kerudung.fbx", palette = "T_Villager_Palette_WargaIbuA.png" },
             new NamedVillager { body = VillagerFbxPath, palette = "T_Villager_Palette_WargaBapakA.png" },
-            new NamedVillager { body = IbuFbxPath, accessory = "SM_Villager_Hair_Konde.fbx", palette = "T_Villager_Palette_WargaIbuB.png" },
+            new NamedVillager { body = IbuFbxPath, accessory = "SM_Villager_Hair_Panjang.fbx", palette = "T_Villager_Palette_WargaIbuB.png" },
             new NamedVillager { body = TuaFbxPath, accessory = "SM_Villager_Hat_Topi.fbx", palette = "T_Villager_Palette_WargaTua.png" },
             new NamedVillager { body = IbuFbxPath, accessory = "SM_Villager_Hat_Kerudung.fbx", palette = "T_Villager_Palette_WargaIbuC.png" },
             new NamedVillager { body = VillagerFbxPath, palette = "T_Villager_Palette_WargaBapakB.png" },
