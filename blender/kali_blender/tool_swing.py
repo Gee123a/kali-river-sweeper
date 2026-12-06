@@ -50,6 +50,73 @@ KEYS = {
         (15, (0, 0, -0.05), (20, 0, 0)),
         (18, (0, 0, 0), (0, 0, 0)),
     ],
+    # J2: one take per tool family, each copied from how the real tool is used. The tool (ToolHolder) may leave the
+    # hand: player_arms.HAND_KEYS keeps the hand behind while the net or bucket flies.
+    "JalaTebar": [             # 1.8 s cast net: wind up to the right, swing across, let go (net flies and spreads,
+        (0, (0, 0, 0), (0, 0, 0)),                  # lands far out and sinks), haul the hand line back in two pulls
+        (10, (0.10, 0.02, -0.10), (-10, 30, 12)),
+        (16, (0.12, 0.03, -0.12), (-12, 36, 15)),
+        (24, (-0.06, 0.09, 0.22), (-25, -18, -8)),
+        (28, (-0.05, 0.30, 1.30), (-55, -10, 0)),
+        (36, (0.00, -0.55, 2.60), (35, 0, 0)),
+        (42, (0.00, -0.70, 2.40), (40, 0, 0)),
+        (47, (0.00, -0.35, 1.20), (20, 0, 0)),
+        (51, (0.00, -0.08, 0.30), (5, 0, 0)),
+        (54, (0, 0, 0), (0, 0, 0)),
+    ],
+    "EmberLempar": [           # 1.6 s bucket / magnet on a rope: swing it back, toss it out, it fills / sticks,
+        (0, (0, 0, 0), (0, 0, 0)),                  # haul it back hand over hand
+        (8, (0.03, -0.05, -0.08), (35, 0, 0)),
+        (15, (0.00, 0.12, 0.40), (-55, 0, 0)),
+        (22, (0.00, -0.60, 2.00), (-15, 0, 0)),
+        (28, (0.00, -1.00, 2.10), (0, 0, 0)),
+        (36, (0.00, -0.55, 1.00), (10, 0, 0)),
+        (43, (0.00, -0.12, 0.25), (5, 0, 0)),
+        (48, (0, 0, 0), (0, 0, 0)),
+    ],
+    "CapitJepit": [            # 1.0 s grabber / tongs: reach down to the item, squeeze, lift it out, bring it in
+        (0, (0, 0, 0), (0, 0, 0)),
+        (7, (-0.02, -0.08, 0.22), (35, 0, -3)),
+        (13, (-0.02, -0.09, 0.23), (37, 0, -3)),
+        (19, (0.00, 0.05, 0.06), (-15, 0, 0)),
+        (24, (0.00, 0.02, -0.03), (-6, 0, 0)),
+        (30, (0, 0, 0), (0, 0, 0)),
+    ],
+    "PompaSedot": [            # 1.2 s pump / siphon: point the nozzle down, three strokes, lift out
+        (0, (0, 0, 0), (0, 0, 0)),
+        (6, (0.00, -0.05, 0.10), (25, 0, 0)),
+        (10, (0.00, 0.05, 0.10), (20, 0, 0)),
+        (14, (0.00, -0.07, 0.10), (28, 0, 0)),
+        (18, (0.00, 0.05, 0.10), (20, 0, 0)),
+        (22, (0.00, -0.07, 0.10), (28, 0, 0)),
+        (26, (0.00, 0.05, 0.10), (20, 0, 0)),
+        (30, (0.00, -0.02, 0.05), (10, 0, 0)),
+        (36, (0, 0, 0), (0, 0, 0)),
+    ],
+    # J3: taking a tool up, emptying the load at a station / drop box, and the Q dump into the river.
+    "AmbilAlat": [             # 0.7 s pick the tool up from below into the hold
+        (0, (0.05, -0.32, -0.05), (60, 0, 15)),
+        (10, (0.02, -0.06, 0.02), (14, 0, 4)),
+        (21, (0, 0, 0), (0, 0, 0)),
+    ],
+    "SetorMuatan": [           # 1.0 s lower the load forward, tip it out, shake, back
+        (0, (0, 0, 0), (0, 0, 0)),
+        (8, (0.00, -0.16, 0.22), (40, 0, 0)),
+        (14, (0.00, -0.18, 0.25), (58, 0, -25)),
+        (18, (0.00, -0.15, 0.25), (54, 0, -32)),
+        (21, (0.00, -0.18, 0.25), (58, 0, -25)),
+        (25, (0.00, -0.08, 0.12), (24, 0, -8)),
+        (30, (0, 0, 0), (0, 0, 0)),
+    ],
+    "BuangMuatan": [           # 0.9 s Q dump: swing out to the right over the water, turn it over, shake, back
+        (0, (0, 0, 0), (0, 0, 0)),
+        (7, (0.12, 0.04, 0.14), (-15, 25, 0)),
+        (13, (0.15, 0.00, 0.26), (50, 30, -25)),
+        (16, (0.15, -0.03, 0.26), (56, 30, -32)),
+        (19, (0.15, 0.00, 0.26), (50, 30, -25)),
+        (23, (0.06, 0.00, 0.08), (15, 10, -8)),
+        (27, (0, 0, 0), (0, 0, 0)),
+    ],
 }
 TAKES = {name: keys[-1][0] for name, keys in KEYS.items()}
 # KaliPlayerController parents +Z-head tools with this localRotation (kept under ToolHolder).
@@ -77,9 +144,9 @@ def build_rig():
 
 
 def pose_at(arm, take, f):
-    keys = [(t, tuple(p) + tuple(e)) for t, p, e in KEYS[take]]
-    v = rc.hermite_keys(keys, f)
-    m = arm.matrix_world.inverted() @ unity_bone_world(v[:3], v[3:])
+    """ToolHolder as the arms move it (player_arms.take_states): KEYS are what the arm follows, within its reach."""
+    from . import player_arms as PA
+    m = arm.matrix_world.inverted() @ PA.take_states(take)[f]["H"]
     basis = arm.data.bones[BONE].matrix_local.inverted() @ m
     return {BONE: (basis.to_quaternion(), basis.translation.copy())}
 
