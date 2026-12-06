@@ -363,7 +363,7 @@ namespace KaliRiverSweeper.Core
             classCount[(int)c]++;
         }
 
-        internal bool AnyBundleInsideObstacle()
+        public bool AnyBundleInsideObstacle()
         {
             EnsureInit();
             for (int i = 0; i < items.Count; i++)
@@ -374,7 +374,7 @@ namespace KaliRiverSweeper.Core
             return false;
         }
 
-        internal void GetZBoundsForTest(out float minZ, out float maxZ, out int countInBand, float bandMinZ, float bandMaxZ)
+        public void GetZBoundsForTest(out float minZ, out float maxZ, out int countInBand, float bandMinZ, float bandMaxZ)
         {
             EnsureInit();
             minZ = float.MaxValue;
@@ -416,7 +416,7 @@ namespace KaliRiverSweeper.Core
 
         private int SliceCap => Mathf.CeilToInt(Capacity / (float)SliceCount);
 
-        internal static int SliceOf(float z) => Mathf.Clamp(Mathf.FloorToInt((z - SourceZ) / SliceLen), 0, SliceCount - 1);
+        public static int SliceOf(float z) => Mathf.Clamp(Mathf.FloorToInt((z - SourceZ) / SliceLen), 0, SliceCount - 1);
 
         private static float MapYOf(float z) => z / RiverMath.MapScale + RiverMath.WorldH * 0.5f;
 
