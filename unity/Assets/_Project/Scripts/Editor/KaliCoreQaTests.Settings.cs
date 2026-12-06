@@ -63,6 +63,23 @@ namespace KaliRiverSweeper.Editor
                 if (achHad) PlayerPrefs.SetInt(achKey, achSaved);
                 else PlayerPrefs.DeleteKey(achKey);
             }
+
+            int prevVSync = QualitySettings.vSyncCount;
+            int prevTargetFps = Application.targetFrameRate;
+            try
+            {
+                Assert(KaliSettings.TargetFrameRate == 60, $"TargetFrameRate must be 60 (got {KaliSettings.TargetFrameRate})");
+                QualitySettings.vSyncCount = 1;
+                Application.targetFrameRate = -1;
+                KaliSettings.ApplyFrameRateCap();
+                Assert(QualitySettings.vSyncCount == 0, $"ApplyFrameRateCap sets vSyncCount to 0 (got {QualitySettings.vSyncCount})");
+                Assert(Application.targetFrameRate == 60, $"ApplyFrameRateCap sets targetFrameRate to 60 (got {Application.targetFrameRate})");
+            }
+            finally
+            {
+                QualitySettings.vSyncCount = prevVSync;
+                Application.targetFrameRate = prevTargetFps;
+            }
         }
     }
 }

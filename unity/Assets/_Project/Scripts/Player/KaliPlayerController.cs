@@ -119,6 +119,16 @@ namespace KaliRiverSweeper.Player
         private Transform leftArmBone, leftHandBone; // cached at equip; LateUpdate re-zeroes them (Animator scale curves)
         private bool hideLeftArm;
 
+        public const float StuckSecondsToUnlock = 6.0f;
+        public const float StuckMaxMoveDistance = 0.25f;
+        private float stuckTimer;
+        private bool stuckUnlocked;
+        private Vector3 stuckAnchorPos;
+        private bool stuckAnchorSet;
+
+        public bool IsStuckUnlocked => stuckUnlocked;
+        public float StuckSeconds => stuckTimer;
+
         private void Awake()
         {
             controller = GetComponent<CharacterController>();
@@ -150,6 +160,7 @@ namespace KaliRiverSweeper.Player
             flushHoldTimer = 0f;
             transform.rotation = Quaternion.Euler(0f, yaw, 0f);
             if (cam != null) cam.transform.localRotation = Quaternion.identity;
+            ResetStuckMonitor();
             TeleportPlayer(initialSpawnPos);
             RefreshNearbyHub();
         }
@@ -199,6 +210,7 @@ namespace KaliRiverSweeper.Player
                 gm.isPlayerInBoat = boat;
             }
             TeleportPlayer(aboard ? ExcavatorCab(parked) : data.playerPos);
+            ResetStuckMonitor();
             RefreshNearbyHub();
         }
 
@@ -300,8 +312,101 @@ namespace KaliRiverSweeper.Player
         private void HandleMove()
         {
             // Capped so a hitch cannot make one huge step (or overshoot the swim float).
-            StepMovement(GetMoveAxis(), IsShiftHeld(), WasKeyPressed(KeyAction.Space), Mathf.Min(Time.deltaTime, 0.05f));
+            float dt = Mathf.Min(Time.deltaTime, 0.05f);
+            Vector2 axis = GetMoveAxis();
+            StepMovement(axis, IsShiftHeld(), WasKeyPressed(KeyAction.Space), dt);
+            bool canMove = !isFreeCam && !isAboardExcavator && !IsShopOpen;
+            StepStuckMonitor(ref stuckTimer, ref stuckUnlocked, ref stuckAnchorPos, ref stuckAnchorSet, transform.position, axis, canMove, dt);
         }
+
+        public static void StepStuckMonitor(ref float timer, ref bool unlocked, ref Vector3 anchorPos, ref bool anchorSet,
+            Vector3 curPos, Vector2 moveAxis, bool canMove, float dt)
+        {
+            if (!canMove || dt <= 0f) return;
+            if (!anchorSet)
+            {
+                anchorPos = curPos;
+                anchorSet = true;
+            }
+            float dx = curPos.x - anchorPos.x;
+            float dz = curPos.z - anchorPos.z;
+            if (dx * dx + dz * dz >= StuckMaxMoveDistance * StuckMaxMoveDistance)
+            {
+                anchorPos = curPos;
+                timer = 0f;
+                unlocked = false;
+                return;
+            }
+            if (moveAxis.sqrMagnitude > 0.04f)
+            {
+                timer += dt;
+                if (timer >= StuckSecondsToUnlock) unlocked = true;
+            }
+            else if (!unlocked)
+            {
+                timer = 0f;
+                anchorPos = curPos;
+            }
+        }
+
+        private void ResetStuckMonitor()
+        {
+            stuckTimer = 0f;
+            stuckUnlocked = false;
+            stuckAnchorPos = transform.position;
+            stuckAnchorSet = true;
+        }
+
+        public bool TryUnstuck()
+        {
+            if (!IsStuckUnlocked) return false;
+            RiverGameManager gm = RiverGameManager.Instance;
+            float waterY = gm != null ? gm.currentWaterLevelY : 0f;
+            Vector3 target = isInBoat
+                ? ChannelPointNear(new Vector3(transform.position.x, waterY + boatRideHeight, transform.position.z))
+                : ResolveUnstuckLandPoint(transform.position, waterY, initialSpawnPos);
+            verticalVel = 0f;
+            SetSwimmingState(gm, false, false, false);
+            TeleportPlayer(target);
+            ResetStuckMonitor();
+            RefreshNearbyHub();
+            gm?.NotifyInfo("Dipindahkan ke titik aman terdekat.");
+            return true;
+        }
+
+        private static Vector3 ResolveUnstuckLandPoint(Vector3 from, float waterY, Vector3 fallback)
+        {
+            RiverNavEdges(from.z, out float minX, out float maxX);
+            float midX = (minX + maxX) * 0.5f;
+            bool preferEast = from.x >= midX;
+            float[] sideOrder = preferEast ? new[] { 1f, -1f } : new[] { -1f, 1f };
+            for (int s = 0; s < sideOrder.Length; s++)
+            {
+                float dir = sideOrder[s];
+                float edgeX = dir > 0f ? maxX : minX;
+                for (float offset = 2.5f; offset <= 10.5f; offset += 2f)
+                {
+                    float probeX = Mathf.Clamp(edgeX + dir * offset, RiverMath.MinWorldX + 1.5f, RiverMath.MaxWorldX - 1.5f);
+                    Vector3 origin = new Vector3(probeX, 25f, Mathf.Clamp(from.z, RiverMath.MinWorldZ + 2f, RiverMath.MaxWorldZ - 2f));
+                    int count = Physics.RaycastNonAlloc(origin, Vector3.down, rayHitsBuf, 40f);
+                    float bestY = float.NegativeInfinity;
+                    for (int i = 0; i < count; i++)
+                    {
+                        Collider col = rayHitsBuf[i].collider;
+                        if (col == null || col.isTrigger) continue;
+                        if (rayHitsBuf[i].point.y > bestY) bestY = rayHitsBuf[i].point.y;
+                    }
+                    if (bestY > waterY + 0.35f)
+                    {
+                        Vector3 candidate = new Vector3(probeX, bestY + 1.0f, origin.z);
+                        if (!RiverMath.IsInRiver(candidate) && !IsPointOnBridge(candidate)) return candidate;
+                    }
+                }
+            }
+            return fallback;
+        }
+
+        private static readonly RaycastHit[] rayHitsBuf = new RaycastHit[16];
 
         public const float Gravity = 18f, JumpSpeed = 6.5f;
         public const float CoyoteTime = 0.1f;   // still allowed to jump this long after leaving the ground
@@ -343,15 +448,43 @@ namespace KaliRiverSweeper.Player
             return step;
         }
 
+        public static void RiverNavEdges(float worldZ, out float minX, out float maxX)
+        {
+            if (KaliRiverBanks.IsBuilt)
+            {
+                KaliRiverBanks.GetEdges(worldZ, out float leftX, out float rightX);
+                float mid = (leftX + rightX) * 0.5f;
+                minX = Mathf.Min(mid, leftX + 0.4f);
+                maxX = Mathf.Max(mid, rightX - 0.4f);
+                return;
+            }
+            float mapY = Mathf.Clamp(worldZ / RiverMath.MapScale + RiverMath.WorldH * 0.5f, 112f, RiverMath.WorldH - 2f);
+            float cx = (RiverMath.RiverCenterMapX(mapY) - RiverMath.WorldW * 0.5f) * RiverMath.MapScale;
+            float hw = Mathf.Max(0.5f, RiverMath.RiverHalfWidthMap(mapY) * RiverMath.MapScale - 1f);
+            minX = cx - hw;
+            maxX = cx + hw;
+        }
+
+        public static bool IsPointInBoatChannel(Vector3 worldPos)
+        {
+            if (KaliRiverBanks.IsBuilt)
+            {
+                float mapY = worldPos.z / RiverMath.MapScale + RiverMath.WorldH * 0.5f;
+                if (mapY < 110f || mapY > RiverMath.WorldH) return false;
+                KaliRiverBanks.GetEdges(worldPos.z, out float leftX, out float rightX);
+                return worldPos.x >= leftX && worldPos.x <= rightX;
+            }
+            return RiverMath.IsInRiver(worldPos);
+        }
+
         /// <summary>Nearest point inside the river channel, for a boat left outside it when the flood drains.</summary>
         public static Vector3 ChannelPointNear(Vector3 pos)
         {
             float z = Mathf.Clamp(pos.z, RiverMath.MinWorldZ + 2f, RiverMath.MaxWorldZ - 2f);
             float mapY = Mathf.Clamp(z / RiverMath.MapScale + RiverMath.WorldH * 0.5f, 112f, RiverMath.WorldH - 2f);
             z = (mapY - RiverMath.WorldH * 0.5f) * RiverMath.MapScale; // the channel starts north of the map edge
-            float centre = (RiverMath.RiverCenterMapX(mapY) - RiverMath.WorldW * 0.5f) * RiverMath.MapScale;
-            float half = Mathf.Max(0f, RiverMath.RiverHalfWidthMap(mapY) * RiverMath.MapScale - 1f);
-            return new Vector3(Mathf.Clamp(pos.x, centre - half, centre + half), pos.y, z);
+            RiverNavEdges(z, out float minX, out float maxX);
+            return new Vector3(Mathf.Clamp(pos.x, minX, maxX), pos.y, z);
         }
 
         // Floating floors (pontoons) move under a CharacterController without carrying it: add their movement.
@@ -435,8 +568,9 @@ namespace KaliRiverSweeper.Player
                 climbOutAssistTimer = 0f;
                 SetSwimmingState(gm, false, false, false);
                 ResetJumpAndRide();
+                if (Application.isPlaying) KaliRiverBanks.EnsureBuilt(waterY);
                 float targetBoatY = waterY + boatRideHeight;
-                if (gm != null && !gm.IsBankOverflowing && !RiverMath.IsInRiver(transform.position))
+                if (gm != null && !gm.IsBankOverflowing && !IsPointInBoatChannel(transform.position))
                 {
                     TeleportPlayer(ChannelPointNear(new Vector3(transform.position.x, targetBoatY, transform.position.z)));
                     gm.NotifyInfo("Air surut: perahu kembali ke alur sungai.");
@@ -1315,8 +1449,8 @@ namespace KaliRiverSweeper.Player
                 // 4 m out from the whole dock footprint (was 1.6 from the nearest pile, which landed under the deck). Still clamped to the river below.
                 Bounds footprint = DermagaFootprint(dockCol.transform);
                 float waterX = dockOnEastSide ? footprint.min.x - 4.0f : footprint.max.x + 4.0f;
-                float minRiverX = cxWorld - Mathf.Max(0.5f, hwWorld - 1.0f);
-                float maxRiverX = cxWorld + Mathf.Max(0.5f, hwWorld - 1.0f);
+                if (Application.isPlaying) KaliRiverBanks.EnsureBuilt(waterY);
+                RiverNavEdges(dockBounds.center.z, out float minRiverX, out float maxRiverX);
                 waterX = Mathf.Clamp(waterX, minRiverX, maxRiverX);
 
                 climbOutAssistTimer = 0f;
@@ -1377,14 +1511,14 @@ namespace KaliRiverSweeper.Player
         private static Vector3 ResolvePermittedMoveInBoat(Vector3 curPos, Vector3 rawStep, RiverGameManager gm)
         {
             if (rawStep.sqrMagnitude < 0.000001f || (gm != null && gm.IsBankOverflowing)) return rawStep;
-            if (!RiverMath.IsInRiver(curPos)) return rawStep;
+            if (!IsPointInBoatChannel(curPos)) return rawStep;
 
             Vector3 nextPos = new Vector3(curPos.x + rawStep.x, curPos.y, curPos.z + rawStep.z);
-            if (RiverMath.IsInRiver(nextPos)) return rawStep;
+            if (IsPointInBoatChannel(nextPos)) return rawStep;
 
             Vector3 resolved = Vector3.zero;
-            if (RiverMath.IsInRiver(new Vector3(curPos.x + rawStep.x, curPos.y, curPos.z))) resolved.x = rawStep.x;
-            if (RiverMath.IsInRiver(new Vector3(curPos.x, curPos.y, curPos.z + rawStep.z))) resolved.z = rawStep.z;
+            if (IsPointInBoatChannel(new Vector3(curPos.x + rawStep.x, curPos.y, curPos.z))) resolved.x = rawStep.x;
+            if (IsPointInBoatChannel(new Vector3(curPos.x, curPos.y, curPos.z + rawStep.z))) resolved.z = rawStep.z;
             return resolved;
         }
 
@@ -1627,7 +1761,7 @@ namespace KaliRiverSweeper.Player
         }
 
         private const float ShortToolScale = 1.5f, ShortToolLift = 0.13f;
-        public const float ShaftReachM = 0.40f; // left fist sits 0.42 m up the shaft (Rigging/README.md)
+        public const float ShaftReachM = 0.30f; // lowered from 0.40: the left fist now rests 0.18 m up the shaft (player_arms.py LEFT_ON_SHAFT, slides 0.16-0.60 m), not 0.42 m. Short tools top out at 0.224 m, poles start at 1.135 m, so 0.30 keeps #1-#4 one-handed and all poles two-handed
 
         // ponytail: mesh AABB corners in the tool root's local space; the shaft runs along local +Y (measured in Unity).
         public static bool ReachesShaft(Transform tool)

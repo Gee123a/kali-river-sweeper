@@ -142,7 +142,8 @@ namespace KaliRiverSweeper.Editor
                 VerifyBundleObstacles,
                 VerifyRiverBanksAndWidth,
                 VerifyRiverBanksRealScene,
-                VerifyCrewWorkers
+                VerifyCrewWorkers,
+                VerifyBakedSceneContentAndProps
             };
 
             assertCount = 0;
@@ -152,6 +153,13 @@ namespace KaliRiverSweeper.Editor
             }
 
             Debug.Log($"[KALI QA] PASS: {suite.Length}/{suite.Length} core verification suites passed ({assertCount} Assert calls).");
+        }
+
+        [MenuItem("KALI/QA/Run Main Scene Core Verification")]
+        public static void RunMainSceneCoreVerification()
+        {
+            UnityEditor.SceneManagement.EditorSceneManager.OpenScene("Assets/_Project/Scenes/Main.unity");
+            RunCoreVerification();
         }
 
         // Spec e: water 0 at 3000 bundles, linear to 2.45 m at 8000; a full river floods. Storm rain adds 0.55 m.
@@ -2476,6 +2484,54 @@ namespace KaliRiverSweeper.Editor
                     s.t.gameObject.SetActive(s.active);
                 }
             }
+        }
+
+        private static void VerifyBakedSceneContentAndProps()
+        {
+            // 1. Canvas_StartMenu present once (not duplicated) + KaliVictoryCutscene serialized TPP wiring.
+            KaliRiverSweeper.UI.KaliStartMenuController[] startMenus =
+                UnityEngine.Object.FindObjectsOfType<KaliRiverSweeper.UI.KaliStartMenuController>(true);
+            Assert(startMenus.Length == 1, $"Baked scene has exactly one Canvas_StartMenu (got {startMenus.Length})");
+
+            KaliVictoryCutscene cutscene = UnityEngine.Object.FindObjectOfType<KaliVictoryCutscene>(true);
+            Assert(cutscene != null, "Baked scene has KaliVictoryCutscene");
+            FieldInfo tppPrefabField = typeof(KaliVictoryCutscene).GetField("playerTppPrefab", BindingFlags.Instance | BindingFlags.NonPublic);
+            FieldInfo tppPaletteField = typeof(KaliVictoryCutscene).GetField("playerPalette", BindingFlags.Instance | BindingFlags.NonPublic);
+            GameObject tppPrefab = tppPrefabField?.GetValue(cutscene) as GameObject;
+            Texture2D tppPalette = tppPaletteField?.GetValue(cutscene) as Texture2D;
+            Assert(tppPrefab != null && tppPrefab.name == "SK_PlayerTPP", "KaliVictoryCutscene has SK_PlayerTPP.fbx wired");
+            Assert(tppPalette != null && tppPalette.name == "T_Villager_Palette_Ivan", "KaliVictoryCutscene has T_Villager_Palette_Ivan.png wired");
+
+            // 2. NormalTrashNames in MapJsonImporter includes the 5 normal trash variants.
+            FieldInfo normalNamesField = typeof(MapJsonImporter).GetField("NormalTrashNames", BindingFlags.Static | BindingFlags.NonPublic);
+            string[] normalNames = normalNamesField?.GetValue(null) as string[];
+            Assert(normalNames != null, "MapJsonImporter.NormalTrashNames exists");
+            var nameSet = new HashSet<string>(normalNames);
+            foreach (string expected in new[] { "BanBekas", "BatangPisang", "EcengGondok", "KasurKapuk", "SandalSwallow" })
+            {
+                Assert(nameSet.Contains(expected), $"MapJsonImporter.NormalTrashNames includes {expected}");
+            }
+
+            // 3. Baked Main.unity contains SpillBarrierFloat_1, SpillBarrierFloat_2, and PumpGenerator_PosMedis.
+            foreach (string propName in new[] { "SpillBarrierFloat_1", "SpillBarrierFloat_2", "PumpGenerator_PosMedis" })
+            {
+                Assert(GameObject.Find(propName) != null, $"Baked scene contains {propName}");
+            }
+
+            // 4. item_31 in kali-river-map.json and baked Pohon Kota Timur 2 match moved Z coordinate (y: 564).
+            string mapJsonPath = System.IO.Path.Combine(Application.dataPath, "_Project/Data/kali-river-map.json");
+            Assert(System.IO.File.Exists(mapJsonPath), "kali-river-map.json exists");
+            string mapJson = System.IO.File.ReadAllText(mapJsonPath);
+            int itemIdx = mapJson.IndexOf("\"id\": \"item_31\"", StringComparison.Ordinal);
+            Assert(itemIdx >= 0, "kali-river-map.json contains item_31");
+            int itemEnd = mapJson.IndexOf('}', itemIdx);
+            string itemBlock = itemEnd > itemIdx ? mapJson.Substring(itemIdx, itemEnd - itemIdx) : string.Empty;
+            Assert(itemBlock.Contains("\"y\": 564"), "item_31 in kali-river-map.json has y: 564");
+
+            GameObject tree = GameObject.Find("Pohon Kota Timur 2");
+            Assert(tree != null, "Baked scene contains Pohon Kota Timur 2");
+            float expectedTreeZ = RiverMath.ToWorld3D(940f, 564f, 0f).z;
+            AssertApprox(expectedTreeZ, tree.transform.position.z, 0.1f, "Pohon Kota Timur 2 Z matches map y: 564");
         }
 
         private static void RunSeconds(RiverGameManager gm, int seconds)

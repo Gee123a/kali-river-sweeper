@@ -1,7 +1,10 @@
+using System.IO;
+using System.Reflection;
 using UnityEngine;
 using UnityEngine.UI;
 using KaliRiverSweeper.Core;
 using KaliRiverSweeper.Player;
+using KaliRiverSweeper.UI;
 
 namespace KaliRiverSweeper.Editor
 {
@@ -119,6 +122,97 @@ namespace KaliRiverSweeper.Editor
                 finally
                 {
                     instance.GetSetMethod(true).Invoke(null, new[] { previous });
+                }
+
+                // KaliHud.Build() must not wipe KaliTutorial.PrefKey, Pause has "Saya terjebak", Settings has "Tampilkan Tutorial Lagi".
+                bool hadTutKey = PlayerPrefs.HasKey(KaliTutorial.PrefKey);
+                int savedTutVal = PlayerPrefs.GetInt(KaliTutorial.PrefKey, 0);
+                string tempSavePath = Path.Combine(Path.GetTempPath(), "kali_qa_startmenu_save.json");
+                try
+                {
+                    PlayerPrefs.SetInt(KaliTutorial.PrefKey, 1);
+                    var hudHost2 = ctx.Track(new GameObject("QA_HudPersist"));
+                    KaliHud hud2 = hudHost2.AddComponent<KaliHud>();
+                    hud2.Build();
+                    Assert(PlayerPrefs.GetInt(KaliTutorial.PrefKey, 0) == 1, "KaliHud.Build() preserves already-set KaliTutorial.PrefKey");
+
+                    bool hasStuckBtn = false, hasTutAgainBtn = false;
+                    foreach (Button b in hudHost2.GetComponentsInChildren<Button>(true))
+                    {
+                        Text lbl = b.GetComponentInChildren<Text>(true);
+                        if (lbl == null) continue;
+                        if (lbl.text == "Saya terjebak") hasStuckBtn = true;
+                        else if (lbl.text == "Tampilkan Tutorial Lagi") hasTutAgainBtn = true;
+                    }
+                    Assert(hasStuckBtn, "KaliHud Pause menu contains 'Saya terjebak' button");
+                    Assert(hasTutAgainBtn, "KaliHud Settings menu contains 'Tampilkan Tutorial Lagi' button");
+
+                    KaliTutorial.ShowAgain();
+                    Assert(!PlayerPrefs.HasKey(KaliTutorial.PrefKey) && new KaliTutorial().Visible,
+                        "KaliTutorial.ShowAgain() deletes PrefKey so tutorial becomes visible again");
+
+                    // KaliStartMenuController Save v2 parity & Settings "Tampilkan Tutorial Lagi" button.
+                    KaliStartMenuController sceneMenu = UnityEngine.Object.FindObjectOfType<KaliStartMenuController>(true);
+                    if (sceneMenu != null)
+                    {
+                        GameObject menuGo = ctx.Track(UnityEngine.Object.Instantiate(sceneMenu.gameObject));
+                        KaliStartMenuController menu = menuGo.GetComponent<KaliStartMenuController>();
+                        KaliSave.PathOverride = tempSavePath;
+                        if (File.Exists(tempSavePath)) File.Delete(tempSavePath);
+                        if (File.Exists(tempSavePath + ".bak")) File.Delete(tempSavePath + ".bak");
+
+                        Assert(KaliSave.Write(gm.CaptureSave()), "Write temp Save v2 for StartMenu QA");
+                        InvokeNonPublic(menu, "Awake");
+                        InvokeNonPublic(menu, "ApplyState", KaliGameState.Title);
+
+                        FieldInfo startLblF = typeof(KaliStartMenuController).GetField("startLabel", BindingFlags.Instance | BindingFlags.NonPublic);
+                        FieldInfo saveLblF = typeof(KaliStartMenuController).GetField("saveLabel", BindingFlags.Instance | BindingFlags.NonPublic);
+                        FieldInfo newGameBtnF = typeof(KaliStartMenuController).GetField("newGameButton", BindingFlags.Instance | BindingFlags.NonPublic);
+                        FieldInfo newGameLblF = typeof(KaliStartMenuController).GetField("newGameLabel", BindingFlags.Instance | BindingFlags.NonPublic);
+
+                        Text startLbl = startLblF?.GetValue(menu) as Text;
+                        Text saveLbl = saveLblF?.GetValue(menu) as Text;
+                        Button newGameBtn = newGameBtnF?.GetValue(menu) as Button;
+                        Text newGameLbl = newGameLblF?.GetValue(menu) as Text;
+
+                        Assert(startLbl != null && startLbl.text.StartsWith("Lanjutkan"), "StartMenu shows 'Lanjutkan' when save exists");
+                        Assert(saveLbl != null && saveLbl.gameObject.activeSelf && saveLbl.text.StartsWith("Tersimpan "),
+                            "StartMenu shows 'Tersimpan ...' subtitle when save exists");
+                        Assert(newGameBtn != null && newGameBtn.gameObject.activeSelf && newGameLbl != null && newGameLbl.text == "Permainan baru  [N]",
+                            "StartMenu shows 'Permainan baru  [N]' when save exists");
+
+                        // 2-press confirm deletes save and RefreshTitleSave cleans UI.
+                        InvokeNonPublic(menu, "ConfirmNewGame");
+                        Assert(newGameLbl.text == "Yakin? Simpanan terhapus" && KaliSave.Read() != null,
+                            "First press on Permainan baru arms confirm without deleting save");
+                        InvokeNonPublic(menu, "ConfirmNewGame");
+                        Assert(KaliSave.Read() == null, "Second press on Permainan baru deletes save");
+                        InvokeNonPublic(menu, "RefreshTitleSave");
+                        Assert(startLbl.text.StartsWith("Mulai") && !saveLbl.gameObject.activeSelf && !newGameBtn.gameObject.activeSelf,
+                            "Deleting save restores 'Mulai' and hides save subtitle + Permainan baru");
+
+                        // Settings panel has "Tampilkan Tutorial Lagi" button.
+                        InvokeNonPublic(menu, "ToggleSubCard", 1, false);
+                        Button tutBtn = null;
+                        foreach (Button b in menuGo.GetComponentsInChildren<Button>(true))
+                        {
+                            Text t = b.GetComponentInChildren<Text>(true);
+                            if (t != null && t.text == "Tampilkan Tutorial Lagi") { tutBtn = b; break; }
+                        }
+                        Assert(tutBtn != null, "StartMenu Settings panel has 'Tampilkan Tutorial Lagi' button");
+                        PlayerPrefs.SetInt(KaliTutorial.PrefKey, 1);
+                        tutBtn.onClick.Invoke();
+                        Assert(!PlayerPrefs.HasKey(KaliTutorial.PrefKey), "StartMenu 'Tampilkan Tutorial Lagi' clears KaliTutorial.PrefKey");
+                    }
+                }
+                finally
+                {
+                    KaliSave.PathOverride = null;
+                    if (File.Exists(tempSavePath)) File.Delete(tempSavePath);
+                    if (File.Exists(tempSavePath + ".bak")) File.Delete(tempSavePath + ".bak");
+                    if (hadTutKey) PlayerPrefs.SetInt(KaliTutorial.PrefKey, savedTutVal);
+                    else PlayerPrefs.DeleteKey(KaliTutorial.PrefKey);
+                    PlayerPrefs.Save();
                 }
             }
         }

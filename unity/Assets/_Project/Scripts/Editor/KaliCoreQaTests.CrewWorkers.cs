@@ -1,4 +1,6 @@
 #if UNITY_EDITOR
+using System.Reflection;
+using UnityEditor;
 using UnityEngine;
 using KaliRiverSweeper.Core;
 
@@ -171,6 +173,47 @@ namespace KaliRiverSweeper.Editor
                         "HUD crew line appends rate suffix when active");
                     Assert(KaliCrewWorkers.FormatHudLine(2, "berhenti (badai)") == "Regu Lv 2: berhenti (badai)",
                         "HUD crew line preserves stop reason unchanged");
+
+                    // (h) SK_VillagerNPC.fbx exports PullFromRiver + Walk, and KaliCrewWorkers uses PullFromRiver forward.
+                    Object[] npcAssets = AssetDatabase.LoadAllAssetsAtPath("Assets/_Project/Rigging/SK_VillagerNPC.fbx");
+                    bool hasPullClip = false, hasWalkClip = false;
+                    for (int i = 0; i < npcAssets.Length; i++)
+                    {
+                        if (npcAssets[i] is AnimationClip clip)
+                        {
+                            if (clip.name == "PullFromRiver") hasPullClip = true;
+                            else if (clip.name == "Walk") hasWalkClip = true;
+                        }
+                    }
+                    Assert(hasPullClip, "SK_VillagerNPC.fbx exports PullFromRiver clip");
+                    Assert(hasWalkClip, "SK_VillagerNPC.fbx exports Walk clip");
+
+                    KaliAmbientNpc[] sceneNpcs = Object.FindObjectsOfType<KaliAmbientNpc>(true);
+                    if (sceneNpcs.Length > 0)
+                    {
+                        bool anyWired = false;
+                        for (int i = 0; i < sceneNpcs.Length; i++)
+                        {
+                            KaliAmbientNpc npc = sceneNpcs[i];
+                            if (npc != null && npc.pullFromRiverClip != null && npc.pullFromRiverClip.name == "PullFromRiver"
+                                && npc.walkClip != null && npc.walkClip.name == "Walk")
+                            {
+                                anyWired = true;
+                                break;
+                            }
+                        }
+                        Assert(anyWired, "Baked ambient NPC has pullFromRiverClip (PullFromRiver) and walkClip (Walk) wired");
+
+                        FieldInfo pullClipField = typeof(KaliCrewWorkers).GetField("pullClip", BindingFlags.Instance | BindingFlags.NonPublic);
+                        FieldInfo walkClipField = typeof(KaliCrewWorkers).GetField("walkClip", BindingFlags.Instance | BindingFlags.NonPublic);
+                        FieldInfo pullReverseField = typeof(KaliCrewWorkers).GetField("pullPlayReverse", BindingFlags.Instance | BindingFlags.NonPublic);
+                        AnimationClip resolvedPull = pullClipField?.GetValue(workers) as AnimationClip;
+                        AnimationClip resolvedWalk = walkClipField?.GetValue(workers) as AnimationClip;
+                        bool reversed = pullReverseField != null && (bool)pullReverseField.GetValue(workers);
+                        Assert(resolvedPull != null && resolvedPull.name == "PullFromRiver", "KaliCrewWorkers resolves PullFromRiver clip");
+                        Assert(resolvedWalk != null && resolvedWalk.name == "Walk", "KaliCrewWorkers resolves Walk clip");
+                        Assert(!reversed, "KaliCrewWorkers plays PullFromRiver forward (pullPlayReverse == false)");
+                    }
                 }
             }
             finally

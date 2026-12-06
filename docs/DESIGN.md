@@ -50,7 +50,7 @@ Every flood alert badge pairs color with an explicit uppercase label (`SIAGA 4 -
 | **Corrugated Seng & Forged Iron** (*Atap Seng, Ganco, Winch*) | Metal (`0.75 – 0.90`) | `0.50 – 0.80` | Heavy orange-brown oxidation patina along edges, wet specular reflections |
 | **Hydraulic Steel Rams & Excavator** (`SK_ExcavatorAmfibi`) | Industrial Yellow `#EAB308` (`M: 0.15`) / Chrome `#E2E8F0` (`M: 0.95`) | `0.45` (body) / `0.10` (rams) | Oily grease near seals, dried mud buildup along pontoon tracks |
 | **Medical Waste (`WasteClass.Medical`)** (*Yellow Biohazard Bags, Syringe Boxes*) | Non-metal / Foil (`0.0 – 0.4`) | `0.30 – 0.45` | Hazard yellow `#EAB308` + red B3 stripes; causes needle-prick HP injury unless handled with `#10 Capitan Ular`; sorted at **`Pos Medis B3`** |
-| **Biohazard / Radioactive (`WasteClass.Biohazard`)** (*Containment Drums / Barrels*) | Coated Drum (`0.2 – 0.6`) | `0.25 – 0.45` | High-contrast purple `#A855F7` + radioactive lime `#84CC16` glow; deals Cargo DoT after 10s; sorted at **`Karantina Biohazard`** |
+| **Biohazard / Radioactive (`WasteClass.Biohazard`)** (*Containment Drums / Barrels*) | Coated Drum (`0.2 – 0.6`) | `0.25 – 0.45` | High-contrast purple `#A855F7` + radioactive lime `#84CC16` glow; deals Cargo DoT after 30s; sorted at **`Karantina Biohazard`** |
 
 ### 2.4 Dedicated Station Identity Tokens (`Wesley` & `Niki`)
 
@@ -59,7 +59,7 @@ Every flood alert badge pairs color with an explicit uppercase label (`SIAGA 4 -
 | **`Bank Sampah Berkah`** | `Normal` plastics & organic | `#22C55E` | Fines `Medical` (`Rp 5,000`) & `Biohazard` (`Rp 8,000`) |
 | **`Pos Medis B3`** | `Medical` (`MedicalBag`, `SyringeBox`) | `#EAB308` + Red Cross `#DC2626` | Fines `Normal` (`Rp 2,500`) & `Biohazard` (`Rp 8,000`) |
 | **`Karantina Biohazard`** | `Biohazard` / Radioactive | `#A855F7` + `#84CC16` | Fines `Normal` (`Rp 2,500`) & `Medical` (`Rp 5,000`) |
-| **`Gudang Pengepul`** *(Near Spawn)* | All 3 classes in 1 go | `#A87018` (Amber Rust) | Cheap payout (`2k/3k/4.5k`), **0 fine**, **Trust penalty** for `Medical`/`Biohazard` |
+| **`Gudang Pengepul`** *(Near Spawn)* | All 3 classes in 1 go | `#A87018` (Amber Rust) | Flat `Rp 100`/bundle, **0 fine**, **Trust penalty** for `Medical`/`Biohazard` |
 
 ---
 

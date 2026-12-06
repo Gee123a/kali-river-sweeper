@@ -68,6 +68,8 @@ namespace KaliRiverSweeper.Core
         public AnimationClip walkClip;
         public AnimationClip carryBinClip;
         public AnimationClip throwTrashClip;
+        [Tooltip("JC 6 Dec: PullFromRiver clip for Regu Warga workers; null = fallback.")]
+        public AnimationClip pullFromRiverClip;
         [Tooltip("Role clip from SK_VillagerNPC.fbx; when set, procedural bone offsets are skipped.")]
         public AnimationClip poseClip;
         [Tooltip("Played once on PlayTalk (Talk_Gesture). Leave null for seated/swimming/jumping roles.")]
