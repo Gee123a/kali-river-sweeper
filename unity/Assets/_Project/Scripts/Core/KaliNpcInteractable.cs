@@ -21,6 +21,9 @@ namespace KaliRiverSweeper.Core
 
         public const float HitRange = 4.2f;      // same as the tool reach on the HUD
         public const float HitAimDot = 0.7f;     // within about 45 degrees of where the player looks
+        public const float ExcavatorHitRange = 7.5f;   // Wesley 6 Dec: the bucket reaches further than a hand tool
+        private const float ExcavatorVerticalGap = 6f; // the cab sits high
+        public const float ExcavatorImpactDelay = 0.3f; // the bucket comes down about 0.3 s into the dig
 
         public static event System.Action<KaliNpcInteractable, string> OnSpoke;
 
@@ -144,6 +147,13 @@ namespace KaliRiverSweeper.Core
             "Aduh! Mau beli es teh, kok penjualnya yang dipukul?",
             "Eits! Aku jual es teh, bukan jual diri ke Pengepul!",
         };
+        private static readonly string[] ExcavatorHitLines =
+        {
+            "Aduh! Aku jadi gepeng kayak kerupuk!",
+            "Woi! Ekskavatornya buat sampah, bukan buat aku!",
+            "Pipih... aku pipih...",
+            "Hei! Aku bukan tanah urukan!",
+        };
         private static int lastHitLine = -1;
 
         /// <summary>
@@ -151,19 +161,21 @@ namespace KaliRiverSweeper.Core
         /// the kids in the water and the drop-box petugas. They stagger and complain. Returns false when nobody was
         /// in reach, so the swing just scoops as usual.
         /// </summary>
-        public static bool TryHitNearest(Transform playerTf)
+        public static bool TryHitNearest(Transform playerTf, bool fromExcavator = false)
         {
             RiverGameManager gm = RiverGameManager.Instance;
             if (gm == null || gm.State != KaliGameState.Playing || playerTf == null) return false;
-            KaliNpcInteractable npc = FindForHit(playerTf);
+            KaliNpcInteractable npc = fromExcavator ? FindForHit(playerTf, ExcavatorHitRange, ExcavatorVerticalGap) : FindForHit(playerTf);
             if (npc == null) return false;
             KaliAmbientNpc body = npc.GetComponent<KaliAmbientNpc>();
             bool kid = body != null && body.role == AmbientNpcRole.Kids;
-            npc.Say(PickHitLine(npc.hitOnly ? PetugasHitLines : kid ? KidHitLines : npc.isEsTehSeller ? SellerHitLines : HitLines),
+            npc.Say(PickHitLine(fromExcavator ? ExcavatorHitLines
+                    : npc.hitOnly ? PetugasHitLines : kid ? KidHitLines : npc.isEsTehSeller ? SellerHitLines : HitLines),
                 notify: false); // not a talk: no quest start
             KaliHitStagger stagger = npc.GetComponent<KaliHitStagger>();
             if (stagger == null) stagger = npc.gameObject.AddComponent<KaliHitStagger>();
-            stagger.Stagger(npc.transform.position - playerTf.position);   // Wesley 6 Dec: kids stagger like everyone else
+            if (fromExcavator) stagger.Squash(ExcavatorImpactDelay);          // Wesley 6 Dec: flat, then hop back up
+            else stagger.Stagger(npc.transform.position - playerTf.position); // Wesley 6 Dec: kids stagger like everyone else
             return true;
         }
 
@@ -171,7 +183,9 @@ namespace KaliRiverSweeper.Core
         public void Speak(string line) => Say(line, notify: false);
 
         // Best aimed-at character within HitRange (horizontal) and 3 m up or down, scored by angle then distance.
-        private static KaliNpcInteractable FindForHit(Transform from)
+        private static KaliNpcInteractable FindForHit(Transform from) => FindForHit(from, HitRange, MaxVerticalGap);
+
+        private static KaliNpcInteractable FindForHit(Transform from, float range, float verticalGap)
         {
             KaliNpcInteractable best = null;
             float bestScore = float.MaxValue;
@@ -184,10 +198,10 @@ namespace KaliRiverSweeper.Core
                 KaliAmbientNpc body = npc.GetComponent<KaliAmbientNpc>();
                 if (body != null && !body.IsShown) continue;
                 Vector3 d = npc.transform.position - from.position;
-                if (Mathf.Abs(d.y) > MaxVerticalGap) continue;
+                if (Mathf.Abs(d.y) > verticalGap) continue;
                 d.y = 0f;
                 float dist = d.magnitude;
-                if (dist > HitRange) continue;
+                if (dist > range) continue;
                 float dot = dist < 0.01f ? 1f : Vector3.Dot(fwd, d / dist);
                 if (dot < HitAimDot) continue;
                 float score = (1f - dot) * 10f + dist;

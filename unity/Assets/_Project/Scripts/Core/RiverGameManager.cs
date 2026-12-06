@@ -2070,10 +2070,21 @@ namespace KaliRiverSweeper.Core
             activeEnding = ending;
             if (Application.isPlaying) KaliSave.Delete(); // a finished run is not continued
             LastEndingDiagnosis = BuildEndingDiagnosis(ending);
+            // Wesley 6 Dec: a cutscene may play first (the victory medal scene). It calls FinishEnding when done.
+            if (Application.isPlaying && EndingCutscene != null && EndingCutscene(ending, FinishEnding)) return;
+            FinishEnding();
+        }
+
+        /// <summary>Set by a cutscene player. Return true to take over; then call the given action when the cutscene ends.</summary>
+        public static Func<GameEnding, Action, bool> EndingCutscene;
+
+        private void FinishEnding()
+        {
+            if (State == KaliGameState.Ended) return;
             SetState(KaliGameState.Ended);
             NotifyState();
-            OnEndingTriggered?.Invoke(ending);
-            OnEndingWithDiagnosisTriggered?.Invoke(ending, LastEndingDiagnosis);
+            OnEndingTriggered?.Invoke(activeEnding);
+            OnEndingWithDiagnosisTriggered?.Invoke(activeEnding, LastEndingDiagnosis);
         }
 
         public void RestartRun()
