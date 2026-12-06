@@ -46,7 +46,8 @@ namespace KaliRiverSweeper.Editor
 
             const string hudKit = "Assets/_Project/Branding/HUD/";
             hud.woodBoard = AssetDatabase.LoadAssetAtPath<Sprite>(hudKit + "T_HUD_Board.png");
-            hud.woodPaper = AssetDatabase.LoadAssetAtPath<Sprite>(hudKit + "T_HUD_Paper.png");
+            hud.woodPaper = AssetDatabase.LoadAssetAtPath<Sprite>("Assets/_Project/UI/Sprites/T_HUD_Paper_Clean.png")
+                ?? AssetDatabase.LoadAssetAtPath<Sprite>(hudKit + "T_HUD_Paper.png");
             hud.woodSign = AssetDatabase.LoadAssetAtPath<Sprite>(hudKit + "T_HUD_Sign.png");
             hud.woodRack = AssetDatabase.LoadAssetAtPath<Sprite>(hudKit + "T_HUD_Rack.png");
             hud.woodNail = AssetDatabase.LoadAssetAtPath<Sprite>(hudKit + "T_HUD_Nail.png");
