@@ -4,7 +4,7 @@
 
 `main` on GitHub is at `677ae9f` and holds everything built so far (materials, Regu Warga crew, excavator driving, drawbridge, re-baked `Main.unity`). It compiles and passes 59/59 test groups, but **nobody has played it yet**. **Pull `main`, let Unity re-import, and play once before you build on it.** The master plan [plan.md](./plan.md) wins over anything older below; the tasks here are copied from it (everyone carries 13 points, **[open]** until you confirm).
 
-**What changed in your area:** the HUD gained a materials line and the shop a Regu Warga crew card (both need the 16:9 and 16:10 layout pass, N4); the excavator now drives, so it needs prompts, splash and wake, and its engine sound (N1, `SFX_ExcavatorEngine` exists); the drawbridge shows the messages "Jembatan angkat dibuka" and "Jembatan angkat ditutup" through the normal notice line. Voices are paused: the Mac voice and the TTSMaker Javanese voices were rejected. Line lists for later: `docs/AUDIO_VOICE_LIST.csv`, `docs/AUDIO_SOUND_LIST.csv`.
+**What changed in your area:** the HUD gained a materials line and the shop a Regu Warga crew card (both need the 16:9 and 16:10 layout pass, N4); the excavator now drives, so it needs prompts, splash and wake, and its engine sound (N1, `SFX_ExcavatorEngine` exists); the drawbridge shows the messages "Jembatan angkat dibuka" and "Jembatan angkat ditutup" through the normal notice line. Voices are paused: the Mac voice and the TTSMaker Javanese voices were rejected.
 
 | ID | Task | Size |
 |---|---|---|
