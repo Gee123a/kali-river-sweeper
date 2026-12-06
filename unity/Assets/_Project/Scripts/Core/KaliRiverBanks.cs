@@ -345,6 +345,9 @@ namespace KaliRiverSweeper.Core
                     if (n.StartsWith("PlayBoundary", StringComparison.OrdinalIgnoreCase)) return false;
                     if (n.StartsWith("PF_Tool_", StringComparison.OrdinalIgnoreCase)) return false;
                     if (n.StartsWith("NPC_", StringComparison.OrdinalIgnoreCase)) return false;
+                    if (n.IndexOf("Gunung", StringComparison.OrdinalIgnoreCase) >= 0) return false;
+                    if (n.IndexOf("Sampah", StringComparison.OrdinalIgnoreCase) >= 0) return false;
+                    if (n.IndexOf("Trash", StringComparison.OrdinalIgnoreCase) >= 0) return false;
                 }
                 t = t.parent;
             }
