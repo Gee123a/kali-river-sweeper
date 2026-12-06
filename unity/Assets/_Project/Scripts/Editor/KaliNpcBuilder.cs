@@ -516,6 +516,7 @@ namespace KaliRiverSweeper.Editor
                 npc.walkClip = ClipNamed(clips, "Walk");
                 npc.carryBinClip = ClipNamed(clips, "CarryBin");
                 npc.throwTrashClip = ClipNamed(clips, "ThrowTrash");
+                npc.pullFromRiverClip = ClipNamed(clips, "PullFromRiver");
                 npc.poseClip = PoseClipFor(spec.subBehavior, clips);
                 npc.talkClip = spec.subBehavior == AmbientNpcSubBehavior.Standard ? ClipNamed(clips, "Talk_Gesture") : null;
                 npc.angryClip = spec.subBehavior == AmbientNpcSubBehavior.Standard ? ClipNamed(clips, "Angry_Shake") : null; // standing only, like talk

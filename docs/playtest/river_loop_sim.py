@@ -45,7 +45,8 @@ POUR_BY_TOOL = 1           # playtest 2026-11-29: above the floor the pour follo
 POUR_START = 0.18          # multiplier with the starting spoon (lift 1)
 POUR_FULL_LIFT = 60.0      # best lift at which the multiplier reaches POUR_ABOVE
 POUR_SLOW_MIN = 0.5        # ASSUMPTION: above the floor, pour = base * (0.5 + 0.5 * HP fraction)
-PENGEPUL_FRAC = 0.5        # ASSUMPTION: Gudang Pengepul takes every class at 50% of price
+PENGEPUL_FRAC = 0.5        # ASSUMPTION: plan model (BUILT=0) Gudang Pengepul takes every class at 50% of price
+PENGEPUL_FLAT = 100        # live C# (KaliStorage.PengepulFlatPay): flat Rp 100 per bundle of any class (BUILT=1)
 TRUCK_TIME = 40.0          # [default] plan 5
 TRUCK_FRAC = 0.7           # [default] plan 5, truck pays 70% of station price
 TRUCK_MIN_LOAD = 600       # ASSUMPTION: Optimizer calls the truck at 600 bundles aboard
@@ -513,7 +514,7 @@ class Sim:
     def pay_built(self, where, c, n):
         step = min(10, max(1, n // 5))
         if where == "pengepul":
-            self.rp += n * (PAY[c] // 2)
+            self.rp += n * PENGEPUL_FLAT
             if c != "N":
                 self.trust_add(-step)
             return

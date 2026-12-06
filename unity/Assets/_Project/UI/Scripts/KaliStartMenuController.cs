@@ -45,15 +45,18 @@ namespace KaliRiverSweeper.UI
         private sealed class HoverHook : MonoBehaviour, IPointerEnterHandler
         {
             private KaliStartMenuController owner;
-            private int index;
-            public void Init(KaliStartMenuController owner, int index) { this.owner = owner; this.index = index; }
-            public void OnPointerEnter(PointerEventData eventData) => owner?.SelectIndex(index, playCue: false);
+            private Button button;
+            public void Init(KaliStartMenuController owner, Button button) { this.owner = owner; this.button = button; }
+            public void OnPointerEnter(PointerEventData eventData) => owner?.SelectButton(button, playCue: false);
         }
 
         private const float SecondsPerLeg = 9f;
+        private const float ConfirmSeconds = 3f;
+        private const string ConfirmLabel = "Yakin? Simpanan terhapus";
         private static readonly Color Paper = new Color32(0xE6, 0xDD, 0xC8, 250);
         private static readonly Color Cream = new Color32(0xF0, 0xE8, 0xD6, 255);
         private static readonly Color Ink = new Color32(0x2A, 0x1A, 0x0E, 255);
+        private static readonly Color Dim = new Color32(0x5A, 0x4A, 0x38, 255);
 
         [SerializeField] private CanvasGroup canvasGroup;
         [SerializeField] private RectTransform menuCard;
@@ -70,11 +73,13 @@ namespace KaliRiverSweeper.UI
         private RiverGameManager subscribed;
         private Canvas rootCanvas;
         private Camera mainCam;
-        private Button[] menuButtons;
+        private Button[] buttonsNoSave, buttonsWithSave, navButtons;
+        private Button newGameButton;
+        private RectTransform footerRect;
+        private Text startLabel, newGameLabel, saveLabel, tutorialBtnLabel;
         private int selectedIndex;
-        private bool isTitleVisible;
-        private float flyElapsed;
-        private float introAnim;
+        private bool isTitleVisible, hasSave;
+        private float flyElapsed, introAnim, newGameArmedUntil;
         private int activeSubTab; // 0 = closed, 1 = Pengaturan, 2 = Kredit
         private GameObject settingsPanel;
         private Text sensValue, sfxValue, musicValue;
@@ -85,21 +90,46 @@ namespace KaliRiverSweeper.UI
             if (rootCanvas != null) rootCanvas.sortingOrder = 14; // keep below KaliHud [H] guide (15)
             if (canvasGroup == null) canvasGroup = GetComponent<CanvasGroup>();
 
-            menuButtons = new[] { startButton, guideButton, creditsButton, quitButton };
-            for (int i = 0; i < menuButtons.Length; i++)
+            if (startButton != null)
             {
-                Button b = menuButtons[i];
+                Transform startLblT = startButton.transform.Find("Label");
+                if (startLblT != null) startLblT.TryGetComponent(out startLabel);
+
+                if (menuCard != null)
+                {
+                    GameObject ngGo = Instantiate(startButton.gameObject, menuCard);
+                    ngGo.name = "Btn_NewGame";
+                    newGameButton = ngGo.GetComponent<Button>();
+                    newGameButton.onClick.RemoveAllListeners();
+                    Transform ngLblT = ngGo.transform.Find("Label");
+                    if (ngLblT != null && ngLblT.TryGetComponent(out newGameLabel)) newGameLabel.text = "Permainan baru  [N]";
+                    ngGo.SetActive(false);
+
+                    Font monoFont = subBody != null ? subBody.font : Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
+                    saveLabel = CreateText("SaveSubtitle", menuCard, monoFont, 14, Dim, TextAnchor.MiddleLeft);
+                    SetTopLeft(saveLabel.rectTransform, 36f, 235f, 428f, 20f);
+                    saveLabel.gameObject.SetActive(false);
+                }
+            }
+
+            buttonsNoSave = new[] { startButton, guideButton, creditsButton, quitButton };
+            buttonsWithSave = new[] { startButton, newGameButton, guideButton, creditsButton, quitButton };
+            navButtons = buttonsNoSave;
+            for (int i = 0; i < buttonsWithSave.Length; i++)
+            {
+                Button b = buttonsWithSave[i];
                 if (b == null) continue;
                 var nav = b.navigation;
                 nav.mode = Navigation.Mode.None;
                 b.navigation = nav;
-                b.gameObject.AddComponent<HoverHook>().Init(this, i);
+                b.gameObject.AddComponent<HoverHook>().Init(this, b);
             }
 
-            if (startButton != null) startButton.onClick.AddListener(() => { SelectIndex(0, false); OnStartClicked(); });
-            if (guideButton != null) guideButton.onClick.AddListener(() => { SelectIndex(1, false); ToggleSubCard(1); });
-            if (creditsButton != null) creditsButton.onClick.AddListener(() => { SelectIndex(2, false); ToggleSubCard(2); });
-            if (quitButton != null) quitButton.onClick.AddListener(() => { SelectIndex(3, false); OnQuitClicked(); });
+            if (startButton != null) startButton.onClick.AddListener(() => { SelectButton(startButton, false); OnStartClicked(); });
+            if (newGameButton != null) newGameButton.onClick.AddListener(() => { SelectButton(newGameButton, false); KaliCues.Play(KaliCue.Tick); ConfirmNewGame(); });
+            if (guideButton != null) guideButton.onClick.AddListener(() => { SelectButton(guideButton, false); ToggleSubCard(1); });
+            if (creditsButton != null) creditsButton.onClick.AddListener(() => { SelectButton(creditsButton, false); ToggleSubCard(2); });
+            if (quitButton != null) quitButton.onClick.AddListener(() => { SelectButton(quitButton, false); OnQuitClicked(); });
             if (subCloseButton != null) subCloseButton.onClick.AddListener(() => ToggleSubCard(0));
 
             if (guideButton != null)
@@ -109,9 +139,13 @@ namespace KaliRiverSweeper.UI
             }
 
             Transform footerT = menuCard != null ? menuCard.Find("Footer") : null;
-            if (footerT != null && footerT.TryGetComponent(out Text footerText))
+            if (footerT != null)
             {
-                footerText.text = "[↑/↓] pilih · [Enter] konfirmasi";
+                footerRect = footerT as RectTransform;
+                if (footerT.TryGetComponent(out Text footerText))
+                {
+                    footerText.text = "[↑/↓] pilih · [Enter] konfirmasi";
+                }
             }
 
             BuildSettingsPanel();
@@ -151,6 +185,7 @@ namespace KaliRiverSweeper.UI
             bool downPressed = false;
             bool enterPressed = false;
             bool escPressed = false;
+            bool newGamePressed = false;
 #if ENABLE_INPUT_SYSTEM
             Keyboard k = Keyboard.current;
             if (k != null)
@@ -159,24 +194,37 @@ namespace KaliRiverSweeper.UI
                 downPressed = k.downArrowKey.wasPressedThisFrame;
                 enterPressed = k.enterKey.wasPressedThisFrame || k.numpadEnterKey.wasPressedThisFrame;
                 escPressed = k.escapeKey.wasPressedThisFrame;
+                newGamePressed = k.nKey.wasPressedThisFrame;
             }
 #elif ENABLE_LEGACY_INPUT_MANAGER
             upPressed = Input.GetKeyDown(KeyCode.UpArrow);
             downPressed = Input.GetKeyDown(KeyCode.DownArrow);
             enterPressed = Input.GetKeyDown(KeyCode.Return) || Input.GetKeyDown(KeyCode.KeypadEnter);
             escPressed = Input.GetKeyDown(KeyCode.Escape);
+            newGamePressed = Input.GetKeyDown(KeyCode.N);
 #endif
+            if (newGameArmedUntil > 0f && Time.unscaledTime >= newGameArmedUntil)
+            {
+                newGameArmedUntil = 0f;
+                if (newGameLabel != null) newGameLabel.text = "Permainan baru  [N]";
+            }
+
             if (upPressed)
             {
-                SelectIndex((selectedIndex + menuButtons.Length - 1) % menuButtons.Length, playCue: true);
+                SelectIndex((selectedIndex + navButtons.Length - 1) % navButtons.Length, playCue: true);
             }
             else if (downPressed)
             {
-                SelectIndex((selectedIndex + 1) % menuButtons.Length, playCue: true);
+                SelectIndex((selectedIndex + 1) % navButtons.Length, playCue: true);
             }
             else if (escPressed && activeSubTab != 0)
             {
                 ToggleSubCard(0);
+            }
+            else if (newGamePressed && hasSave && activeSubTab == 0)
+            {
+                KaliCues.Play(KaliCue.Tick);
+                ConfirmNewGame();
             }
             else if (enterPressed)
             {
@@ -224,6 +272,7 @@ namespace KaliRiverSweeper.UI
                 introAnim = 0f;
                 flyElapsed = 0f;
                 selectedIndex = 0;
+                RefreshTitleSave();
                 UpdateButtonVisuals();
                 RefreshSettingLabels();
                 ToggleSubCard(0, playCue: false);
@@ -272,9 +321,22 @@ namespace KaliRiverSweeper.UI
             }
         }
 
+        private void SelectButton(Button btn, bool playCue)
+        {
+            if (navButtons == null || btn == null) return;
+            for (int i = 0; i < navButtons.Length; i++)
+            {
+                if (navButtons[i] == btn)
+                {
+                    SelectIndex(i, playCue);
+                    return;
+                }
+            }
+        }
+
         private void SelectIndex(int index, bool playCue)
         {
-            if (menuButtons == null || index < 0 || index >= menuButtons.Length) return;
+            if (navButtons == null || index < 0 || index >= navButtons.Length) return;
             if (selectedIndex == index) return;
             selectedIndex = index;
             if (playCue) KaliCues.Play(KaliCue.Tick);
@@ -283,21 +345,21 @@ namespace KaliRiverSweeper.UI
 
         private void ActivateSelected()
         {
-            switch (selectedIndex)
-            {
-                case 0: OnStartClicked(); break;
-                case 1: ToggleSubCard(1); break;
-                case 2: ToggleSubCard(2); break;
-                case 3: OnQuitClicked(); break;
-            }
+            if (navButtons == null || selectedIndex < 0 || selectedIndex >= navButtons.Length) return;
+            Button btn = navButtons[selectedIndex];
+            if (btn == startButton) OnStartClicked();
+            else if (btn == newGameButton) { KaliCues.Play(KaliCue.Tick); ConfirmNewGame(); }
+            else if (btn == guideButton) ToggleSubCard(1);
+            else if (btn == creditsButton) ToggleSubCard(2);
+            else if (btn == quitButton) OnQuitClicked();
         }
 
         private void UpdateButtonVisuals()
         {
-            if (menuButtons == null) return;
-            for (int i = 0; i < menuButtons.Length; i++)
+            if (navButtons == null) return;
+            for (int i = 0; i < navButtons.Length; i++)
             {
-                Button b = menuButtons[i];
+                Button b = navButtons[i];
                 if (b == null) continue;
                 bool selected = i == selectedIndex;
                 Color bg = selected ? Ink : Cream;
@@ -308,6 +370,58 @@ namespace KaliRiverSweeper.UI
                 if (innerT != null && innerT.TryGetComponent(out Image inner)) inner.color = bg;
                 Transform labelT = b.transform.Find("Label");
                 if (labelT != null && labelT.TryGetComponent(out Text label)) label.color = fg;
+            }
+        }
+
+        private void RefreshTitleSave()
+        {
+            KaliSaveData save = KaliSave.Read();
+            hasSave = save != null;
+            newGameArmedUntil = 0f;
+            navButtons = hasSave ? buttonsWithSave : buttonsNoSave;
+            if (startLabel != null) startLabel.text = hasSave ? "Lanjutkan  [Enter]" : "Mulai  [Enter]";
+            if (saveLabel != null)
+            {
+                saveLabel.gameObject.SetActive(hasSave);
+                if (hasSave) saveLabel.text = "Tersimpan " + save.savedAt;
+            }
+            if (newGameButton != null) newGameButton.gameObject.SetActive(hasSave);
+            if (newGameLabel != null) newGameLabel.text = "Permainan baru  [N]";
+
+            SetTopY(startButton, hasSave ? -262f : -246f);
+            SetTopY(newGameButton, -332f);
+            SetTopY(guideButton, hasSave ? -402f : -316f);
+            SetTopY(creditsButton, hasSave ? -472f : -386f);
+            SetTopY(quitButton, hasSave ? -542f : -456f);
+            if (footerRect != null)
+            {
+                Vector2 p = footerRect.anchoredPosition;
+                footerRect.anchoredPosition = new Vector2(p.x, hasSave ? -620f : -548f);
+            }
+            if (menuCard != null) menuCard.sizeDelta = new Vector2(menuCard.sizeDelta.x, hasSave ? 676f : 610f);
+        }
+
+        private static void SetTopY(Button b, float y)
+        {
+            if (b == null) return;
+            var rt = b.GetComponent<RectTransform>();
+            if (rt != null) rt.anchoredPosition = new Vector2(rt.anchoredPosition.x, y);
+        }
+
+        private void ConfirmNewGame()
+        {
+            if (Time.unscaledTime < newGameArmedUntil)
+            {
+                newGameArmedUntil = 0f;
+                KaliSave.Delete();
+                hasSave = false;
+                KaliNpcDialogue.Restart();
+                RiverGameManager.Instance?.StartRun();
+            }
+            else
+            {
+                newGameArmedUntil = Time.unscaledTime + ConfirmSeconds;
+                if (newGameLabel != null) newGameLabel.text = ConfirmLabel;
             }
         }
 
@@ -340,6 +454,7 @@ namespace KaliRiverSweeper.UI
                 if (subTitle != null) subTitle.text = "PENGATURAN";
                 if (subBody != null) subBody.gameObject.SetActive(false);
                 if (settingsPanel != null) settingsPanel.SetActive(true);
+                if (tutorialBtnLabel != null) tutorialBtnLabel.text = "Tampilkan Tutorial Lagi";
                 RefreshSettingLabels();
             }
             else if (next == 2)
@@ -417,8 +532,51 @@ namespace KaliRiverSweeper.UI
             sensValue = CreateSettingRow(prt, font, headFont, 110f, "Sensitivitas mouse", () => StepSensitivity(-0.2f), () => StepSensitivity(0.2f));
             sfxValue = CreateSettingRow(prt, font, headFont, 180f, "Volume suara", () => StepSfx(-0.1f), () => StepSfx(0.1f));
             musicValue = CreateSettingRow(prt, font, headFont, 250f, "Volume musik", () => StepMusic(-0.1f), () => StepMusic(0.1f));
+            tutorialBtnLabel = CreateActionButton(prt, headFont, 28f, 322f, 502f, 54f, "Tampilkan Tutorial Lagi", () =>
+            {
+                KaliTutorial.ShowAgain();
+                if (tutorialBtnLabel != null) tutorialBtnLabel.text = "Tutorial akan muncul saat mulai";
+            });
             RefreshSettingLabels();
             settingsPanel.SetActive(false);
+        }
+
+        private static Text CreateActionButton(RectTransform parent, Font font, float x, float y, float w, float h, string text, System.Action onClick)
+        {
+            var go = new GameObject("Btn_Action", typeof(RectTransform), typeof(Image), typeof(Button));
+            go.transform.SetParent(parent, false);
+            var rt = go.GetComponent<RectTransform>();
+            SetTopLeft(rt, x, y, w, h);
+
+            var img = go.GetComponent<Image>();
+            img.color = Cream;
+            img.raycastTarget = true;
+
+            AddEdge(rt, 0f, 1f, 1f, 1f, new Vector2(0f, -0.75f), new Vector2(0f, 1.5f));
+            AddEdge(rt, 0f, 1f, 0f, 0f, new Vector2(0f, 0.75f), new Vector2(0f, 1.5f));
+            AddEdge(rt, 0f, 0f, 0f, 1f, new Vector2(0.75f, 0f), new Vector2(1.5f, 0f));
+            AddEdge(rt, 1f, 1f, 0f, 1f, new Vector2(-0.75f, 0f), new Vector2(1.5f, 0f));
+
+            Text t = CreateText("Label", rt, font, 22, Ink, TextAnchor.MiddleCenter);
+            t.rectTransform.anchorMin = Vector2.zero;
+            t.rectTransform.anchorMax = Vector2.one;
+            t.rectTransform.offsetMin = Vector2.zero;
+            t.rectTransform.offsetMax = Vector2.zero;
+            t.text = text;
+
+            var btn = go.GetComponent<Button>();
+            btn.targetGraphic = img;
+            var colors = btn.colors;
+            colors.highlightedColor = new Color(0.86f, 0.85f, 0.78f);
+            colors.pressedColor = new Color(0.74f, 0.73f, 0.66f);
+            colors.selectedColor = Color.white;
+            btn.colors = colors;
+            btn.onClick.AddListener(() =>
+            {
+                KaliCues.Play(KaliCue.Tick);
+                onClick?.Invoke();
+            });
+            return t;
         }
 
         private static Text CreateSettingRow(RectTransform parent, Font monoFont, Font headFont, float y, string label, System.Action minus, System.Action plus)

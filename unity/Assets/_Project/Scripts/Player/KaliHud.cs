@@ -56,6 +56,8 @@ namespace KaliRiverSweeper.Player
             public float left;
         }
 
+        public static KaliHud Instance { get; private set; }
+
         private Canvas canvas;
         private CanvasGroup play, notices;
         private RiverGameManager subscribed;
@@ -109,7 +111,14 @@ namespace KaliRiverSweeper.Player
         private bool tutorialPrevSet;
         private const float FloodShowY = 0.5f; // metres: the flood line appears above this, or in a storm
 
+        private void Awake() => Instance = this;
+
         private void Start() => Build();
+
+        private void OnDestroy()
+        {
+            if (Instance == this) Instance = null;
+        }
 
         private void OnDisable() => Subscribe(null);
 
@@ -157,8 +166,8 @@ namespace KaliRiverSweeper.Player
 
         public void Build()
         {
+            Instance = this;
             if (canvas != null) return;
-            if (Application.isPlaying) PlayerPrefs.DeleteKey(KaliTutorial.PrefKey);
             Kalkir.InitWoodKit(woodBoard, woodPaper, woodSign, woodRack, woodNail);
             tutorial = new KaliTutorial();
             Font fallback = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
@@ -515,7 +524,7 @@ namespace KaliRiverSweeper.Player
 
         private void TutorialDeposited(WasteClass waste, int count) => tutorial.Notify(KaliTutorial.Milestone.Deposited);
 
-        private void RestartTutorial() => tutorial.Reset();
+        public void RestartTutorial() => tutorial?.Reset();
 
         private void RefreshTutorial(RiverGameManager gm)
         {
@@ -622,7 +631,8 @@ namespace KaliRiverSweeper.Player
             }
 
             // The boat line lives here, not on the aim card: on the river there is nearly always trash to aim at.
-            keyHint.text = who.IsInBoat && !who.HasNearbyDermaga ? "WASD kemudikan · dekati dermaga mana saja untuk turun"
+            keyHint.text = who.IsStuckUnlocked ? "Terjebak? Tekan [Esc] -> Saya terjebak"
+                : who.IsInBoat && !who.HasNearbyDermaga ? "WASD kemudikan · dekati dermaga mana saja untuk turun"
                 : who.IsAboardExcavator ? "[W/S] maju/mundur · [A/D] belok · Klik: keruk · [E] turun" : KeyHintText;
             RefreshSurvival(gm);
             RefreshEcology(gm);
