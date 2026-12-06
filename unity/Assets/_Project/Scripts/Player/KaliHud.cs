@@ -197,6 +197,49 @@ namespace KaliRiverSweeper.Player
 
         private static void Width(Graphic bar, float w) => ((RectTransform)bar.transform).sizeDelta = new Vector2(Mathf.Max(0f, w), ((RectTransform)bar.transform).sizeDelta.y);
 
+        private static Texture2D MakeRopeCurve(int w, int h, float halfWidth)
+        {
+            var tex = new Texture2D(w, h, TextureFormat.RGBA32, false) { wrapMode = TextureWrapMode.Clamp, filterMode = FilterMode.Bilinear };
+            var px = new Color[w * h];
+            const float nailY = 12.5f, sagY = 6.5f;
+            float leftNailX = 232f, rightNailX = 488f;
+            var pts = new List<Vector2>(200);
+            void AddQuad(Vector2 a, Vector2 b, Vector2 c, int n)
+            {
+                for (int i = 0; i < n; i++)
+                {
+                    float t = (float)i / n, u = 1f - t;
+                    pts.Add(u * u * a + 2f * u * t * b + t * t * c);
+                }
+            }
+            AddQuad(new Vector2(0f, h - 1f), new Vector2(85f, nailY - 3f), new Vector2(leftNailX, nailY), 64);
+            AddQuad(new Vector2(leftNailX, nailY), new Vector2((leftNailX + rightNailX) * 0.5f, sagY - 6f), new Vector2(rightNailX, nailY), 64);
+            AddQuad(new Vector2(rightNailX, nailY), new Vector2(w - 1f - 85f, nailY - 3f), new Vector2(w - 1f, h - 1f), 64);
+            pts.Add(new Vector2(w - 1f, h - 1f));
+
+            for (int y = 0; y < h; y++)
+            {
+                for (int x = 0; x < w; x++)
+                {
+                    var p = new Vector2(x, y);
+                    float minD2 = float.MaxValue;
+                    for (int i = 0; i < pts.Count - 1; i++)
+                    {
+                        Vector2 a = pts[i], ab = pts[i + 1] - a;
+                        float len2 = ab.sqrMagnitude;
+                        float k = len2 > 0f ? Mathf.Clamp01(Vector2.Dot(p - a, ab) / len2) : 0f;
+                        float d2 = (p - (a + ab * k)).sqrMagnitude;
+                        if (d2 < minD2) minD2 = d2;
+                    }
+                    float aPx = Mathf.Clamp01(halfWidth - Mathf.Sqrt(minD2) + 0.5f);
+                    px[y * w + x] = new Color(1f, 1f, 1f, aPx);
+                }
+            }
+            tex.SetPixels(px);
+            tex.Apply();
+            return tex;
+        }
+
         private void BuildSurvival(Transform root)
         {
             vital = Kalkir.At(Kalkir.Sheet("Survival", root), 1f, 0f, -MarginX, MarginY, 400f, 60f);
@@ -236,9 +279,10 @@ namespace KaliRiverSweeper.Player
 
         private void BuildEcology(Transform root)
         {
-            // Hanging wooden signs on a rope (JC HUD kit): 320:220 aspect ratio preserved.
+            // Hanging wooden signs on one continuous sagging rope anchored to the top edge of the screen.
             RectTransform eco = Kalkir.At(Kalkir.Node("Ecology", root), 0.5f, 1f, 0f, -MarginY + 10f, 512f, 156f);
-            Bar(eco, 24f, 8f, 464f, 2.5f, new Color32(0xC4, 0xB4, 0x94, 230));
+            Color32 ropeColor = new Color32(0xC4, 0xB4, 0x94, 230);
+            Kalkir.TL(Kalkir.Raw("Rope", eco, MakeRopeCurve(720, 66, 1.35f), ropeColor), -104f, -44f, 720f, 66f);
 
             RectTransform left = Kalkir.TL(Kalkir.WoodSignPanel("SignMountain", eco), 10f, 6f, 236f, 146f);
             Mono(left, 13, Kalkir.WoodText, 24f, 42f, 188f).text = "GUNUNG SAMPAH";
