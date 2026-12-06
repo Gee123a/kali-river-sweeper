@@ -1924,6 +1924,36 @@ namespace KaliRiverSweeper.Editor
                 Assert(!gm.TryBuyEsTeh() && gm.rupiah == 6000, "Es Teh refused at full HP without charge");
                 gm.rupiah = 4999; gm.playerHealth = 50f;
                 Assert(!gm.TryBuyEsTeh() && gm.rupiah == 4999 && gm.playerHealth == 50f, "Es Teh refused when poor without charge or heal");
+
+                GameObject pakRtGo = ctx.Track(new GameObject("QA_PakRtAgus"));
+                pakRtGo.transform.position = new Vector3(410f, 0f, 410f);
+                KaliNpcInteractable pakRt = pakRtGo.AddComponent<KaliNpcInteractable>();
+                pakRt.npcName = "Pak RT Agus";
+                InvokeNonPublic(pakRt, "OnEnable");
+                try
+                {
+                    gm.totalScooped = 0;
+                    Assert(pakRt.TryTriggerSpawnGreeting(gm), "Pak RT Agus spawn greeting triggers once at start of run");
+                    var speeches = new List<(Vector3 at, string words)>();
+                    KaliNpcInteractable.GetSpeech(speeches);
+                    bool hasGreeting = false;
+                    for (int i = 0; i < speeches.Count; i++)
+                    {
+                        if (speeches[i].words.Contains(KaliNpcInteractable.PakRtSpawnGreeting))
+                        {
+                            hasGreeting = true;
+                            break;
+                        }
+                    }
+                    Assert(hasGreeting, "Pak RT Agus active speech contains PakRtSpawnGreeting");
+                    Assert(!pakRt.TryTriggerSpawnGreeting(gm), "Pak RT Agus spawn greeting fires only once per run");
+                    KaliNpcInteractable.ResetSpawnGreetings();
+                    Assert(pakRt.TryTriggerSpawnGreeting(gm), "Pak RT Agus spawn greeting triggers again after ResetSpawnGreetings");
+                }
+                finally
+                {
+                    InvokeNonPublic(pakRt, "OnDisable");
+                }
             }
         }
 
