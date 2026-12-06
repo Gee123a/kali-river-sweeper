@@ -1,5 +1,10 @@
 # AI Implementation Plan: Niki (VFX, UI & Narrative Lead)
 
+## Update 6 December 2026: Wooden HUD Kit & Start Menu
+
+- **Wooden HUD & Menus (`Kalkir.cs`, `KaliPlayerHudSetup.cs`, `KaliHud.cs`, `KaliHud.Menus.cs`, `KaliMinimap.cs`, `KaliStartMenuController.cs`):** Applied JC's wooden HUD kit (`T_HUD_Board`, `T_HUD_Paper`, `T_HUD_Sign`, `T_HUD_Rack`, `T_HUD_Nail`) across the in-game HUD (`Survival`, `Objective`, `Ecology`, `Rack`, `Aim`, `Station`, `KeyHintStrip`, `Flood`, `GeigerChip`, `Tutorial`, `Alert0`, `Toast0`), pause/settings/achievements/help menus, minimap/legend, and `Canvas_StartMenu` (`menuCard` & `subCard`). Adjusted proportions for `Ecology`, `Rack`, `Survival`, `Objective`, `Tutorial`, `KeyHintStrip`, and center `Aim` popup padding.
+- **Start Menu Logo Fix (`Canvas_StartMenu.prefab`):** Fixed `Logo_KALI` `m_Texture` GUID to match `T_Logo_KALI.png.meta` (`3b05361412405814b94a3056fa23944c`).
+
 ## Update 1 December 2026: read this first
 
 `main` on GitHub is at `677ae9f` and holds everything built so far (materials, Regu Warga crew, excavator driving, drawbridge, re-baked `Main.unity`). It compiles and passes 59/59 test groups, but **nobody has played it yet**. **Pull `main`, let Unity re-import, and play once before you build on it.** The master plan [plan.md](./plan.md) wins over anything older below; the tasks here are copied from it (everyone carries 13 points, **[open]** until you confirm).
