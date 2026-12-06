@@ -4,8 +4,6 @@ pak_rt,Pak RT,npc_pak_rt_spawn,state,dirty,1,"Aduh, bau kali udah sampai pos ron
 pak_rt,Pak RT,npc_pak_rt_spawn,state,storm,1,"Hujan deres! Cek ketinggian air, jangan sampai warga kebanjiran!",isMonsoonStorm == true
 pak_rt,Pak RT,npc_pak_rt_spawn,state,high_trust,1,"Warga udah percaya banget sama kamu. Harga setor di stasiun juga ikut naik!",communityTrust >= 70
 pak_rt,Pak RT,npc_pak_rt_spawn,state,low_trust,1,"Warga lagi kecewa, Nak. Jangan buang limbah bahaya ke Pengepul lagi.",communityTrust < 30
-pak_rt,Pak RT,npc_pak_rt_spawn,quest,evakuasi_storm,1,"Anak-anak masih di tepi kali! Tolong tarik mereka ke darat sebelum air naik!",Reaksi saat quest Evakuasi aktif
-pak_rt,Pak RT,npc_pak_rt_spawn,quest,evakuasi_done,1,"Alhamdulillah semua selamat! Terima kasih banyak udah sigap.",Evakuasi selesai
 bu_siti,Bu Siti,npc_washer_west_mid,state,calm,1,"Lumayan seger nyuci hari ini, airnya nggak terlalu keruh.",Air tenang & trust normal
 bu_siti,Bu Siti,npc_washer_west_mid,state,dirty,1,"Nyuci baju malah bau got, Nak. Banyak plastik nyangkut di tangga.",waterClarity < 0.4
 bu_siti,Bu Siti,npc_washer_west_mid,state,storm,1,"Anginnya kenceng! Saya angkut ember dulu, kamu hati-hati di arus!",isMonsoonStorm == true
