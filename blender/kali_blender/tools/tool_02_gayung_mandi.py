@@ -46,6 +46,11 @@ def build():
     wall = _add("cylinder", vertices=16, radius=CUP_R, depth=CUP_H, end_fill_type="NOTHING",
                 location=(CUP_X, 0, CUP_Z), rotation=on_x)
     parts.append(tc.tag(wall, 0))
+    # inner face of the wall (normals inward): an open tube is one-sided, so looking into the cup showed a hole
+    inner = _add("cylinder", vertices=16, radius=CUP_R - 0.004, depth=CUP_H - 0.004, end_fill_type="NOTHING",
+                 location=(CUP_X, 0, CUP_Z), rotation=on_x)
+    inner.data.flip_normals()
+    parts.append(tc.tag(inner, 0))
 
     # closed base of the cup (the -X end)
     base = _add("cylinder", vertices=16, radius=CUP_R, depth=0.004,
