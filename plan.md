@@ -98,7 +98,7 @@ Unchanged from 29 Nov (full record with commits in the [archive](./docs/plan_his
 | 2 Gotong Royong | Rp 750,000 + APD 200 | 50,000 | 60 | 3 | 30% money and plastik |
 | 3 Armada Warga | Rp 2,500,000 + APD 600 | 150,000 | 75 | 6 | 50% money and plastik |
 
-### Quests (JC; cash and trust, once each)
+### Quests (JC; 5 quests, total Rp 180,000; cash and trust, once each; Evakuasi removed 6 Dec, Ivan's decision)
 
 | Quest | Goal | Prize (Rp) |
 |---|---|---|
@@ -107,7 +107,6 @@ Unchanged from 29 Nov (full record with commits in the [archive](./docs/plan_his
 | Kail Nyangkut | 40 bundles at Dermaga 2 in 30 s | 30,000 |
 | Bola Hanyut | catch 3 balls | 25,000 |
 | Gotong Royong | 120 correct before the next storm | 80,000 |
-| Evakuasi (storm) | 3 children, 3 s beside each, 45 s | 20,000 |
 
 ### Also in the game
 
@@ -157,7 +156,7 @@ Assigned by Ivan; **[open]** until each member confirms. Points: S = 1, M = 2, L
 | J1 | Excavator arm and movement clips (X3) | M |
 | J2 | Tool use clips by family (scoop, thrown net, tongs, pump, hooks); today two swings serve 20 tools | L |
 | J3 | Pick-up and put-away clips (station, drop box, `Q` dump) | M |
-| J4 | Quests: material rewards **[default]**, mostly Logam; a waypoint for Belajar and Gotong; play Evakuasi to the end | M |
+| J4 | Quests: material rewards **[default]**, mostly Logam; a waypoint for Belajar and Gotong | M |
 | J5 | Put the branded bundles into the river; commit the missing `.meta` files for bundles and `Branding/` | S |
 | J6 | Report: props, rigging, lighting | M |
 | J7 | Play check: quests, tools, villager skin with clothing tints | S |
@@ -206,7 +205,7 @@ Every task ends with: compiles, **KALI > QA > Run Core Verification** passes, pl
 | Balance | **Corrected 1 Dec.** The simulator's "built" preset was stale (20,000 bundles). The game already has 50,000 bundles, pour 30/s and a 120 lift cap; with those values the simulator passes every target: careful players win in about 32 minutes, a slow new player wins, material waits stay under 3 minutes. It models rules only, so a real playtest decides. |
 | Pompa Skimmer | **[open]** The old "3% of the mountain left" figure came from the stale preset; re-check it in the simulator before relying on it. |
 | New shop icon | Done: `Main.unity` was re-baked headless (commit `677ae9f`) and the shop test passes. Re-bake again after anyone changes the map or shop icons. |
-| Evakuasi (rescue kids) | **2 Dec, not played:** players did not understand it. It only starts at a storm and needs standing within 3 m of each child for 3 s. Children now call out within 10 m and count down (`fbad98a`). JC owns the quest files: tell JC. Still **[open]:** a marker or arrow on the child. |
+| Evakuasi (rescue kids) | **Removed 6 Dec (Ivan's decision, JC agreed).** Removed from code, dialogue, quests table, and simulator; baked child NPCs remain in `Main.unity` until re-bake. |
 | HUD intro (tutorial) | It shows once and is then saved as done (`kali_tutorial_done`). A tester who finished or skipped it, or an earlier test run, hides it for good on that machine. Delete that setting to see it again. |
 | Unity licence | A headless run needs Unity Hub signed in; a signed-out Hub stops it with "No valid Unity Editor license". |
 | Voices | **Paused.** The Mac voice and the TTSMaker Javanese voices were rejected. |

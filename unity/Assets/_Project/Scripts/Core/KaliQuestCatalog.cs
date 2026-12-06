@@ -2,8 +2,7 @@ namespace KaliRiverSweeper.Core
 {
     public enum KaliQuestTrigger
     {
-        Talk,  // [E] talk to the giver group starts it
-        Storm  // starts automatically when a storm begins
+        Talk   // [E] talk to the giver group starts it
     }
 
     // One row of the quest table. Read by KaliQuestManager; no ScriptableObjects (ponytail).
@@ -12,26 +11,26 @@ namespace KaliRiverSweeper.Core
         public string Id;
         public string Title;
         public string Ask;                  // Bahasa text shown on start
-        public string GiverGroup;           // KaliAmbientNpc.groupId of the giver (Storm: the kids to reach)
+        public string GiverGroup;           // KaliAmbientNpc.groupId of the giver
         public KaliQuestTrigger Trigger;
         public int Prerequisite = -1;       // index into All that must be done first, -1 = none
         public int Goal = 1;
         public float TimeLimit;             // seconds, 0 = none
         public int TrustReward;
-        public int TrustFail;               // trust change on failure (Evakuasi: -10)
+        public int TrustFail;               // trust change on failure
         public int RupiahReward;            // cash prize; quests no longer hand out tools, boats or machines
         public int PlastikReward, ApdReward, LogamReward; // J4: recycled materials, mostly Logam (scarce: 1 per B3 bundle)
     }
 
     public static class KaliQuestCatalog
     {
-        public const int Belajar = 0, Jarum = 1, Kail = 2, Bola = 3, Gotong = 4, Evakuasi = 5;
+        public const int Belajar = 0, Jarum = 1, Kail = 2, Bola = 3, Gotong = 4;
 
         public const int BelajarPerStation = 5;   // Belajar: clean bundles needed at each of the three stations
         public const int JarumAllowedPricks = 1;  // Jarum: one needle prick is forgiven, the second fails it
 
         // Playtest 2026-11-29: goals raised and prizes cut to cash + trust (they were too easy and too generous).
-        // J4 (6 Dec): plus materials, mostly Logam: 220 Logam over all six, less than one Ganco Tombak (360).
+        // J4 (6 Dec): plus materials, mostly Logam: 190 Logam over the five (Evakuasi was removed 6 Dec, its 30 went with it), less than one Ganco Tombak (360).
         public static readonly KaliQuestDef[] All =
         {
             new KaliQuestDef
@@ -63,12 +62,6 @@ namespace KaliRiverSweeper.Core
                 Id = "gotong_royong", Title = "Gotong Royong", GiverGroup = "npc_chatter_east_warung",
                 Trigger = KaliQuestTrigger.Talk, Prerequisite = Belajar, Goal = 120, TrustReward = 12, RupiahReward = 80000, LogamReward = 80, PlastikReward = 200,
                 Ask = "Sortir 120 sampah dengan benar sebelum badai berikutnya."
-            },
-            new KaliQuestDef
-            {
-                Id = "evakuasi", Title = "Evakuasi", GiverGroup = "npc_kids_east_shallow",
-                Trigger = KaliQuestTrigger.Storm, TimeLimit = 45f, Goal = 3, TrustReward = 8, TrustFail = -10, RupiahReward = 20000, LogamReward = 30, ApdReward = 20,
-                Ask = "Badai! Tolong ketiga anak di air: berdiri dekat tiap anak selama 3 detik. Total 45 detik."
             }
         };
     }

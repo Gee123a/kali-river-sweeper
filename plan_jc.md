@@ -15,7 +15,7 @@
 | J1 | Excavator arm and movement clips (X3) | M |
 | J2 | Tool use clips by family (scoop, thrown net, tongs, pump, hooks); today two swings serve 20 tools | L |
 | J3 | Pick-up and put-away clips (station, drop box, `Q` dump) | M |
-| J4 | Quests: material rewards **[default]**, mostly Logam; a waypoint for Belajar and Gotong; play Evakuasi to the end | M |
+| J4 | Quests: material rewards **[default]**, mostly Logam; a waypoint for Belajar and Gotong | M |
 | J5 | Put the branded bundles into the river; commit the missing `.meta` files for bundles and `Branding/` | S |
 | J6 | Report: props, rigging, lighting | M |
 | J7 | Play check: quests, tools, villager skin with clothing tints | S |
@@ -26,7 +26,7 @@
 
 - [ ] **Quests are yours.** You may edit these files in `Scripts/`: `Core/KaliQuestCatalog.cs`, `Core/KaliQuestManager.cs`, `Editor/KaliQuestSetup.cs`, `Editor/KaliCoreQaTests.Quests.cs`. Everything else in `Scripts/` is still Ivan's.
 - **Ready to start:** `balance_45min` is on `main` since 30 Nov and changed the same quest files, so pull first.
-- Built today: six quests (Belajar Memilah, Jarum di Tangga Cuci, Kail Nyangkut, Bola Hanyut, Gotong Royong, Evakuasi) with cash and trust prizes only. Quest tools are bought at Kopdes.
+- Built today: five quests (Belajar Memilah, Jarum di Tangga Cuci, Kail Nyangkut, Bola Hanyut, Gotong Royong; total Rp 180,000; Evakuasi removed 6 Dec, Ivan's decision) with cash and trust prizes only. Quest tools are bought at Kopdes.
 - Playtest so far: quests felt too easy with prizes too good (fixed once). Keep prizes modest and re-check with `docs/playtest/river_loop_sim.py`.
 - Villager lines: Niki's `docs/NPC_DIALOGUE_KALI.csv` is wired in (30 Nov), including quest offer, progress and done lines. The quest line on screen is drawn by Ivan's `KaliHud`; ask Ivan for UI changes.
 - Check **Kail Nyangkut**: the river now drifts at 0.15 m/s (was 0.75), so its trash stays near the giver.
