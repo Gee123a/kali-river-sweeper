@@ -1609,7 +1609,7 @@ namespace KaliRiverSweeper.Player
         }
 
         private const float ShortToolScale = 1.5f, ShortToolLift = 0.13f;
-        public const float ShaftReachM = 0.40f; // left fist sits 0.42 m up the shaft (Rigging/README.md)
+        public const float ShaftReachM = 0.30f; // lowered from 0.40: the left fist now rests 0.18 m up the shaft (player_arms.py LEFT_ON_SHAFT, slides 0.16-0.60 m), not 0.42 m. Short tools top out at 0.224 m, poles start at 1.135 m, so 0.30 keeps #1-#4 one-handed and all poles two-handed
 
         // ponytail: mesh AABB corners in the tool root's local space; the shaft runs along local +Y (measured in Unity).
         public static bool ReachesShaft(Transform tool)
