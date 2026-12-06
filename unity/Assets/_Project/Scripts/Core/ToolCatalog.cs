@@ -106,7 +106,7 @@ namespace KaliRiverSweeper.Core
             new ToolDefinition(5,  ToolRole.Serok, "SM_Tool_EmberCat5L",            "Serok Ember Kecil",             0, 17000,   5.2f, 16, 0.36f, 0.00f, 0.00f, "-Z", "Wire-bailed 5L paint pail for shallow clusters."),
             new ToolDefinition(6,  ToolRole.Serok, "SM_Tool_GayungSaringanBambu",  "Serok Saringan",    1, 57000,  6.2f, 24, 0.34f, 0.00f, 0.00f, "+Z", "Perforated dipper on 3m bamboo pole."),
             new ToolDefinition(7,  ToolRole.Serok, "SM_Tool_SerokanWaring3m",       "Serok Jaring",        1, 140000,  6.8f, 40, 0.32f, 0.00f, 0.00f, "+Z", "Woven nylon hand net for bottle clusters."),
-            new ToolDefinition(8,  ToolRole.Ganco, "SM_Tool_GancoBesi1Mata",        "Ganco Kecil",        0, 6000,   7.0f, 4, 0.34f, 0.00f, 0.00f, "+Z", "Forged single-spike hook for biohazard drums."),
+            new ToolDefinition(8,  ToolRole.Ganco, "SM_Tool_GancoBesi1Mata",        "Ganco Kecil",        0, 6000,   7.0f, 4, 0.34f, 0.00f, 0.00f, "+Z", "Short hand hook (gancu): grabs a drum handle up close."),
             new ToolDefinition(9,  ToolRole.Serok, "SM_Tool_EmberCat20L",           "Serok Ember Besar",            1, 286000,  7.4f, 60, 0.32f, 0.00f, 0.00f, "-Z", "Weighted 20L bucket on rope for eddy pockets."),
             new ToolDefinition(10, ToolRole.Capit, "SM_Tool_CapitanUlar",           "Capit Ular",             1, 250000,  7.8f, 16, 0.28f, 0.00f, 0.00f, "+Z", "Long B3 snake grabber (0% medical prick risk!)."),
             new ToolDefinition(11, ToolRole.Ganco, "SM_Tool_AritSabitPanjang",      "Ganco Arit",       1, 50000,   8.0f, 10, 0.32f, 0.00f, 0.00f, "+Z", "Long sickle hooking several drums at once."),
