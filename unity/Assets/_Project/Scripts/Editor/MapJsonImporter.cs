@@ -982,6 +982,8 @@ namespace KaliRiverSweeper.Editor
                 bool needRoot = isGunung || item.type is "bank_sampah" or "pos_medis" or "karantina_biohazard" or "pengepul" or "kopdes" or "toko_alat" or "dermaga";
                 bool solidRoot = isGunung || item.type == "dermaga";
                 EnsureCollider(inst, concave, needRoot, solidRoot);
+                // Wesley 6 Dec: fill the narrowing gap under both ramps (the player got wedged there); under the deck stays open.
+                if (item.type == "jembatan") KaliRiverSweeper.EnvEditor.EnvSolidColliders.AddBridgeKolong(inst.transform);
                 return inst;
             }
 

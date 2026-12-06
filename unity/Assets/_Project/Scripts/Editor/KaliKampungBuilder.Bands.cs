@@ -252,14 +252,17 @@ namespace KaliRiverSweeper.Editor
         }
 
         // Jembatan Utama footprint (jembatan.py: centre map (551, 740) = world (3.875, 2.5), span + ramps 2 x 22.875 m,
-        // deck 3.8 m wide plus the posts). Paths stop at its edge and at the ramp feet instead of running underneath.
+        // deck 3.8 m wide plus the posts). Paths stop at the gapura foundations and under the ramps (solid there).
+        // Wesley 6 Dec: under the deck itself the bank walkway is open, so the riverside lanes run through underneath.
         private static readonly Vector2 BridgeCentre = new Vector2(3.875f, 2.5f);
         private const float BridgeHalfLength = 22.9f;
         private const float BridgeHalfWidth = 2.7f;
+        private const float BridgeOpenHalf = 13.75f;   // gapura foundation starts here (EnvSolidColliders)
 
         private static bool UnderBridge(Vector2 p)
         {
-            return Mathf.Abs(p.x - BridgeCentre.x) < BridgeHalfLength && Mathf.Abs(p.y - BridgeCentre.y) < BridgeHalfWidth;
+            float dx = Mathf.Abs(p.x - BridgeCentre.x);
+            return dx >= BridgeOpenHalf && dx < BridgeHalfLength && Mathf.Abs(p.y - BridgeCentre.y) < BridgeHalfWidth;
         }
 
         private static bool AddRibbon(Transform parent, string name, List<Vector2> line, float half, float y, Material mat)
