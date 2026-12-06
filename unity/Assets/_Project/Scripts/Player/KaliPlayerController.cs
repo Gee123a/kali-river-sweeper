@@ -1028,7 +1028,25 @@ namespace KaliRiverSweeper.Player
             if (parked != null && parkedPoseSaved) parked.SetPositionAndRotation(parkedStartPos, parkedStartRot);
         }
 
-        private static Vector3 ExcavatorCab(Transform parked) => parked.position + Vector3.up * ExcavatorCabHeight;
+        // Seated in the cab: camera at eye height over JC's seat bone (it turns with the turret). Rigs without the bone: on top.
+        private const string CabSeatBone = "B_Cab_Seat";
+        private const float CabEyeAboveSeat = 0.78f;       // excavator_spec.CAB_EYE_ABOVE_SEAT
+        private Transform cabSeat, cabSeatOwner;
+
+        private Vector3 ExcavatorCab(Transform parked)
+        {
+            if (cabSeatOwner != parked)
+            {
+                cabSeatOwner = parked;
+                cabSeat = null;
+                if (parked != null)
+                    foreach (Transform t in parked.GetComponentsInChildren<Transform>(true))
+                        if (t.name == CabSeatBone) { cabSeat = t; break; }
+            }
+            if (cabSeat == null) return parked.position + Vector3.up * ExcavatorCabHeight;
+            float camY = cam != null ? cam.transform.localPosition.y : 0f;
+            return cabSeat.position + Vector3.up * (CabEyeAboveSeat - camY);
+        }
 
         /// <summary>One drive step along the machine's flat forward. Pure, so the QA tests can check speed and direction.</summary>
         public static Vector3 ExcavatorDriveStep(Vector3 flatForward, float throttle, bool afloat, float dt) =>
