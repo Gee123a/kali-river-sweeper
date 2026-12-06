@@ -634,7 +634,8 @@ namespace KaliRiverSweeper.Core
                 {
                     for (float off = MinBankOffsetM; off <= 4.0f; off += 0.6f)
                     {
-                        if (TryEvaluateBankCandidate(z, tryEast, off, waterY, currentWorkerIndex, enforceSpacing: bankPass == 0, out Vector3 pt))
+                        // Spacing stays on for the opposite bank too, so workers that cannot use their own bank never pile on one spot.
+                        if (TryEvaluateBankCandidate(z, tryEast, off, waterY, currentWorkerIndex, enforceSpacing: true, out Vector3 pt))
                         {
                             return pt;
                         }
