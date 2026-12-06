@@ -81,12 +81,14 @@ namespace KaliRiverSweeper.Editor
         // River bundles: JC's instancing set (under 100 triangles, one shared material), authored at river size.
         // Branded parody packs (J5) are normal waste too; they share the normal share of the river.
         private static readonly string[] NormalTrashNames = { "NormalKresek", "NormalBotol", "NormalStyrofoam", "NormalCampur",
+            "BanBekas", "BatangPisang", "EcengGondok", "KasurKapuk", "SandalSwallow",
             "BrandIndomy", "BrandMoli", "BrandBingo", "BrandSariBoti", "BrandGudangGula", "BrandSprit", "BrandLifeman", "BrandAquo" };
         private static readonly string[] MedicalTrashNames = { "Medis" };
         private static readonly string[] BiohazardTrashNames = { "Biohazard" };
 
         private static readonly string[] NikiRootPrefabs = new[]
         {
+            "Assets/_Project/UI/Prefabs/Canvas_StartMenu.prefab",
             "Assets/_Project/UI/Prefabs/Canvas_HUD.prefab",
             "Assets/_Project/UI/Prefabs/Canvas_ShopBankSampah.prefab",
             "Assets/_Project/UI/Prefabs/Canvas_SDGImpactReport.prefab",
@@ -540,6 +542,7 @@ namespace KaliRiverSweeper.Editor
                 KaliWaypointChevrons chevrons = managersGroup.AddComponent<KaliWaypointChevrons>();
                 chevrons.idleMaterial = MakeUnlitMaterial("KaliWaypoint_Idle", "#1B8A7A");
                 chevrons.activeMaterial = MakeUnlitMaterial("KaliWaypoint_Active", "#F59E0B");
+                SetupVictoryCutscene(managersGroup.transform);
 
                 BuildTerrainAndWater(terrainGroup.transform, out Material resolvedWaterMat);
                 SetupLightingRig(lightingGroup.transform);
@@ -574,6 +577,7 @@ namespace KaliRiverSweeper.Editor
                 AttachPrefabIfPresent(root.transform, "Assets/_Project/Environment/Prefabs/PF_Env_QuestLandmarks.prefab", Vector3.zero);
                 SpawnDropBoxes(infraGroup.transform, root.transform);
                 ApplyWesleyHookups(root.transform, infraGroup.transform);
+                PlaceUpstreamEquipment(root.transform, infraGroup.transform);
 
                 Physics.SyncTransforms();
                 var npcGroups = CollectNpcGroups(data);
@@ -587,6 +591,14 @@ namespace KaliRiverSweeper.Editor
                     out int backdropCount,
                     out int boundaryCount);
 
+                foreach (Canvas stray in UnityEngine.Object.FindObjectsOfType<Canvas>(true))
+                {
+                    if (stray != null && stray.gameObject.name == "Canvas_StartMenu"
+                        && stray.gameObject.scene.IsValid() && !stray.transform.IsChildOf(root.transform))
+                    {
+                        UnityEngine.Object.DestroyImmediate(stray.gameObject);
+                    }
+                }
                 foreach (string nikiPath in NikiRootPrefabs)
                 {
                     AttachPrefabIfPresent(root.transform, nikiPath);
@@ -1200,6 +1212,72 @@ namespace KaliRiverSweeper.Editor
                         GameObjectUtility.SetStaticEditorFlags(piece.gameObject, 0);
                         PrefabUtility.RecordPrefabInstancePropertyModifications(piece.gameObject);
                     }
+                }
+            }
+        }
+
+        private static void SetupVictoryCutscene(Transform managersParent)
+        {
+            GameObject go = CreateGroup("KALI_VictoryCutscene", managersParent);
+            KaliVictoryCutscene cs = go.AddComponent<KaliVictoryCutscene>();
+            cs.enabled = false;
+
+            var so = new SerializedObject(cs);
+            so.FindProperty("playerTppPrefab").objectReferenceValue =
+                AssetDatabase.LoadAssetAtPath<GameObject>("Assets/_Project/Rigging/SK_PlayerTPP.fbx");
+            so.FindProperty("playerPalette").objectReferenceValue =
+                AssetDatabase.LoadAssetAtPath<Texture2D>("Assets/_Project/Rigging/Textures/T_Villager_Palette_Ivan.png");
+
+            AnimationClip idle = null;
+            AnimationClip talk = null;
+            foreach (UnityEngine.Object obj in AssetDatabase.LoadAllAssetsAtPath("Assets/_Project/Rigging/SK_VillagerNPC.fbx"))
+            {
+                if (!(obj is AnimationClip clip) || clip.name.StartsWith("__preview__", StringComparison.Ordinal)) continue;
+                if (clip.name == "Idle") idle = clip;
+                else if (clip.name == "Talk_Gesture") talk = clip;
+            }
+            so.FindProperty("playerIdleClip").objectReferenceValue = idle;
+            so.FindProperty("playerTalkClip").objectReferenceValue = talk;
+            so.ApplyModifiedPropertiesWithoutUndo();
+        }
+
+        private static void PlaceUpstreamEquipment(Transform root, Transform infra)
+        {
+            GameObject trashBoom = FindDescendantByName(infra, "Trash Boom Timur");
+            if (trashBoom != null)
+            {
+                Vector3[] floatOffsets =
+                {
+                    new Vector3(-5.2f, 0f, -0.9f),
+                    new Vector3(5.2f, 0f, 0.9f)
+                };
+                for (int i = 0; i < floatOffsets.Length; i++)
+                {
+                    Vector3 pos = trashBoom.transform.TransformPoint(floatOffsets[i]);
+                    pos.y = RiverGameManager.BaseWaterLevelY;
+                    GameObject barrierFloat = AttachPrefabIfPresent(infra, "Assets/_Project/Props/Equipment/Prefabs/PF_Prop_SpillBarrierFloat.prefab",
+                        pos, $"SpillBarrierFloat_{i + 1}");
+                    if (barrierFloat != null)
+                    {
+                        barrierFloat.transform.rotation = trashBoom.transform.rotation;
+                        RiverWaterSurfaceFollower follower = barrierFloat.GetComponent<RiverWaterSurfaceFollower>();
+                        if (follower == null) follower = barrierFloat.AddComponent<RiverWaterSurfaceFollower>();
+                        follower.verticalOffset = 0f;
+                    }
+                }
+            }
+
+            GameObject posMedis = FindDescendantByName(root, "Pos Medis B3");
+            if (posMedis != null)
+            {
+                Vector3 genPos = posMedis.transform.position + new Vector3(-4.5f, 0f, -3.5f);
+                genPos.y = BankTopY;
+                GameObject gen = AttachPrefabIfPresent(infra, "Assets/_Project/Props/Equipment/Prefabs/PF_Prop_PumpGenerator.prefab",
+                    genPos, "PumpGenerator_PosMedis");
+                if (gen != null)
+                {
+                    gen.transform.rotation = Quaternion.Euler(0f, 90f, 0f);
+                    EnsureCollider(gen, concaveMesh: false, ensureRootCollider: false, solidRootCollider: true);
                 }
             }
         }

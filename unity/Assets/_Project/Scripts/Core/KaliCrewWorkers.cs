@@ -144,6 +144,7 @@ namespace KaliRiverSweeper.Core
         private GameObject workerTemplate;
         private MaterialPropertyBlock propBlock;
         private AnimationClip idleClip;
+        private AnimationClip walkClip;
         private AnimationClip pullClip;
         private Texture2D templatePalette;
         private float templateScale = 1f;
@@ -860,7 +861,7 @@ namespace KaliRiverSweeper.Core
             w.walking = walking;
 
             Vector3 renderPos = w.pos;
-            if (walking) renderPos.y += Mathf.Abs(Mathf.Sin(w.animTimer * WalkStepRate + w.phase)) * 0.035f;
+            if (walking && walkClip == null) renderPos.y += Mathf.Abs(Mathf.Sin(w.animTimer * WalkStepRate + w.phase)) * 0.035f;
 
             Quaternion targetRot;
             if (w.pullTimer > 0f)
@@ -886,7 +887,9 @@ namespace KaliRiverSweeper.Core
             SetWorkerVisible(ref w, finalShow);
             if (!finalShow || !Application.isPlaying) return;
 
-            AnimationClip wanted = (w.pullTimer > 0f && pullClip != null) ? pullClip : idleClip;
+            AnimationClip wanted = (w.pullTimer > 0f && pullClip != null)
+                ? pullClip
+                : ((w.walking && walkClip != null) ? walkClip : idleClip);
             if (wanted != null)
             {
                 if (!w.graphReady || w.currentClip != wanted) SetupWorkerGraph(ref w, wanted);
@@ -911,6 +914,7 @@ namespace KaliRiverSweeper.Core
 
         private void ApplyWorkerBonePoses()
         {
+            if (walkClip != null) return;
             for (int i = 0; i < builtWorkerCount; i++)
             {
                 ref WorkerSlot w = ref workers[i];
@@ -982,10 +986,13 @@ namespace KaliRiverSweeper.Core
             {
                 usedFallbackCapsule = false;
                 idleClip = src.idleClip;
-                pullClip = src.throwTrashClip != null
-                    ? src.throwTrashClip
-                    : (src.carryBinClip != null ? src.carryBinClip : (src.talkClip != null ? src.talkClip : src.idleClip));
-                pullPlayReverse = pullClip != null && pullClip == src.throwTrashClip;
+                walkClip = src.walkClip;
+                pullClip = src.pullFromRiverClip != null
+                    ? src.pullFromRiverClip
+                    : (src.throwTrashClip != null
+                        ? src.throwTrashClip
+                        : (src.carryBinClip != null ? src.carryBinClip : (src.talkClip != null ? src.talkClip : src.idleClip)));
+                pullPlayReverse = src.pullFromRiverClip == null && pullClip != null && pullClip == src.throwTrashClip;
                 templatePalette = src.paletteTexture;
                 templateScale = Mathf.Clamp(src.baseUniformScale > 0.1f ? src.baseUniformScale : 1f, 0.90f, 1.15f);
 
@@ -1038,6 +1045,7 @@ namespace KaliRiverSweeper.Core
                 else if (npc.role == AmbientNpcRole.Chatter) score += 40;
                 if (npc.baseUniformScale >= 0.85f) score += 20;
                 if (npc.GetComponentInChildren<SkinnedMeshRenderer>(true) != null) score += 10;
+                if (npc.pullFromRiverClip != null) score += 5;
                 if (npc.throwTrashClip != null) score += 5;
 
                 if (score > bestScore)
