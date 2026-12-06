@@ -277,6 +277,7 @@ namespace KaliRiverSweeper.Player
         private void Build()
         {
             if (canvas != null) return;
+            Kalkir.InitWoodKit(null, null, null, null, null);
             Font fallback = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
             if (headingFont == null) headingFont = fallback;
             if (monoFont == null) monoFont = fallback;
@@ -354,8 +355,8 @@ namespace KaliRiverSweeper.Player
             openTag.sizeDelta = new Vector2(108f, 24f);
             NewText("Label", openTag, monoFont, 12, Ink).text = "[M] Peta besar";
 
-            NewTape("TapePin_TL", sheet, new Vector2(0f, 1f), new Vector2(14f, -12f));
-            NewTape("TapePin_BR", sheet, new Vector2(1f, 0f), new Vector2(-14f, 12f));
+            Kalkir.AddPlanks(sheet, 4, 14f, 10f);
+            Kalkir.Nail(sheet, 0.5f, 1f, 0f, -5f, 16f);
 
             hintText = NewText("Hint", go.transform, monoFont, 15, Vellum);
             Outline hintEdge = hintText.gameObject.AddComponent<Outline>(); // readable over bright signs
@@ -374,10 +375,19 @@ namespace KaliRiverSweeper.Player
             root.SetParent(parent, false);
             Image shadow = NewImage("Shadow", root, square, new Color(0f, 0f, 0f, 0.28f));
             Stretch(shadow.rectTransform, new Vector2(4f, -9f), new Vector2(7f, -5f));
-            Image border = NewImage("Border", root, square, Ink);
-            Stretch(border.rectTransform, Vector2.zero, Vector2.zero);
-            Image paper = NewImage("Paper", root, square, Vellum);
-            Stretch(paper.rectTransform, Vector2.one * 1.5f, Vector2.one * -1.5f);
+            if (Kalkir.WoodPaper != null)
+            {
+                Image paper = NewImage("Paper", root, Kalkir.WoodPaper, Color.white);
+                paper.type = Image.Type.Sliced;
+                Stretch(paper.rectTransform, Vector2.zero, Vector2.zero);
+            }
+            else
+            {
+                Image border = NewImage("Border", root, square, Ink);
+                Stretch(border.rectTransform, Vector2.zero, Vector2.zero);
+                Image paper = NewImage("Paper", root, square, Vellum);
+                Stretch(paper.rectTransform, Vector2.one * 1.5f, Vector2.one * -1.5f);
+            }
             return root;
         }
 
@@ -419,10 +429,10 @@ namespace KaliRiverSweeper.Player
             panel.sizeDelta = new Vector2(310f, 500f);
             panel.anchoredPosition = new Vector2(-770f, 0f);
             panel.localRotation = Quaternion.Euler(0f, 0f, -1.6f);
+            Kalkir.AddPlanks(panel, 3, 14f, 10f);
+            Kalkir.Nail(panel, 0.5f, 1f, 0f, -5f, 16f);
             legend = panel.gameObject.AddComponent<CanvasGroup>();
             legend.alpha = 0f;
-            NewTape("Tape", panel, new Vector2(0.5f, 1f), Vector2.zero);
-            panel.Find("Tape").localRotation = Quaternion.Euler(0f, 0f, -3f);
             Text title = NewText("Title", panel, headingFont, 32, Ink);
             title.text = "PETA SUNGAI";
             title.rectTransform.anchoredPosition = new Vector2(0f, 214f);

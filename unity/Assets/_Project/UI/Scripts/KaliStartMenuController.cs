@@ -1,5 +1,6 @@
 using KaliRiverSweeper.Audio;
 using KaliRiverSweeper.Core;
+using KaliRiverSweeper.Player;
 using UnityEngine;
 using UnityEngine.EventSystems;
 using UnityEngine.UI;
@@ -50,9 +51,9 @@ namespace KaliRiverSweeper.UI
         }
 
         private const float SecondsPerLeg = 9f;
-        private static readonly Color Paper = new Color32(0xF4, 0xF2, 0xEC, 250);
-        private static readonly Color Cream = new Color32(0xEF, 0xEC, 0xE3, 255);
-        private static readonly Color Ink = new Color32(0x1E, 0x1F, 0x1D, 255);
+        private static readonly Color Paper = new Color32(0xE6, 0xDD, 0xC8, 250);
+        private static readonly Color Cream = new Color32(0xF0, 0xE8, 0xD6, 255);
+        private static readonly Color Ink = new Color32(0x2A, 0x1A, 0x0E, 255);
 
         [SerializeField] private CanvasGroup canvasGroup;
         [SerializeField] private RectTransform menuCard;
@@ -114,6 +115,7 @@ namespace KaliRiverSweeper.UI
             }
 
             BuildSettingsPanel();
+            ApplyWoodTheme();
 
             UpdateButtonVisuals();
             ApplyState(RiverGameManager.Instance != null ? RiverGameManager.Instance.State : KaliGameState.Title);
@@ -356,6 +358,34 @@ namespace KaliRiverSweeper.UI
                         "Jason Christopher  —  Props, Rigging & Lighting";
                 }
             }
+        }
+
+        private void ApplyWoodTheme()
+        {
+            Kalkir.InitWoodKit(null, null, null, null, null);
+            StyleWoodCard(menuCard, 4);
+            StyleWoodCard(subCard, 3);
+        }
+
+        private static void StyleWoodCard(RectTransform card, int planks)
+        {
+            if (card == null) return;
+            Kalkir.AddPlanks(card, planks, 18f, 12f);
+            if (Kalkir.WoodPaper != null && card.TryGetComponent(out Image bg))
+            {
+                bg.sprite = Kalkir.WoodPaper;
+                bg.type = Image.Type.Sliced;
+                bg.color = Color.white;
+                Transform border = card.Find("Border");
+                if (border != null) border.gameObject.SetActive(false);
+            }
+            foreach (string tapeName in new[] { "Tape_TL", "Tape_BR", "Tape_Sub" })
+            {
+                Transform t = card.Find(tapeName);
+                if (t != null) t.gameObject.SetActive(false);
+            }
+            Kalkir.Nail(card, 0f, 1f, 14f, -14f, 18f);
+            Kalkir.Nail(card, 1f, 1f, -14f, -14f, 18f);
         }
 
         private void BuildSettingsPanel()
