@@ -367,3 +367,6 @@ KaliCoreQaTests.RiverBanks.cs,Core Code,KaliCoreQaTests.RiverBanks,Ivan (Lead),A
 KaliCutsceneMenu.cs,Environment,KaliCutsceneMenu,Wesley,Assets/_Project/Environment/Editor/,CS,Auto,DONE (In main),Auto-Discovered,Detected at unity/Assets/_Project/Environment/Editor/KaliCutsceneMenu.cs
 SM_Env_MedaliPahlawan,Environment,SM Env MedaliPahlawan,Wesley,Assets/_Project/Environment/Meshes/,FBX,Auto,DONE (Prefab + .meta in main),Auto-Discovered,Detected at unity/Assets/_Project/Environment/Meshes/SM_Env_MedaliPahlawan.fbx
 KaliVictoryCutscene.cs,Core Code,KaliVictoryCutscene,Ivan (Lead),Assets/_Project/Scripts/Player/,CS,Auto,DONE (In main),Auto-Discovered,Detected at unity/Assets/_Project/Scripts/Player/KaliVictoryCutscene.cs
+SK_PlayerTPP,Rigging & Animation,SK PlayerTPP,JC,Assets/_Project/Rigging/,FBX,Auto,FBX in main (Needs Unity Prefab + .meta),Auto-Discovered,Detected at unity/Assets/_Project/Rigging/SK_PlayerTPP.fbx
+KaliCrewWorkers.cs,Core Code,KaliCrewWorkers,Ivan (Lead),Assets/_Project/Scripts/Core/,CS,Auto,DONE (In main),Auto-Discovered,Detected at unity/Assets/_Project/Scripts/Core/KaliCrewWorkers.cs
+KaliCoreQaTests.CrewWorkers.cs,Core Code,KaliCoreQaTests.CrewWorkers,Ivan (Lead),Assets/_Project/Scripts/Editor/,CS,Auto,DONE (In main),Auto-Discovered,Detected at unity/Assets/_Project/Scripts/Editor/KaliCoreQaTests.CrewWorkers.cs

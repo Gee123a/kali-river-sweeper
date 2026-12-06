@@ -4,7 +4,28 @@
 
 ---
 
-## Update 1 December 2026: read this first
+## Update 6 December 2026: read this first
+
+The build state, the open pull requests and the test results are in [plan.md](./plan.md) section 1; where this file conflicts with `plan.md`, `plan.md` wins. Below is JC's status as of 6 December, copied from `plan.md`. "not reported" means nothing in the repository says it was done, so the owner should say.
+
+**Pull `main`, let Unity re-import, and play once before you build on it.**
+
+| ID | Task | Status 6 Dec | What is left |
+|---|---|---|---|
+| J1 | Excavator arm and movement clips (X3) | **Done** (#18) | none |
+| J2 | Tool use clips by family | **Done** (#28): cast net, rope bucket and magnet, grabber, pump and skimmer | check them in a real play |
+| J3 | Pick-up and put-away clips | **Done** (#28): pick-up, unload at a station or drop box, `Q` dump | check them in a real play |
+| J4 | Quests: material rewards, waypoints for Belajar and Gotong | **Done** (#29, merged 6 Dec): material prizes (190 Logam over five quests since PR 27) and waypoints for Belajar and Gotong | play it once; the Evakuasi prizes in it go with PR 27 |
+| J5 | Branded bundles into the river, missing `.meta` files | **Done** (#17; the re-bake #22 put them in the scene: 8 brands, 178 to 219 each of 3,005 bundles) | none |
+| J6 | Report: props, rigging, lighting | not reported | write it |
+| J7 | Play check: quests, tools, villager skin with clothing tints | not reported | play it once |
+| J8 | **New 6 Dec:** `PullFromRiver` clip for the Regu Warga workers (in `SK_VillagerNPC.fbx`) | not started. The workers now play the villager's `ThrowTrash` clip backwards as a stand-in (#34) | author the clip: about 0.9 s (27 frames at 30 fps), no loop, no root motion. 0.00 to 0.25 s: hinge forward at hips and spine with a wider stance, both arms reaching forward and down as if grabbing floating debris; 0.25 to 0.60 s: brace back and bend the elbows, pulling the bundle up to waist and chest height, slight torso twist (about 10 degrees); 0.60 to 0.90 s: settle the arms back into the `Idle` rest pose without a snap. Then tell Ivan so the stand-in can be replaced |
+
+Also done by JC since 1 Dec: modelled hands, elbow-jointed arms and spear thrust (#15), HUD kit in the KALI logo style (#16).
+Heads-up: Evakuasi is removed (Ivan's decision, JC agreed), so J4 no longer needs to "play Evakuasi to the end".
+
+<details>
+<summary>Update 1 December 2026 (old, kept for reference)</summary>
 
 `main` on GitHub is at `677ae9f` and holds everything built so far (materials, Regu Warga crew, excavator driving, drawbridge, re-baked `Main.unity`). It compiles and passes 59/59 test groups, but **nobody has played it yet**. **Pull `main`, let Unity re-import, and play once before you build on it.** The master plan [plan.md](./plan.md) wins over anything older below; the tasks here are copied from it (everyone carries 13 points, **[open]** until you confirm).
 
@@ -19,6 +40,9 @@
 | J5 | Put the branded bundles into the river; commit the missing `.meta` files for bundles and `Branding/` | S |
 | J6 | Report: props, rigging, lighting | M |
 | J7 | Play check: quests, tools, villager skin with clothing tints | S |
+
+</details>
+
 
 ---
 
