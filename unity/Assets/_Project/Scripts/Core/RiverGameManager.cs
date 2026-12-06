@@ -228,6 +228,8 @@ namespace KaliRiverSweeper.Core
         public event Action<int> OnCargoDumped;                          // bundles dumped with Q
         public event Action<string> OnPurchase;                          // tool, upgrade or es teh name
         public event Action<WasteClass, int, Vector3> OnBundlesGrabbed;  // class, count, aim point
+        public event Action<int, Vector3> OnCrewWorked;                  // bundles taken by Regu Warga, gate position
+        public event Action<Vector3> OnCrewTake;                         // real bundle positions removed by Regu Warga
         public event Action OnRunReset;                                  // new run: quests and easter eggs restore themselves
         public event Action<GameEnding> OnEndingTriggered;
 
@@ -700,6 +702,7 @@ namespace KaliRiverSweeper.Core
         private float crewUpkeepTimer, crewWorkTimer, crewBundleCarry, crewMoneyCarry, crewPlasticCarry;
         private bool crewUpkeepUnpaid;
         private string crewBlockAlert = string.Empty; // "trust" or "upkeep" while alerted; empty when running
+        private readonly Vector3[] crewTakeScratch = new Vector3[3];
 
         public bool CrewTrustOk => crewLevel > 0 && communityTrust >= CrewLevels[crewLevel - 1].MinTrust;
         public bool CrewActive => crewLevel > 0 && !isMonsoonStorm && CrewTrustOk && !crewUpkeepUnpaid
@@ -832,12 +835,21 @@ namespace KaliRiverSweeper.Core
             KaliBundleField field = BundleField;
             if (field == null || count <= 0) return 0;
             Vector3 gate = GateCenter(currentWaterLevelY);
+            int posCount = OnCrewTake != null
+                ? field.PeekNearestPositions(gate, WasteClass.Normal, crewTakeScratch, Mathf.Min(count, crewTakeScratch.Length), jammedFirst: true)
+                : 0;
             int taken = field.Grab(gate, float.PositiveInfinity, WasteClass.Normal, count, jammedOnly: true);
             if (taken < count) taken += field.Grab(gate, float.PositiveInfinity, WasteClass.Normal, count - taken);
             if (taken <= 0) return 0;
             mountainHp -= taken * HpPerBundle;
             SyncMountain(gate);
             RecalculateWaterMetrics();
+            if (OnCrewTake != null)
+            {
+                int emit = Mathf.Min(taken, posCount);
+                for (int i = 0; i < emit; i++) OnCrewTake.Invoke(crewTakeScratch[i]);
+            }
+            OnCrewWorked?.Invoke(taken, gate);
             return taken;
         }
 
