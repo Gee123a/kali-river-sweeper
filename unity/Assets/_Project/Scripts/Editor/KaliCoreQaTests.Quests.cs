@@ -128,14 +128,20 @@ namespace KaliRiverSweeper.Editor
             QaDeliver(gm, qm, DiscardStationType.KarantinaBiohazard, KaliQuestCatalog.BelajarPerStation);
         }
 
-        private static (int rupiah, int earnings, string hotbar) QaWallet(RiverGameManager gm) =>
-            (gm.rupiah, gm.cumulativeEarnings, string.Join(",", gm.hotbar));
+        private static (int rupiah, int earnings, string hotbar, int plastik, int apd, int logam) QaWallet(RiverGameManager gm) =>
+            (gm.rupiah, gm.cumulativeEarnings, string.Join(",", gm.hotbar), gm.plastik, gm.apd, gm.logam);
 
-        // Quest prizes are cash only: it counts as earnings, and no tool, boat or machine is handed out.
-        private static void QaAssertCashOnly(RiverGameManager gm, (int rupiah, int earnings, string hotbar) before, int cash, string title)
+        // Quest prizes are cash (counted as earnings) plus the catalog's materials (J4); no tool, boat or machine is handed out.
+        // A title that is not in the catalog (a failed quest) expects no materials.
+        private static void QaAssertCashOnly(RiverGameManager gm, (int rupiah, int earnings, string hotbar, int plastik, int apd, int logam) before,
+            int cash, string title)
         {
             Assert(gm.rupiah == before.rupiah + cash && gm.cumulativeEarnings == before.earnings + cash,
                 $"{title} pays Rp {cash} that counts toward cumulative earnings");
+            KaliQuestDef q = System.Array.Find(KaliQuestCatalog.All, d => d.Title == title);
+            int plastik = q?.PlastikReward ?? 0, apd = q?.ApdReward ?? 0, logam = q?.LogamReward ?? 0;
+            Assert(gm.plastik == before.plastik + plastik && gm.apd == before.apd + apd && gm.logam == before.logam + logam,
+                $"{title} gives {logam} Logam, {plastik} Plastik, {apd} APD");
             Assert(string.Join(",", gm.hotbar) == before.hotbar, $"{title} grants no tool");
             Assert(!gm.sampanUnlocked && !gm.trashBoomActive, $"{title} grants no sampan or Trash Boom");
         }
@@ -170,6 +176,13 @@ namespace KaliRiverSweeper.Editor
                 var wallet = QaWallet(gm);
                 QaDeliver(gm, qm, DiscardStationType.BankSampah, 15);
                 Assert(!qm.IsDone(KaliQuestCatalog.Belajar), "15 bundles at one station do not complete Belajar Memilah");
+                Assert(!qm.TryGetObjective(out _, out _), "Belajar with empty hands sets no quest waypoint");
+                gm.normalCargo = 1;
+                Assert(!qm.TryGetObjective(out _, out _), "Belajar: no waypoint to Bank Sampah once it has its 5");
+                gm.biohazardCargo = 1;
+                qm.TryGetObjective(out _, out string belajarStation);
+                Assert(belajarStation == "Karantina Biohazard", $"Belajar points carried B3 at Karantina (got {belajarStation})");
+                gm.normalCargo = gm.biohazardCargo = 0;
                 QaDeliver(gm, qm, DiscardStationType.PosMedisB3, 5);
                 QaDeliver(gm, qm, DiscardStationType.KarantinaBiohazard, 4);
                 QaDeliver(gm, qm, DiscardStationType.GudangPengepul, 5);
@@ -183,6 +196,10 @@ namespace KaliRiverSweeper.Editor
 
                 QaTalk(rig, "npc_chatter_east_warung");
                 Assert(qm.IsActive(KaliQuestCatalog.Gotong), "after Belajar the same giver offers Gotong Royong");
+                gm.normalCargo = 1;
+                qm.TryGetObjective(out _, out string gotongStation);
+                Assert(gotongStation == "Bank Sampah", $"Gotong points carried normal waste at Bank Sampah (got {gotongStation})");
+                gm.normalCargo = 0;
 
                 gm.communityTrust = 40;
                 wallet = QaWallet(gm);
