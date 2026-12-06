@@ -8,12 +8,10 @@ Markers: **[agreed]** said by Ivan (not a promise from the task's owner) · **[d
 
 | Branch / PR | Holds | Compiles | Tests | Played |
 |---|---|---|---|---|
-| `main` (GitHub, `7639196`, 6 Dec) | everything of 1 Dec plus: JC's quest material prizes and waypoints (#29, J4), save system with Continue and a safe new game (#19), guide path (#20), excavator drive and notice fixes (#21), JC's excavator animation (#18), branded bundles (#17), re-baked `Main.unity` with the 8 brands (#22), trash that flows around piers and dermaga (#24), hidden demo key `U` (#25), JC's tool-family clips and pick-up / put-away clips (#28), Wesley's price boards, bridge truss, sea past the map edge and save v2 | yes (last full check below) | **49/49 core suites, 5,097 asserts** on `main` `0813bf9` plus PRs 26 and 27, run 6 Dec headless and in the Unity editor. `main` has since gained #28 and Wesley's merges; Wesley reports 48/48 on his branch. Not re-run on `7639196` (which also has #29) | briefly by Claude on Ivan's PC 6 Dec: Continue works, HUD is right, trash gathers at the bridge piers. A scripted check: excavator boards, drives, `Dig()` with 0 errors. **No person has played a full run yet** |
-| [PR 26](https://github.com/Gee123a/kali-river-sweeper/pull/26) `fix/flood-rescan-bridge-qa` (open) | obstacles rescanned when the water moves 0.25 m, drawbridge fixes (closes on a restart from pause), new `VerifyDrawbridgeGeometry` suite | yes | in the 49/49 above | not played |
-| [PR 27](https://github.com/Gee123a/kali-river-sweeper/pull/27) `chore/remove-evakuasi` (open, **conflicts with `main` since #29**) | removes the Evakuasi quest (five quests, Rp 180,000 in cash prizes), old saves still load | yes before #29 | in the 49/49 above, before #29 | not played |
-| `fix/trash-full-width` (Agy, not pushed, stacks on PR 26) | trash fills the whole visible water width, measured from the real banks | being checked | being checked | not played |
+| `main` (GitHub, `35c0cbc`, 6 Dec) | everything of 1 Dec plus: trash across the whole measured water width (#31), obstacles and banks measured again when the water moves 0.25 m and drawbridge fixes with a geometry check (#26), the Evakuasi quest removed (#27), JC's quest material prizes and waypoints (#29, J4), save system with Continue and a safe new game (#19), guide path (#20), excavator drive and notice fixes (#21), JC's excavator animation (#18), branded bundles (#17), re-baked `Main.unity` with the 8 brands (#22), trash that flows around piers and dermaga (#24), hidden demo key `U` (#25), JC's tool-family clips and pick-up / put-away clips (#28), Wesley's price boards, bridge truss, sea past the map edge and save v2 | yes | **51/51 core suites, 5,274 asserts** on `main` `35c0cbc` (all of the above merged), run 6 Dec headless; an earlier run in the Unity editor passed too | briefly by Claude on Ivan's PC 6 Dec: Continue works, HUD is right, trash gathers at the bridge piers. A scripted check: excavator boards, drives, `Dig()` with 0 errors. **No person has played a full run yet** |
+No open pull requests for game code at the time of writing (PR 26, 27 and 31 are merged; JC's J4, #29, was merged with Evakuasi still in it and PR 27 dropped its prizes: 190 Logam remain over five quests).
 
-**Conflict to settle:** JC's J4 (#29) was merged into `main` with the Evakuasi quest still in it (its prizes: 30 of the 220 Logam, APD and Plastik), so PR 27 now conflicts in `KaliQuestCatalog.cs`. PR 27 has to be brought up to date and must also drop the Evakuasi material prizes that #29 added; then 190 Logam remain over five quests.
+**Trash not drawn on another laptop (6 Dec, being investigated):** on a friend's laptop the river showed no trash at all. The scene's 14 bundle variants point at the meshes by GUID. If that copy of the project generated its own `.meta` files for `Props/Bundles/Meshes/` and `Branding/` before JC's committed ones arrived (5 Dec, #17), the GUIDs do not match, the meshes are missing, and the field draws nothing without an error. Check there: `git status` for untracked `.meta` files in those folders, and the `Managers` object's `KaliBundleField` variants for "None (Mesh)".
 
 **What is still unchecked in the game:** the drawbridge lifting with the excavator and the model overlaps below, driving the excavator by hand, a storm and a flood with the new trash rules, and how materials and crew feel. Tests prove the rules, not the feel.
 
@@ -103,7 +101,7 @@ Unchanged from 29 Nov (full record with commits in the [archive](./docs/plan_his
 | 2 Gotong Royong | Rp 750,000 + APD 200 | 50,000 | 60 | 3 | 30% money and plastik |
 | 3 Armada Warga | Rp 2,500,000 + APD 600 | 150,000 | 75 | 6 | 50% money and plastik |
 
-### Quests (JC; cash and trust, once each)
+### Quests (JC; 5 quests, total Rp 180,000; cash and trust, once each; Evakuasi removed 6 Dec, Ivan's decision)
 
 | Quest | Goal | Prize (Rp) |
 |---|---|---|
@@ -112,9 +110,9 @@ Unchanged from 29 Nov (full record with commits in the [archive](./docs/plan_his
 | Kail Nyangkut | 40 bundles at Dermaga 2 in 30 s | 30,000 |
 | Bola Hanyut | catch 3 balls | 25,000 |
 | Gotong Royong | 120 correct before the next storm | 80,000 |
-| ~~Evakuasi (storm)~~ | **removed 6 Dec, Ivan's decision, JC agreed**: PR 27 is open. Until it is merged `main` still has it. Five quests and Rp 180,000 in prizes remain | ~~20,000~~ |
+| ~~Evakuasi (storm)~~ | **removed 6 Dec** (Ivan's decision, JC agreed; PR 27 merged). Five quests and Rp 180,000 in cash prizes remain | ~~20,000~~ |
 
-JC's J4 (#29, in `main`) adds materials on top of the cash: 220 Logam over the six quests that `main` still has (Gotong 80, Kail 40, Jarum 30, Evakuasi 30, Belajar 20, Bola 20), plus Plastik and APD for some. Once Evakuasi is dropped, 190 Logam remain over five quests.
+JC's J4 (#29) adds materials on top of the cash: 190 Logam over the five quests (Gotong 80, Kail 40, Jarum 30, Belajar 20, Bola 20; it was 220 over six before Evakuasi went), plus Plastik and APD for some.
 
 ### Also in the game
 
@@ -157,14 +155,14 @@ The 1 Dec task list (points: S = 1, M = 2, L = 3, everyone 13) with its **status
 | I1 | Compile, test, merge, push | **Done 1 Dec** | none |
 | I2 | Excavator driving and scooping (X1, X2) | Built and fixed (#21); scripted check passes | drive it by hand, fix what breaks, finish X6 |
 | I3 | Balance | Simulator matches the game (careful run about 32 min, new player wins) | tune from a real play. The simulator still assumes Pengepul pays 50% of each class price (`PENGEPUL_FRAC` in `docs/playtest/river_loop_sim.py`), the game now pays a flat Rp 100: same for normal (200), different for medical (450) and B3 (700). Update it |
-| I4 | Docs match the rules | **Done 2 Dec**; Pengepul flat pay added to the specs by Wesley 6 Dec | after PR 27, quest count 5 |
+| I4 | Docs match the rules | **Done 2 Dec**; Pengepul flat pay added to the specs by Wesley 6 Dec | quest count is 5 since PR 27 |
 | I5 | Frame rate on the demo laptop, Unity version decision | not reported | measure 8,000 bundles on the laptop; decide the Unity version |
 | I6 | Report: core systems and balance | not reported | write it |
 | I7 | Play check: money, materials, crew, boat, flood | not done by a person | play it (the `U` key gives money for this) |
-| I8 | Drawbridge in the game | Code, tests and geometry check done, restart bug fixed (PR 26 open) | merge PR 26; lift it with the excavator in a real play |
+| I8 | Drawbridge in the game | Code, tests and geometry check done, restart bug fixed (PR 26, merged) | lift it with the excavator in a real play |
 
 Done since 1 Dec: save system (#19), guide path (#20), excavator fixes (#21), re-bake with JC's 8 brands (#22), trash around obstacles (#24), demo key `U` (#25).
-Open work: merge PR 26 and PR 27; trash full width (Agy, branch `fix/trash-full-width`, built, tested and merged after PR 26); re-bake `Main.unity` once (clears the leftover Evakuasi kids and the Quest_Manager link, and takes in all merged scene changes); commit `Icon_Item_6.png` (shop icon of tool #6; the scene already points at it but the file was never committed).
+Open work: PR 26, 27 and 31 are merged; re-bake `Main.unity` once (clears the leftover Evakuasi kids and the Quest_Manager link, and takes in all merged scene changes); commit `Icon_Item_6.png` (shop icon of tool #6; the scene already points at it but the file was never committed).
 Decisions for Ivan **[open]**: should stations also buy a parked excavator's load within about 20 m; a "Saya terjebak" button; a "show tutorial again" button; a 30/60 FPS limit; keep or remove the `U` demo key; Trash Boom counts as picking up (built as yes).
 
 ### JC
@@ -174,7 +172,7 @@ Decisions for Ivan **[open]**: should stations also buy a parked excavator's loa
 | J1 | Excavator arm and movement clips (X3) | **Done** (#18) | none |
 | J2 | Tool use clips by family | **Done** (#28): cast net, rope bucket and magnet, grabber, pump and skimmer | check them in a real play |
 | J3 | Pick-up and put-away clips | **Done** (#28): pick-up, unload at a station or drop box, `Q` dump | check them in a real play |
-| J4 | Quests: material rewards, waypoints for Belajar and Gotong | **Done** (#29, merged 6 Dec): material prizes (220 Logam over six quests) and waypoints for Belajar and Gotong | play it once; the Evakuasi prizes in it go with PR 27 |
+| J4 | Quests: material rewards, waypoints for Belajar and Gotong | **Done** (#29, merged 6 Dec): material prizes (190 Logam over five quests since PR 27) and waypoints for Belajar and Gotong | play it once; the Evakuasi prizes in it go with PR 27 |
 | J5 | Branded bundles into the river, missing `.meta` files | **Done** (#17; the re-bake #22 put them in the scene: 8 brands, 178 to 219 each of 3,005 bundles) | none |
 | J6 | Report: props, rigging, lighting | not reported | write it |
 | J7 | Play check: quests, tools, villager skin with clothing tints | not reported | play it once |
@@ -198,7 +196,7 @@ Heads-up: Evakuasi is removed (Ivan's decision, JC agreed), so J4 no longer need
 
 Also done by Wesley since 1 Dec: price boards now show the game's own numbers and Gudang Pengepul pays a flat Rp 100 (specs and QA test updated), walkway under Jembatan Utama kept open (Niki got wedged there; 0 blocked spots, all 26 villager routes still clear), minimap legend only with the big map, save v2 (clock, position and view, boat or excavator ride, excavator pose; his branch reports QA 48/48).
 New work from the trash fix, for Wesley: the kampung jetty prefab `PF_Env_JettyKayu` has a collider only on its deck (about 1.3 m above the water), so the posts standing in the water have none and the trash passes through them; `PF_Env_KampungDressing` has no colliders at all.
-Note: save v2 changed Ivan's files (`KaliSave.cs`, `RiverGameManager.Save.cs`, `KaliPlayerController.cs` and the save tests); Ivan reviews. PR 27 also adds a `doneQuestIds` field to `KaliSave`: the two must be merged together carefully (they merge cleanly today).
+Note: save v2 changed Ivan's files (`KaliSave.cs`, `RiverGameManager.Save.cs`, `KaliPlayerController.cs` and the save tests); Ivan reviews. PR 27 (merged) also added a `doneQuestIds` field to `KaliSave` next to save v2.
 
 ### Niki
 
@@ -214,11 +212,11 @@ Note: save v2 changed Ivan's files (`KaliSave.cs`, `RiverGameManager.Save.cs`, `
 | N8 | Play check: a first-time player run | not reported | play it; note every confusing moment |
 
 Also done by Niki 2 to 3 Dec: start menu clean-up, `Pengaturan` (settings) replaces `Panduan` on the main menu and is saved, settings submenu from Pause, compact hotbar footer, centred launch tutorial, toast margins, floating `!` quest markers.
-Heads-up for Niki: PR 27 removes the two `evakuasi_*` rows from `NPC_DIALOGUE_KALI.csv` (both copies stay identical).
+Heads-up for Niki: PR 27 (merged) removed the two `evakuasi_*` rows from `NPC_DIALOGUE_KALI.csv` (both copies stay identical).
 
 ## 4. Order of work
 
-1. **Merge what is open (Ivan decides):** PR 26, then PR 27 once it is brought up to date with #29 (conflict in `KaliQuestCatalog.cs`, Evakuasi prizes to drop), then the trash full-width branch. Ivan re-bakes `Main.unity` once, runs **KALI > QA > Run Core Verification**, commits `Icon_Item_6.png`, and pushes. Everyone pulls `main` and lets Unity re-import.
+1. **Done 6 Dec:** PR 26, 27 and 31 are merged and `main` passes 51/51. **Next:** sort out why the trash is not drawn on the friend's laptop (see section 1). Ivan re-bakes `Main.unity` once, runs **KALI > QA > Run Core Verification**, commits `Icon_Item_6.png`, and pushes. Everyone pulls `main` and lets Unity re-import.
 2. **Everyone plays once** (**I7, J7, W9, N8**): this is the biggest gap, because nobody has played a full run. Drive the excavator, lift the drawbridge, go through a storm and a flood, buy tools, try Continue.
 3. **Fix what the plays show:** Wesley's bridge overlaps and jetty colliders (X7, W9), the excavator landing (W1, X4), Niki's excavator prompts and effects (N1, X5), layout checks (N4, N5), balance and the simulator's Pengepul rule (I3).
 4. **Frame rate and the open decisions:** 60 FPS on the demo laptop (I5), the four open design questions and the `U` key.
@@ -233,9 +231,9 @@ Every task ends with: compiles, **KALI > QA > Run Core Verification** passes, pl
 | Balance | **Corrected 1 Dec.** The simulator's "built" preset was stale (20,000 bundles). The game already has 50,000 bundles, pour 30/s and a 120 lift cap; with those values the simulator passes every target: careful players win in about 32 minutes, a slow new player wins, material waits stay under 3 minutes. It models rules only, so a real playtest decides. |
 | Pompa Skimmer | **[open]** The old "3% of the mountain left" figure came from the stale preset; re-check it in the simulator before relying on it. |
 | New shop icon | `Main.unity` was re-baked on 6 Dec (#22) and the shop test passes. The scene points at the icon of tool #6 (`Icon_Item_6.png`, `Serok Saringan`) but that file was never committed, so the shop shows a missing icon for it until it is added to `HudArt/Tools/` (Ivan's folder). Re-bake again after anyone changes the map or shop icons. |
-| Evakuasi (rescue kids) | **Removed 6 Dec** (Ivan's decision, JC agreed): PR 27 is open. The `Main.unity` still holds `NPC_Kids_03/04/05_npc_kids_east_shallow` and the Quest_Manager link to that group; the code ignores them, they behave as ordinary river kids. Clear them at the next re-bake. |
-| Trash width | **Found 6 Dec in Play Mode:** a strip of water along each bank stays empty, because trash is spread over only 85% of a computed river width (`ChannelFill` in `KaliBundleField.cs`) that looks narrower than the visible water (about ±8.1 m at the bridge; the real edge has not been measured yet). Fix in progress: measure the real banks per 2 m slice (Agy, branch `fix/trash-full-width`). |
-| Flood and obstacles | Obstacles were scanned once at normal water. PR 26 rescans when the water moves 0.25 m. Not seen in a real flood yet. |
+| Evakuasi (rescue kids) | **Removed 6 Dec** (Ivan's decision, JC agreed; PR 27 merged, code, dialogue, tests, docs and simulator). The `Main.unity` still holds `NPC_Kids_03/04/05_npc_kids_east_shallow` and the Quest_Manager link to that group; the code ignores them, they behave as ordinary river kids. Clear them at the next re-bake. |
+| Trash width | **Found 6 Dec in Play Mode, fixed in PR 31 (merged):** a strip of water along each bank stayed empty, because trash was spread over only 85% of a computed river width. Now the real water edge is measured per 2 m slice (`KaliRiverBanks`): on the real scene the water is 18.8 to 24.5 m wide against 16.4 to 21.5 m for the old band, 0 slices fell back to the formula. **Not seen in Play Mode yet.** Boat movement and swimming still use the old formula width (`RiverMath`), so a boat may stop at the old edge while trash floats up to about 0.6 m inside the measured edge. |
+| Flood and obstacles | Obstacles and banks are measured again when the water moves 0.25 m (PR 26 and PR 31, merged). Not seen in a real flood yet. |
 | Colliders missing for the trash | Kampung jetty posts (`PF_Env_JettyKayu`) and `PF_Env_KampungDressing`: the trash passes through them. Wesley adds colliders. |
 | Demo key `U` | Gives Rp 1,000,000 while playing (#25). **[open]** keep for the Sidang demo or remove before submission. |
 | HUD intro (tutorial) | It shows once and is then saved as done (`kali_tutorial_done`). A tester who finished or skipped it, or an earlier test run, hides it for good on that machine. Delete that setting to see it again. |

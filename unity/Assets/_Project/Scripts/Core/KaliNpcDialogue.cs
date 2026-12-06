@@ -120,8 +120,7 @@ namespace KaliRiverSweeper.Core
             switch (stage)
             {
                 case "offer": return quests.OfferTitle(KaliQuestCatalog.All[index].GiverGroup) == KaliQuestCatalog.All[index].Title;
-                case "progress":
-                case "storm": return quests.IsActive(index);
+                case "progress": return quests.IsActive(index);
                 case "done": return quests.IsDone(index);
                 default: return false;
             }

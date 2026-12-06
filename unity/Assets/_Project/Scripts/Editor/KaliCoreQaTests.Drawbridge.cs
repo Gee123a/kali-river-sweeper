@@ -1,5 +1,7 @@
 #if UNITY_EDITOR
+using System.Reflection;
 using UnityEngine;
+using KaliRiverSweeper.Core;
 using KaliRiverSweeper.Player;
 
 namespace KaliRiverSweeper.Editor
@@ -37,6 +39,95 @@ namespace KaliRiverSweeper.Editor
                 "Drawbridge: excavator beside the leaf end clears it");
             Assert(KaliDrawbridge.OverlapXZ(leafC, leafH, Vector2.zero, Vector2.right, 4.65f, Vector2.up, 2.4f),
                 "Drawbridge: rotated excavator still overlaps");
+
+            // LiftAxis: null-safe fallback, X-span lift up for both sides, and Z-span (!widthIsZ) lift up.
+            Assert(KaliDrawbridge.LiftAxis(null) == Vector3.forward, "Drawbridge: LiftAxis(null) returns safe fallback");
+            Mesh westMesh = null, eastMesh = null, zSpanMesh = null;
+            try
+            {
+                westMesh = MakeBoxMesh("QA_LeafWest", new Vector3(3.6f, 0.5f, 0f), new Vector3(7.2f, 1.5f, 4.4f));
+                eastMesh = MakeBoxMesh("QA_LeafEast", new Vector3(-3.6f, 0.5f, 0f), new Vector3(7.2f, 1.5f, 4.4f));
+                zSpanMesh = MakeBoxMesh("QA_LeafZSpan", new Vector3(0f, 0.5f, 3.6f), new Vector3(4.4f, 1.5f, 7.2f));
+
+                using (QaContext ctx = new QaContext())
+                {
+                    GameObject bridgeGo = ctx.Track(new GameObject("QA_Drawbridge"));
+                    GameObject wGo = new GameObject(KaliDrawbridge.LeafWestName);
+                    wGo.transform.SetParent(bridgeGo.transform, false);
+                    wGo.transform.localPosition = new Vector3(-7.2f, 3.66f, 6f);
+                    wGo.AddComponent<MeshFilter>().sharedMesh = westMesh;
+
+                    GameObject eGo = new GameObject(KaliDrawbridge.LeafEastName);
+                    eGo.transform.SetParent(bridgeGo.transform, false);
+                    eGo.transform.localPosition = new Vector3(7.2f, 3.66f, 6f);
+                    eGo.AddComponent<MeshFilter>().sharedMesh = eastMesh;
+
+                    GameObject zGo = ctx.Track(new GameObject("QA_ZSpanLeaf"));
+                    zGo.AddComponent<MeshFilter>().sharedMesh = zSpanMesh;
+
+                    Vector3 wAxis = KaliDrawbridge.LiftAxis(wGo.transform);
+                    Vector3 eAxis = KaliDrawbridge.LiftAxis(eGo.transform);
+                    Vector3 zAxis = KaliDrawbridge.LiftAxis(zGo.transform);
+                    Assert((Quaternion.AngleAxis(75f, wAxis) * Vector3.right).y > 0.9f,
+                        "Drawbridge: LiftAxis raises +X free end upward");
+                    Assert((Quaternion.AngleAxis(75f, eAxis) * Vector3.left).y > 0.9f,
+                        "Drawbridge: LiftAxis raises -X free end upward");
+                    Assert((Quaternion.AngleAxis(75f, zAxis) * Vector3.forward).y > 0.9f,
+                        "Drawbridge: LiftAxis raises +Z free end upward when !widthIsZ");
+
+                    // LeafFootprint Z center uses full hinge.z (not half), and RestartRun from Paused closes the bridge.
+                    KaliDrawbridge db = bridgeGo.AddComponent<KaliDrawbridge>();
+                    InvokeNonPublic(db, "Awake"); // edit mode does not run Awake: find the leaves and hinge axes by hand
+                    InvokeNonPublic(db, "Start");
+                    MethodInfo isBlocked = typeof(KaliDrawbridge).GetMethod("IsBlocked", BindingFlags.Instance | BindingFlags.NonPublic);
+                    Assert((bool)isBlocked.Invoke(db, new object[] { new Vector3(-3.6f, 3.8f, 6f), null }),
+                        "Drawbridge: IsBlocked detects player at non-zero hinge.z");
+                    Assert(!(bool)isBlocked.Invoke(db, new object[] { new Vector3(-3.6f, 3.8f, 3f), null }),
+                        "Drawbridge: IsBlocked does not shift leaf footprint to hinge.z * 0.5");
+
+                    FieldInfo angleField = typeof(KaliDrawbridge).GetField("angle", BindingFlags.Instance | BindingFlags.NonPublic);
+                    FieldInfo cmdField = typeof(KaliDrawbridge).GetField("commandOpen", BindingFlags.Instance | BindingFlags.NonPublic);
+                    angleField.SetValue(db, KaliDrawbridge.OpenAngleDeg);
+                    cmdField.SetValue(db, true);
+                    InvokeNonPublic(db, "ApplyAngle");
+                    Assert(Quaternion.Angle(wGo.transform.rotation, Quaternion.identity) > 70f,
+                        "Drawbridge: open leaf is rotated ~75 degrees before paused restart");
+
+                    ctx.Manager.SetState(KaliGameState.Paused);
+                    ctx.Manager.RestartRun();
+                    Assert(Quaternion.Angle(wGo.transform.rotation, Quaternion.identity) < 0.01f
+                        && (float)angleField.GetValue(db) == 0f
+                        && !(bool)cmdField.GetValue(db),
+                        "Drawbridge: RestartRun from Paused closes leaves back to 0 degrees");
+                }
+            }
+            finally
+            {
+                if (westMesh != null) UnityEngine.Object.DestroyImmediate(westMesh);
+                if (eastMesh != null) UnityEngine.Object.DestroyImmediate(eastMesh);
+                if (zSpanMesh != null) UnityEngine.Object.DestroyImmediate(zSpanMesh);
+            }
+        }
+
+        private static Mesh MakeBoxMesh(string name, Vector3 center, Vector3 size)
+        {
+            Vector3 e = size * 0.5f;
+            var mesh = new Mesh { name = name };
+            mesh.vertices = new[]
+            {
+                center + new Vector3(-e.x, -e.y, -e.z), center + new Vector3(e.x, -e.y, -e.z),
+                center + new Vector3(e.x,  e.y, -e.z), center + new Vector3(-e.x,  e.y, -e.z),
+                center + new Vector3(-e.x, -e.y,  e.z), center + new Vector3(e.x, -e.y,  e.z),
+                center + new Vector3(e.x,  e.y,  e.z), center + new Vector3(-e.x,  e.y,  e.z)
+            };
+            mesh.triangles = new[]
+            {
+                0, 2, 1, 0, 3, 2, 4, 5, 6, 4, 6, 7,
+                0, 1, 5, 0, 5, 4, 2, 3, 7, 2, 7, 6,
+                0, 4, 7, 0, 7, 3, 1, 2, 6, 1, 6, 5
+            };
+            mesh.RecalculateBounds();
+            return mesh;
         }
     }
 }
