@@ -48,6 +48,12 @@ BUNDLE_MODULES = [
     "bundle_12_brand_sprit",
     "bundle_13_brand_lifeman",
     "bundle_14_brand_aquo",
+    # 6 Dec stretch (plan_jc Priority 3): organic and bulky kampung waste, so the river is not only packaging.
+    "bundle_15_eceng_gondok",
+    "bundle_16_batang_pisang",
+    "bundle_17_sandal_swallow",
+    "bundle_18_ban_bekas",
+    "bundle_19_kasur_kapuk",
 ]
 
 

@@ -55,7 +55,8 @@ RECIPES.update({
     "WargaIbuA": ("SK_VillagerNPC_Ibu", "SM_Villager_Hat_Kerudung",
                   {"skin": "#9A6342", "skin_dark": "#7A4C31", "shirt": "#7A4E9C", "shirt_trim": "#55356E",
                    "shorts": "#3D3A55", "bin": "#E9C46A", "bin_dark": "#B8953F"}, 0.96),
-    "WargaBapakA": ("SK_VillagerNPC", None, {"shirt": "#5B8DB8", "shirt_trim": "#3E6A8E", "shorts": "#5A5248"}, 1.0),
+    "WargaBapakA": ("SK_VillagerNPC", None,      # olive, not blue: a blue shirt + caping read as Pak Darto at 20 m
+                    {"shirt": "#6F7F35", "shirt_trim": "#535F27", "shorts": "#5A5248"}, 1.0),
     "WargaIbuB": ("SK_VillagerNPC_Ibu", "SM_Villager_Hair_Panjang",
                   {"shirt": "#C2553F", "shirt_trim": "#8E3B2B", "shorts": "#4A3B2E"}, 0.95),
     "WargaTua": ("SK_VillagerNPC_Tua", "SM_Villager_Hat_Topi",      # grey hair and kumis; not a peci (hair-coloured)
