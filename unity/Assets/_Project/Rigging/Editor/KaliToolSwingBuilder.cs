@@ -39,7 +39,10 @@ namespace KaliRiverSweeper.RiggingEditor
                 var ac = AssetDatabase.LoadAssetAtPath<AnimatorController>(ArmsController);
                 if (ac == null || ac.layers.Length == 0) return;
                 string[] states = ac.layers[0].stateMachine.states.Select(s => s.state.name).ToArray();
-                string[] clips = AssetDatabase.LoadAllAssetsAtPath(ArmsFbx).OfType<AnimationClip>().Select(c => c.name).ToArray();
+                // every take in the FBX: the importer's saved clip list only holds the takes of the last build
+                var importer = AssetImporter.GetAtPath(ArmsFbx) as ModelImporter;
+                if (importer == null) return;
+                string[] clips = importer.defaultClipAnimations.Select(c => c.takeName).ToArray();
                 if (FamilyTakes.Concat(new[] { "Idle_Pole" }).Any(t => clips.Contains(t) && !states.Contains(t))) Build();
             };
         }
