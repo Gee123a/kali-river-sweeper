@@ -62,6 +62,7 @@ All sockets have an identity rest frame in Unity, so props need no rotation offs
 | `Kid_Run` | 20 (0.67) | yes | run in place (Bola Hanyut chase); paced for ~3 m/s at full size, ~2 m/s at kid scale 0.64 |
 | `Walk` | 25 (0.83) | yes | unhurried walk in place, 2 steps of 0.52 m: paced for `KaliAmbientNpc` `WalkSpeed` 1.25 m/s (the walk home). Played as `walkClip` while `IsWalking`; without it the old procedural stride runs |
 | `Angry_Shake` | 36 (1.2) | no | hit reaction: right fist raised in front of the face and shaken at the player, head shake, lean in; eases in and out over 0.2 s. `KaliAmbientNpc.PlayAngry` plays it once (standing villagers only, set by `KaliNpcBuilder`) |
+| `PullFromRiver` | 27 (0.9) | no | J8, Regu Warga workers: hinge forward with a wider stance and both arms reaching down (0.25 s), brace back and haul the bundle to waist and chest with a 10 deg twist (0.60 s), settle to the `Idle` rest (0.90 s). Starts and ends on the `Idle` rest pose; no root motion |
 | `Kid_Celebrate` | 45 (1.5) | yes | 2 hops with both arms up (hops lift the hips up to +0.10 m) |
 | `Head_Look` | 120 (4.0) | yes | keys ONLY `Neck` + `Head` (all other bones have no channels = rest), yaw 0 -> +60 (left) -> 0 -> -60 (right) -> 0, 35 % Neck / 65 % Head. Mask to Neck+Head or layer additively over any clip |
 
