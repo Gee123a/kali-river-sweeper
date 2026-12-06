@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using UnityEngine;
 using KaliRiverSweeper.Core;
 
@@ -7,7 +8,8 @@ namespace KaliRiverSweeper.Rigging
     /// Feeds the first-person arms Animator (J2 / J3) from game events, so the player code stays as it is:
     /// - ToolFamily (int) follows the equipped tool; the controller's Scoop / Hook triggers then play that family's take
     ///   (scoop, rope bucket / magnet, cast net, grabber, pump, hook, harpoon),
-    /// - PickUp when a tool is equipped, PutAway when waste leaves the cargo (station, Pengepul, drop box), Dump on Q.
+    /// - PickUp when a tool is equipped, PutAway when waste leaves the cargo (station, Pengepul, drop box), Dump on Q,
+    /// - arms and tool hidden in the excavator cab: the machine scoops, not the hand-held tool.
     /// </summary>
     [RequireComponent(typeof(Animator))]
     public class KaliArmsDriver : MonoBehaviour
@@ -47,6 +49,24 @@ namespace KaliRiverSweeper.Rigging
             gm.OnWasteDeposited += OnDeposit;
             gm.OnCargoDumped += OnDump;
             if (gm.EquippedTool != null) SetFamily(gm.EquippedTool.Index);
+        }
+
+        private readonly List<Renderer> hiddenInCab = new List<Renderer>();
+        private readonly List<Renderer> rendererBuffer = new List<Renderer>();
+
+        private void LateUpdate()
+        {
+            if (gm != null && gm.isPlayerAboardExcavator)
+            {
+                GetComponentsInChildren(false, rendererBuffer);   // every frame: a tool swapped in the cab is hidden too
+                foreach (Renderer r in rendererBuffer)
+                    if (r.enabled) { r.enabled = false; hiddenInCab.Add(r); }
+            }
+            else if (hiddenInCab.Count > 0)
+            {
+                foreach (Renderer r in hiddenInCab) if (r != null) r.enabled = true;
+                hiddenInCab.Clear();
+            }
         }
 
         private void OnDestroy()

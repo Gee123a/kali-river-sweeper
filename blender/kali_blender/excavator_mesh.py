@@ -316,16 +316,10 @@ def _turret(b):
             y = 0.35 + i * 0.2
             b.box((x0, y, 1.6), (x1, y + 0.08, 2.2))
     b.strip([_section(0.0, 1.75, 0.85, 0.25, 0.1, 1.35), _section(0.0, 1.75, 0.85, 0.25, 0.1, 1.95)])  # counterweight
-    b.box((0.62, -0.5, 1.5), (1.0, 0.2, 2.5))              # operator cab
-    b.box((0.6, -0.52, 2.5), (1.02, 0.22, 2.6))            # cab roof
     b.box((-0.6, 0.0, 2.3), (0.6, 0.2, 2.35))              # engine cover lip
     for x in (-0.45, -0.27, -0.09, 0.09, 0.27, 0.45):      # roof louvres
         b.box((x - 0.03, 0.3, 2.3), (x + 0.03, 1.3, 2.36))
     b.use(TURRET, BODY)
-    b.box((0.68, -0.58, 2.38), (0.94, -0.5, 2.42))         # window frame bars
-    b.box((0.68, -0.58, 1.78), (0.94, -0.5, 1.82))
-    b.box((0.68, -0.58, 1.8), (0.72, -0.5, 2.4))
-    b.box((0.9, -0.58, 1.8), (0.94, -0.5, 2.4))
     for x in (-0.6, -0.2, 0.2, 0.6):                       # counterweight grille bars
         b.box((x - 0.06, 1.95, 1.6), (x + 0.06, 1.99, 1.9))
     for sx in (-1.0, 1.0):                                 # boom foot bracket plates
@@ -333,11 +327,45 @@ def _turret(b):
         b.box((x0, -0.9, 1.6), (x1, -0.3, 2.8))
     b.box((-0.25, -0.9, 2.6), (0.25, -0.3, 2.8))           # bracket crossbar
 
-    b.use(TURRET, RUBBER)                                  # dark glass panels and exhaust
-    b.box((0.72, -0.56, 1.82), (0.9, -0.5, 2.38))
-    b.box((1.0, -0.4, 1.9), (1.03, 0.1, 2.35))
+    _cab(b)
+    b.use(TURRET, RUBBER)                                  # exhaust
     b.cylinder((-0.35, 0.9, 2.3), (-0.35, 0.9, 3.1), 0.07, n=10)
     b.cylinder((-0.35, 0.9, 3.1), (-0.35, 0.9, 3.14), 0.1, n=10)
+
+
+def _cab(b):
+    """Open operator cab on the left of the boom, sized for the player (S.CAB_*): the camera sits inside it, so it
+    is built from thin slabs (visible from both sides) with open windows above the sill, no glass."""
+    x0, x1 = S.CAB_X
+    y0, y1 = S.CAB_Y
+    z0, z1 = S.CAB_FLOOR_Z, S.CAB_ROOF_Z
+    t, sill = 0.06, S.CAB_SILL_Z
+    b.use(TURRET, BODY)
+    b.box((x0, y0, z0 - 0.06), (x1, y1, z0))                # floor plate
+    for px in (x0, x1 - t):                                 # corner pillars
+        for py in (y0, y1 - t):
+            b.box((px, py, z0), (px + t, py + t, z1))
+    b.box((x0 - 0.04, y0 - 0.05, z1), (x1 + 0.04, y1 + 0.05, z1 + 0.08))   # roof
+    b.box((x0 + t, y1 - t, z0), (x1 - t, y1, z1))           # solid back wall
+    for px in (x0, x1 - t):                                 # side walls up to the sill
+        b.box((px, y0 + t, z0), (px + t, y1 - t, sill))
+    b.box((x0 + t, y0, z0), (x1 - t, y0 + t, sill - 0.2))   # low front panel: the bucket stays in view
+    b.box((x0 + t, y0, z1 - 0.1), (x1 - t, y0 + t, z1))     # front header
+    b.box((x0 + 0.1, y0 + t, z0), (x0 + 0.24, y1 - 0.4, 1.95))   # side consoles
+    b.box((x1 - 0.24, y0 + t, z0), (x1 - 0.1, y1 - 0.4, 1.95))
+    b.use(TURRET, RUBBER)
+    b.box((x0 + 0.08, y0 + t, sill - 0.3), (x1 - 0.08, y0 + 0.2, sill - 0.18))   # dashboard
+    for px in (x0 + 0.17, x1 - 0.17):                       # joystick knobs
+        b.cylinder((px, y0 + 0.55, 2.12), (px, y0 + 0.55, 2.22), 0.035, n=8)
+    b.use(TURRET, STEEL)
+    for px in (x0 + 0.17, x1 - 0.17):                       # joystick shafts
+        b.cylinder((px, y0 + 0.5, 1.95), (px, y0 + 0.55, 2.12), 0.015, n=6)
+    sx, sy, sz = S.CAB_SEAT
+    b.use(S.CAB_SEAT_BONE, STEEL)
+    b.box((sx - 0.12, sy - 0.12, z0), (sx + 0.12, sy + 0.12, sz - 0.1))   # seat pedestal
+    b.use(S.CAB_SEAT_BONE, RUBBER)
+    b.box((sx - 0.24, sy - 0.25, sz - 0.1), (sx + 0.24, sy + 0.2, sz))    # cushion
+    b.box((sx - 0.24, sy + 0.2, sz), (sx + 0.24, sy + 0.3, sz + 0.62))    # backrest
 
 
 def _boom(b):
