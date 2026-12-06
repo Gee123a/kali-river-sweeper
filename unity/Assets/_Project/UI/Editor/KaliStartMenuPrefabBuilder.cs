@@ -118,7 +118,7 @@ namespace KaliRiverSweeper.UI.Editor
 
             Text footer = Label("Footer", card, monoFont, 13, Dim, TextAnchor.UpperLeft);
             TL(footer.rectTransform, 36f, 548f, 428f, 40f);
-            footer.text = "[↑/↓] pilih · [Enter] konfirmasi";
+            footer.text = ""; // no key-hint text on the title menu
 
             // Secondary card for inline Panduan / Kredit
             RectTransform subCard = Sheet("SubCard", root.transform, 560f, 410f);

@@ -144,7 +144,7 @@ namespace KaliRiverSweeper.UI
                 footerRect = footerT as RectTransform;
                 if (footerT.TryGetComponent(out Text footerText))
                 {
-                    footerText.text = "[↑/↓] pilih · [Enter] konfirmasi";
+                    footerText.text = ""; // no key-hint text on the title menu
                 }
             }
 

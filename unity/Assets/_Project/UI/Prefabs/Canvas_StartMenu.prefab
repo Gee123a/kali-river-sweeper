@@ -989,7 +989,7 @@ MonoBehaviour:
     m_HorizontalOverflow: 1
     m_VerticalOverflow: 1
     m_LineSpacing: 1
-  m_Text: "[\u2191/\u2193] pilih \xB7 [Enter] konfirmasi"
+  m_Text: ""
 --- !u!1 &3568609580320128713
 GameObject:
   m_ObjectHideFlags: 0

@@ -26,7 +26,7 @@ Author: Stevanus Ivan Santoso (Ivan, `0706012410029`). Task I6 in `plan.md`. Num
   - `KaliHud.cs` removes `PlayerPrefs.DeleteKey(KaliTutorial.PrefKey)` from `Build()`, exposes `KaliHud.Instance`, and adds public `RestartTutorial()`.
   - `KaliTutorial.cs` adds `ShowAgain()` (clears `kali_tutorial_done`, saves `PlayerPrefs`, calls `KaliHud.Instance?.RestartTutorial()`).
   - `"Tampilkan Tutorial Lagi"` is wired into both the Pause Settings menu (`KaliHud.Menus.cs`, expanded to `470f`) and the `Canvas_StartMenu` Settings subcard (`KaliStartMenuController.cs`).
-  - `KaliStartMenuController.cs` implements Save v2 parity via `KaliSave.Read()`: `"Lanjutkan  [Enter]"` / `"Mulai  [Enter]"`, `"Tersimpan <savedAt>"`, cloned `Btn_NewGame` (`"Permainan baru  [N]"` with `3 s` 2-press confirm and `[N]` hotkey), and 4-vs-5 button layout.
+  - `KaliStartMenuController.cs` implements Save v2 parity via `KaliSave.Read()`: `"Lanjutkan"` / `"Mulai"`, `"Tersimpan <savedAt>"`, cloned `Btn_NewGame` (`"Permainan baru"` with `3 s` 2-press confirm and `[N]` hotkey), and 4-vs-5 button layout.
 
 ## 3. Tools, Rigging, Cutscene & Prefabs Wiring
 
