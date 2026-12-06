@@ -4,7 +4,29 @@
 
 ---
 
-## Update 1 December 2026: read this first
+## Update 6 December 2026: read this first
+
+The build state, the open pull requests and the test results are in [plan.md](./plan.md) section 1; where this file conflicts with `plan.md`, `plan.md` wins. Below is Ivan's status as of 6 December, copied from `plan.md`. "not reported" means nothing in the repository says it was done, so the owner should say.
+
+**Pull `main`, let Unity re-import, and play once before you build on it.**
+
+| ID | Task | Status 6 Dec | What is left |
+|---|---|---|---|
+| I1 | Compile, test, merge, push | **Done 1 Dec** | none |
+| I2 | Excavator driving and scooping (X1, X2) | Built and fixed (#21); scripted check passes | drive it by hand, fix what breaks, finish X6 |
+| I3 | Balance | Simulator matches the game (careful run about 32 min, new player wins) | tune from a real play. The simulator still assumes Pengepul pays 50% of each class price (`PENGEPUL_FRAC` in `docs/playtest/river_loop_sim.py`), the game now pays a flat Rp 100: same for normal (200), different for medical (450) and B3 (700). Update it |
+| I4 | Docs match the rules | **Done 2 Dec**; Pengepul flat pay added to the specs by Wesley 6 Dec | quest count is 5 since PR 27 |
+| I5 | Frame rate on the demo laptop, Unity version decision | not reported | measure 8,000 bundles on the laptop; decide the Unity version |
+| I6 | Report: core systems and balance | not reported | write it |
+| I7 | Play check: money, materials, crew, boat, flood | not done by a person | play it (the `U` key gives money for this) |
+| I8 | Drawbridge in the game | Code, tests and geometry check done, restart bug fixed (PR 26, merged) | lift it with the excavator in a real play |
+
+Done since 1 Dec: save system (#19), guide path (#20), excavator fixes (#21), re-bake with JC's 8 brands (#22), trash around obstacles (#24), demo key `U` (#25).
+Open work: PR 26, 27 and 31 are merged; re-bake `Main.unity` once (clears the leftover Evakuasi kids and the Quest_Manager link, and takes in all merged scene changes); commit `Icon_Item_6.png` (shop icon of tool #6; the scene already points at it but the file was never committed).
+Decisions for Ivan **[open]**: should stations also buy a parked excavator's load within about 20 m; a "Saya terjebak" button; a "show tutorial again" button; a 30/60 FPS limit; keep or remove the `U` demo key; Trash Boom counts as picking up (built as yes).
+
+<details>
+<summary>Update 1 December 2026 (old, kept for reference)</summary>
 
 `main` on GitHub is at `677ae9f` and holds everything built so far (materials, Regu Warga crew, excavator driving, drawbridge, re-baked `Main.unity`). It compiles and passes 59/59 test groups, but **nobody has played it yet**. **Pull `main`, let Unity re-import, and play once before you build on it.** The master plan [plan.md](./plan.md) wins over anything older below; the tasks here are copied from it (everyone carries 13 points, **[open]** until you confirm).
 
@@ -22,6 +44,9 @@
 | I6 | Report: core systems and balance | M |
 | I7 | Play check: money, materials, crew, boat, flood | S |
 | I8 | Drawbridge in the game: lift, close, the hinge gap, the collision with the leaves, villagers on a leaf (X7 code) | S |
+
+</details>
+
 
 ---
 

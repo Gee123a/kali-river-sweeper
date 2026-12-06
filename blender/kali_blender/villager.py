@@ -76,7 +76,7 @@ def _w(**kw):
     return kw
 
 
-def _torso(mb):
+def _torso(mb, vest=False):
     n, p = 10, 2.2
     rows = [  # z, half-width, half-depth, y offset
         (0.535, 0.160, 0.115, 0.0), (0.565, 0.165, 0.118, 0.0), (0.640, 0.150, 0.108, 0.0),
@@ -99,6 +99,15 @@ def _torso(mb):
     rings = [rc.ring((0, yo, z), Z, X, a, Y, b, n, p) for z, a, b, yo in rows]
     cols = ["shirt_trim"] + ["shirt"] * 6
     mb.loft(rings, weights, cols, cap0="shirt_trim", cap1="shirt_trim")
+    if vest:   # sleeveless relawan vest 1.2 cm over the shirt ('straw'), two reflective bands ('straw_dark')
+        def at(z):
+            k = next(i for i in range(len(rows) - 1) if rows[i][0] <= z <= rows[i + 1][0])
+            t = (z - rows[k][0]) / (rows[k + 1][0] - rows[k][0])
+            return [rows[k][j] * (1 - t) + rows[k + 1][j] * t for j in (1, 2, 3)], weights[k if t < 0.5 else k + 1]
+        zs = (0.575, 0.640, 0.668, 0.790, 0.818, 0.950)
+        vrows = [at(z) for z in zs]
+        rings = [rc.ring((0, yo, z), Z, X, a + 0.012, Y, b + 0.012, n, p) for z, ((a, b, yo), _w_) in zip(zs, vrows)]
+        mb.loft(rings, [w for _r, w in vrows], ["straw", "straw_dark", "straw", "straw_dark", "straw"])
     # shorts body (under the shirt hem)
     rows = [(0.44, 0.118, 0.085), (0.50, 0.150, 0.105), (0.58, 0.148, 0.104)]
 
@@ -113,7 +122,8 @@ def _torso(mb):
     mb.loft(rings, [_w(Chest=0.5, Neck=0.5), _w(Neck=0.3, Head=0.7)], ["skin"])
 
 
-def _leg(mb, S, s):
+def _leg(mb, S, s, boots=False):
+    """boots=True (player TPP): trousers to the ankle, loose over the shin, and rubber boots ('bag' swatch)."""
     n, ph = 8, math.pi / 8
     cx = s * 0.08
     U, L = S + "UpperLeg", S + "LowerLeg"
@@ -127,9 +137,11 @@ def _leg(mb, S, s):
         (0.190, 0.054, 0.059, 0.008, {L: 1.0}),
         (0.085, 0.038, 0.040, 0.0, {L: 1.0}),
     ]
+    if boots:   # trouser cloth hangs loose below the knee
+        rows = [r if k < 3 else (r[0], r[1] * 1.22, r[2] * 1.22) + r[3:] for k, r in enumerate(rows)]
     rings = [rc.ring((cx, yo, z), -Z, X, a, Y, b, n, 2.0, ph) for z, a, b, yo, _w_ in rows]
-    cols = ["shorts", "shorts", "shorts", "skin", "skin", "skin", "skin"]
-    mb.loft(rings, [r[4] for r in rows], cols, cap0="shorts", cap1="skin")
+    cols = ["shorts"] * 7 if boots else ["shorts", "shorts", "shorts", "skin", "skin", "skin", "skin"]
+    mb.loft(rings, [r[4] for r in rows], cols, cap0="shorts", cap1=cols[-1])
     # foot (skin) with an inflated strap band, along -Y
     F = S + "Foot"
     rows = [  # y, half-width, half-height, z centre, colour of the band that follows
@@ -137,11 +149,19 @@ def _leg(mb, S, s):
         (-0.035, 0.050, 0.034, 0.047, "strap"), (-0.062, 0.050, 0.031, 0.043, "skin"),
         (-0.105, 0.043, 0.019, 0.034, "skin"), (-0.125, 0.032, 0.012, 0.030, None),
     ]
+    if boots:   # rubber boot: shaft over the trouser hem, roomier foot, dark welt ('bag_knot')
+        rows = [(y, a * 1.18, b * 1.25, zc + 0.004, "bag_knot" if c == "strap" else c and "bag") for y, a, b, zc, c in rows]
+        shaft = [(0.270, 0.071, 0.074, {L: 1.0}, "bag_knot"), (0.255, 0.069, 0.072, {L: 1.0}, "bag"),
+                 (0.150, 0.062, 0.066, {L: 1.0}, "bag"), (0.075, 0.056, 0.060, {L: 0.5, F: 0.5}, None)]
+        rings = [rc.ring((cx, 0.004, z), -Z, X, a, Y, b, n, 2.0, ph) for z, a, b, _w_, _c in shaft]
+        mb.loft(rings, [r[3] for r in shaft], [r[4] for r in shaft[:-1]], cap0="bag_knot")
+    skin = "bag" if boots else "skin"
     rings = [rc.ring((cx, y, zc), -Y, X, a, Z, b, 6, 2.2) for y, a, b, zc, _c in rows]
-    mb.loft(rings, [{F: 1.0}] * len(rows), [r[4] for r in rows[:-1]], cap0="skin", cap1="skin")
-    # sandal sole: white top / sides, blue underside
+    mb.loft(rings, [{F: 1.0}] * len(rows), [r[4] for r in rows[:-1]], cap0=skin, cap1=skin)
+    # sole: sandal white top / sides with a blue underside, or the boot's dark welt
     rings = [rc.ring((cx, -0.038, z), Z, X, 0.053, Y, 0.098, 8, 3.0) for z in (0.0, 0.022)]
-    mb.loft(rings, [{F: 1.0}] * 2, ["sole"], cap0="strap", cap1="sole")
+    mb.loft(rings, [{F: 1.0}] * 2, ["bag_knot" if boots else "sole"], cap0="bag_knot" if boots else "strap",
+            cap1="bag_knot" if boots else "sole")
 
 
 def _arm(mb, S, s):
@@ -278,13 +298,14 @@ def _sarung(mb):
     mb.loft(rings, [w(r[0]) for r in rows], [r[3] for r in rows[:-1]], cap0="shorts")
 
 
-def build_mesh(material, name=NAME, hat=True, lower="shorts"):
+def build_mesh(material, name=NAME, hat=True, lower="shorts", vest=False):
     """Body mesh. Variants (villager_variants.py): hat=False leaves the hair visible for hat accessories,
-    lower="sarung" adds an ankle-length sarung over the legs."""
+    lower="sarung" adds an ankle-length sarung over the legs, lower="trousers" long trousers in rubber boots,
+    vest=True a relawan vest over the shirt (player TPP)."""
     mb = rc.MeshBuilder(PALETTE)
-    _torso(mb)
+    _torso(mb, vest)
     for S, s in SIDES:
-        _leg(mb, S, s)
+        _leg(mb, S, s, boots=lower == "trousers")
         _arm(mb, S, s)
     _head(mb)
     if hat:

@@ -696,7 +696,7 @@ namespace KaliRiverSweeper.Player
             materialLine.enabled = showMat;
             materialLine.text = $"Plastik {gm.plastik} · APD {gm.apd} · Logam {gm.logam}";
             crewLine.enabled = showCrew;
-            crewLine.text = $"Regu Lv {gm.crewLevel}: {gm.CrewStatusLabel}";
+            crewLine.text = KaliCrewWorkers.FormatHudLine(gm.crewLevel, gm.CrewStatusLabel);
             crewLine.color = gm.CrewStatusLabel == "aktif" ? Kalkir.WoodText : Kalkir.Alarm; // CrewActive is false while paused, so it read red
             crewLine.alignment = showMat ? TextAnchor.UpperRight : TextAnchor.UpperLeft;
             crewLine.rectTransform.anchoredPosition = new Vector2(showMat ? 420f : 16f, -274f);

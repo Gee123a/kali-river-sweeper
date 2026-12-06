@@ -61,6 +61,8 @@ namespace KaliRiverSweeper.Core
         private int[] fills;
         private float[] grabDist; // Grab scratch, reused
         private int[] grabIndex;
+        private readonly float[] peekDist = new float[8];
+        private readonly int[] peekIndex = new int[8];
 
         public int Count
         {
@@ -212,6 +214,65 @@ namespace KaliRiverSweeper.Core
             pos = new Vector3(found.pos.x, lastWaterY + FloatOffset, found.pos.z);
             c = found.wasteClass;
             return true;
+        }
+
+        // Captures up to maxPositions nearest bundle world positions into dest without heap allocations or side effects.
+        public int PeekNearestPositions(Vector3 from, WasteClass c, Vector3[] dest, int maxPositions, bool jammedFirst = true)
+        {
+            EnsureInit();
+            if (dest == null || maxPositions <= 0 || dest.Length == 0 || items.Count == 0) return 0;
+
+            int cap = Mathf.Min(maxPositions, Mathf.Min(dest.Length, peekDist.Length));
+            int written = 0;
+
+            if (jammedFirst)
+            {
+                int k = CollectNearestIndices(from, c, true, false, cap);
+                for (int i = 0; i < k; i++)
+                {
+                    Bundle b = items[peekIndex[i]];
+                    dest[written++] = new Vector3(b.pos.x, lastWaterY + FloatOffset, b.pos.z);
+                }
+            }
+
+            if (written < cap)
+            {
+                int k = CollectNearestIndices(from, c, false, jammedFirst, cap - written);
+                for (int i = 0; i < k; i++)
+                {
+                    Bundle b = items[peekIndex[i]];
+                    dest[written++] = new Vector3(b.pos.x, lastWaterY + FloatOffset, b.pos.z);
+                }
+            }
+
+            return written;
+        }
+
+        private int CollectNearestIndices(Vector3 from, WasteClass c, bool requireJammed, bool excludeJammed, int limit)
+        {
+            int count = 0;
+            for (int i = 0; i < items.Count; i++)
+            {
+                Bundle b = items[i];
+                if (b.wasteClass != c) continue;
+                if (requireJammed && !b.jammed) continue;
+                if (excludeJammed && b.jammed) continue;
+
+                float dx = b.pos.x - from.x, dz = b.pos.z - from.z;
+                float d2 = dx * dx + dz * dz;
+                if (count == limit && d2 >= peekDist[count - 1]) continue;
+
+                int insert = count < limit ? count++ : limit - 1;
+                while (insert > 0 && peekDist[insert - 1] > d2)
+                {
+                    peekDist[insert] = peekDist[insert - 1];
+                    peekIndex[insert] = peekIndex[insert - 1];
+                    insert--;
+                }
+                peekDist[insert] = d2;
+                peekIndex[insert] = i;
+            }
+            return count;
         }
 
         private int FindNearest(Vector3 from, WasteClass? only, float radius, bool jammedOnly, Vector3 player, float reach)

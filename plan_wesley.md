@@ -4,7 +4,30 @@
 
 ---
 
-## Update 1 December 2026: read this first
+## Update 6 December 2026: read this first
+
+The build state, the open pull requests and the test results are in [plan.md](./plan.md) section 1; where this file conflicts with `plan.md`, `plan.md` wins. Below is Wesley's status as of 6 December, copied from `plan.md`. "not reported" means nothing in the repository says it was done, so the owner should say.
+
+**Pull `main`, let Unity re-import, and play once before you build on it.**
+
+| ID | Task | Status 6 Dec | What is left |
+|---|---|---|---|
+| W1 | Excavator landing, ramp and collision (X4) | ramp and pad exist from earlier; nothing new reported | check with the driving excavator that banks and jetties do not snag it |
+| W2 | Drop-box officers at Utara Timur walk over the water | not reported | say if done |
+| W3 | Place the merged hills, jetties, trees, fences and paths | in progress: 6 Dec bridge structure redone (deck truss, gapura on footings), riverside lanes run under the deck, sea sheet past the map edge | say what is left |
+| W4 | Karantina marker readable from far; final look at pos ronda | Karantina now faces the river (6 Dec); readability from far and pos ronda not reported | say if done |
+| W5 | Scene check: seller behind the counter, B3 kiosk zones, drum order | not reported | say if done |
+| W6 | River and jam readability when very full | the sea sheet hides the riverbed past Pintu Air (6 Dec); the rest not reported | check with 8,000 bundles |
+| W7 | Transforms, lightmap UVs, `.meta` check for every environment prefab | not reported | say if done |
+| W8 | Report: environment and shaders | not reported | write it |
+| W9 | Play check, and the three bridge model points (X7) | not done by a person | walk it once; fix the overlaps in the X7 row (leaves into pier posts and caps, rope rails) |
+
+Also done by Wesley since 1 Dec: price boards now show the game's own numbers and Gudang Pengepul pays a flat Rp 100 (specs and QA test updated), walkway under Jembatan Utama kept open (Niki got wedged there; 0 blocked spots, all 26 villager routes still clear), minimap legend only with the big map, save v2 (clock, position and view, boat or excavator ride, excavator pose; his branch reports QA 48/48).
+New work from the trash fix, for Wesley: the kampung jetty prefab `PF_Env_JettyKayu` has a collider only on its deck (about 1.3 m above the water), so the posts standing in the water have none and the trash passes through them; `PF_Env_KampungDressing` has no colliders at all.
+Note: save v2 changed Ivan's files (`KaliSave.cs`, `RiverGameManager.Save.cs`, `KaliPlayerController.cs` and the save tests); Ivan reviews. PR 27 (merged) also added a `doneQuestIds` field to `KaliSave` next to save v2.
+
+<details>
+<summary>Update 1 December 2026 (old, kept for reference)</summary>
 
 `main` on GitHub is at `677ae9f` and holds everything built so far (materials, Regu Warga crew, excavator driving, drawbridge, re-baked `Main.unity`). It compiles and passes 59/59 test groups, but **nobody has played it yet**. **Pull `main`, let Unity re-import, and play once before you build on it.** The master plan [plan.md](./plan.md) wins over anything older below; the tasks here are copied from it (everyone carries 13 points, **[open]** until you confirm).
 
@@ -21,6 +44,9 @@
 | W7 | Transforms, lightmap UVs and `.meta` check for every environment prefab | S |
 | W8 | Report: environment and shaders | M |
 | W9 | Play check: walk every jetty, stilt house and the bridge; open the drawbridge and report the three model points under X7 | S |
+
+</details>
+
 
 ---
 
