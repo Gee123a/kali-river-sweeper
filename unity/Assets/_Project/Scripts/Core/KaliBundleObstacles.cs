@@ -36,6 +36,7 @@ namespace KaliRiverSweeper.Core
         }
 
         public const float Margin = 0.25f;
+        public const float RescanWaterDeltaY = 0.25f;
         private const float WaterBand = 0.3f;
         private const float WideMeshThreshold = 4f;
         private const float MeshCellSize = 0.5f;
@@ -44,6 +45,9 @@ namespace KaliRiverSweeper.Core
         private const float ChannelHalfLimitX = 30f;
 
         private static bool built;
+        private static bool testOverride;
+        private static float lastBuiltWaterY;
+        private static int rebuildCount;
         private static Footprint[] footprints = Array.Empty<Footprint>();
         private static int[][] sliceIndices;
 
@@ -62,16 +66,48 @@ namespace KaliRiverSweeper.Core
 
         public static bool HasAny => footprints.Length > 0;
         public static int FootprintCount => footprints.Length;
+        public static float LastBuiltWaterY => lastBuiltWaterY;
+        public static int RebuildCount => rebuildCount;
+        public static bool IsTestOverride => testOverride;
+
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+        private static void ResetStaticState()
+        {
+            testOverride = false;
+            built = false;
+            lastBuiltWaterY = 0f;
+            rebuildCount = 0;
+            footprints = Array.Empty<Footprint>();
+            sliceIndices = null;
+        }
+
+        /// <summary>
+        /// Clears cached scene footprints on run start or restart unless a SetFootprintsForTest override is active.
+        /// </summary>
+        public static void ResetForNewRun()
+        {
+            if (testOverride) return;
+            built = false;
+            lastBuiltWaterY = 0f;
+            rebuildCount = 0;
+            footprints = Array.Empty<Footprint>();
+            ClearSliceTable();
+        }
 
         public static void EnsureBuilt(float waterY = 0f)
         {
             if (built) return;
+            testOverride = false;
             built = true;
             ScanScene(waterY);
         }
 
+        /// <summary>
+        /// Explicit scene rescan at waterY; clears any active SetFootprintsForTest override.
+        /// </summary>
         public static void Rebuild(float waterY = 0f)
         {
+            testOverride = false;
             built = true;
             ScanScene(waterY);
         }
@@ -79,9 +115,12 @@ namespace KaliRiverSweeper.Core
         /// <summary>
         /// Edit-mode / QA hook to inject deterministic footprints without depending on a loaded Unity scene.
         /// Pass null or an empty array to clear obstacles while keeping the test override active.
+        /// Automatic flood-level rescans in KaliBundleField.Step and run-reset clears do not wipe an active
+        /// override; call ClearTestOverride() or Rebuild(waterY) explicitly to return to scene scanning.
         /// </summary>
         public static void SetFootprintsForTest(Footprint[] testFootprints)
         {
+            testOverride = true;
             built = true;
             if (testFootprints == null || testFootprints.Length == 0)
             {
@@ -103,7 +142,10 @@ namespace KaliRiverSweeper.Core
         /// </summary>
         public static void ClearTestOverride()
         {
+            testOverride = false;
             built = false;
+            lastBuiltWaterY = 0f;
+            rebuildCount = 0;
             footprints = Array.Empty<Footprint>();
             ClearSliceTable();
         }
@@ -486,6 +528,8 @@ namespace KaliRiverSweeper.Core
             }
 
             IndexFootprints(list);
+            lastBuiltWaterY = waterY;
+            rebuildCount++;
         }
 
         private static bool ShouldIncludeCollider(Collider col, float waterY)

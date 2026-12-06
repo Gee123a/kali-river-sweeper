@@ -79,6 +79,8 @@ namespace KaliRiverSweeper.Core
         {
             Instance = this;
             EnsureInit();
+            lastWaterY = 0f;
+            KaliBundleObstacles.ResetForNewRun();
         }
 
         private void OnEnable()
@@ -107,6 +109,8 @@ namespace KaliRiverSweeper.Core
             System.Array.Clear(sliceCount, 0, sliceCount.Length);
             System.Array.Clear(classCount, 0, classCount.Length);
             jamCount = 0;
+            lastWaterY = 0f;
+            KaliBundleObstacles.ResetForNewRun();
         }
 
         // Spread evenly along the whole river, SourceZ..BarrierZ, with a random class mix by remaining counts.
@@ -223,6 +227,11 @@ namespace KaliRiverSweeper.Core
             EnsureInit();
             lastWaterY = waterY;
             KaliBundleObstacles.EnsureBuilt(waterY);
+            if (!KaliBundleObstacles.IsTestOverride &&
+                Mathf.Abs(waterY - KaliBundleObstacles.LastBuiltWaterY) >= KaliBundleObstacles.RescanWaterDeltaY)
+            {
+                KaliBundleObstacles.Rebuild(waterY);
+            }
             float drift = DriftSpeed * flowMultiplier * dt;
             int cap = SliceCap;
             jamCount = 0;
