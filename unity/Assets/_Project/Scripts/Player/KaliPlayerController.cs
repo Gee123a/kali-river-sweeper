@@ -1514,7 +1514,7 @@ namespace KaliRiverSweeper.Player
 
             // A swing at anyone in reach (also kids in the water, from the bank or the boat) gets a stagger and a
             // complaint ("Aku bukan sampah!"); the scoop still happens.
-            KaliRiverSweeper.Core.KaliNpcInteractable.TryHitNearest(cam != null ? cam.transform : transform);
+            KaliRiverSweeper.Core.KaliNpcInteractable.TryHitNearest(cam != null ? cam.transform : transform, isAboardExcavator);
 
             Vector3 aim = AimPointOnWater(gm, gm.ScoopReach(isInBoat));
             if (gm.GrabFromRiver(aim, gm.ScoopRadius, transform.position, isInBoat) > 0) gm.NotifyWaterSplash(aim);

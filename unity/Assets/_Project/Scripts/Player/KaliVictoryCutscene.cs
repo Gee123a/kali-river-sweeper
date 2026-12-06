@@ -1,0 +1,852 @@
+using System;
+using System.Collections;
+using System.Collections.Generic;
+using KaliRiverSweeper.Core;
+using UnityEngine;
+using UnityEngine.Animations;
+using UnityEngine.Playables;
+using UnityEngine.UI;
+#if ENABLE_INPUT_SYSTEM
+using UnityEngine.InputSystem;
+#endif
+
+namespace KaliRiverSweeper.Player
+{
+    /// <summary>
+    /// Wesley 6 Dec: the TrueSdgVictory cutscene. Plays before the SDG report: the clean river from above, Pak RT walks
+    /// up and hands over the Medali Pahlawan Kali, then a stranger called Life runs in and asks for help at
+    /// the beach (the bridge to the next group's game, Reef Rescue). Shot in third person like a film; a villager copy
+    /// stands in for the player, who only has first-person arms. [Spasi] or click goes to the next line, [Enter] skips it all.
+    /// It builds everything at runtime: its own camera, copies of two villagers, the medal and a letterbox canvas,
+    /// and removes them again before the report shows.
+    /// </summary>
+    public sealed class KaliVictoryCutscene : MonoBehaviour
+    {
+        public static bool IsPlaying { get; private set; }
+
+        private const string MedalResource = "PF_Env_MedaliPahlawan";
+        private const float GoldenHour = 16.2f;
+        private const float CharsPerSecond = 42f;
+
+        // Frame time with hitches clipped, so a long frame (loading, alt-tab) does not jump a whole shot.
+        private static float Dt => Mathf.Min(Time.unscaledDeltaTime, 0.05f);
+
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
+        private static void Install() => RiverGameManager.EndingCutscene = Begin;
+
+        /// <summary>Plays the cutscene again without ending the run (menu KALI/Debug). False when it cannot start.</summary>
+        public static bool PlayPreview() => Application.isPlaying && Begin(GameEnding.TrueSdgVictory, null);
+
+        private static bool Begin(GameEnding ending, Action done)
+        {
+            if (ending != GameEnding.TrueSdgVictory || IsPlaying) return false;
+            KaliPlayerController player = FindObjectOfType<KaliPlayerController>();
+            Camera playerCam = player != null ? player.GetComponentInChildren<Camera>() : null;
+            if (playerCam == null) return false;
+
+            var cs = new GameObject("KALI_VictoryCutscene").AddComponent<KaliVictoryCutscene>();
+            cs.player = player;
+            cs.playerCam = playerCam;
+            cs.done = done;
+            IsPlaying = true;
+            cs.routine = cs.StartCoroutine(cs.Run());
+            return true;
+        }
+
+        // ---------------- state ----------------
+
+        private KaliPlayerController player;
+        private CharacterController playerBody;
+        private Camera playerCam;
+        private Camera cam;
+        private Action done;
+        private Coroutine routine;
+        private bool finished;
+
+        private readonly List<Canvas> hiddenCanvases = new List<Canvas>();
+        private readonly List<Renderer> hiddenPlayerRenderers = new List<Renderer>();
+        private readonly List<GameObject> hiddenNpcs = new List<GameObject>();
+        private readonly List<Actor> actors = new List<Actor>();
+
+        private Font heading, subhead, mono;
+        private Image fade, barTop, barBottom;
+        private Text barLabel, barTitle, hint;
+        private RectTransform subtitle, speakerTag;
+        private Text speakerText, lineText, nextText;
+        private RectTransform endCard;
+        private CanvasGroup endGroup;
+
+        // stage: where the player stands and the direction the scene is played in
+        private Vector3 eye, feet, fwd, right;
+        private float groundY;
+
+        // ---------------- actors ----------------
+
+        private sealed class Actor
+        {
+            public Transform root;
+            public Animator animator;
+            public AnimationClip idle, talk;
+            public PlayableGraph graph;
+            public AnimationClipPlayable playable;
+            public AnimationClip current;
+            public float clipTime;
+            public Transform hips, lUpLeg, rUpLeg, lLowLeg, rLowLeg, lUpArm, rUpArm;
+            public float walk;       // 0 = standing, 1 = full stride
+            public float phase;
+            public float stride = 1.2f;
+            public float swing = 26f;
+            public Transform head;
+
+            public void Play(AnimationClip clip)
+            {
+                if (clip == null || clip == current || animator == null) return;
+                if (graph.IsValid()) graph.Destroy();
+                current = clip;
+                graph = PlayableGraph.Create("KALI_Cutscene_" + root.name);
+                graph.SetTimeUpdateMode(DirectorUpdateMode.Manual);
+                AnimationPlayableOutput output = AnimationPlayableOutput.Create(graph, "Anim", animator);
+                playable = AnimationClipPlayable.Create(graph, clip);
+                playable.SetSpeed(0.0);
+                output.SetSourcePlayable(playable);
+                graph.Play();
+            }
+
+            public void Tick(float dt)
+            {
+                if (!graph.IsValid() || current == null) return;
+                clipTime = (clipTime + dt) % Mathf.Max(0.1f, current.length);
+                playable.SetTime(clipTime);
+                graph.Evaluate(0f);
+            }
+
+            public void Dispose()
+            {
+                if (graph.IsValid()) graph.Destroy();
+                if (root != null) UnityEngine.Object.Destroy(root.gameObject);
+            }
+        }
+
+        // ---------------- main flow ----------------
+
+        private IEnumerator Run()
+        {
+            RiverGameManager gm = RiverGameManager.Instance;
+            Setup(gm);
+
+            KaliAmbientNpc rtSource = FindPakRt();
+            KaliAmbientNpc heroSource = FindVillager(rtSource);
+            KaliAmbientNpc lifeSource = FindVillager(rtSource, heroSource);
+
+            // the player's stand-in: a villager copy standing where the player stood (the player only has arms)
+            Vector3 heroAt = feet;
+            Actor hero = MakeActor(heroSource, heroAt, fwd);
+
+            // 1. establishing shot over the clean river
+            float riverX = RiverX(feet.z);
+            Vector3 craneFrom = new Vector3(riverX - 6f, groundY + 18f, feet.z - 30f);
+            Vector3 craneTo = new Vector3(riverX + 2f, groundY + 9f, feet.z - 10f);
+            Vector3 lookFrom = new Vector3(riverX, groundY, feet.z + 14f);
+            Vector3 lookTo = new Vector3(Mathf.Lerp(riverX, feet.x, 0.6f), groundY + 1f, feet.z + 4f);
+            Place(craneFrom, lookFrom);
+            yield return Fade(1f, 0f, 1.2f);
+            Title("BAB TERAKHIR", "KALI BERSIH KEMBALI");
+            yield return Move(craneFrom, craneTo, lookFrom, lookTo, 5.5f);
+            yield return Fade(0f, 1f, 0.6f);
+            Title(null, null);
+
+            // 2. wide side shot: Pak RT walks up to the hero
+            Vector3 rtEnd = heroAt + fwd * 1.6f;
+            Vector3 rtStart = heroAt + fwd * 8f + right * 1.0f;
+            Actor rt = MakeActor(rtSource, rtStart, -fwd);
+            Vector3 between = heroAt + fwd * 0.8f + Vector3.up * 1.0f;
+            Vector3 sideFrom = Clear(between, heroAt + fwd * 3.5f + right * 6.5f + Vector3.up * 1.9f);
+            Vector3 sideTo = Clear(between, heroAt + fwd * 1.2f + right * 4.6f + Vector3.up * 1.5f);
+            Place(sideFrom, heroAt + fwd * 3f + Vector3.up * 1f);
+            yield return Fade(1f, 0f, 0.7f);
+            if (rt != null)
+            {
+                StartCam(MoveRoutine(sideFrom, sideTo, heroAt + fwd * 3f + Vector3.up * 1f, between, 5f));
+                yield return Walk(rt, rtStart, rtEnd, 1.35f);
+                FaceTowards(rt, heroAt);
+            }
+
+            // 3. Pak RT speaks: over the hero's shoulder, then the reverse onto the hero
+            string rtName = "Pak RT";
+            OverShoulder(hero, rt, 1f);
+            yield return Say(rt, rtName, "Nak! Lihat kalinya... jernih lagi. Ikan-ikan sudah kembali.");
+            OverShoulder(rt, hero, -1f);
+            yield return Say(rt, rtName, "Gunung sampah itu sudah tidak ada. Warga bisa tidur tenang walau hujan deras.");
+            OverShoulder(hero, rt, 1f);
+            yield return Say(rt, rtName, "Atas nama seluruh warga kampung, terimalah medali ini. Kamu pahlawan kali kami.");
+            HideSubtitle();
+
+            // 4. the medal goes round the hero's neck: side two-shot, then a slow push in
+            GameObject medal = MakeMedal(rt);
+            Vector3 medalShot = Clear(heroAt + fwd * 0.8f + Vector3.up * 1.15f, heroAt + fwd * 0.8f + right * 2.6f + Vector3.up * 1.45f);
+            Place(medalShot, heroAt + fwd * 0.8f + Vector3.up * 1.15f);
+            if (medal != null) yield return GiveMedal(medal, rt, hero);
+            OverShoulder(hero, rt, 1f);
+            yield return Say(rt, rtName, "Pakai dengan bangga, Nak. Kampung ini berutang padamu.");
+
+            // 5. Life runs in from the side: wide shot of all three
+            Vector3 lifeEnd = heroAt + fwd * 0.9f + right * 1.5f;
+            Vector3 lifeStart = heroAt + right * 11f + fwd * 2.5f;
+            Actor life = MakeActor(lifeSource, lifeStart, -right);
+            Vector3 wide = Clear(heroAt + fwd * 0.8f + Vector3.up * 1f, heroAt + fwd * 0.8f - right * 5.5f + Vector3.up * 2.1f);
+            Place(wide, heroAt + fwd * 0.8f + right * 2.5f + Vector3.up * 0.9f);
+            if (life != null)
+            {
+                life.stride = 1.9f;
+                life.swing = 34f;
+                FaceTowards(hero, lifeStart);
+                StartCoroutine(Say(life, "???", "Permisi! Permisi! Tunggu sebentar!", false));
+                yield return Walk(life, lifeStart, lifeEnd, 3.6f);
+                FaceTowards(life, heroAt);
+                FaceTowards(hero, lifeEnd);
+                if (rt != null) FaceTowards(rt, lifeEnd);
+            }
+
+            string lifeName = "Life";
+            OverShoulder(hero, life, 1f);
+            yield return Say(life, "???", "Kamu yang membersihkan kali ini, kan? Beritanya sudah sampai ke pesisir.");
+            OverShoulder(life, hero, -1f);
+            yield return Say(life, lifeName, "Namaku Life, dari tim Reef Rescue. Semua sampah dari sungai-sungai kota bermuara ke pantai kami.");
+            OverShoulder(hero, life, 1f);
+            yield return Say(life, lifeName, "Karangnya tertutup plastik, penyu-penyu terjerat jaring. Kami membutuhkanmu di pantai.");
+            if (rt != null) FaceTowards(rt, heroAt);
+            Place(wide, heroAt + fwd * 1f + right * 0.6f + Vector3.up * 1.1f);
+            yield return Say(rt, rtName, "Pergilah, Nak. Kali ini sudah aman, kami warga yang akan menjaganya.");
+            yield return Say(life, lifeName, "Ayo! Perahu kami menunggu di muara.");
+            HideSubtitle();
+
+            // 6. the hero and Life walk off together; the camera rises behind them, then the end card
+            Vector3 exitDir = right;
+            Vector3 heroExit = heroAt + exitDir * 13f + fwd * 0.4f;
+            Vector3 lifeExit = lifeEnd + exitDir * 12f;
+            Vector3 craneA = Clear(heroAt + Vector3.up * 1f, heroAt - exitDir * 3.5f + fwd * 0.5f + Vector3.up * 1.8f);
+            Vector3 craneB = Clear(heroAt + Vector3.up * 1f, heroAt - exitDir * 4.5f + fwd * 0.5f + Vector3.up * 5.5f);
+            Place(craneA, heroAt + exitDir * 6f + Vector3.up * 1f);
+            StartCam(MoveRoutine(craneA, craneB, heroAt + exitDir * 6f + Vector3.up * 1f, heroAt + exitDir * 14f, 4.5f));
+            if (rt != null) FaceTowards(rt, heroExit);
+            if (life != null) StartCoroutine(Walk(life, lifeEnd, lifeExit, 1.45f));
+            if (hero != null) StartCoroutine(Walk(hero, heroAt, heroExit, 1.4f));
+            yield return Wait(3.2f);
+            yield return Fade(0f, 1f, 1.2f);
+            yield return EndCard();
+            Finish();
+        }
+
+        // Camera a little behind and beside 'from', looking at the head of 'at'. side = which shoulder (+1 right).
+        private void OverShoulder(Actor from, Actor at, float side)
+        {
+            if (from == null || at == null) return;
+            Vector3 a = from.root.position, b = at.root.position;
+            Vector3 dir = Vector3.ProjectOnPlane(b - a, Vector3.up).normalized;
+            Vector3 r = Vector3.Cross(Vector3.up, dir) * side;
+            Vector3 pos = Clear(HeadPos(at), a - dir * 1.5f + r * 0.6f + Vector3.up * 1.55f);
+            StartCam(Hold());
+            Place(pos, HeadPos(at) - Vector3.up * 0.12f);
+        }
+
+        private static IEnumerator Hold() { yield break; }
+
+        // Pulls a camera spot in toward what it films when a wall, roof or tree is in between.
+        private static Vector3 Clear(Vector3 subject, Vector3 wanted)
+        {
+            Vector3 d = wanted - subject;
+            float len = d.magnitude;
+            if (len < 0.01f) return wanted;
+            return Physics.SphereCast(subject, 0.3f, d / len, out RaycastHit hit, len, ~0, QueryTriggerInteraction.Ignore)
+                ? subject + d / len * Mathf.Max(0.6f, hit.distance - 0.1f)
+                : wanted;
+        }
+
+        private void Update()
+        {
+            if (finished) return;
+            for (int i = 0; i < actors.Count; i++) actors[i].Tick(Dt);
+            if (SkipPressed()) Finish();
+        }
+
+        private void LateUpdate()
+        {
+            if (finished) return;
+            for (int i = 0; i < actors.Count; i++) Stride(actors[i]);
+        }
+
+        // ---------------- setup and cleanup ----------------
+
+        private void Setup(RiverGameManager gm)
+        {
+            if (gm != null) gm.SetWeather(false);
+            // the real victory: the trash mountain is gone, so make sure no flattened stub is left in the shot
+            if (done != null)
+                foreach (GunungNodeController node in FindObjectsOfType<GunungNodeController>()) node.gameObject.SetActive(false);
+            if (KaliDayNightCycle.Instance != null) KaliDayNightCycle.Instance.SetHour(GoldenHour);
+
+            player.ResetToInitialSpawn(); // out of the boat or water, back on the kampung path
+            player.enabled = false;       // no movement, no tools, no Esc pause
+            playerBody = player.GetComponent<CharacterController>();
+            if (playerBody != null && playerBody.enabled) playerBody.enabled = false; // or the stand-in stands on its capsule
+            else playerBody = null;
+            foreach (Renderer r in player.GetComponentsInChildren<Renderer>())
+                if (r.enabled) { r.enabled = false; hiddenPlayerRenderers.Add(r); }
+
+            eye = playerCam.transform.position;
+            groundY = GroundY(player.transform.position, player.transform.position.y - 1f);
+            feet = new Vector3(eye.x, groundY, eye.z);
+            ChooseStageDirection();
+
+            cam = new GameObject("CutsceneCamera").AddComponent<Camera>();
+            cam.transform.SetParent(transform, false);
+            cam.CopyFrom(playerCam);
+            cam.depth = playerCam.depth + 5f;
+            cam.fieldOfView = 55f;
+            CopyUrpSettings(playerCam, cam);
+            playerCam.enabled = false;
+
+            foreach (Canvas c in FindObjectsOfType<Canvas>())
+                if (c.isRootCanvas && c.enabled && c.renderMode != RenderMode.WorldSpace) { c.enabled = false; hiddenCanvases.Add(c); }
+
+            KaliHud hud = FindObjectOfType<KaliHud>(true);
+            Font fallback = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
+            heading = hud != null && hud.headingFont != null ? hud.headingFont : fallback;
+            subhead = hud != null && hud.subheadFont != null ? hud.subheadFont : heading;
+            mono = hud != null && hud.monoFont != null ? hud.monoFont : fallback;
+            BuildUi();
+        }
+
+        private static void CopyUrpSettings(Camera from, Camera to)
+        {
+            var src = from.GetComponent<UnityEngine.Rendering.Universal.UniversalAdditionalCameraData>();
+            if (src == null) return;
+            var dst = to.GetComponent<UnityEngine.Rendering.Universal.UniversalAdditionalCameraData>();
+            if (dst == null) dst = to.gameObject.AddComponent<UnityEngine.Rendering.Universal.UniversalAdditionalCameraData>();
+            dst.renderPostProcessing = src.renderPostProcessing;
+            dst.antialiasing = src.antialiasing;
+            dst.renderShadows = src.renderShadows;
+        }
+
+        private void Finish()
+        {
+            if (finished) return;
+            finished = true;
+            if (routine != null) StopCoroutine(routine);
+            StopAllCoroutines();
+
+            foreach (Actor a in actors) a.Dispose();
+            actors.Clear();
+            foreach (GameObject go in hiddenNpcs) if (go != null) go.SetActive(true);
+            foreach (Renderer r in hiddenPlayerRenderers) if (r != null) r.enabled = true;
+            foreach (Canvas c in hiddenCanvases) if (c != null) c.enabled = true;
+            if (playerCam != null) playerCam.enabled = true;
+            if (playerBody != null) playerBody.enabled = true;
+            if (player != null) player.enabled = true;
+            if (cam != null) Destroy(cam.gameObject);
+            IsPlaying = false;
+
+            // the report opens under our black card; fade the card away over it (the game is paused by now)
+            done?.Invoke();
+            StartCoroutine(FadeOutAndDie());
+        }
+
+        private IEnumerator FadeOutAndDie()
+        {
+            if (subtitle != null) subtitle.gameObject.SetActive(false);
+            if (barTop != null) barTop.gameObject.SetActive(false);
+            if (barBottom != null) barBottom.gameObject.SetActive(false);
+            float a0 = fade != null ? fade.color.a : 0f;
+            float a1 = endGroup != null ? endGroup.alpha : 0f;
+            for (float t = 0f; t < 0.6f; t += Dt)
+            {
+                float k = 1f - t / 0.6f;
+                if (fade != null) fade.color = Kalkir.Fade(Kalkir.Ink, a0 * k);
+                if (endGroup != null) endGroup.alpha = a1 * k;
+                yield return null;
+            }
+            Destroy(gameObject);
+        }
+
+        private void OnDestroy()
+        {
+            foreach (Actor a in actors) a.Dispose();
+            if (!finished) IsPlaying = false;
+        }
+
+        // ---------------- stage ----------------
+
+        // Starts from where the player looks and turns in 30 degree steps until there are 8 m of open, walkable ground.
+        private void ChooseStageDirection()
+        {
+            Vector3 baseFwd = Vector3.ProjectOnPlane(player.transform.forward, Vector3.up).normalized;
+            if (baseFwd.sqrMagnitude < 0.01f) baseFwd = Vector3.forward;
+            Vector3 chest = feet + Vector3.up * 1.2f;
+            fwd = baseFwd;
+            for (int i = 0; i < 12; i++)
+            {
+                float yaw = ((i + 1) / 2) * 30f * (i % 2 == 0 ? 1f : -1f);
+                Vector3 dir = Quaternion.Euler(0f, yaw, 0f) * baseFwd;
+                if (Physics.SphereCast(chest, 0.45f, dir, out _, 8.5f, ~0, QueryTriggerInteraction.Ignore)) continue;
+                bool flat = true;
+                for (float d = 2f; d <= 8f && flat; d += 2f)
+                {
+                    float y = GroundY(feet + dir * d, float.NaN);
+                    if (float.IsNaN(y) || Mathf.Abs(y - groundY) > 1.2f || RiverMath.IsInRiver(feet + dir * d)) flat = false;
+                }
+                if (!flat) continue;
+                fwd = dir;
+                break;
+            }
+            right = Vector3.Cross(Vector3.up, fwd).normalized;
+        }
+
+        private static float RiverX(float worldZ)
+        {
+            float mapY = worldZ / RiverMath.MapScale + RiverMath.WorldH * 0.5f;
+            return (RiverMath.RiverCenterMapX(mapY) - RiverMath.WorldW * 0.5f) * RiverMath.MapScale;
+        }
+
+        private static float GroundY(Vector3 at, float fallback)
+        {
+            return Physics.Raycast(at + Vector3.up * 3f, Vector3.down, out RaycastHit hit, 8f, ~0, QueryTriggerInteraction.Ignore)
+                ? hit.point.y
+                : fallback;
+        }
+
+        private Vector3 Flat(Vector3 p) => new Vector3(p.x, groundY, p.z);
+
+        private static Vector3 HeadPos(Actor a) =>
+            a.head != null ? a.head.position : a.root.position + Vector3.up * 1.6f;
+
+        // ---------------- villagers ----------------
+
+        private static KaliAmbientNpc FindPakRt()
+        {
+            foreach (KaliNpcInteractable npc in FindObjectsOfType<KaliNpcInteractable>())
+                if (npc.npcName == "Pak RT" && npc.GetComponent<KaliAmbientNpc>() != null) return npc.GetComponent<KaliAmbientNpc>();
+            foreach (KaliAmbientNpc npc in FindObjectsOfType<KaliAmbientNpc>())
+                if (npc.role == AmbientNpcRole.Chatter) return npc;
+            return null;
+        }
+
+        // Any grown-up villager who just stands and chats, never one already cast (Pak RT, the hero).
+        private static KaliAmbientNpc FindVillager(params KaliAmbientNpc[] not)
+        {
+            var pool = new List<KaliAmbientNpc>();
+            foreach (KaliAmbientNpc npc in FindObjectsOfType<KaliAmbientNpc>())
+            {
+                if (Array.IndexOf(not, npc) >= 0 || npc.role != AmbientNpcRole.Chatter || npc.idleClip == null) continue;
+                KaliNpcInteractable talk = npc.GetComponent<KaliNpcInteractable>();
+                if (talk != null && (talk.hitOnly || talk.isEsTehSeller)) continue;
+                pool.Add(npc);
+            }
+            return pool.Count > 0 ? pool[UnityEngine.Random.Range(0, pool.Count)] : null;
+        }
+
+        private Actor MakeActor(KaliAmbientNpc source, Vector3 at, Vector3 facing)
+        {
+            if (source == null) return null;
+            if (source.gameObject.activeSelf && !hiddenNpcs.Contains(source.gameObject)) { source.gameObject.SetActive(false); hiddenNpcs.Add(source.gameObject); }
+
+            // clone under an inactive holder so none of the villager scripts wake up, then strip them
+            var holder = new GameObject("Holder");
+            holder.SetActive(false);
+            holder.transform.SetParent(transform, false);
+            GameObject clone = Instantiate(source.gameObject, holder.transform);
+            clone.SetActive(true);
+            clone.name = "Cutscene_" + source.name;
+            foreach (MonoBehaviour mb in clone.GetComponentsInChildren<MonoBehaviour>(true)) DestroyImmediate(mb);
+            foreach (Collider c in clone.GetComponentsInChildren<Collider>(true)) DestroyImmediate(c);
+            foreach (Rigidbody rb in clone.GetComponentsInChildren<Rigidbody>(true)) DestroyImmediate(rb);
+
+            // the palette lives in a property block, which Instantiate does not copy
+            Renderer[] from = source.GetComponentsInChildren<Renderer>(true);
+            Renderer[] to = clone.GetComponentsInChildren<Renderer>(true);
+            var block = new MaterialPropertyBlock();
+            for (int i = 0; i < from.Length && i < to.Length; i++)
+            {
+                from[i].GetPropertyBlock(block);
+                to[i].SetPropertyBlock(block);
+                to[i].enabled = true;
+            }
+            if (source.paletteTexture != null)
+                foreach (Renderer r in to)
+                {
+                    r.GetPropertyBlock(block);
+                    if (!block.HasTexture("_BaseMap")) { block.SetTexture("_BaseMap", source.paletteTexture); r.SetPropertyBlock(block); }
+                }
+
+            clone.transform.SetParent(transform, true);
+            Destroy(holder);
+            Transform t = clone.transform;
+            t.position = new Vector3(at.x, GroundY(at, groundY), at.z);
+            t.rotation = Quaternion.LookRotation(facing, Vector3.up);
+            t.localScale = source.transform.lossyScale; // this object sits at the origin with scale 1
+
+            var actor = new Actor
+            {
+                root = t,
+                animator = clone.GetComponent<Animator>(),
+                idle = source.idleClip,
+                talk = source.talkClip != null ? source.talkClip : source.idleClip,
+                hips = t.Find("VillagerRig/Hips"),
+                lUpLeg = t.Find("VillagerRig/Hips/LeftUpperLeg"),
+                rUpLeg = t.Find("VillagerRig/Hips/RightUpperLeg"),
+                lLowLeg = t.Find("VillagerRig/Hips/LeftUpperLeg/LeftLowerLeg"),
+                rLowLeg = t.Find("VillagerRig/Hips/RightUpperLeg/RightLowerLeg"),
+                lUpArm = t.Find("VillagerRig/Hips/Spine/Chest/LeftShoulder/LeftUpperArm"),
+                rUpArm = t.Find("VillagerRig/Hips/Spine/Chest/RightShoulder/RightUpperArm"),
+                head = t.Find("VillagerRig/Hips/Spine/Chest/Neck/Head"),
+            };
+            if (actor.animator != null)
+            {
+                actor.animator.cullingMode = AnimatorCullingMode.AlwaysAnimate;
+                actor.animator.applyRootMotion = false;
+            }
+            actor.Play(actor.idle);
+            actors.Add(actor);
+            return actor;
+        }
+
+        // Procedural walk on top of the idle pose: legs and arms swing in opposite pairs, knees bend on the way back.
+        private static void Stride(Actor a)
+        {
+            if (a.walk <= 0.001f) return;
+            float s = Mathf.Sin(a.phase) * a.swing * a.walk;
+            float knee = Mathf.Max(0f, Mathf.Sin(a.phase + 1.2f)) * a.swing * 1.3f * a.walk;
+            float kneeR = Mathf.Max(0f, Mathf.Sin(a.phase + 1.2f + Mathf.PI)) * a.swing * 1.3f * a.walk;
+            if (a.lUpLeg != null) a.lUpLeg.localRotation *= Quaternion.Euler(s, 0f, 0f);
+            if (a.rUpLeg != null) a.rUpLeg.localRotation *= Quaternion.Euler(-s, 0f, 0f);
+            if (a.lLowLeg != null) a.lLowLeg.localRotation *= Quaternion.Euler(-knee, 0f, 0f);
+            if (a.rLowLeg != null) a.rLowLeg.localRotation *= Quaternion.Euler(-kneeR, 0f, 0f);
+            if (a.lUpArm != null) a.lUpArm.localRotation *= Quaternion.Euler(-s * 0.7f, 0f, 0f);
+            if (a.rUpArm != null) a.rUpArm.localRotation *= Quaternion.Euler(s * 0.7f, 0f, 0f);
+            if (a.hips != null) a.hips.position += Vector3.up * (Mathf.Abs(Mathf.Cos(a.phase)) * 0.04f * a.walk);
+        }
+
+        private IEnumerator Walk(Actor a, Vector3 from, Vector3 to, float speed)
+        {
+            if (a == null) yield break;
+            Vector3 flatDir = Vector3.ProjectOnPlane(to - from, Vector3.up);
+            float dist = flatDir.magnitude;
+            if (dist < 0.05f) yield break;
+            a.root.rotation = Quaternion.LookRotation(flatDir, Vector3.up);
+            float time = dist / speed;
+            for (float t = 0f; t < time; t += Dt)
+            {
+                float k = t / time;
+                float ease = Mathf.Clamp01(Mathf.Min(k / 0.12f, (1f - k) / 0.18f));
+                a.walk = Mathf.Lerp(0.25f, 1f, ease);
+                a.phase += Dt * speed / a.stride * Mathf.PI;
+                Vector3 p = Vector3.Lerp(from, to, Mathf.SmoothStep(0f, 1f, k) * 0.3f + k * 0.7f);
+                p.y = GroundY(p, groundY);
+                a.root.position = p;
+                yield return null;
+            }
+            Vector3 end = to;
+            end.y = GroundY(to, groundY);
+            a.root.position = end;
+            a.walk = 0f;
+        }
+
+        private static void FaceTowards(Actor a, Vector3 target)
+        {
+            if (a == null) return;
+            Vector3 d = Vector3.ProjectOnPlane(target - a.root.position, Vector3.up);
+            if (d.sqrMagnitude > 0.01f) a.root.rotation = Quaternion.LookRotation(d, Vector3.up);
+        }
+
+        // ---------------- medal ----------------
+
+        private GameObject MakeMedal(Actor giver)
+        {
+            GameObject prefab = Resources.Load<GameObject>(MedalResource);
+            if (prefab == null) return null;
+            GameObject medal = Instantiate(prefab, transform);
+            medal.name = "Cutscene_Medali";
+            medal.transform.localScale = Vector3.one * 1.1f;
+            Vector3 hand = giver != null ? giver.root.position - giver.root.forward * -0.35f : feet + fwd;
+            hand.y = (giver != null ? giver.root.position.y : groundY) + 1.0f;
+            medal.transform.position = hand;
+            medal.transform.rotation = Quaternion.LookRotation(-fwd, Vector3.up);
+            return medal;
+        }
+
+        private Vector3 ChestPoint(Actor hero)
+        {
+            Transform chest = hero.root.Find("VillagerRig/Hips/Spine/Chest");
+            Vector3 c = chest != null ? chest.position : hero.root.position + Vector3.up * 1.1f;
+            return c + hero.root.forward * 0.17f * hero.root.lossyScale.y - Vector3.up * 0.04f;
+        }
+
+        private IEnumerator GiveMedal(GameObject medal, Actor giver, Actor hero)
+        {
+            if (giver != null) giver.Play(giver.talk);
+            KaliRiverSweeper.Audio.KaliCues.Play(KaliRiverSweeper.Audio.KaliCue.Stamp);
+            Vector3 start = medal.transform.position;
+            for (float t = 0f; t < 1.6f; t += Dt)
+            {
+                float k = Mathf.SmoothStep(0f, 1f, t / 1.6f);
+                Vector3 to = hero != null ? ChestPoint(hero) : eye + fwd * 0.6f;
+                medal.transform.position = Vector3.Lerp(start, to, k) + Vector3.up * Mathf.Sin(k * Mathf.PI) * 0.25f;
+                Vector3 face = hero != null ? hero.root.forward : -fwd;
+                medal.transform.rotation = Quaternion.LookRotation(face, Vector3.up) * Quaternion.Euler(0f, (1f - k) * 360f, 0f);
+                yield return null;
+            }
+            if (giver != null) giver.Play(giver.idle);
+            if (hero != null) StartCoroutine(Wear(medal, hero));
+
+            // slow push in on the hero while the title shows
+            Vector3 from = cam.transform.position;
+            Vector3 look0 = from + cam.transform.forward;
+            Vector3 heroChest = hero != null ? ChestPoint(hero) : medal.transform.position;
+            Vector3 close = heroChest + (from - heroChest).normalized * 1.3f + Vector3.up * 0.1f;
+            Title("PENGHARGAAN WARGA KAMPUNG", "MEDALI PAHLAWAN KALI");
+            StartCam(MoveRoutine(from, close, look0, heroChest + Vector3.up * 0.2f, 3.2f));
+            for (float t = 0f; t < 3.4f; t += Dt)
+            {
+                if (t > 0.5f && AdvancePressed()) break;
+                yield return null;
+            }
+            Title(null, null);
+        }
+
+        // Keeps the medal on the hero's chest, swinging a little, for the rest of the scene.
+        private IEnumerator Wear(GameObject medal, Actor hero)
+        {
+            float t = 0f;
+            while (medal != null && hero != null && hero.root != null)
+            {
+                t += Dt;
+                medal.transform.position = ChestPoint(hero);
+                medal.transform.rotation = Quaternion.LookRotation(hero.root.forward, Vector3.up) * Quaternion.Euler(0f, 0f, Mathf.Sin(t * 2.2f) * 6f);
+                yield return null;
+            }
+        }
+
+        // ---------------- camera ----------------
+
+        private void Place(Vector3 pos, Vector3 lookAt)
+        {
+            cam.transform.position = pos;
+            cam.transform.rotation = Quaternion.LookRotation(lookAt - pos, Vector3.up);
+        }
+
+        private IEnumerator MoveRoutine(Vector3 fromPos, Vector3 toPos, Vector3 fromLook, Vector3 toLook, float seconds)
+        {
+            for (float t = 0f; t < seconds; t += Dt)
+            {
+                float k = Mathf.SmoothStep(0f, 1f, t / seconds);
+                Place(Vector3.Lerp(fromPos, toPos, k), Vector3.Lerp(fromLook, toLook, k));
+                yield return null;
+            }
+        }
+
+        private IEnumerator Move(Vector3 fromPos, Vector3 toPos, Vector3 fromLook, Vector3 toLook, float seconds)
+        {
+            for (float t = 0f; t < seconds; t += Dt)
+            {
+                float k = Mathf.SmoothStep(0f, 1f, t / seconds);
+                Place(Vector3.Lerp(fromPos, toPos, k), Vector3.Lerp(fromLook, toLook, k));
+                if (t > 1f && AdvancePressed()) yield break;
+                yield return null;
+            }
+        }
+
+        private Coroutine camRoutine;
+
+        // One camera move at a time: a new one replaces the one still running.
+        private void StartCam(IEnumerator move)
+        {
+            if (camRoutine != null) StopCoroutine(camRoutine);
+            camRoutine = StartCoroutine(move);
+        }
+
+        private IEnumerator LookAt(Vector3 target, float seconds)
+        {
+            Quaternion from = cam.transform.rotation;
+            Quaternion to = Quaternion.LookRotation(target - cam.transform.position, Vector3.up);
+            for (float t = 0f; t < seconds; t += Dt)
+            {
+                cam.transform.rotation = Quaternion.Slerp(from, to, Mathf.SmoothStep(0f, 1f, t / seconds));
+                yield return null;
+            }
+            cam.transform.rotation = to;
+        }
+
+        // ---------------- talking ----------------
+
+        private IEnumerator Say(Actor who, string name, string line, bool wait = true)
+        {
+            if (who != null) who.Play(who.talk);
+            ShowSubtitle(name);
+            KaliRiverSweeper.Audio.KaliCues.Play(KaliRiverSweeper.Audio.KaliCue.PageFlip);
+            nextText.enabled = false;
+            yield return null; // the click that closed the last line must not skip this one
+
+            float shown = 0f;
+            while (shown < line.Length)
+            {
+                shown += Dt * CharsPerSecond;
+                lineText.text = line.Substring(0, Mathf.Min(line.Length, Mathf.FloorToInt(shown)));
+                if (AdvancePressed()) { shown = line.Length; lineText.text = line; yield return null; break; }
+                yield return null;
+            }
+            lineText.text = line;
+            if (who != null) who.Play(who.idle);
+            if (!wait) yield break;
+
+            nextText.enabled = true;
+            float hold = Mathf.Clamp(line.Length * 0.045f, 2.2f, 5f);
+            for (float t = 0f; t < hold; t += Dt)
+            {
+                if (AdvancePressed()) break;
+                yield return null;
+            }
+            nextText.enabled = false;
+        }
+
+        private static IEnumerator Wait(float seconds)
+        {
+            for (float t = 0f; t < seconds; t += Dt) yield return null;
+        }
+
+        private static bool AdvancePressed()
+        {
+#if ENABLE_INPUT_SYSTEM
+            Keyboard k = Keyboard.current;
+            Mouse m = Mouse.current;
+            return (k != null && k.spaceKey.wasPressedThisFrame) || (m != null && m.leftButton.wasPressedThisFrame);
+#elif ENABLE_LEGACY_INPUT_MANAGER
+            return Input.GetKeyDown(KeyCode.Space) || Input.GetMouseButtonDown(0);
+#else
+            return false;
+#endif
+        }
+
+        private static bool SkipPressed()
+        {
+#if ENABLE_INPUT_SYSTEM
+            Keyboard k = Keyboard.current;
+            return k != null && (k.enterKey.wasPressedThisFrame || k.numpadEnterKey.wasPressedThisFrame);
+#elif ENABLE_LEGACY_INPUT_MANAGER
+            return Input.GetKeyDown(KeyCode.Return) || Input.GetKeyDown(KeyCode.KeypadEnter);
+#else
+            return false;
+#endif
+        }
+
+        // ---------------- UI ----------------
+
+        private const float BarH = 118f;
+
+        private void BuildUi()
+        {
+            Canvas canvas = Kalkir.NewCanvas("CutsceneCanvas", transform, 60);
+
+            barTop = Kalkir.Box("BarTop", canvas.transform, Color.black);
+            Kalkir.At(barTop, 0.5f, 1f, 0f, 0f, 0f, BarH);
+            barTop.rectTransform.anchorMin = new Vector2(0f, 1f);
+            barTop.rectTransform.anchorMax = new Vector2(1f, 1f);
+            barTop.rectTransform.sizeDelta = new Vector2(0f, BarH);
+
+            barBottom = Kalkir.Box("BarBottom", canvas.transform, Color.black);
+            Kalkir.At(barBottom, 0.5f, 0f, 0f, 0f, 0f, BarH);
+            barBottom.rectTransform.anchorMin = new Vector2(0f, 0f);
+            barBottom.rectTransform.anchorMax = new Vector2(1f, 0f);
+            barBottom.rectTransform.sizeDelta = new Vector2(0f, BarH);
+
+            barLabel = Kalkir.Text("Label", barTop.transform, mono, 17, Kalkir.Line, TextAnchor.MiddleCenter);
+            Kalkir.At(barLabel, 0.5f, 0.5f, 0f, 24f, 1200f, 24f);
+            barTitle = Kalkir.Text("Title", barTop.transform, heading, 48, Kalkir.Cream, TextAnchor.MiddleCenter);
+            Kalkir.At(barTitle, 0.5f, 0.5f, 0f, -12f, 1600f, 60f);
+
+            hint = Kalkir.Text("Hint", barBottom.transform, mono, 16, Kalkir.Line, TextAnchor.MiddleRight);
+            Kalkir.At(hint, 1f, 0.5f, -48f, 0f, 700f, 24f);
+            hint.text = "[SPASI] LANJUT   [ENTER] LEWATI";
+
+            // subtitle: a kalkir sheet with the speaker's name taped on its top edge
+            subtitle = Kalkir.Sheet("Subtitle", canvas.transform, 0.95f);
+            Kalkir.At(subtitle, 0.5f, 0f, 0f, BarH + 34f, 1180f, 132f);
+            Image tag = Kalkir.Box("Speaker", subtitle, Kalkir.Teal);
+            speakerTag = tag.rectTransform;
+            Kalkir.TL(speakerTag, 28f, -18f, 200f, 38f);
+            speakerText = Kalkir.Text("Name", speakerTag, heading, 26, Kalkir.Paper, TextAnchor.MiddleCenter);
+            Kalkir.Stretch(speakerText);
+            lineText = Kalkir.Text("Line", subtitle, subhead, 32, Kalkir.Ink, TextAnchor.UpperLeft, true);
+            Kalkir.Stretch(lineText, 32f, 36f, 32f, 16f);
+            nextText = Kalkir.Text("Next", subtitle, mono, 15, Kalkir.Dim, TextAnchor.LowerRight);
+            Kalkir.Stretch(nextText, 0f, 0f, 22f, 12f);
+            nextText.text = "SPASI ›";
+            subtitle.gameObject.SetActive(false);
+
+            fade = Kalkir.Box("Fade", canvas.transform, Kalkir.Ink);
+            Kalkir.Stretch(fade);
+
+            // end card (above the fade)
+            endCard = Kalkir.Node("EndCard", canvas.transform);
+            Kalkir.Stretch(endCard);
+            endGroup = endCard.gameObject.AddComponent<CanvasGroup>();
+            endGroup.alpha = 0f;
+            Text endLabel = Kalkir.Text("Label", endCard, mono, 20, Kalkir.Line, TextAnchor.MiddleCenter);
+            Kalkir.At(endLabel, 0.5f, 0.5f, 0f, 112f, 1200f, 30f);
+            endLabel.text = "PERJALANAN BERLANJUT KE";
+            Text endTitle = Kalkir.Text("Title", endCard, heading, 150, Kalkir.Cream, TextAnchor.MiddleCenter);
+            Kalkir.At(endTitle, 0.5f, 0.5f, 0f, 10f, 1600f, 170f);
+            endTitle.text = "REEF RESCUE";
+            Image rule = Kalkir.Box("Rule", endCard, Kalkir.Fade(Kalkir.Line, 0.6f));
+            Kalkir.At(rule, 0.5f, 0.5f, 0f, -92f, 120f, 2f);
+            Text endSub = Kalkir.Text("Sub", endCard, subhead, 30, Kalkir.Line, TextAnchor.MiddleCenter);
+            Kalkir.At(endSub, 0.5f, 0.5f, 0f, -132f, 1200f, 40f);
+            endSub.text = "bersama Life · bersambung…";
+
+            Title(null, null);
+        }
+
+        private void Title(string label, string title)
+        {
+            barLabel.text = label ?? string.Empty;
+            barTitle.text = title ?? string.Empty;
+        }
+
+        private void ShowSubtitle(string name)
+        {
+            subtitle.gameObject.SetActive(true);
+            speakerText.text = name.ToUpperInvariant();
+            speakerTag.sizeDelta = new Vector2(speakerText.preferredWidth + 36f, speakerTag.sizeDelta.y);
+            lineText.text = string.Empty;
+        }
+
+        private void HideSubtitle()
+        {
+            if (subtitle != null) subtitle.gameObject.SetActive(false);
+        }
+
+        private IEnumerator Fade(float from, float to, float seconds)
+        {
+            for (float t = 0f; t < seconds; t += Dt)
+            {
+                fade.color = Kalkir.Fade(Kalkir.Ink, Mathf.Lerp(from, to, t / seconds));
+                yield return null;
+            }
+            fade.color = Kalkir.Fade(Kalkir.Ink, to);
+        }
+
+        private IEnumerator EndCard()
+        {
+            hint.text = "[SPASI] LANJUT";
+            for (float t = 0f; t < 1f; t += Dt)
+            {
+                endGroup.alpha = t;
+                yield return null;
+            }
+            endGroup.alpha = 1f;
+            for (float t = 0f; t < 4f; t += Dt)
+            {
+                if (t > 0.6f && AdvancePressed()) break;
+                yield return null;
+            }
+        }
+    }
+}

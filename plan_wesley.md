@@ -342,3 +342,9 @@ All five are wired in `MapJsonImporter` / `KaliEasterEggSetup` and survive a re-
 - Still every 30 s, on pause and on leaving to the title. A quest in progress starts again after Continue, and there is one save slot (both on purpose).
 - `KaliPlayerController.CaptureSavePose / ApplySavePose`. A pose outside the map or NaN keeps the spawn point.
 - Checked: QA 48/48 (new asserts in `KaliCoreQaTests.Save.cs`). Play Mode test: player, excavator and 06:30 all come back after Continue.
+
+## Victory cutscene and excavator squash (6 Dec)
+- `TrueSdgVictory` now plays a film-style third-person cutscene before the SDG report (`Scripts/Player/KaliVictoryCutscene.cs`): crane shot over the clean river, Pak RT walks up and hangs the **Medali Pahlawan Kali** (`SM_Env_MedaliPahlawan`, 516 tris, `Environment/Resources/PF_Env_MedaliPahlawan`) on the player's stand-in, then **Life** from **Reef Rescue** (the next group's game) asks for help at the beach. End card "Perjalanan berlanjut ke REEF RESCUE". [Spasi]/click = next line, [Enter] = skip.
+- Hook: `RiverGameManager.EndingCutscene` + `FinishEnding()` (Ivan's file; the report still fires from `OnEndingTriggered`, just later).
+- Replay in Play Mode: **KALI > Debug > Putar Cutscene Kemenangan** (no ending, save untouched).
+- Excavator hits squash villagers flat, then they hop back up (`KaliHitStagger.Squash`, called from `KaliNpcInteractable.TryHitNearest(..., fromExcavator)`, range 7.5 m, 0.3 s after the dig starts).
