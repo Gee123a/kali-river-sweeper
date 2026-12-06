@@ -15,7 +15,7 @@ namespace KaliRiverSweeper.Rigging
     public class KaliArmsDriver : MonoBehaviour
     {
         public const string FamilyParam = "ToolFamily", PickUpTrigger = "PickUp", PutAwayTrigger = "PutAway", DumpTrigger = "Dump";
-        public enum Family { Scoop = 0, RopeBucket = 1, CastNet = 2, Grabber = 3, Pump = 4, Hook = 5, Harpoon = 6 }
+        public enum Family { Scoop = 0, RopeBucket = 1, CastNet = 2, Grabber = 3, Pump = 4, Hook = 5, Harpoon = 6, PoleScoop = 7 }
 
         private static readonly int FamilyId = Animator.StringToHash(FamilyParam);
         private static readonly int PickUpId = Animator.StringToHash(PickUpTrigger);
@@ -36,6 +36,7 @@ namespace KaliRiverSweeper.Rigging
                 case 15: case 18: case 20: return Family.Pump;       // siphon, engine pump, skimmer
                 case 8: case 11: case 13: case 19: return Family.Hook;
                 case 17: return Family.Harpoon;
+                case 6: return Family.PoleScoop;                     // serok saringan: held mid-pole, stab-and-scoop
                 default: return Family.Scoop;                        // spoon, dippers, hand nets, jumbo net
             }
         }
