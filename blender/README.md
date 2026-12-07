@@ -3,32 +3,69 @@
 Skrip ini membuat aset 3D untuk game Unity (2022.3 URP) dengan Blender 5.3.
 These scripts build the 3D assets for the Unity 2022.3 URP game with Blender 5.3.
 
+## Peta folder / Folder map (7 Dec 2026)
+
+```
+blender/
+├── Modelling/            mesh statis (.blend) / static meshes
+│   ├── Environment/      SM_Env_Pack.blend = semua aset Wesley dalam 1 file (sumber build)
+│   │   ├── Bangunan/     1 file per aset: Gudang_Pengepul.blend, Pos_Medis_B3.blend, Karantina_Biohazard.blend ...
+│   │   ├── Infrastruktur/  Pintu_Air_Siaga_1, Jembatan_Utama, Dermaga, Tangga_Cuci ...
+│   │   ├── Papan/  Lampu/  Alam/  Landmark/  Sampah/
+│   ├── Props/            SM_Trash / SM_Bundles / SM_Products / SM_Tools / SM_Equipment _Pack.blend   (JC)
+│   │   ├── Tools/        01_Sendok_Makan_Bengkok.blend ... 22_Garuk_Bambu.blend (nomor = urutan modul)
+│   │   ├── Trash/  Bundles/  Products/  Equipment/
+│   └── Branding/         KALI_Logo.blend
+├── Animation/            rig + animasi / rigs and clips
+│   ├── Rigs/             SK_PlayerArms, SK_VillagerNPC, SK_ExcavatorAmfibi .blend   (JC)
+│   └── Clips/            Anim_PlayerToolSwing.blend   (JC)
+├── Texturing/            tekstur dibuat oleh skrip, lihat Texturing/README.md
+│   └── Previews/         gambar cek (preview_terrain_map.png)
+├── Lighting/             catatan lighting, lihat Lighting/README.md
+└── Scripts/              semua skrip Python yang membuat file di atas
+    ├── build_all.py      JC: excavator, tools, trash, products, equipment, rigging
+    ├── build_hud.py, build_icons.py, build_logo.py, tools_check.py
+    ├── kali_blender/     modul JC (props, rig, export FBX)
+    ├── wesley_env/       modul Wesley (SM_Env_*), jalankan wesley_env/build_env.py
+    └── tests/            QA Blender
+```
+
+Semua perintah dijalankan dari root repo, misalnya / Run every command from the repo root, e.g.
+`blender -b --factory-startup -P blender/Scripts/build_all.py` atau `blender -b -P blender/Scripts/wesley_env/build_env.py`.
+File `.blend` selalu ditulis ulang oleh skrip; ubah skripnya, bukan hanya `.blend`-nya.
+The `.blend` files are rebuilt by the scripts; change the script, not only the `.blend`.
+
+File per aset (folder Bangunan/, Tools/ dst.) dibuat oleh `blender/Scripts/split_packs.py` dari file *_Pack.
+Nama file dibuat mudah dibaca (`Gudang_Pengepul.blend`); nama objek di dalamnya tetap `SM_Env_GudangPengepul` supaya FBX
+dan Unity tidak berubah. Setiap folder punya `DAFTAR_ISI.md` (file -> nama aset). `build_env.py` memecah environment
+otomatis; setelah `build_all.py` jalankan `blender -b --factory-startup -P blender/Scripts/split_packs.py` untuk props.
+
 ## Apa yang dibuat / What gets made
 - **SK_ExcavatorAmfibi**: excavator amfibi (rig + skinned mesh), target 4000-6000 tris.
-  Output: `blender/SK_ExcavatorAmfibi.blend`, `unity/Assets/_Project/Rigging/SK_ExcavatorAmfibi.fbx`.
+  Output: `blender/Animation/Rigs/SK_ExcavatorAmfibi.blend`, `unity/Assets/_Project/Rigging/SK_ExcavatorAmfibi.fbx`.
 - **20 alat sampah / trash tools** (`SM_Tool_*`, 300-1200 tris each). One shared atlas material `M_Tools_Atlas`.
   Output: `unity/Assets/_Project/Props/Tools/Meshes/<SM_Tool_name>.fbx`,
   textures in `unity/Assets/_Project/Props/Tools/Textures/` (albedo, normal, mask),
-  pack `blender/SM_Tools_Pack.blend` (collection `Tools_Preview` shows all tools on a 5x4 grid, 1.0 m apart).
+  pack `blender/Modelling/Props/SM_Tools_Pack.blend` (collection `Tools_Preview` shows all tools on a 5x4 grid, 1.0 m apart).
 - **Sampah sungai / river trash** (`SM_Trash_*`, 150-400 tris each): 2 B3 medical props + 9 branded Indonesian packs/bottles. One shared atlas material `M_Trash_Atlas`.
   Output: `unity/Assets/_Project/Props/Trash/Meshes/<SM_Trash_name>.fbx`,
   textures in `unity/Assets/_Project/Props/Trash/Textures/` (albedo, normal, mask),
-  pack `blender/SM_Trash_Pack.blend` (collection `Trash_Preview`).
+  pack `blender/Modelling/Props/SM_Trash_Pack.blend` (collection `Trash_Preview`).
 - **Produk bersih / clean products** (`SM_Product_*`, 150-400 tris each): the 9 parody brands new and intact, origin on the base.
   One shared atlas material `M_Products_Atlas`. Output: `unity/Assets/_Project/Props/Products/Meshes/`, `Props/Products/Textures/`,
-  pack `blender/SM_Products_Pack.blend` (collection `Products_Preview`).
+  pack `blender/Modelling/Props/SM_Products_Pack.blend` (collection `Products_Preview`).
 - **Peralatan lampu / lighting equipment** (`SM_Prop_*`, 150-400 tris each): warung roof lantern, Pintu Air warning beacon
   and its spinning rotor, clean, origin on the mount. Atlas `M_Equipment_Atlas` (+ Emission map). Output:
-  `unity/Assets/_Project/Props/Equipment/Meshes/`, `Props/Equipment/Textures/`, pack `blender/SM_Equipment_Pack.blend`.
+  `unity/Assets/_Project/Props/Equipment/Meshes/`, `Props/Equipment/Textures/`, pack `blender/Modelling/Props/SM_Equipment_Pack.blend`.
 - **Rigging** (stage `rigging`): `SK_VillagerNPC` (kampung villager, 1200-1800 tris, Unity Humanoid bones,
   takes `Idle` / `ThrowTrash` / `CarryBin`), its props `SM_Villager_TrashBag` / `SM_Villager_Bin`, and
   `Anim_PlayerToolSwing` (Generic `ToolHolder` rig, takes `SerokanScoop` / `GancoHookSwing`).
   Output: `unity/Assets/_Project/Rigging/*.fbx`, `Rigging/Textures/T_Villager_Palette.png`,
-  `blender/SK_VillagerNPC.blend`, `blender/Anim_PlayerToolSwing.blend`. NPC + interaction takes and `SM_Villager_FishingRod` come from `villager_clips.py`, body variants / accessories / per-NPC palettes from `villager_variants.py`, first-person arms (`SK_PlayerArms`) from `player_arms.py`. Unity usage: `unity/Assets/_Project/Rigging/README.md`.
+  `blender/Animation/Rigs/SK_VillagerNPC.blend`, `blender/Animation/Clips/Anim_PlayerToolSwing.blend`. NPC + interaction takes and `SM_Villager_FishingRod` come from `villager_clips.py`, body variants / accessories / per-NPC palettes from `villager_variants.py`, first-person arms (`SK_PlayerArms`) from `player_arms.py`. Unity usage: `unity/Assets/_Project/Rigging/README.md`.
   Animated FBX keep `bake_space_transform=False` (Apply Transform is unsafe with armature animation) and
-  export one take per NLA strip, so take names are exact. QA: `blender -b --factory-startup -P blender/tests/qa_rigging_check.py`;
-  renders: `blender -b --factory-startup -P blender/tests/render_rigging_qa.py -- OUT_DIR`.
-- **Report**: `blender/build_report.json` (status per asset, tri counts, validation issues, repo-relative output paths). Generated, git-ignored.
+  export one take per NLA strip, so take names are exact. QA: `blender -b --factory-startup -P blender/Scripts/tests/qa_rigging_check.py`;
+  renders: `blender -b --factory-startup -P blender/Scripts/tests/render_rigging_qa.py -- OUT_DIR`.
+- **Report**: `blender/Scripts/build_report.json` (status per asset, tri counts, validation issues, repo-relative output paths). Generated, git-ignored.
 
 ### Daftar 20 alat resmi / Official 20 tools (docs/PRD.md section 3)
 Nomor = urutan di PRD / index from the PRD. Modul ada di `kali_blender/tools/` (`TOOL_MODULES` in `tools_common.py`).
@@ -157,7 +194,7 @@ RiverTrashItem: sistem field yang mengatur posisi, pickup dan kelas sampah). Out
   bagian 20 alat resmi). Atlas tools penuh, jadi keduanya memakai baris swatch kosong 2-3 di sel #1 / #3 (SPEC `swatch_base` 8);
   UV dan piksel alat lain tidak berubah.
 - `T_Icon_Role_{Serok,Capit,Ganco,Garuk}.png` 256 px RGBA di `unity/Assets/_Project/Props/Tools/Icons/` (cakram warna
-  peran + piktogram putih + nama), dibuat prosedural: `blender -b --factory-startup -P blender/build_icons.py` (`kali_blender/icons.py`).
+  peran + piktogram putih + nama), dibuat prosedural: `blender -b --factory-startup -P blender/Scripts/build_icons.py` (`kali_blender/icons.py`).
 
 ### Equipment baru / New equipment (R2-J1, R3-J1 / 7C, R4-J1)
 | Mesh | Benda / Object | Ukuran (m) | Tris |
@@ -178,7 +215,7 @@ The same 9 parody-brand items, NEW and intact (sealed, full, clean labels, no cr
 - Modul / modules: `kali_blender/products/` (`PRODUCT_MODULES` in `products_common.py`); bentuk memakai ulang
   builder dan profil dari modul trash (`trash_shapes`, ring botol, tray styrofoam, shell kotak rokok).
 - Material `M_Products_Atlas`, atlas `T_Products_Atlas_{Albedo,Normal,Mask}.png` 2048, skema sel sama dengan trash.
-- Output: `unity/Assets/_Project/Props/Products/Meshes/SM_Product_*.fbx`, `Props/Products/Textures/`, `blender/SM_Products_Pack.blend`.
+- Output: `unity/Assets/_Project/Props/Products/Meshes/SM_Product_*.fbx`, `Props/Products/Textures/`, `blender/Modelling/Props/SM_Products_Pack.blend`.
 - Budget **150-400 tris**. **Pivot = tengah dasar bbox** (origin di lantai, tengah tapak): produk berdiri di rak / tanah.
   Origin = centre of the bbox BOTTOM, so a prefab dropped at shelf or floor height stands on it (tolerance 0.02 m).
 - Berdiri tegak bila produk aslinya berdiri (botol, pouch, kotak rokok, kotak styrofoam); bungkus bantal, sachet dan roti
@@ -211,31 +248,31 @@ The same 9 parody-brand items, NEW and intact (sealed, full, clean labels, no cr
 ## Cara menjalankan / How to run
 Build all (headless, bpy wheel):
 ```
-/opt/bpyenv/bin/python blender/build_all.py
-/opt/bpyenv/bin/python blender/build_all.py --only excavator
-/opt/bpyenv/bin/python blender/build_all.py --only tools
-/opt/bpyenv/bin/python blender/build_all.py --only trash
+/opt/bpyenv/bin/python blender/Scripts/build_all.py
+/opt/bpyenv/bin/python blender/Scripts/build_all.py --only excavator
+/opt/bpyenv/bin/python blender/Scripts/build_all.py --only tools
+/opt/bpyenv/bin/python blender/Scripts/build_all.py --only trash
 ```
 Build all (Blender headless):
 ```
-blender -b --factory-startup -P blender/build_all.py -- --only trash
-blender -b --factory-startup -P blender/build_all.py -- --only products
-blender -b --factory-startup -P blender/build_all.py -- --only equipment
+blender -b --factory-startup -P blender/Scripts/build_all.py -- --only trash
+blender -b --factory-startup -P blender/Scripts/build_all.py -- --only products
+blender -b --factory-startup -P blender/Scripts/build_all.py -- --only equipment
 ```
 `--factory-startup` dianjurkan: add-on pengguna (mis. ekstensi MCP) bisa membuat Blender crash saat build headless.
 Recommended: a user add-on thread (e.g. an MCP extension) can crash headless builds (seen on Blender 5.2.1).
-Blender 5.3 GUI: buka `blender/build_all.py` di tab **Scripting** (Open, lalu Run Script).
+Blender 5.3 GUI: buka `blender/Scripts/build_all.py` di tab **Scripting** (Open, lalu Run Script).
 Open `build_all.py` in the **Scripting** tab (Open, then Run Script). Opens with `--only` unset = build everything.
 
 Exit code `1` jika ada aset yang gagal (any asset FAIL). A broken or missing module is reported as FAIL and the rest still build.
 
 Test (stand-in, tanpa rig/mesh/tool asli / no real rig or tool needed):
 ```
-/opt/bpyenv/bin/python blender/tests/test_export.py     # prints ALL EXPORT TESTS PASSED
-/opt/bpyenv/bin/python blender/tests/test_labels.py     # prints ALL LABEL TESTS PASSED (brand labels, atlas regions)
+/opt/bpyenv/bin/python blender/Scripts/tests/test_export.py     # prints ALL EXPORT TESTS PASSED
+/opt/bpyenv/bin/python blender/Scripts/tests/test_labels.py     # prints ALL LABEL TESTS PASSED (brand labels, atlas regions)
 ```
 
-Cek satu tool / check one tool: `/opt/bpyenv/bin/python blender/tools_check.py tool_07_sapu_lidi --render /tmp/out`.
+Cek satu tool / check one tool: `/opt/bpyenv/bin/python blender/Scripts/tools_check.py tool_07_sapu_lidi --render /tmp/out`.
 
 ## Kontrol rig / Rig controls
 - **CTRL_IK_Bucket**: pegang ini untuk menggerakkan ember. Posisinya di pergelangan (wrist), rotasinya sama dengan `B_Tool_Bucket`, jadi pose istirahat tidak berubah. Pose it to move the bucket (IK on `B_Arm_Stick`, 2 bones).
@@ -301,4 +338,4 @@ Before export, all transforms are applied. `verify_fbx` re-imports the file, che
 - Pasangan Damped Track Base <-> Rod membentuk dependency cycle di depsgraph (sesuai spec). Untuk evaluasi lewat
   script panggil `excavator_rig.evaluate(armature)`; di viewport Blender cukup ganti frame / geser controller lagi.
 - Constraint Blender tidak ikut ke Unity. Di Unity, gerakkan bone (atau bake animasi dengan `bake_anim`).
-- QA lengkap: `python blender/tests/qa_spec_check.py` (setelah `build_all.py`).
+- QA lengkap: `python blender/Scripts/tests/qa_spec_check.py` (setelah `build_all.py`).

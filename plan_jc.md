@@ -87,7 +87,7 @@ Ownership of `Props/`, `Rigging/`, `Lighting/` and `blender/` has not changed. I
   4. Scene lighting & Post-FX prefabs (`KaliLightingBuilder.cs`, `PF_LightingRig`, `VolumeProfile_GoldenHour` *(superseded by `VP_KaliSky`)*, `VolumeProfile_MonsoonStorm` *(superseded by `VP_KaliSky`)*, `PF_Lantern_Warung`, `PF_WarningBeacon_PintuAir`) (`Assets/_Project/Lighting/`).
 
 ### Allowed Files & Directories (READ & WRITE)
-- `blender/**` *(Reproducible Blender 5.3 Python generators - `blender -b -P blender/build_all.py`)*
+- `blender/**` *(Reproducible Blender 5.3 Python generators - `blender -b -P blender/Scripts/build_all.py`)*
 - `unity/Assets/_Project/Props/**` (`Trash/`, `Tools/`, `Equipment/`)
 - `unity/Assets/_Project/Rigging/**` (`SK_ExcavatorAmfibi.*`, Animators)
 - `unity/Assets/_Project/Lighting/**` (`KaliLightingBuilder.cs`, `Prefabs/`, `VolumeProfiles/`)
@@ -111,7 +111,7 @@ Ownership of `Props/`, `Rigging/`, `Lighting/` and `blender/` has not changed. I
 - **Timeline Overview**: **Completed in `main`** (`SM_Tool_*` x20 FBX, `SK_ExcavatorAmfibi.fbx`, `SM_Trash_MedicalBag.fbx`, `SM_Trash_SyringeBox.fbx`, `KaliPropPrefabBuilder.cs`) vs **Generated Locally on Ivan's Machine** (`PF_Tool_*`, `PF_Trash_*`, `PF_ExcavatorAmfibi.prefab` pending commit).
 
 ### Completed in main
-- [x] **Task 1: Hero Rigged Asset - `SK_ExcavatorAmfibi` (`Assets/_Project/Rigging/`)** *(Implemented in `blender/build_all.py` - 4,298 tris)*
+- [x] **Task 1: Hero Rigged Asset - `SK_ExcavatorAmfibi` (`Assets/_Project/Rigging/`)** *(Implemented in `blender/Scripts/build_all.py` - 4,298 tris)*
   - [x] Model pontoon catamaran hull, 4 vertical spud anchors (`0 to -3.5m` Z), rotating cab turret (`360° Z`), `4.2m` Boom, `2.8m` Stick, `1.4m` 5-tooth Bucket (`-Y` forward, `+X` left in Blender).
   - [x] Build Armature hierarchy: `B_Root_Hull` $\to$ `B_Turret_Slew` $\to$ `B_Arm_Boom` $\to$ `B_Arm_Stick` $\to$ `B_Tool_Bucket`, `B_Piston_Bucket_Base` parented to `B_Arm_Stick`, plus `B_Spud_Leg_FL/FR/BL/BR`.
   - [x] Add Non-Deform controller bones (`CTRL_IK_Bucket` placed at wrist joint + `Copy Rotation` for bucket curl, `POLE_Elbow_Target`).
@@ -147,7 +147,7 @@ Planned, not built. Numbers are starting values until the simulator confirms the
 ### Priority 2: Missing World Prop, Branch Sync & First-Person Tool Swing Wiring
 - [x] **Task 5A: `PF_Prop_SolarInterceptor` (`Assets/_Project/Props/Equipment/`)** *(prefab on main; `MapJsonImporter.cs:165` maps `interceptor` to it; `Main.unity` re-bake pending)*: model/export `SM_Prop_SolarInterceptor.fbx` + `PF_Prop_SolarInterceptor.prefab` (`Waterline Y = 0` pivot + collider) to replace the teal primitive placeholder currently mapped to `"interceptor"` in `MapJsonImporter.cs` / `Main.unity`.
   - *Dependency*: Once pushed, Ivan re-runs `KALI > Load Default Purpose-Built Map` to bake the real prefab into `Main.unity`.
-- [x] **Task 5B: Rebase `jc-products` onto `main`**: resolve merge conflicts against `main` (`KaliPropPrefabBuilder.cs`, `blender/SM_Trash_Pack.blend`, `blender/build_all.py`, and texture atlases — note `PF_Product_*`, `AquaBottle_600ml`, `AquaGalon_19L` are already on `main`), keep only clean non-duplicate Blender/product generator changes, and verify `Build Product Prefabs` compiles cleanly before closing the branch. *(ported to main; branch deleted)*
+- [x] **Task 5B: Rebase `jc-products` onto `main`**: resolve merge conflicts against `main` (`KaliPropPrefabBuilder.cs`, `blender/Modelling/Props/SM_Trash_Pack.blend`, `blender/Scripts/build_all.py`, and texture atlases — note `PF_Product_*`, `AquaBottle_600ml`, `AquaGalon_19L` are already on `main`), keep only clean non-duplicate Blender/product generator changes, and verify `Build Product Prefabs` compiles cleanly before closing the branch. *(ported to main; branch deleted)*
 - [x] **Task 5C: Wire `Anim_PlayerToolSwing` (`Assets/_Project/Rigging/`)** *(merged; prefabs built in Unity 2022.3; not Play Mode tested)*: create the `Generic` Animator Controller + `ToolHolder` rig prefab per `Rigging/README.md` (`SerokanScoop` 0.8s for nets/scoops, `GancoHookSwing` 0.7s for hooks/sickles/rakes, resting at `ToolHolder` `Euler(65, -8, 0)`).
   - *Dependency*: Notify Ivan as soon as `Anim_PlayerToolSwing` is wired on the player tool rig so Ivan disables `KaliPlayerController.cs`'s own procedural `32°` `ToolSocket.localRotation` sway (otherwise both swings add up).
 
@@ -181,7 +181,7 @@ Spec: [docs/PROGRESSION_REDESIGN.md](./docs/PROGRESSION_REDESIGN.md). Goal: rewa
 - Be ready to toggle `CTRL_IK_Bucket` in Blender Pose Mode live to prove zero-clipping mutual `Damped Track` hydraulic telescoping and `Chain Length = 2` IK isolation.
 
 ## Note from Ivan (2026-11-29 playtest)
-`SK_PlayerArms` was rebuilt: the fists wrapped from the wrong side because the elbow anchors sat above and inside the grip. New `ELBOW_IN_CAMERA` points in `blender/kali_blender/player_arms.py` (+ `.blend`, FBX).
+`SK_PlayerArms` was rebuilt: the fists wrapped from the wrong side because the elbow anchors sat above and inside the grip. New `ELBOW_IN_CAMERA` points in `blender/Scripts/kali_blender/player_arms.py` (+ `.blend`, FBX).
 
 ## Playtest round 4 (2026-11-30)
 - Hold the animation work for the 4th-slot tools (#11, 15, 18, 19, 20) until Ivan decides whether the slot stays.

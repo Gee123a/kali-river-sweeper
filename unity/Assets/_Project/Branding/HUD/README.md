@@ -41,7 +41,7 @@ Layout (Niki) and the code that fills the numbers (`KaliHud`, Ivan) are not chan
 
 ## Rebuild
 
-Source: `blender/build_hud.py` (uses the wood materials from `blender/build_logo.py`).
+Source: `blender/Scripts/build_hud.py` (uses the wood materials from `blender/Scripts/build_logo.py`).
 
-    blender -b --factory-startup -P blender/build_hud.py                    # pieces + transparent mockup
-    blender -b --factory-startup -P blender/build_hud.py -- <frame.png>     # mockup over a game frame
+    blender -b --factory-startup -P blender/Scripts/build_hud.py                    # pieces + transparent mockup
+    blender -b --factory-startup -P blender/Scripts/build_hud.py -- <frame.png>     # mockup over a game frame

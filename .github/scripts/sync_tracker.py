@@ -286,7 +286,7 @@ def sync_tracker() -> tuple[list[list[str]], int]:
 
         if row[0] == "SK_ExcavatorAmfibi" and "jc-excavator-tools" in new_status:
             row[5] = "4,298 tris / 3-Joint IK + Damped Track"
-            row[9] = "Rigged in blender/build_all.py (0 _end leaf bones; 3 PBR slots)"
+            row[9] = "Rigged in blender/Scripts/build_all.py (0 _end leaf bones; 3 PBR slots)"
         if new_status != old_status:
             row[7] = new_status
             updated_count += 1
