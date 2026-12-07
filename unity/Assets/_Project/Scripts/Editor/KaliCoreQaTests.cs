@@ -122,6 +122,7 @@ namespace KaliRiverSweeper.Editor
                 VerifyStorageLevelsAndHolders,
                 VerifyPayTrustFinesAndPrick,
                 VerifyBakedDropBoxes,
+                VerifyExcavatorUnloadRepeatsAndBeatsHub,
                 VerifyAudio,
                 VerifySettingsAndAchievements,
                 VerifyQuests,

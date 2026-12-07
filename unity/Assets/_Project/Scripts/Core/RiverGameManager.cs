@@ -2011,9 +2011,12 @@ namespace KaliRiverSweeper.Core
             }
         }
 
-        public bool CanUnloadExcavator => !aboardExcavator && cargoCount < cargoCapacity &&
+        // Load still in the parked excavator's hold (all waste classes).
+        public int ExcavatorLoad =>
             storage.CountOf(KaliStorage.Holder.Excavator, WasteClass.Normal) + storage.CountOf(KaliStorage.Holder.Excavator, WasteClass.Medical)
-            + storage.CountOf(KaliStorage.Holder.Excavator, WasteClass.Biohazard) > 0;
+            + storage.CountOf(KaliStorage.Holder.Excavator, WasteClass.Biohazard);
+
+        public bool CanUnloadExcavator => !aboardExcavator && cargoCount < cargoCapacity && ExcavatorLoad > 0;
 
         // [E] on foot at the excavator takes its load into the foot holder, as much as fits. Returns 0 when nothing moved.
         public int UnloadExcavator()
