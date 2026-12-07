@@ -52,7 +52,8 @@ HANG_Q = (81.0, -30.0, 41.0, 68.0, 1.0, 4.0, -9.0)
 HANG_HOLDER_EULER = (80.0, 0.0, 0.0)
 HANG_TAKES = ("Idle_Hang", "EmberLempar", "JalaTebar", "PompaSedot")
 # Long pole scoops held in the middle like a spear (7 Dec, JC: Serok Saringan): the same grip, the hold turned about the
-# right fist so the head (POLE_HEAD m up the shaft) sits in the middle of the screen. Their take moves in camera axes.
+# right fist so the head (POLE_HEAD m up the shaft) sits in the middle of the screen. Serok Jaring / Jumbo too:
+# their meshes put the hoop centre POLE_HEAD m from the grip. Their take moves in camera axes.
 POLE_TAKES = ("Idle_Pole", "SerokTombak")
 POLE_HEAD = 1.52
 # The right fist low at the side: the palm-out grip cannot turn a visible fist far enough left to aim the head at the

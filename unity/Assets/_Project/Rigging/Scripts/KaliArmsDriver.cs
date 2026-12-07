@@ -37,7 +37,7 @@ namespace KaliRiverSweeper.Rigging
                 case 15: case 18: case 20: return Family.Pump;       // siphon, engine pump, skimmer
                 case 8: case 11: case 13: case 19: return Family.Hook;
                 case 17: return Family.Harpoon;
-                case 6: return Family.PoleScoop;                     // serok saringan: held mid-pole, stab-and-scoop
+                case 6: case 7: case 12: return Family.PoleScoop;    // pole scoops / nets: held mid-pole, stab-and-scoop
                 default: return Family.Scoop;                        // spoon, dippers, hand nets, jumbo net
             }
         }
