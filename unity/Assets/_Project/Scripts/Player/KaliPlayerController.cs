@@ -252,7 +252,7 @@ namespace KaliRiverSweeper.Player
             if (gm != null && (gm.State != KaliGameState.Playing || gm.activeEnding != GameEnding.None))
             {
                 // Spec I: input frozen outside Playing. Title is driven by the menu; Esc resumes from Paused; [R] restarts at the end.
-                if (gm.State == KaliGameState.Paused && WasKeyPressed(KeyAction.Escape)) gm.TogglePause();
+                if (gm.State == KaliGameState.Paused && !KaliConfirmDialog.IsBusy && WasKeyPressed(KeyAction.Escape)) gm.TogglePause();
                 else if (gm.activeEnding != GameEnding.None && WasKeyPressed(KeyAction.R)) gm.RestartRun();
                 scoopHolding = false;
                 return;
@@ -272,7 +272,7 @@ namespace KaliRiverSweeper.Player
                 // Shop UI owns the mouse; movement, look and scoop are paused. Esc / [E] closes.
                 if (WasKeyPressed(KeyAction.Escape) || WasKeyPressed(KeyAction.E)) CloseShop();
             }
-            else if (gm != null && WasKeyPressed(KeyAction.Escape))
+            else if (gm != null && !KaliConfirmDialog.IsBusy && WasKeyPressed(KeyAction.Escape))
             {
                 gm.TogglePause();
                 return;
@@ -577,8 +577,13 @@ namespace KaliRiverSweeper.Player
                 }
                 verticalVel = (targetBoatY - transform.position.y) * 5.0f;
                 Vector3 rawStep = (dir * boatSpeed + Vector3.forward * (0.45f * stormMult)) * dt;
+                SteerBoat(dir, dt, gm);
                 Vector3 horizMove = ResolvePermittedMoveInBoat(transform.position, ClampStepToWorldBounds(transform.position, rawStep), gm);
                 MoveController(horizMove + Vector3.up * (verticalVel * dt));
+                // Wesley 7 Dec: the hull (3.7 m long, along its own heading) pushes floating trash aside.
+                Vector3 hullAxis = Quaternion.Euler(0f, boatYaw, 0f) * Vector3.forward * 1.45f;
+                Vector3 hullMid = new Vector3(transform.position.x, waterY, transform.position.z);
+                KaliBundleField.PushFromHull(hullMid + hullAxis, hullMid - hullAxis, 0.85f);
 
                 if (gm != null && dir.sqrMagnitude > 0.05f && Time.time >= nextPaddleSplashTime)
                 {
@@ -1535,18 +1540,110 @@ namespace KaliRiverSweeper.Player
             return TryFindNearestDermaga(pos, range, out _, out _);
         }
 
-        private static Vector3 ResolvePermittedMoveInBoat(Vector3 curPos, Vector3 rawStep, RiverGameManager gm)
+        // Wesley 7 Dec: the sampan floats only on water. Eleven points on the hull outline must each be
+        // in the channel (unless the bank overflows) and have nothing solid between the water surface and 1.5 m above it:
+        // the washing steps, a bank, a jetty floor. Flood water over the steps or a yard makes them water again.
+        // A move is allowed when it touches no more blocked points than now, so a boat already touching land can back out.
+        private const float BoatClearance = 1.5f, BoatTurnSpeed = 110f;
+        // Hull outline in boat space (side, along): keel line bow to stern plus both gunwales. The sampan is 3.7 x 1.2 m.
+        private static readonly Vector2[] HullPoints =
         {
-            if (rawStep.sqrMagnitude < 0.000001f || (gm != null && gm.IsBankOverflowing)) return rawStep;
-            if (!IsPointInBoatChannel(curPos)) return rawStep;
+            new Vector2(0f, 0f), new Vector2(0f, 1.8f), new Vector2(0f, -1.8f), new Vector2(0f, 0.95f), new Vector2(0f, -0.95f),
+            new Vector2(0.6f, 0.9f), new Vector2(-0.6f, 0.9f), new Vector2(0.6f, -0.9f), new Vector2(-0.6f, -0.9f),
+            new Vector2(0.62f, 0f), new Vector2(-0.62f, 0f),
+        };
+        private float boatYaw;
+        private bool boatYawSet;
 
-            Vector3 nextPos = new Vector3(curPos.x + rawStep.x, curPos.y, curPos.z + rawStep.z);
-            if (IsPointInBoatChannel(nextPos)) return rawStep;
+        // Turn the hull toward where it is going, but never into land.
+        private void SteerBoat(Vector3 dir, float dt, RiverGameManager gm)
+        {
+            if (!boatYawSet) { boatYaw = transform.eulerAngles.y; boatYawSet = true; }
+            if (dir.sqrMagnitude < 0.05f) return;
+            float want = Mathf.Atan2(dir.x, dir.z) * Mathf.Rad2Deg;
+            // a sampan goes backwards as happily as forwards: aim whichever end is closer
+            if (Mathf.Abs(Mathf.DeltaAngle(boatYaw, want)) > 100f) want += 180f;
+            float next = Mathf.MoveTowardsAngle(boatYaw, want, BoatTurnSpeed * dt);
+            float waterY = gm != null ? gm.currentWaterLevelY : 0f;
+            bool flooded = gm != null && gm.IsBankOverflowing;
+            if (BoatHullScore(transform.position, next, waterY, flooded) <= BoatHullScore(transform.position, boatYaw, waterY, flooded) + 0.0001f)
+                boatYaw = next;
+        }
+        private static readonly RaycastHit[] landHits = new RaycastHit[16];
 
-            Vector3 resolved = Vector3.zero;
-            if (IsPointInBoatChannel(new Vector3(curPos.x + rawStep.x, curPos.y, curPos.z))) resolved.x = rawStep.x;
-            if (IsPointInBoatChannel(new Vector3(curPos.x, curPos.y, curPos.z + rawStep.z))) resolved.z = rawStep.z;
-            return resolved;
+        private Vector3 ResolvePermittedMoveInBoat(Vector3 curPos, Vector3 rawStep, RiverGameManager gm)
+        {
+            if (rawStep.sqrMagnitude < 0.000001f) return rawStep;
+            float waterY = gm != null ? gm.currentWaterLevelY : 0f;
+            bool flooded = gm != null && gm.IsBankOverflowing;
+            float now = BoatHullScore(curPos, boatYaw, waterY, flooded) + 0.0001f;
+
+            if (BoatHullScore(curPos + new Vector3(rawStep.x, 0f, rawStep.z), boatYaw, waterY, flooded) <= now) return rawStep;
+            // Slide along the shore: keep whichever axis still floats.
+            if (BoatHullScore(curPos + new Vector3(rawStep.x, 0f, 0f), boatYaw, waterY, flooded) <= now) return new Vector3(rawStep.x, 0f, 0f);
+            if (BoatHullScore(curPos + new Vector3(0f, 0f, rawStep.z), boatYaw, waterY, flooded) <= now) return new Vector3(0f, 0f, rawStep.z);
+            return Vector3.zero;
+        }
+
+        // How stuck a hull pose is: blocked outline points (banks, channel edge) weigh most, then how deep a hull-sized box
+        // (from just under the waterline to 1.5 m above) sinks into anything solid: moored boats, pontoons, steps, piles.
+        // Points alone let thin things slip between them; the box catches those. Lower is better; a move may not raise it.
+        private static readonly Vector3 HullBox = new Vector3(1.15f, 1.55f, 3.6f);
+        private static readonly Collider[] hullHits = new Collider[32];
+        private BoxCollider hullProbe;
+
+        private float BoatHullScore(Vector3 centre, float yaw, float waterY, bool flooded)
+        {
+            float score = BoatBlockedPoints(centre, yaw, waterY, flooded) * 100f;
+            if (hullProbe == null)
+            {
+                var go = new GameObject("BoatHullProbe");
+                go.hideFlags = HideFlags.HideAndDontSave;
+                hullProbe = go.AddComponent<BoxCollider>();
+                hullProbe.isTrigger = true;
+                hullProbe.size = HullBox;
+                // Only a shape for ComputePenetration (which ignores inactive colliders): an active trigger parked far below
+                // the map on Ignore Raycast, so nothing touches or hits it.
+                go.layer = 2;
+                go.transform.position = new Vector3(0f, -5000f, 0f);
+            }
+            Quaternion turn = Quaternion.Euler(0f, yaw, 0f);
+            Vector3 mid = new Vector3(centre.x, waterY - 0.08f + HullBox.y * 0.5f, centre.z);
+            int n = Physics.OverlapBoxNonAlloc(mid, HullBox * 0.5f, hullHits, turn, ~0, QueryTriggerInteraction.Ignore);
+            for (int i = 0; i < n; i++)
+            {
+                Collider c = hullHits[i];
+                if (c == null || (c.attachedRigidbody != null && !c.attachedRigidbody.isKinematic) || c is CharacterController || c.transform.IsChildOf(transform)) continue;
+                if (Physics.ComputePenetration(hullProbe, mid, turn, c, c.transform.position, c.transform.rotation, out _, out float depth))
+                    score += depth;
+            }
+            return score;
+        }
+
+        private int BoatBlockedPoints(Vector3 centre, float yaw, float waterY, bool flooded)
+        {
+            int blocked = 0;
+            Quaternion turn = Quaternion.Euler(0f, yaw, 0f);
+            foreach (Vector2 h in HullPoints)
+            {
+                Vector3 p = centre + turn * new Vector3(h.x, 0f, h.y);
+                if ((!flooded && !IsPointInBoatChannel(p)) || IsLandUnder(p, waterY)) blocked++;
+            }
+            return blocked;
+        }
+
+        private bool IsLandUnder(Vector3 p, float waterY)
+        {
+            int n = Physics.RaycastNonAlloc(new Vector3(p.x, waterY + 40f, p.z), Vector3.down, landHits, 80f, ~0, QueryTriggerInteraction.Ignore);
+            for (int i = 0; i < n; i++)
+            {
+                Collider c = landHits[i].collider;
+                if (c == null || (c.attachedRigidbody != null && !c.attachedRigidbody.isKinematic) || c is CharacterController || c.transform.IsChildOf(transform)) continue;
+                float y = landHits[i].point.y;
+                if (y < waterY - 0.05f) continue; // under water: the boat floats over it
+                if (y <= waterY + BoatClearance || c.name.Contains("Terrain")) return true; // a bridge deck high above is fine
+            }
+            return false;
         }
 
         // Reused by the per-frame dock and bridge probes so they allocate nothing.
@@ -1662,6 +1759,11 @@ namespace KaliRiverSweeper.Player
                 boatVisual.transform.localRotation = Quaternion.Euler(boatVisualEuler);
             }
             if (boatVisual != null && boatVisual.activeSelf != isInBoat) boatVisual.SetActive(isInBoat);
+            if (!isInBoat) boatYawSet = false;
+            else if (!boatYawSet) { boatYaw = transform.eulerAngles.y; boatYawSet = true; }
+            // Wesley 7 Dec: the hull keeps its own heading, so looking around never swings the bow into the steps.
+            if (boatVisual != null && isInBoat)
+                boatVisual.transform.rotation = Quaternion.Euler(0f, boatYaw, 0f) * Quaternion.Euler(boatVisualEuler);
         }
 
         private void TeleportPlayer(Vector3 worldPos)
