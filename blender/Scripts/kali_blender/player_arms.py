@@ -37,7 +37,7 @@ PALETTE = rc.Palette([
 ])
 IDLE_FRAMES = 60
 TAKES = {"Idle_Hold": IDLE_FRAMES, "Idle_Hang": IDLE_FRAMES, "Idle_Pole": IDLE_FRAMES, "Idle_Siphon": IDLE_FRAMES,
-         **T.TAKES}
+         "Idle_PompaMesin": IDLE_FRAMES, **T.TAKES}
 LEFT_ON_SHAFT = 0.18                     # metres up the tool shaft from the grip (rest; the hand slides in takes)
 # Shoulder joints in camera space (Unity metres), where a real body has them: 0.19 m either side of the chest centre,
 # 0.27 m below the eyes. The chest is turned TORSO_YAW deg to the right of the view (left shoulder forward), the way
@@ -60,7 +60,8 @@ HOLD_EULER = (10.0, -35.0, 0.0)
 # bucket / net bundle / pump is in view at the bottom right (searched: fist at camera (0.24, -0.14, 0.42), no violation).
 HANG_Q = (90.0, -30.0, 40.0, 35.0, 1.0, 4.0, -9.0)
 HANG_HOLDER_EULER = (-40.0, 0.0, 0.0)
-HANG_TAKES = ("Idle_Hang", "EmberLempar", "JalaTebar", "PompaSedot", "Idle_Siphon", "PompaSiphon")
+HANG_TAKES = ("Idle_Hang", "EmberLempar", "JalaTebar", "PompaSedot", "Idle_Siphon", "PompaSiphon", "Idle_PompaMesin",
+              "PompaMesinSedot")
 # The hand siphon (#15, 7 Dec JC): hung the same way, but the left hand holds the barrel SIPHON_LEFT_ON_BARREL m below the
 # T-handle (the right fist), so it is pumped with two hands.
 SIPHON_TAKES = ("Idle_Siphon", "PompaSiphon")
@@ -68,6 +69,16 @@ SIPHON_TAKES = ("Idle_Siphon", "PompaSiphon")
 # the view and the left hand on it can be seen; every siphon take's keys are on top of this.
 SIPHON_REST_MOVE = ((-0.08, 0.12, 0.12), (-15.0, 0.0, 0.0))
 SIPHON_LEFT_ON_BARREL = 0.15                # the left arm reaches the barrel bent only this high up
+# The engine pump (#18, 7 Dec JC v3): the right fist holds its upright side handle (the hold rolled ENGINE_REST_MOVE so
+# the handle stands up, the machine beside it), the left hand its suction wand on the end of the hose. The hose is the
+# tool's _Load piece: ToolLoad turns it about its root on the pump inlet (LOAD_SWING, camera Euler deg) so the nozzle
+# dips into the water and sweeps while it sucks, the left hand riding the wand.
+ENGINE_TAKES = ("Idle_PompaMesin", "PompaMesinSedot")
+ENGINE_REST_MOVE = ((-0.12, 0.15, 0.15), (-15.0, 0.0, 75.0))   # searched 7 Dec: no arm violation, forearm turn 28
+ENGINE_TOOL = "tool_18_pompa_mesin_rumput_49cc"
+LOAD_SWING = {"PompaMesinSedot": [(0, (0, 0, 0)), (6, (5, 0, 9)), (10, (6, -6, 10)), (14, (5, 6, 8)),
+                                  (18, (6, -6, 10)), (22, (5, 6, 8)), (26, (6, -4, 9)), (30, (2, 0, 3)),
+                                  (36, (0, 0, 0))]}   # roll + pitch dip the nozzle (left of the inlet), yaw sweeps
 # ToolAction per take: (frame, amount 0..1); the snake grabber's jaws pinch shut on the item and open when it is in.
 ACTION_KEYS = {"CapitUlarJepit": [(0, 0.0), (10, 0.0), (13, 1.0), (22, 1.0), (26, 0.0), (30, 0.0)]}
 # Long pole scoops held in the middle like a spear (7 Dec, JC: Serok Saringan): the same grip, the hold turned about the
@@ -678,6 +689,42 @@ def _siphon_left(holder):
     return _CACHE["siphon_left"]
 
 
+def _engine():
+    from . import tools_common as tc
+    return tc.load_tool_module(ENGINE_TOOL)
+
+
+def _hose_load(holder, take, f):
+    """ToolLoad world: the hose (_Load) turned about its root on the pump inlet by the take's LOAD_SWING, camera axes."""
+    keys = LOAD_SWING.get(take)
+    if not keys:
+        return holder
+    e = rc.hermite_keys([(k, tuple(v)) for k, v in keys], f)
+    r = (_holder_world((0, 0, 0), e) @ _holder_world((0, 0, 0), (0, 0, 0)).inverted()).to_3x3().to_4x4()
+    pw = T.tool_world(holder, (-18, -8, 0)) @ Vector(_engine().SPEC["pivots"]["Load"])
+    return Matrix.Translation(pw) @ r @ Matrix.Translation(-pw) @ holder
+
+
+def _wand_left(holder, ds, th, flip):
+    """Left hand moved from its rest grip onto the engine pump's suction wand: ds m along it from its middle, turned th
+    deg round it, flip = end for end."""
+    p, d = _engine().wand_grip()
+    g = Matrix.Translation(p + d * ds) @ Vector((0, 0, 1)).rotation_difference(d).to_matrix().to_4x4()
+    turn = Matrix.Rotation(math.radians(th), 4, "Z") @ (Matrix.Rotation(math.pi, 4, "X") if flip else Matrix())
+    return T.tool_world(holder, (-18, -8, 0)) @ g @ turn @ Matrix.Translation((0, 0, -LEFT_ON_SHAFT))         @ _tool_frame().inverted()
+
+
+def _engine_left(holder):
+    """(ds, theta, flip) of the left grip on the wand its arm holds best at rest."""
+    if "engine_left" not in _CACHE:
+        def cost(ds, th, fl):
+            st = arm_state("L", _wand_left(holder, ds, th, fl))
+            return arm_violation(st) * 10 + abs(ds) * 2 + abs(st["bend"] - 80) * 0.02 + abs(st["pron"]) * 0.01
+        _CACHE["engine_left"] = min((cost(ds, th, fl), ds, th, fl) for ds in (-0.02, 0.0, 0.02)
+                                    for th in range(-180, 180, 15) for fl in (False, True))[1:]
+    return _CACHE["engine_left"]
+
+
 def take_states(take):
     """Per frame of a take: {"H": ToolHolder world, "R"/"L": (hand move dh, arm state), "q": right arm angles}."""
     if take in _CACHE:
@@ -685,19 +732,21 @@ def take_states(take):
     keys = IDLE_KEYS if take.startswith("Idle_") else T.KEYS[take]
     hand = HAND_KEYS.get(take)
     n = TAKES[take]
-    hang, pole, siphon = take in HANG_TAKES, take in POLE_TAKES, take in SIPHON_TAKES
+    hang, pole, engine = take in HANG_TAKES, take in POLE_TAKES, take in ENGINE_TAKES
+    siphon = take in SIPHON_TAKES or engine          # both hung with the left hand on the tool, held on a rest move
     q_rest = rest_fk(hang, pole)
     base = Matrix()                                      # the rest move under the take's keys (siphon only)
     if siphon:
-        (bp, be) = SIPHON_REST_MOVE
+        (bp, be) = ENGINE_REST_MOVE if engine else SIPHON_REST_MOVE
         keys = [(k, tuple(a + b for a, b in zip(p_, bp)), tuple(a + b for a, b in zip(e_, be))) for k, p_, e_ in keys]
         base = hand_delta([(0, bp, be)], 0)[1]
-        if "rest_siphon" not in _CACHE:
+        rk = "rest_engine" if engine else "rest_siphon"
+        if rk not in _CACHE:
             tgt = _target(_hold(True, False), base, True)  # from a few starts: HANG_Q alone sits in a local minimum
             starts = [(fl, -30, ro, el, 1, 4, -9) for fl in (70, 90, 110) for ro in (20, 40, 60) for el in (35, 60, 90)]
             sols = [solve_fk("R", tgt, s0, HANG_Q, smooth=False) for s0 in starts]
-            _CACHE["rest_siphon"] = min(sols, key=lambda q_: _fk_cost("R", q_, *_targets("R", tgt), HANG_Q))
-        q_rest = list(_CACHE["rest_siphon"])
+            _CACHE[rk] = min(sols, key=lambda q_: _fk_cost("R", q_, *_targets("R", tgt), HANG_Q))
+        q_rest = list(_CACHE[rk])
     rest_er_key = "rest_er_hang" if hang else "rest_er_pole" if pole else "rest_er"
     h0inv = _holder_world((0, 0, 0), (0, 0, 0)).inverted()
     hold = _hold(hang, pole)
@@ -742,7 +791,11 @@ def take_states(take):
                 load = _blend(holder, fly, wfly)
         if siphon:                                       # the left hand rides the barrel with the tool
             rest_holder = _hang_holder((rest_dh @ h0inv.inverted()).translation, base)
-            dh_l = holder @ rest_holder.inverted() @ _barrel_left(rest_holder, *_siphon_left(rest_holder))
+            if engine:                                   # ... or the wand on the swinging hose
+                load = _hose_load(holder, take, f)
+                dh_l = load @ rest_holder.inverted() @ _wand_left(rest_holder, *_engine_left(rest_holder))
+            else:
+                dh_l = holder @ rest_holder.inverted() @ _barrel_left(rest_holder, *_siphon_left(rest_holder))
             st_l = arm_state("L", dh_l, er)
             er = st_l["er"]
             out.append({"H": holder, "Load": load, "q": q, "R": (dh_r, fk_state("R", q)), "L": (dh_l, st_l),
