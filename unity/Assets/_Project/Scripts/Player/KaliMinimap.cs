@@ -347,11 +347,11 @@ namespace KaliRiverSweeper.Player
             north.text = "U";
             north.rectTransform.anchoredPosition = new Vector2(0f, -9f);
 
-            titleTag = NewSheet("TitleTag", sheet);
+            titleTag = NewTag("TitleTag", sheet);
             titleTag.sizeDelta = new Vector2(164f, 24f);
             NewText("Label", titleTag, monoFont, 12, Ink).text = "PETA ALUR · KALI";
 
-            openTag = NewSheet("OpenTag", sheet);
+            openTag = NewTag("OpenTag", sheet);
             openTag.sizeDelta = new Vector2(108f, 24f);
             NewText("Label", openTag, monoFont, 12, Ink).text = "[M] Peta besar";
 
@@ -388,6 +388,18 @@ namespace KaliRiverSweeper.Player
                 Image paper = NewImage("Paper", root, square, Vellum);
                 Stretch(paper.rectTransform, Vector2.one * 1.5f, Vector2.one * -1.5f);
             }
+            return root;
+        }
+
+        // Crisp ink-bordered label pill for small map tags (avoids 9-slice border squish on <32 px height).
+        private RectTransform NewTag(string name, Transform parent)
+        {
+            var root = new GameObject(name, typeof(RectTransform)).GetComponent<RectTransform>();
+            root.SetParent(parent, false);
+            Image border = NewImage("Border", root, square, Ink);
+            Stretch(border.rectTransform, Vector2.zero, Vector2.zero);
+            Image paper = NewImage("Paper", root, square, Vellum);
+            Stretch(paper.rectTransform, Vector2.one * 1.5f, Vector2.one * -1.5f);
             return root;
         }
 
@@ -670,8 +682,11 @@ namespace KaliRiverSweeper.Player
             window.sizeDelta = inner;
             pinLayer.sizeDelta = inner;
             ((RectTransform)sheet.Find("InnerRule")).sizeDelta = inner;
-            compass.anchoredPosition = new Vector2(inner.x * 0.5f - 30f, inner.y * 0.5f - 30f);
-            titleTag.anchoredPosition = new Vector2(-inner.x * 0.5f + 90f, -inner.y * 0.5f + 20f);
+            float tagScale = Mathf.Lerp(1f, 1.35f, t);
+            compass.localScale = Vector3.one * tagScale;
+            compass.anchoredPosition = new Vector2(inner.x * 0.5f - Mathf.Lerp(30f, 44f, t), inner.y * 0.5f - Mathf.Lerp(30f, 44f, t));
+            titleTag.localScale = Vector3.one * tagScale;
+            titleTag.anchoredPosition = new Vector2(-inner.x * 0.5f + Mathf.Lerp(90f, 126f, t), -inner.y * 0.5f + Mathf.Lerp(20f, 30f, t));
             openTag.anchoredPosition = new Vector2(inner.x * 0.5f - 62f, -inner.y * 0.5f + 20f);
             openTag.gameObject.SetActive(!IsExpanded);
 
