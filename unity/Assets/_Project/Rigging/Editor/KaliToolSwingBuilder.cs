@@ -28,6 +28,38 @@ namespace KaliRiverSweeper.RiggingEditor
         public const string HookTrigger = "Hook";
         public const string ThrustTrigger = "Thrust";
 
+        // The controller is committed: when a pull brings new takes in SK_PlayerArms.fbx but an old controller, rebuild it
+        // once on load so the new family takes play without anyone running the menu.
+        [InitializeOnLoadMethod]
+        private static void RebuildIfStale()
+        {
+            EditorApplication.delayCall += () =>
+            {
+                if (EditorApplication.isPlayingOrWillChangePlaymode) return;
+                var ac = AssetDatabase.LoadAssetAtPath<AnimatorController>(ArmsController);
+                if (ac == null || ac.layers.Length == 0) return;
+                string[] states = ac.layers[0].stateMachine.states.Select(s => s.state.name).ToArray();
+                // every take in the FBX: the importer's saved clip list only holds the takes of the last build
+                var importer = AssetImporter.GetAtPath(ArmsFbx) as ModelImporter;
+                if (importer == null) return;
+                string[] clips = importer.defaultClipAnimations.Select(c => c.takeName).ToArray();
+                if (FamilyTakes.Concat(new[] { "Idle_Pole", "Idle_Siphon" }).Any(t => clips.Contains(t) && !states.Contains(t))) { Build(); return; }
+                // 7 Dec: the FBX gained the ToolLoad (thrown loads) and ToolAction (grabber jaws) bones; the unpacked arms
+                // prefab keeps the old skeleton
+                var fbx = AssetDatabase.LoadAssetAtPath<GameObject>(ArmsFbx);
+                var prefab = AssetDatabase.LoadAssetAtPath<GameObject>(Root + "/PF_PlayerArms.prefab");
+                if (fbx != null && prefab != null
+                    && new[] { "ToolLoad", "ToolAction" }.Any(b => Has(fbx.transform, b) && !Has(prefab.transform, b))) Build();
+            };
+        }
+
+        private static bool Has(Transform t, string name)
+        {
+            if (t.name == name) return true;
+            foreach (Transform c in t) if (Has(c, name)) return true;
+            return false;
+        }
+
         [MenuItem("KALI/JC/Build Tool Swing Rig")]
         public static void Build()
         {
@@ -52,7 +84,7 @@ namespace KaliRiverSweeper.RiggingEditor
             importer.animationType = ModelImporterAnimationType.Generic;
             importer.avatarSetup = ModelImporterAvatarSetup.CreateFromThisModel;
             ModelImporterClipAnimation[] clips = importer.defaultClipAnimations;
-            foreach (ModelImporterClipAnimation c in clips) c.loopTime = c.name == "Idle_Hold" || c.name == "Idle_Hang";
+            foreach (ModelImporterClipAnimation c in clips) c.loopTime = c.name.StartsWith("Idle_");
             importer.clipAnimations = clips;   // defaultClipAnimations = every take in the FBX, so new takes come in
             importer.SaveAndReimport();
 
@@ -82,29 +114,17 @@ namespace KaliRiverSweeper.RiggingEditor
             rest.motion = idle;                       // null for the holder rig: bone stays at its rest pose
             sm.defaultState = rest;
             // Buckets, the cast net and pumps hang from the fist (Idle_Hang); their takes start and end there.
-            AnimationClip hangClip = all.FirstOrDefault(c => c.name == "Idle_Hang");
-            AnimatorState hang = null;
-            if (hasIdle && hangClip != null)
-            {
-                hang = sm.AddState("Idle_Hang");
-                hang.motion = hangClip;
-                foreach (int family in HangFamilies)
-                {
-                    AnimatorStateTransition toHang = rest.AddTransition(hang);
-                    toHang.hasExitTime = false;
-                    toHang.duration = 0.2f;
-                    toHang.AddCondition(AnimatorConditionMode.Equals, family, Rigging.KaliArmsDriver.FamilyParam);
-                }
-                AnimatorStateTransition toHold = hang.AddTransition(rest);
-                toHold.hasExitTime = false;
-                toHold.duration = 0.2f;
-                foreach (int family in HangFamilies)
-                    toHold.AddCondition(AnimatorConditionMode.NotEqual, family, Rigging.KaliArmsDriver.FamilyParam);
-            }
+            // The serok saringan is held mid-pole like a spear (Idle_Pole), its head in the middle of the screen.
+            AnimatorState hang = hasIdle ? AddIdle(sm, rest, all, "Idle_Hang", HangFamilies) : null;
+            AnimatorState pole = hasIdle ? AddIdle(sm, rest, all, "Idle_Pole", PoleFamilies) : null;
+            // The hand siphon hangs too, but the left hand holds its barrel (Idle_Siphon).
+            AnimatorState siphon = hasIdle ? AddIdle(sm, rest, all, "Idle_Siphon", SiphonFamilies) : null;
             // One state per family take; Scoop or Hook enters the take of the current ToolFamily.
             for (int family = 0; family < FamilyTakes.Length; family++)
             {
-                AnimatorState home = hang != null && System.Array.IndexOf(HangFamilies, family) >= 0 ? hang : rest;
+                AnimatorState home = hang != null && System.Array.IndexOf(HangFamilies, family) >= 0 ? hang
+                    : pole != null && System.Array.IndexOf(PoleFamilies, family) >= 0 ? pole
+                    : siphon != null && System.Array.IndexOf(SiphonFamilies, family) >= 0 ? siphon : rest;
                 AnimatorState s = AddSwing(sm, home, Clip(FamilyTakes[family]), null);
                 foreach (string trig in new[] { ScoopTrigger, HookTrigger })
                     Enter(home, s, trig).AddCondition(AnimatorConditionMode.Equals, family, Rigging.KaliArmsDriver.FamilyParam);
@@ -116,7 +136,9 @@ namespace KaliRiverSweeper.RiggingEditor
             foreach (var e in EventTakes)
             {
                 AnimatorState s = AddSwing(sm, rest, Clip(e.take), e.trigger);
-                if (hang != null) Enter(hang, s, e.trigger);   // ends on Idle_Hold, which hands back to Idle_Hang
+                if (hang != null) Enter(hang, s, e.trigger);   // ends on Idle_Hold, which hands back to Idle_Hang / Idle_Pole
+                if (pole != null) Enter(pole, s, e.trigger);
+                if (siphon != null) Enter(siphon, s, e.trigger);
             }
 
             var src = AssetDatabase.LoadAssetAtPath<GameObject>(fbxPath);
@@ -137,10 +159,37 @@ namespace KaliRiverSweeper.RiggingEditor
 
         // KaliArmsDriver.Family values whose tools hang from the fist: RopeBucket, CastNet, Pump.
         private static readonly int[] HangFamilies = { 1, 2, 4 };
+        // KaliArmsDriver.Family.PoleScoop and SnakeGrab (the snake grabber's tip is aimed at the middle of the screen too).
+        private static readonly int[] PoleFamilies = { 7, 9 };
+        // KaliArmsDriver.Family.Siphon.
+        private static readonly int[] SiphonFamilies = { 10 };
+
+        /// <summary>A second rest state for some families: entered from Idle_Hold while ToolFamily is one of them.</summary>
+        private static AnimatorState AddIdle(AnimatorStateMachine sm, AnimatorState rest, AnimationClip[] all, string name, int[] families)
+        {
+            AnimationClip clip = all.FirstOrDefault(c => c.name == name);
+            if (clip == null) return null;
+            AnimatorState idle = sm.AddState(name);
+            idle.motion = clip;
+            foreach (int family in families)
+            {
+                AnimatorStateTransition to = rest.AddTransition(idle);
+                to.hasExitTime = false;
+                to.duration = 0.2f;
+                to.AddCondition(AnimatorConditionMode.Equals, family, Rigging.KaliArmsDriver.FamilyParam);
+            }
+            AnimatorStateTransition back = idle.AddTransition(rest);
+            back.hasExitTime = false;
+            back.duration = 0.2f;
+            foreach (int family in families)
+                back.AddCondition(AnimatorConditionMode.NotEqual, family, Rigging.KaliArmsDriver.FamilyParam);
+            return idle;
+        }
 
         // Index = KaliArmsDriver.Family.
         private static readonly string[] FamilyTakes =
-            { "SerokanScoop", "EmberLempar", "JalaTebar", "CapitJepit", "PompaSedot", "GancoHookSwing", "TombakThrust", "GergajiSweep" };
+            { "SerokanScoop", "EmberLempar", "JalaTebar", "CapitJepit", "PompaSedot", "GancoHookSwing", "TombakThrust", "SerokTombak",
+              "GarpuTusuk", "CapitUlarJepit", "PompaSiphon", "GergajiSweep" };
         private static readonly (string trigger, string take)[] EventTakes =
         {
             (Rigging.KaliArmsDriver.PickUpTrigger, "AmbilAlat"),

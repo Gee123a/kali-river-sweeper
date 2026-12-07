@@ -7,7 +7,7 @@ namespace KaliRiverSweeper.EnvEditor
 {
     /// <summary>
     /// Wesley (Environment): KALI > Environment > Build Backdrop Hills & Kampung Kit (plan Steps 4B, 4C, 4D).
-    ///   PF_Env_BackdropHills      840 m low-poly horizon ring (blender/wesley_env/bukit.py). Same heights as
+    ///   PF_Env_BackdropHills      840 m low-poly horizon ring (blender/Scripts/wesley_env/bukit.py). Same heights as
     ///                             KaliMapBackdropBuilder.SampleBackdropHeight, so Ivan can swap it for the
     ///                             procedural Backdrop_RollingHills 1:1 (place at the origin, no collider).
     ///   PF_Env_JettyKayu          drop-in for KaliKampungBuilder's plank jetty (same pivot, footprint and

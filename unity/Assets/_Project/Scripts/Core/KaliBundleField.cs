@@ -91,9 +91,15 @@ namespace KaliRiverSweeper.Core
             Instance = this;
         }
 
+        /// <summary>Wesley 7 Dec: the camera the river trash is culled for while a cutscene films with its own camera
+        /// (null = Camera.main). Hidden = draw no trash at all (the clean river of the victory cutscene).</summary>
+        public static Camera ViewCamera;
+        public static bool Hidden;
+
         private void LateUpdate()
         {
-            Draw(Camera.main);
+            if (Hidden) return;
+            Draw(ViewCamera != null ? ViewCamera : Camera.main);
         }
 
         private void EnsureInit()
@@ -354,7 +360,7 @@ namespace KaliRiverSweeper.Core
                     break;
                 }
 
-                if (blockedIn < 0 && b.jammed && from == to && from + 1 < SliceCount && sliceCount[from + 1] >= cap)
+                if (blockedIn < 0 && from == to && from + 1 < SliceCount && sliceCount[from + 1] >= cap)
                     blockedIn = from;
                 if (blockedIn < 0 && (target >= BarrierZ || (b.jammed && from == SliceCount - 1)))
                     blockedIn = SliceCount - 1;
@@ -364,7 +370,10 @@ namespace KaliRiverSweeper.Core
                     float sliceMin = SourceZ + to * SliceLen;
                     float sliceMax = Mathf.Min(BarrierZ, sliceMin + SliceLen - 0.01f);
                     float slotZ = Mathf.Lerp(sliceMin + 0.08f, sliceMax, b.phase / (Mathf.PI * 2f));
-                    target = Mathf.Clamp(Mathf.Min(target, Mathf.Max(b.pos.z, slotZ)), sliceMin + 0.001f, sliceMax);
+                    // Upstream of the gate slice a packed bundle eases back to its slot, so jams spread evenly instead of
+                    // piling at the slice edge (which draws as a row every 2 m).
+                    float hold = to < SliceCount - 1 ? Mathf.Max(slotZ, b.pos.z - drift) : Mathf.Max(b.pos.z, slotZ);
+                    target = Mathf.Clamp(Mathf.Min(target, hold), sliceMin + 0.001f, sliceMax);
                 }
 
                 float prevLat = b.lateral;
@@ -396,6 +405,51 @@ namespace KaliRiverSweeper.Core
                 }
                 b.jammed = blockedIn >= 0;
                 if (b.jammed) jamCount++;
+                items[i] = b;
+            }
+            if (Time.time < pushUntil) ApplyHullPush();
+        }
+
+        // Wesley 7 Dec: the sampan's hull shoves floating bundles aside instead of sailing through them.
+        // The player sets the hull as a capsule (bow, stern, radius) each frame it rides; it lapses 0.2 s later.
+        private static Vector3 pushBow, pushStern;
+        private static float pushRadius, pushUntil = -1f;
+
+        public static void PushFromHull(Vector3 bow, Vector3 stern, float radius)
+        {
+            pushBow = bow;
+            pushStern = stern;
+            pushRadius = radius;
+            pushUntil = Time.time + 0.2f;
+        }
+
+        private void ApplyHullPush()
+        {
+            Vector2 a = new Vector2(pushBow.x, pushBow.z);
+            Vector2 ab = new Vector2(pushStern.x - pushBow.x, pushStern.z - pushBow.z);
+            float len2 = Mathf.Max(0.0001f, ab.sqrMagnitude);
+            Vector2 side = new Vector2(-ab.y, ab.x).normalized;
+            int edgeVersion = KaliRiverBanks.EdgeVersion;
+            for (int i = 0; i < items.Count; i++)
+            {
+                Bundle b = items[i];
+                Vector2 p = new Vector2(b.pos.x, b.pos.z);
+                float t = Mathf.Clamp01(Vector2.Dot(p - a, ab) / len2);
+                Vector2 d = p - (a + ab * t);
+                float dist = d.magnitude;
+                if (dist >= pushRadius) continue;
+                d = dist > 0.001f ? d / dist : side * (b.phase < Mathf.PI ? 1f : -1f); // dead centre: pick a side
+                Vector2 q = p + d * (pushRadius - dist);
+                float z = Mathf.Clamp(q.y, SourceZ, BarrierZ);
+                int from = SliceOf(b.pos.z), to = SliceOf(z);
+                if (from != to)
+                {
+                    sliceCount[from]--;
+                    sliceCount[to]++;
+                }
+                b.lateral = LateralOfX(z, q.x); // clamps at the bank, so trash never leaves the water
+                b.pos = ChannelPoint(z, b.lateral * 0.5f + 0.5f);
+                b.edgeVersion = edgeVersion;
                 items[i] = b;
             }
         }
@@ -439,7 +493,7 @@ namespace KaliRiverSweeper.Core
                     bool near = d2 <= nearSqr;
                     if (near && pass == 1) continue;
 
-                    float pack = sliceCount != null ? Mathf.Clamp01(sliceCount[SliceOf(b.pos.z)] / (float)cap) : 0f;
+                    float pack = sliceCount != null ? SmoothPack(b.pos.z, cap) : 0f;
                     float nearGate = Mathf.Clamp01((b.pos.z - (BarrierZ - 8f)) / 8f);
                     float mound = (pack > 0.35f || nearGate > 0.01f)
                         ? Mathf.Max(pack * 0.6f, nearGate) * 0.60f * Mathf.Abs(Mathf.Sin(b.phase * 3.7f))
@@ -476,6 +530,14 @@ namespace KaliRiverSweeper.Core
             {
                 if (fills[v] > 0) Flush(v, fills[v]);
             }
+        }
+
+        // Fill blended between neighbouring slice centres, so the heap height does not step every 2 m.
+        private float SmoothPack(float z, int cap)
+        {
+            float u = (z - SourceZ) / SliceLen - 0.5f;
+            int s0 = Mathf.Clamp(Mathf.FloorToInt(u), 0, SliceCount - 1), s1 = Mathf.Min(s0 + 1, SliceCount - 1);
+            return Mathf.Clamp01(Mathf.Lerp(sliceCount[s0], sliceCount[s1], Mathf.Clamp01(u - s0)) / cap);
         }
 
         private void Flush(int v, int count)

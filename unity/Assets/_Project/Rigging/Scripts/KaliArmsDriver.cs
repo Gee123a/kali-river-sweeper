@@ -9,18 +9,30 @@ namespace KaliRiverSweeper.Rigging
     /// - ToolFamily (int) follows the equipped tool; the controller's Scoop / Hook triggers then play that family's take
     ///   (scoop, rope bucket / magnet, cast net, grabber, pump, hook, harpoon),
     /// - PickUp when a tool is equipped, PutAway when waste leaves the cargo (station, Pengepul, drop box), Dump on Q,
-    /// - arms and tool hidden in the excavator cab: the machine scoops, not the hand-held tool.
+    /// - arms and tool hidden in the excavator cab: the machine scoops, not the hand-held tool,
+    /// - thrown loads (7 Dec): a tool with &lt;name&gt;_Load / _Rope children (rope buckets, magnet, cast net) keeps its root
+    ///   (rope coil, hand line) in the fist; the load rides the ToolLoad bone, the rope stretches from its pivot to the
+    ///   load's pivot, and a cast net's "Open" blend shape spreads it as the rope pays out.
+    /// - capit revisions (7 Dec): the garden fork jabs (Stab), the snake grabber thrusts with both hands and its _Jaw
+    ///   child's "Close" blend shape follows the ToolAction bone (SnakeGrab), the hand siphon is pumped with both hands
+    ///   (Siphon: the left arm is shown again after KaliPlayerController hides it for -Z tools).
     /// </summary>
     [RequireComponent(typeof(Animator))]
+    [DefaultExecutionOrder(100)]   // after KaliPlayerController's LateUpdate left-arm hide
     public class KaliArmsDriver : MonoBehaviour
     {
         public const string FamilyParam = "ToolFamily", PickUpTrigger = "PickUp", PutAwayTrigger = "PutAway", DumpTrigger = "Dump";
-        public enum Family { Scoop = 0, RopeBucket = 1, CastNet = 2, Grabber = 3, Pump = 4, Hook = 5, Harpoon = 6, Sweep = 7 }
+        public enum Family { Scoop = 0, RopeBucket = 1, CastNet = 2, Grabber = 3, Pump = 4, Hook = 5, Harpoon = 6, PoleScoop = 7, Stab = 8, SnakeGrab = 9, Siphon = 10, Sweep = 11 }
 
         private static readonly int FamilyId = Animator.StringToHash(FamilyParam);
         private static readonly int PickUpId = Animator.StringToHash(PickUpTrigger);
         private static readonly int PutAwayId = Animator.StringToHash(PutAwayTrigger);
         private static readonly int DumpId = Animator.StringToHash(DumpTrigger);
+        private static readonly int PoleTakeId = Animator.StringToHash("SerokTombak");
+        private static readonly int StabTakeId = Animator.StringToHash("GarpuTusuk");
+        private static readonly int SnakeTakeId = Animator.StringToHash("CapitUlarJepit");
+        private static readonly int SiphonTakeId = Animator.StringToHash("PompaSiphon");
+        private static readonly int SweepTakeId = Animator.StringToHash("GergajiSweep");
 
         private Animator anim;
         private RiverGameManager gm;
@@ -32,11 +44,15 @@ namespace KaliRiverSweeper.Rigging
             {
                 case 5: case 9: case 16: return Family.RopeBucket;   // paint pails on a bail / rope, salvage magnet
                 case 14: return Family.CastNet;                      // jala lempar
-                case 3: case 4: case 10: return Family.Grabber;      // rice paddle pinch, hand fork, snake grabber
-                case 15: case 18: case 20: return Family.Pump;       // siphon, engine pump, skimmer
+                case 3: return Family.Grabber;                       // rice paddle pinch
+                case 4: return Family.Stab;                          // garden fork: quick jabs
+                case 10: return Family.SnakeGrab;                    // snake grabber: two-hand thrust, jaws pinch
+                case 15: return Family.Siphon;                       // hand siphon: two hands, shaken to suck
+                case 18: case 20: return Family.Pump;                // engine pump, skimmer
                 case 8: return Family.Hook;                          // short hand gancu: swing into the handle, yank
                 case 19: return Family.Sweep;                        // petrol twin-blade pole cutter (gergaji)
                 case 11: case 13: case 17: return Family.Harpoon;    // pole tools: reach, hook / bite the rim, pull (TombakThrust)
+                case 6: case 7: case 12: return Family.PoleScoop;    // pole scoops / nets: held mid-pole, stab-and-scoop
                 default: return Family.Scoop;                        // spoon, dippers, hand nets, jumbo net
             }
         }
@@ -44,6 +60,11 @@ namespace KaliRiverSweeper.Rigging
         private void Start()
         {
             anim = GetComponent<Animator>();
+            holderBone = FindDeep(transform, "ToolHolder");
+            loadBone = FindDeep(transform, "ToolLoad");     // missing on an arms prefab built before 7 Dec: no throw
+            actionBone = FindDeep(transform, "ToolAction"); // missing before the capit revisions: jaws stay open
+            leftArm = FindDeep(transform, "L_Arm");
+            leftHand = FindDeep(transform, "L_Hand");
             gm = RiverGameManager.Instance;
             if (gm == null) return;
             gm.OnEquippedToolChanged += OnEquip;
@@ -57,6 +78,12 @@ namespace KaliRiverSweeper.Rigging
 
         private void LateUpdate()
         {
+            FollowLoad();
+            if (family == Family.Siphon)                    // both hands on the siphon: undo the -Z tool left-arm hide
+            {
+                if (leftArm != null) leftArm.localScale = Vector3.one;
+                if (leftHand != null) leftHand.localScale = Vector3.one;
+            }
             if (gm != null && gm.isPlayerAboardExcavator)
             {
                 GetComponentsInChildren(false, rendererBuffer);   // every frame: a tool swapped in the cab is hidden too
@@ -68,6 +95,94 @@ namespace KaliRiverSweeper.Rigging
                 foreach (Renderer r in hiddenInCab) if (r != null) r.enabled = true;
                 hiddenInCab.Clear();
             }
+        }
+
+        // ---------------------------------------------------------------- thrown loads
+        private const float NetGatheredAt = 1.5f, NetSpreadAt = 2.4f;   // metres of rope out
+        private Transform holderBone, loadBone, actionBone, leftArm, leftHand, boundTool, load, rope;
+        private Family family = Family.Scoop;
+        private Matrix4x4 loadInHolder;
+        private Vector3 ropePos, ropeScale, ropeDir;
+        private Quaternion ropeRot;
+        private float ropeLen;
+        private int ropeAxis, netOpen = -1;
+        private SkinnedMeshRenderer net, jaw;
+        private int jawClose = -1;
+
+        private void FollowLoad()
+        {
+            if (holderBone == null || loadBone == null) return;
+            Transform tool = null;
+            foreach (Transform c in holderBone)
+                if (Piece(c, "_Load") != null || Piece(c, "_Jaw") != null) { tool = c; break; }
+            if (tool != boundTool) Bind(tool);
+            if (jaw != null && actionBone != null)          // ToolAction's offset 0..1 = how far the jaws are shut
+                jaw.SetBlendShapeWeight(jawClose, 100f * Mathf.Clamp01(actionBone.localPosition.magnitude));
+            if (load == null) return;
+            Matrix4x4 m = loadBone.localToWorldMatrix * loadInHolder;
+            load.SetPositionAndRotation(m.GetPosition(), m.rotation);
+            if (rope == null) return;
+            Vector3 d = boundTool.InverseTransformPoint(load.position) - ropePos;   // tool space: rope pivot -> load pivot
+            if (d.sqrMagnitude < 1e-8f) return;
+            rope.localRotation = Quaternion.FromToRotation(ropeDir, d) * ropeRot;
+            Vector3 sc = ropeScale;
+            sc[ropeAxis] *= d.magnitude / ropeLen;
+            rope.localScale = sc;
+            if (net != null) net.SetBlendShapeWeight(netOpen, 100f * Mathf.InverseLerp(NetGatheredAt, NetSpreadAt, d.magnitude));
+        }
+
+        /// <summary>Remember the rest pose of a newly equipped tool's load and rope (the tool is fresh: both at rest).</summary>
+        private void Bind(Transform tool)
+        {
+            boundTool = tool;
+            load = rope = null;
+            net = jaw = null;
+            netOpen = jawClose = -1;
+            if (tool == null) return;
+            jaw = BlendShapeOf(Piece(tool, "_Jaw"), "Close", out jawClose);
+            load = Piece(tool, "_Load");
+            if (load == null) return;
+            rope = Piece(tool, "_Rope");
+            loadInHolder = holderBone.worldToLocalMatrix * load.localToWorldMatrix;
+            net = BlendShapeOf(load, "Open", out netOpen);
+            if (net != null) net.updateWhenOffscreen = true;   // the spread net is far wider than the gathered bounds
+            if (rope == null) return;
+            ropePos = rope.localPosition;
+            ropeRot = rope.localRotation;
+            ropeScale = rope.localScale;
+            ropeDir = tool.InverseTransformPoint(load.position) - ropePos;
+            ropeLen = Mathf.Max(ropeDir.magnitude, 1e-4f);
+            Vector3 a = Quaternion.Inverse(ropeRot) * ropeDir;      // which of the rope's own axes runs along it
+            ropeAxis = Mathf.Abs(a.x) >= Mathf.Abs(a.y) && Mathf.Abs(a.x) >= Mathf.Abs(a.z) ? 0 : Mathf.Abs(a.y) >= Mathf.Abs(a.z) ? 1 : 2;
+        }
+
+        /// <summary>The piece's skinned renderer and the index of its blend shape named ...suffix, or null.</summary>
+        private static SkinnedMeshRenderer BlendShapeOf(Transform piece, string suffix, out int index)
+        {
+            index = -1;
+            SkinnedMeshRenderer r = piece != null ? piece.GetComponent<SkinnedMeshRenderer>() : null;
+            if (r == null || r.sharedMesh == null) return null;
+            for (int i = 0; i < r.sharedMesh.blendShapeCount; i++)
+                if (r.sharedMesh.GetBlendShapeName(i).EndsWith(suffix)) { index = i; return r; }
+            return null;
+        }
+
+        private static Transform Piece(Transform tool, string suffix)
+        {
+            foreach (Transform c in tool)
+                if (c.name.EndsWith(suffix)) return c;
+            return null;
+        }
+
+        private static Transform FindDeep(Transform t, string name)
+        {
+            if (t.name == name) return t;
+            foreach (Transform c in t)
+            {
+                Transform f = FindDeep(c, name);
+                if (f != null) return f;
+            }
+            return null;
         }
 
         private void OnDestroy()
@@ -90,7 +205,16 @@ namespace KaliRiverSweeper.Rigging
 
         public void SetFamily(int toolIndex)
         {
-            if (anim != null && anim.runtimeAnimatorController != null) anim.SetInteger(FamilyId, (int)FamilyOf(toolIndex));
+            if (anim == null || anim.runtimeAnimatorController == null) return;
+            family = FamilyOf(toolIndex);
+            // A controller built before 7 Dec has no SerokTombak state: scoop like the other dippers instead of not at all.
+            if (family == Family.PoleScoop && !anim.HasState(0, PoleTakeId)) family = Family.Scoop;
+            // ... nor the capit revision takes: pinch / pump the old way.
+            if (family == Family.Stab && !anim.HasState(0, StabTakeId)) family = Family.Grabber;
+            if (family == Family.SnakeGrab && !anim.HasState(0, SnakeTakeId)) family = Family.Grabber;
+            if (family == Family.Siphon && !anim.HasState(0, SiphonTakeId)) family = Family.Pump;
+            if (family == Family.Sweep && !anim.HasState(0, SweepTakeId)) family = Family.Hook;   // no GergajiSweep state yet
+            anim.SetInteger(FamilyId, (int)family);
         }
 
         private void Fire(int trigger)
