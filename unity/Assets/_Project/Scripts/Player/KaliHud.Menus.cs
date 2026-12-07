@@ -181,9 +181,9 @@ namespace KaliRiverSweeper.Player
         private CanvasGroup report;
         private bool otherStartMenu, otherPauseMenu;
         private float nextMenuScan;
-        private Text sensValue, sfxValue, musicValue, achievementsLabel, achievementBody;
-        private RectTransform achievements, settings;
-        private bool achievementsOpen, settingsOpen;
+        private Text sensValue, sfxValue, musicValue, trashLabelValue;
+        private RectTransform settings;
+        private bool settingsOpen;
         private const float ConfirmSeconds = 3f, TitleWidth = 560f, TitleHeight = 480f, TitleHeightWithSave = 552f;
         private const string ConfirmLabel = "Yakin? Simpanan terhapus";
         private Text restartLabel, savedLabel, startLabel, newGameLabel, titleSaveLabel, stuckLabel;
@@ -268,7 +268,7 @@ namespace KaliRiverSweeper.Player
             up = Input.GetKeyDown(KeyCode.UpArrow) || Input.GetKeyDown(KeyCode.W);
             down = Input.GetKeyDown(KeyCode.DownArrow) || Input.GetKeyDown(KeyCode.S);
 #endif
-            bool pauseNav = gm != null && gm.State == KaliGameState.Paused && !otherPauseMenu && !helpOpen && !settingsOpen && !achievementsOpen;
+            bool pauseNav = gm != null && gm.State == KaliGameState.Paused && !otherPauseMenu && !helpOpen && !settingsOpen;
             if (pauseNav && pauseButtons.Count > 0)
             {
                 if (up || down) MovePauseSelection(up ? -1 : 1);
@@ -302,7 +302,7 @@ namespace KaliRiverSweeper.Player
             newGameLabel = newGameButton.GetComponentInChildren<Text>();
             newGameButton.gameObject.SetActive(false);
 
-            pause = Menu(root, "Pause", 460f, 592f);
+            pause = Menu(root, "Pause", 460f, 526f);
             Head(pause, 56, Kalkir.Ink, 0f, 26f, 460f, TextAnchor.UpperCenter).text = "Jeda";
             pauseButtons.Clear();
             pauseButtons.Add(MenuButton(pause, "Lanjut", 108f, () => RiverGameManager.Instance?.TogglePause()));
@@ -314,34 +314,23 @@ namespace KaliRiverSweeper.Player
             restartLabel = restartButton.GetComponentInChildren<Text>();
             pauseButtons.Add(MenuButton(pause, "Panduan", 306f, ToggleHelp));
             pauseButtons.Add(MenuButton(pause, "Pengaturan", 372f, OpenSettings));
-            Button achievementsButton = MenuButton(pause, "Pencapaian", 438f, OpenAchievements);
-            pauseButtons.Add(achievementsButton);
-            achievementsLabel = achievementsButton.GetComponentInChildren<Text>();
-            pauseButtons.Add(MenuButton(pause, "Menu utama", 504f, () => RiverGameManager.Instance?.ReturnToTitle()));
+            pauseButtons.Add(MenuButton(pause, "Menu utama", 438f, () => RiverGameManager.Instance?.ReturnToTitle()));
 
-            settings = Menu(root, "Settings", 520f, 470f);
+            settings = Menu(root, "Settings", 520f, 536f);
             Head(settings, 44, Kalkir.Ink, 0f, 24f, 520f, TextAnchor.UpperCenter).text = "Pengaturan";
             Bar(settings, 32f, 84f, 456f, 1f, Kalkir.Ink);
             sensValue = SettingRow(settings, 108f, "Sensitivitas mouse", () => StepSensitivity(-0.2f), () => StepSensitivity(0.2f));
             sfxValue = SettingRow(settings, 170f, "Volume suara", () => StepSfx(-0.1f), () => StepSfx(0.1f));
             musicValue = SettingRow(settings, 232f, "Volume musik", () => StepMusic(-0.1f), () => StepMusic(0.1f));
-            MenuButton(settings, "Tampilkan Tutorial Lagi", 298f, () =>
+            trashLabelValue = MenuButton(settings, "Label Sampah: Aktif", 298f, ToggleTrashLabels, 32f, 456f).GetComponentInChildren<Text>();
+            MenuButton(settings, "Tampilkan Tutorial Lagi", 364f, () =>
             {
                 KaliTutorial.ShowAgain();
                 settingsOpen = false;
                 RiverGameManager.Instance?.NotifyInfo("Tutorial akan ditampilkan ulang.");
             }, 32f, 456f);
-            MenuButton(settings, "Kembali", 376f, () => settingsOpen = false);
+            MenuButton(settings, "Kembali", 442f, () => settingsOpen = false);
 
-            achievements = Kalkir.At(Kalkir.Sheet("Achievements", root, 0.98f), 0.5f, 0.5f, 0f, 0f, 620f, 660f);
-            Kalkir.AddPlanks(achievements, 4, 18f, 12f);
-            Kalkir.Nail(achievements, 0f, 1f, 14f, -14f, 18f);
-            Kalkir.Nail(achievements, 1f, 1f, -14f, -14f, 18f);
-            Head(achievements, 40, Kalkir.Ink, 32f, 22f, 556f).text = "Pencapaian";
-            Bar(achievements, 32f, 82f, 556f, 1f, Kalkir.Ink);
-            achievementBody = Kalkir.TL(Kalkir.Text("Body", achievements, monoFont, 15, Kalkir.Ink, TextAnchor.UpperLeft, true), 32f, 100f, 556f, 440f);
-            achievementBody.lineSpacing = 1.15f;
-            MenuButton(achievements, "Kembali", 556f, () => achievementsOpen = false);
 
             ended = Menu(root, "Ended", 560f, 396f);
             endTitle = Head(ended, 76, GameOverRed, 0f, 26f, 560f, TextAnchor.UpperCenter);
@@ -430,24 +419,24 @@ namespace KaliRiverSweeper.Player
             RefreshSettingLabels();
         }
 
+        private void ToggleTrashLabels()
+        {
+            KaliSettings.ShowTrashLabels = !KaliSettings.ShowTrashLabels;
+            RefreshSettingLabels();
+        }
+
         private void RefreshSettingLabels()
         {
             sensValue.text = KaliSettings.MouseSensitivity.ToString("0.0").Replace('.', ',');
             sfxValue.text = Mathf.RoundToInt(KaliSettings.MasterVolume * 100f) + "%";
             musicValue.text = Mathf.RoundToInt(KaliSettings.MusicVolume * 100f) + "%";
-            achievementsLabel.text = "Pencapaian (" + KaliAchievements.UnlockedCount + "/" + KaliAchievements.All.Length + ")";
+            if (trashLabelValue != null) trashLabelValue.text = "Label Sampah: " + (KaliSettings.ShowTrashLabels ? "Aktif" : "Mati");
         }
 
         private void OpenSettings()
         {
             RefreshSettingLabels();
             settingsOpen = true;
-        }
-
-        private void OpenAchievements()
-        {
-            achievementBody.text = KaliAchievements.ListText();
-            achievementsOpen = true;
         }
 
         // Skips buttons that cannot be pressed right now (Saya terjebak while it is still locked).
@@ -541,10 +530,9 @@ namespace KaliRiverSweeper.Player
             newGameLabel.text = Time.unscaledTime < newGameArmedUntil ? ConfirmLabel : "Permainan baru";
             savedLabel.enabled = gm != null && state != KaliGameState.Title && Time.unscaledTime - gm.LastSavedAt < 2f;
             title.gameObject.SetActive(showTitle && !helpOpen);
-            if (!showPause) { achievementsOpen = false; settingsOpen = false; }
-            pause.gameObject.SetActive(showPause && !helpOpen && !achievementsOpen && !settingsOpen);
-            settings.gameObject.SetActive(showPause && settingsOpen && !helpOpen && !achievementsOpen);
-            achievements.gameObject.SetActive(showPause && achievementsOpen && !helpOpen);
+            if (!showPause) settingsOpen = false;
+            pause.gameObject.SetActive(showPause && !helpOpen && !settingsOpen);
+            settings.gameObject.SetActive(showPause && settingsOpen && !helpOpen);
             if (showEnd) RefreshEndedCard(gm);
             ended.gameObject.SetActive(showEnd);
             menuCanvas.sortingOrder = showEnd ? 35 : 15;

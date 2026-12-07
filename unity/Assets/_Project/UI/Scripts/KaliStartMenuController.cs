@@ -76,7 +76,7 @@ namespace KaliRiverSweeper.UI
         private Button[] buttonsNoSave, buttonsWithSave, navButtons;
         private Button newGameButton;
         private RectTransform footerRect;
-        private Text startLabel, newGameLabel, saveLabel, tutorialBtnLabel;
+        private Text startLabel, newGameLabel, saveLabel, tutorialBtnLabel, trashLabelBtnText;
         private int selectedIndex;
         private bool isTitleVisible, hasSave;
         private float flyElapsed, introAnim, newGameArmedUntil;
@@ -467,6 +467,7 @@ namespace KaliRiverSweeper.UI
             }
             if (next == 1)
             {
+                subCard.sizeDelta = new Vector2(subCard.sizeDelta.x, 468f);
                 if (subTitle != null) subTitle.text = "PENGATURAN";
                 if (subBody != null) subBody.gameObject.SetActive(false);
                 if (settingsPanel != null) settingsPanel.SetActive(true);
@@ -475,6 +476,7 @@ namespace KaliRiverSweeper.UI
             }
             else if (next == 2)
             {
+                subCard.sizeDelta = new Vector2(subCard.sizeDelta.x, 410f);
                 if (settingsPanel != null) settingsPanel.SetActive(false);
                 if (subBody != null) subBody.gameObject.SetActive(true);
                 if (subTitle != null) subTitle.text = "KREDIT TIM";
@@ -548,7 +550,12 @@ namespace KaliRiverSweeper.UI
             sensValue = CreateSettingRow(prt, font, headFont, 110f, "Sensitivitas mouse", () => StepSensitivity(-0.2f), () => StepSensitivity(0.2f));
             sfxValue = CreateSettingRow(prt, font, headFont, 180f, "Volume suara", () => StepSfx(-0.1f), () => StepSfx(0.1f));
             musicValue = CreateSettingRow(prt, font, headFont, 250f, "Volume musik", () => StepMusic(-0.1f), () => StepMusic(0.1f));
-            tutorialBtnLabel = CreateActionButton(prt, headFont, 28f, 322f, 502f, 54f, "Tampilkan Tutorial Lagi", () =>
+            trashLabelBtnText = CreateActionButton(prt, headFont, 28f, 322f, 502f, 54f, "Label Sampah: Aktif", () =>
+            {
+                KaliSettings.ShowTrashLabels = !KaliSettings.ShowTrashLabels;
+                RefreshSettingLabels();
+            });
+            tutorialBtnLabel = CreateActionButton(prt, headFont, 28f, 388f, 502f, 54f, "Tampilkan Tutorial Lagi", () =>
             {
                 KaliTutorial.ShowAgain();
                 if (tutorialBtnLabel != null) tutorialBtnLabel.text = "Tutorial akan muncul saat mulai";
@@ -708,6 +715,7 @@ namespace KaliRiverSweeper.UI
             if (sensValue != null) sensValue.text = KaliSettings.MouseSensitivity.ToString("0.0").Replace('.', ',');
             if (sfxValue != null) sfxValue.text = Mathf.RoundToInt(KaliSettings.MasterVolume * 100f) + "%";
             if (musicValue != null) musicValue.text = Mathf.RoundToInt(KaliSettings.MusicVolume * 100f) + "%";
+            if (trashLabelBtnText != null) trashLabelBtnText.text = "Label Sampah: " + (KaliSettings.ShowTrashLabels ? "Aktif" : "Mati");
         }
     }
 }

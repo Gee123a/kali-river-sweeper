@@ -319,17 +319,17 @@ namespace KaliRiverSweeper.Player
             Kalkir.TL(Kalkir.Raw("Rope", eco, MakeRopeCurve(720, 66, 1.35f), ropeColor), -104f, -44f, 720f, 66f);
 
             RectTransform left = Kalkir.TL(Kalkir.WoodSignPanel("SignMountain", eco), 10f, 6f, 236f, 146f);
-            Mono(left, 13, Kalkir.WoodText, 24f, 42f, 188f).text = "GUNUNG SAMPAH";
-            mountain = Head(left, 30, Kalkir.WoodText, 24f, 64f, 188f);
-            Bar(left, 24f, 106f, 188f, 7f, Kalkir.Track);
-            mountainFill = Kalkir.TL(Kalkir.Raw("Load", left, Kalkir.Hatch, Kalkir.Teal), 24f, 106f, 188f, 7f);
+            Mono(left, 13, Kalkir.WoodText, 26f, 49f, 184f).text = "GUNUNG SAMPAH";
+            mountain = Head(left, 30, Kalkir.WoodText, 26f, 69f, 184f);
+            Bar(left, 26f, 108f, 184f, 7f, Kalkir.Track);
+            mountainFill = Kalkir.TL(Kalkir.Raw("Load", left, Kalkir.Hatch, Kalkir.Teal), 26f, 108f, 184f, 7f);
 
             RectTransform right = Kalkir.TL(Kalkir.WoodSignPanel("SignMonsoon", eco), 266f, 6f, 236f, 146f);
-            monsoonLabel = Mono(right, 13, Kalkir.WoodText, 24f, 42f, 188f);
-            clock = Mono(right, 13, Kalkir.WoodText, 24f, 70f, 188f, TextAnchor.UpperRight);
+            monsoonLabel = Mono(right, 13, Kalkir.WoodText, 26f, 49f, 184f);
+            clock = Mono(right, 13, Kalkir.WoodText, 26f, 75f, 184f, TextAnchor.UpperRight);
             clock.name = "Clock";
-            monsoon = Head(right, 30, Kalkir.WoodText, 24f, 64f, 118f);
-            monsoonNote = Mono(right, 13, Kalkir.WoodText, 24f, 102f, 188f);
+            monsoon = Head(right, 30, Kalkir.WoodText, 26f, 69f, 114f);
+            monsoonNote = Mono(right, 13, Kalkir.WoodText, 26f, 104f, 184f);
         }
 
         private void BuildRack(Transform root)
@@ -807,8 +807,8 @@ namespace KaliRiverSweeper.Player
         private void RefreshEcology(RiverGameManager gm)
         {
             mountain.text = Mathf.CeilToInt(gm.gunungSampahHealth * 100f) + "%";
-            Kalkir.TL(mountainFill, 24f, 106f, 188f * gm.gunungSampahHealth, 7f);
-            mountainFill.uvRect = new Rect(0f, 0f, 188f * gm.gunungSampahHealth / 6f, 1f);
+            Kalkir.TL(mountainFill, 26f, 108f, 184f * gm.gunungSampahHealth, 7f);
+            mountainFill.uvRect = new Rect(0f, 0f, 184f * gm.gunungSampahHealth / 6f, 1f);
             bool storm = gm.isMonsoonStorm;
             bool soon = !storm && gm.monsoonCountdownRemaining <= RiverGameManager.StormWarningLeadSeconds;
             monsoonLabel.text = storm ? "BADAI REDA" : "MONSUN TIBA";
@@ -989,12 +989,12 @@ namespace KaliRiverSweeper.Player
                 lastAdvice = KaliAimAdvisor.Evaluate(gm, KaliBundleField.Instance, who.AimPoint, who.transform.position, who.IsInBoat);
             }
             AimAdvice advice = lastAdvice;
-            if (!advice.Show || who.IsFreeCam)
+            if (!advice.Show || who.IsFreeCam || !KaliSettings.ShowTrashLabels)
             {
                 string boom = MachinePrompt(gm, who);
                 if (boom != null) ShowPrompt(boom);
                 else aim.gameObject.SetActive(false);
-                return none;
+                return KaliSettings.ShowTrashLabels ? none : advice;
             }
             int icon = advice.Jammed ? 3 : advice.Class == WasteClass.Medical ? 1 : advice.Class == WasteClass.Biohazard ? 2 : 0;
             string key = advice.SwitchSlot >= 0 && advice.Blocked ? (advice.SwitchSlot + 1).ToString() : null;
