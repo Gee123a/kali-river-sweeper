@@ -162,6 +162,7 @@ Import: **Generic**, Avatar Create From This Model, Root node None. Clips:
 | `Idle_Hang` | 60 (2.0) | yes | same sway for hanging tools: fist held out on the right, the load hangs forward-down in view at the bottom right, left hand free |
 | `Idle_Pole` | 60 (2.0) | yes | same sway, serok saringan (#6) held mid-pole like a spear, its head in the middle of the screen |
 | `Idle_Siphon` | 60 (2.0) | yes | same sway, hand siphon (#15) hung higher and further out, its barrel slanting into view, the left hand on the barrel |
+| `Idle_PompaMesin` | 60 (2.0) | yes | same sway, engine pump (#18): right fist on its upright side handle (hold rolled so the machine stands up), left hand on the hose wand |
 | `SerokanScoop` | 24 (0.8) | no | identical ToolHolder motion to `Anim_PlayerToolSwing` |
 | `GancoHookSwing` | 21 (0.7) | no | identical ToolHolder motion to `Anim_PlayerToolSwing` |
 | `TombakThrust` | 18 (0.6) | no | identical ToolHolder motion to `Anim_PlayerToolSwing` |
@@ -174,6 +175,7 @@ Import: **Generic**, Avatar Create From This Model, Root node None. Clips:
 | `GarpuTusuk` | 30 (1.0) | no | garden fork (#4): draw back, three quick jabs forward-down |
 | `CapitUlarJepit` | 30 (1.0) | no | snake grabber (#10), both hands, from `Idle_Pole` (tip in the middle of the screen): draw back, thrust straight ahead, the jaws pinch shut (`ToolAction`), lift out |
 | `PompaSiphon` | 36 (1.2) | no | hand siphon (#15), both hands: foot valve down, shaken back and forth to suck, lift out |
+| `PompaMesinSedot` | 36 (1.2) | no | engine pump (#18), both hands: the engine shakes the fist, the hose (`ToolLoad`) swings about the pump inlet so the nozzle dips and sweeps to suck |
 | `AmbilAlat` | 21 (0.7) | no | J3 pick the tool up from below into the hold |
 | `SetorMuatan` | 30 (1.0) | no | J3 tip the load out forward at a station / Pengepul / drop box, shake |
 | `BuangMuatan` | 27 (0.9) | no | J3 `Q` dump: swing out right over the water, turn it over, shake |
@@ -225,6 +227,14 @@ hides it for -Z tools (cleaner home for that: the controller's `SetLeftArmHidden
 new states falls back to `CapitJepit` / `PompaSedot`. Unity rebuilds the arms prefab (new bone), the controller (new
 states) and `PF_Tool_CapitanUlar` (new child) by itself after a pull.
 
+**Changed 7 Dec (JC, pompa mesin v3):** the engine pump (#18) has no top D-handle any more: the right fist holds an
+upright side handle on the crankcase (`Idle_PompaMesin` rolls the hang hold so the machine stands up beside the fist),
+the left hand holds the straight suction wand on the end of the short hose. The hose, wand and nozzle are the FBX
+child `<name>_Load`, pivoted on the pump inlet; in `PompaMesinSedot` the `ToolLoad` bone turns it about that pivot
+(`player_arms.LOAD_SWING`) so the nozzle dips and sweeps, the left hand riding the wand (family 11 `EnginePump`; a
+controller without the take falls back to `PompaSedot`). `KaliArmsDriver` shows the left arm for it like the siphon.
+The skimmer (#20) keeps `PompaSedot`.
+
 Camera setup:
 1. Put the `SK_PlayerArms` model under `Main Camera/ToolSocket` with localPosition 0, localRotation 0
    (`ToolSocket` at camera-local `(0.30, -0.22, 0.68)`, see `KaliToolSwingSetup`). Add an `Animator`
@@ -247,13 +257,14 @@ Menu **KALI > JC > Build Tool Swing Rig** (run in the team's Unity 2022.3):
   trigger `Hook` and `TombakThrust` on trigger `Thrust`, all returning to the default state at the end of the clip;
 - J2/J3: int `ToolFamily` (default -1) makes `Scoop` / `Hook` play that family's take (0 SerokanScoop, 1 EmberLempar,
   2 JalaTebar, 3 CapitJepit, 4 PompaSedot, 5 GancoHookSwing, 6 TombakThrust, 7 SerokTombak, 8 GarpuTusuk,
-  9 CapitUlarJepit, 10 PompaSiphon, 11 GergajiSweep); at -1 the old Scoop/Hook clips play.
-  `KaliArmsDriver.FamilyOf(19)` (Ganco Gergaji, tool #19) is family 11 `Sweep`, no longer `Hook`; the Scoop/Hook trigger plays it
+  9 CapitUlarJepit, 10 PompaSiphon, 11 PompaMesinSedot, 12 GergajiSweep); at -1 the old Scoop/Hook clips play.
+  `KaliArmsDriver.FamilyOf(19)` (Ganco Gergaji, tool #19) is family 12 `Sweep`, no longer `Hook`; the Scoop/Hook trigger plays it
   (a controller without a `GergajiSweep` state falls back to `Hook`).
   `FamilyOf(11)`, `(13)` and `(17)` (pole tools) are family 6 `Harpoon` = `TombakThrust`, no longer `Hook`; only `FamilyOf(8)` stays `Hook` = `GancoHookSwing`.
   Triggers `PickUp` > `AmbilAlat`, `PutAway` > `SetorMuatan`, `Dump` > `BuangMuatan`, from either idle;
 - arms rig: `ToolFamily` 1, 2 or 4 cross-fades `Idle_Hold` to `Idle_Hang` (0.2 s) and any other value back; those
-  families' takes start from and return to `Idle_Hang`; 7 and 9 do the same with `Idle_Pole`, 10 with `Idle_Siphon`;
+  families' takes start from and return to `Idle_Hang`; 7 and 9 do the same with `Idle_Pole`, 10 with `Idle_Siphon`,
+  11 with `Idle_PompaMesin`;
 - saves `PF_PlayerArms.prefab` (Animator, no root motion, never culled,
   `Scripts/KaliArmsDriver`).
 

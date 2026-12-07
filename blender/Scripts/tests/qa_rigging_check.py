@@ -151,7 +151,8 @@ for name, frames in T.TAKES.items():
     if hit:
         for fc in rc.action_fcurves(hit[0]):
             vals = [k.co[1] for k in fc.keyframe_points]
-            moving |= max(vals) - min(vals) > 0.05
+            # the engine pump's sucking lives in the hose (ToolLoad, player_arms.LOAD_SWING): its holder only shakes
+            moving |= max(vals) - min(vals) > (0.01 if name in PA.LOAD_SWING else 0.05)
     ok = bool(hit) and round(hit[0].frame_range[1] - hit[0].frame_range[0]) == frames and moving
     check(ok, f"re-imported take {name}: {frames} frames, ToolHolder animated")
 
@@ -251,6 +252,9 @@ pole_rest = {b: rig.pose.bones[b].matrix_basis.copy() for b in ["R_Hand", "L_Han
 rc.set_take(rig, "Idle_Siphon")                   # the hand siphon: hung, left hand on the barrel
 bpy.context.scene.frame_set(0)
 siphon_rest = {b: rig.pose.bones[b].matrix_basis.copy() for b in ["R_Hand", "L_Hand"] + FINGER_BONES}
+rc.set_take(rig, "Idle_PompaMesin")               # the engine pump: upright side handle, left hand on the hose wand
+bpy.context.scene.frame_set(0)
+engine_rest = {b: rig.pose.bones[b].matrix_basis.copy() for b in ["R_Hand", "L_Hand"] + FINGER_BONES}
 home = 0.0
 for take, frames in PA.TAKES.items():
     rc.set_take(rig, take)
@@ -258,7 +262,7 @@ for take, frames in PA.TAKES.items():
         bpy.context.scene.frame_set(fr)
         for b in ["R_Hand", "L_Hand"] + FINGER_BONES:
             pb = rig.pose.bones[b]
-            ref = siphon_rest[b] if take in PA.SIPHON_TAKES else hang_rest[b] if take in PA.HANG_TAKES else pole_rest[b] if take in PA.POLE_TAKES else Matrix.Identity(4)
+            ref = engine_rest[b] if take in PA.ENGINE_TAKES else siphon_rest[b] if take in PA.SIPHON_TAKES else hang_rest[b] if take in PA.HANG_TAKES else pole_rest[b] if take in PA.POLE_TAKES else Matrix.Identity(4)
             d = ref.inverted() @ pb.matrix_basis
             home = max(home, d.to_quaternion().rotation_difference(Quaternion()).angle, d.translation.length)
 check(home < 1e-3, f"hands and fingers back on the grip at the start / end of every take (err {home:.5f})")
@@ -278,8 +282,19 @@ for take in PA.TAKES:
         d = (st["Load"].translation - st["H"].translation).length
         if take in PA.HAND_KEYS:
             far[take] = max(far.get(take, 0.0), d)
+        elif take in PA.LOAD_SWING:                 # the engine pump's hose turns about its root on the pump inlet
+            inlet = Vector(PA._engine().SPEC["pivots"]["Load"])
+            slip = (T.tool_world(st["Load"], (-18, -8, 0)) @ inlet - T.tool_world(st["H"], (-18, -8, 0)) @ inlet).length
+            swing = st["Load"].to_quaternion().rotation_difference(st["H"].to_quaternion()).angle
+            far[take] = max(far.get(take, 0.0), swing)
+            stray = max(stray, slip)
         else:
             stray = max(stray, d, st["Load"].to_quaternion().rotation_difference(st["H"].to_quaternion()).angle)
+for take in PA.LOAD_SWING:
+    ends = [PA.take_states(take)[i] for i in (0, -1)]
+    back = max(e["Load"].to_quaternion().rotation_difference(e["H"].to_quaternion()).angle for e in ends)
+    check(far[take] > math.radians(8) and back < 1e-6,
+          f"{take}: the hose swings {math.degrees(far[take]):.0f} deg about the pump inlet (root stays on it) and comes home")
 for take in PA.HAND_KEYS:
     rc.set_take(rig, take)
     tips = []
@@ -314,6 +329,15 @@ for take in PA.SIPHON_TAKES:
         local = tool.inverted() @ palm
         grip = max(grip, Vector((local.x, local.y)).length, max(0.0, local.z + 0.1))   # on the axis, 0.1 m+ down it
 check(sl < 1e-6 and grip < 0.01, f"siphon takes: the left hand stays on the barrel (let go {sl:.2f}, off the barrel {grip:.3f} m)")
+sl, grip = 0.0, 0.0
+wp, wd = PA._engine().wand_grip()
+for take in PA.ENGINE_TAKES:                      # the left hand rides the wand on the swinging hose
+    for st in PA.take_states(take):
+        sl = max(sl, st["let_go"])
+        hose = T.tool_world(st["Load"], (-18, -8, 0))
+        palm = hose.inverted() @ (st["L"][0] @ PA._tool_frame() @ Vector((0, 0, PA.LEFT_ON_SHAFT))) - wp
+        grip = max(grip, (palm - wd * palm.dot(wd)).length, max(0.0, abs(palm.dot(wd)) - 0.04))
+check(sl < 1e-6 and grip < 0.01, f"engine pump takes: the left hand stays on the hose wand (let go {sl:.2f}, off it {grip:.3f} m)")
 # palm-out grip (7 Dec, JC's spoon / gayung references): the player sees the curled fingers round the handle, not the
 # back of the hand (the old 165 deg grip scored -0.039 m here)
 rc.set_take(rig, "Idle_Hold")
