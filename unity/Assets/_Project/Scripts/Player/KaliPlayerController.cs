@@ -1147,6 +1147,9 @@ namespace KaliRiverSweeper.Player
         private const float ExcavatorBlockedNoticeSeconds = 3f;
         private float nextBlockedNotice;
         private const float ExcavatorRayTop = 3f, ExcavatorRayDepth = 12f; // height probe starts this far above the pivot
+        // Ground follow alone rode up any hill, bank or wall top. Ground this far past the pivot (just beyond the nose)
+        // rising steeper than ExcavatorMaxClimbDeg stops the drive; slab seams under ExcavatorStepHeight stay drivable.
+        public const float ExcavatorSlopeProbe = 3.5f, ExcavatorMaxClimbDeg = 30f;
         private Transform parkedExcavator;
         private Vector3 parkedStartPos;
         private Quaternion parkedStartRot;
@@ -1201,6 +1204,10 @@ namespace KaliRiverSweeper.Player
         /// <summary>One drive step along the machine's flat forward. Pure, so the QA tests can check speed and direction.</summary>
         public static Vector3 ExcavatorDriveStep(Vector3 flatForward, float throttle, bool afloat, float dt) =>
             flatForward * (throttle * (afloat ? ExcavatorWaterSpeed : ExcavatorLandSpeed) * dt);
+
+        /// <summary>True when the pivot would have to climb steeper than ExcavatorMaxClimbDeg to reach the ground probed ExcavatorSlopeProbe ahead.</summary>
+        public static bool ExcavatorTooSteep(float pivotY, float groundAheadY) =>
+            groundAheadY + ExcavatorGroundClearance - pivotY > ExcavatorSlopeProbe * Mathf.Tan(ExcavatorMaxClimbDeg * Mathf.Deg2Rad);
 
         /// <summary>Yaw change for one frame; positive turns right (D).</summary>
         public static float ExcavatorTurnStep(float turn, float dt) => turn * ExcavatorTurnSpeed * dt;
@@ -1330,15 +1337,22 @@ namespace KaliRiverSweeper.Player
 
             Vector3 flatForward = Vector3.ProjectOnPlane(rot * Vector3.forward, Vector3.up).normalized;
             Vector3 step = ClampStepToWorldBounds(pos, ExcavatorDriveStep(flatForward, axis.y, afloat, dt));
+            bool steep = false;
             if (box != null && step.sqrMagnitude > 0f && PoseBlocked(parked, box, pos + step, rot, nowCount))
             {
                 step = Vector3.zero;
                 blocked = true;
             }
+            else if (step.sqrMagnitude > 0f && TryGroundBelow(parked, pos + step.normalized * ExcavatorSlopeProbe, out float aheadY)
+                && ExcavatorTooSteep(pos.y, aheadY))
+            {
+                step = Vector3.zero;
+                blocked = steep = true;
+            }
             if (blocked && gm != null && Time.time >= nextBlockedNotice)
             {
                 nextBlockedNotice = Time.time + ExcavatorBlockedNoticeSeconds;
-                gm.NotifyInfo("Ekskavator terhalang. Mundur atau belok.", true);
+                gm.NotifyInfo(steep ? "Terlalu curam untuk ekskavator. Mundur atau belok." : "Ekskavator terhalang. Mundur atau belok.", true);
             }
 
             float y = Mathf.Lerp(pos.y, targetY, 1f - Mathf.Exp(-ExcavatorHeightRate * dt));

@@ -2335,6 +2335,10 @@ namespace KaliRiverSweeper.Editor
             // Driving: 3.5 m/s on land, 2.5 m/s in water, 45 deg/s turning, clamped to the map; a move is blocked only by new overlaps.
             Assert(KaliPlayerController.ExcavatorDriveStep(Vector3.forward, 1f, false, 1f) == new Vector3(0f, 0f, 3.5f), "Land: W drives 3.5 m/s along the nose");
             Assert(KaliPlayerController.ExcavatorDriveStep(Vector3.forward, -1f, true, 1f) == new Vector3(0f, 0f, -2.5f), "Water: S reverses at 2.5 m/s");
+            Assert(!KaliPlayerController.ExcavatorTooSteep(0.6f, 0f), "Flat ground ahead is drivable");
+            Assert(!KaliPlayerController.ExcavatorTooSteep(0.6f, 0.5f), "A 0.5 m slab seam ahead is drivable");
+            Assert(!KaliPlayerController.ExcavatorTooSteep(0.6f, -3f), "Downhill is drivable");
+            Assert(KaliPlayerController.ExcavatorTooSteep(0.6f, 3f), "A bank 3 m up within 3.5 m is too steep to climb");
             Assert(Mathf.Approximately(KaliPlayerController.ExcavatorTurnStep(1f, 1f), 45f) && Mathf.Approximately(KaliPlayerController.ExcavatorTurnStep(-1f, 0.5f), -22.5f),
                 "A/D turn 45 deg/s, D right, A left");
             MethodInfo clampStep = typeof(KaliPlayerController).GetMethod("ClampStepToWorldBounds", BindingFlags.NonPublic | BindingFlags.Static);
