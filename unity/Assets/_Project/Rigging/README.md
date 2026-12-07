@@ -170,7 +170,7 @@ Import: **Generic**, Avatar Create From This Model, Root node None. Clips:
 | `CapitJepit` | 30 (1.0) | no | J2 grabber / tongs: reach down, squeeze, lift out |
 | `PompaSedot` | 36 (1.2) | no | J2 engine pump / skimmer: nozzle down, three strokes |
 | `GarpuTusuk` | 30 (1.0) | no | garden fork (#4): draw back, three quick jabs forward-down |
-| `CapitUlarJepit` | 30 (1.0) | no | snake grabber (#10), both hands: draw back, thrust forward, the jaws pinch shut (`ToolAction`), lift out |
+| `CapitUlarJepit` | 30 (1.0) | no | snake grabber (#10), both hands, from `Idle_Pole` (tip in the middle of the screen): draw back, thrust straight ahead, the jaws pinch shut (`ToolAction`), lift out |
 | `PompaSiphon` | 36 (1.2) | no | hand siphon (#15), both hands: foot valve down, shaken back and forth to suck, lift out |
 | `AmbilAlat` | 21 (0.7) | no | J3 pick the tool up from below into the hold |
 | `SetorMuatan` | 30 (1.0) | no | J3 tip the load out forward at a station / Pengepul / drop box, shake |
@@ -214,7 +214,8 @@ the load's; the cast net's blend shape `Open` spreads it between 1.5 and 2.4 m o
 
 **Changed 7 Dec (JC, capit revisions):** three tools got takes of their own (families 8-10, see `KaliArmsDriver.FamilyOf`).
 The garden fork (#4, `Stab`) jabs with `GarpuTusuk`. The snake grabber (#10, `SnakeGrab`) has a straight grip now and
-is thrust with both hands (`CapitUlarJepit`); its jaws are an FBX child `<name>_Jaw` with blend shape `Close`, driven
+is held like the pole scoops (`Idle_Pole`, its tip in the middle of the screen) and thrust with both hands
+(`CapitUlarJepit`); its jaws are an FBX child `<name>_Jaw` with blend shape `Close`, driven
 by a new bone `ToolAction` (sibling of `ToolHolder`, its local offset 0..1 = how far the jaws are shut, 0 in every
 other take). The hand siphon (#15, `Siphon`) rests in `Idle_Siphon` with the left hand on the barrel 0.15 m below the
 T-handle and sucks with `PompaSiphon`; `KaliArmsDriver` shows the left arm again for it after `KaliPlayerController`
@@ -247,7 +248,7 @@ Menu **KALI > JC > Build Tool Swing Rig** (run in the team's Unity 2022.3):
   9 CapitUlarJepit, 10 PompaSiphon); at -1 the old Scoop/Hook clips play.
   Triggers `PickUp` > `AmbilAlat`, `PutAway` > `SetorMuatan`, `Dump` > `BuangMuatan`, from either idle;
 - arms rig: `ToolFamily` 1, 2 or 4 cross-fades `Idle_Hold` to `Idle_Hang` (0.2 s) and any other value back; those
-  families' takes start from and return to `Idle_Hang`; 7 does the same with `Idle_Pole`, 10 with `Idle_Siphon`;
+  families' takes start from and return to `Idle_Hang`; 7 and 9 do the same with `Idle_Pole`, 10 with `Idle_Siphon`;
 - saves `PF_PlayerArms.prefab` (Animator, no root motion, never culled,
   `Scripts/KaliArmsDriver`).
 

@@ -73,7 +73,7 @@ ACTION_KEYS = {"CapitUlarJepit": [(0, 0.0), (10, 0.0), (13, 1.0), (22, 1.0), (26
 # Long pole scoops held in the middle like a spear (7 Dec, JC: Serok Saringan): the same grip, the hold turned about the
 # right fist so the head (POLE_HEAD m up the shaft) sits in the middle of the screen. Serok Jaring / Jumbo too:
 # their meshes put the hoop centre POLE_HEAD m from the grip. Their take moves in camera axes.
-POLE_TAKES = ("Idle_Pole", "SerokTombak")
+POLE_TAKES = ("Idle_Pole", "SerokTombak", "CapitUlarJepit")   # + the snake grabber (#10), its tip centred the same way
 POLE_HEAD = 1.52
 # The right fist low at the side: the palm-out grip cannot turn a visible fist far enough left to aim the head at the
 # middle (searched 7 Dec), so the right hand sits below the screen and the left hand holds POLE_LEFT_ON_SHAFT m up the

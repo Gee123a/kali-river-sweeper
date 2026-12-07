@@ -115,13 +115,13 @@ KEYS = {
         (24, (0.00, 0.00, -0.03), (12, 0, 0)),
         (30, (0, 0, 0), (0, 0, 0)),
     ],
-    "CapitUlarJepit": [        # 1.0 s snake grabber, both hands on it: draw back, thrust forward, the jaws pinch the
-        (0, (0, 0, 0), (0, 0, 0)),                  # item (frames 10-13), lift it out, bring it in, jaws open
-        (5, (0.02, 0.02, -0.12), (22, 0, 0)),
-        (10, (-0.03, -0.05, 0.28), (30, -2, 0)),
-        (14, (-0.03, -0.05, 0.28), (30, -2, 0)),
-        (20, (0.00, 0.04, 0.06), (0, 0, 0)),
-        (25, (0.00, 0.01, -0.02), (-4, 0, 0)),
+    "CapitUlarJepit": [        # 1.0 s snake grabber held like the pole scoops (Idle_Pole: tip in the middle of the screen,
+        (0, (0, 0, 0), (0, 0, 0)),                  # camera axes): draw back, thrust straight ahead, the jaws pinch the
+        (5, (0.01, 0.02, -0.10), (-3, 0, 0)),       # item (frames 10-13), lift it out, bring it in, jaws open
+        (10, (-0.01, -0.02, 0.28), (6, 0, 0)),
+        (14, (-0.01, -0.02, 0.28), (6, 0, 0)),
+        (20, (0.00, 0.04, 0.08), (-8, 0, 0)),
+        (25, (0.00, 0.01, -0.02), (-2, 0, 0)),
         (30, (0, 0, 0), (0, 0, 0)),
     ],
     "PompaSiphon": [           # 1.2 s hand siphon, both hands: lower the foot valve into the water, shake it back and

@@ -159,8 +159,8 @@ namespace KaliRiverSweeper.RiggingEditor
 
         // KaliArmsDriver.Family values whose tools hang from the fist: RopeBucket, CastNet, Pump.
         private static readonly int[] HangFamilies = { 1, 2, 4 };
-        // KaliArmsDriver.Family.PoleScoop.
-        private static readonly int[] PoleFamilies = { 7 };
+        // KaliArmsDriver.Family.PoleScoop and SnakeGrab (the snake grabber's tip is aimed at the middle of the screen too).
+        private static readonly int[] PoleFamilies = { 7, 9 };
         // KaliArmsDriver.Family.Siphon.
         private static readonly int[] SiphonFamilies = { 10 };
 
