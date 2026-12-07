@@ -102,7 +102,7 @@ namespace KaliRiverSweeper.UI
                     newGameButton = ngGo.GetComponent<Button>();
                     newGameButton.onClick.RemoveAllListeners();
                     Transform ngLblT = ngGo.transform.Find("Label");
-                    if (ngLblT != null && ngLblT.TryGetComponent(out newGameLabel)) newGameLabel.text = "Permainan baru  [N]";
+                    if (ngLblT != null && ngLblT.TryGetComponent(out newGameLabel)) newGameLabel.text = "Permainan baru";
                     ngGo.SetActive(false);
 
                     Font monoFont = subBody != null ? subBody.font : Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
@@ -185,7 +185,6 @@ namespace KaliRiverSweeper.UI
             bool downPressed = false;
             bool enterPressed = false;
             bool escPressed = false;
-            bool newGamePressed = false;
 #if ENABLE_INPUT_SYSTEM
             Keyboard k = Keyboard.current;
             if (k != null)
@@ -194,19 +193,18 @@ namespace KaliRiverSweeper.UI
                 downPressed = k.downArrowKey.wasPressedThisFrame;
                 enterPressed = k.enterKey.wasPressedThisFrame || k.numpadEnterKey.wasPressedThisFrame;
                 escPressed = k.escapeKey.wasPressedThisFrame;
-                newGamePressed = k.nKey.wasPressedThisFrame;
             }
 #elif ENABLE_LEGACY_INPUT_MANAGER
             upPressed = Input.GetKeyDown(KeyCode.UpArrow);
             downPressed = Input.GetKeyDown(KeyCode.DownArrow);
             enterPressed = Input.GetKeyDown(KeyCode.Return) || Input.GetKeyDown(KeyCode.KeypadEnter);
             escPressed = Input.GetKeyDown(KeyCode.Escape);
-            newGamePressed = Input.GetKeyDown(KeyCode.N);
 #endif
+            if (KaliConfirmDialog.IsBusy) upPressed = downPressed = enterPressed = escPressed = false; // the dialog has the keys
             if (newGameArmedUntil > 0f && Time.unscaledTime >= newGameArmedUntil)
             {
                 newGameArmedUntil = 0f;
-                if (newGameLabel != null) newGameLabel.text = "Permainan baru  [N]";
+                if (newGameLabel != null) newGameLabel.text = "Permainan baru";
             }
 
             if (upPressed)
@@ -221,11 +219,7 @@ namespace KaliRiverSweeper.UI
             {
                 ToggleSubCard(0);
             }
-            else if (newGamePressed && hasSave && activeSubTab == 0)
-            {
-                KaliCues.Play(KaliCue.Tick);
-                ConfirmNewGame();
-            }
+            // Wesley 7 Dec: every choice goes through [↑/↓] + Enter, so there is no separate [N] shortcut.
             else if (enterPressed)
             {
                 ActivateSelected();
@@ -381,14 +375,14 @@ namespace KaliRiverSweeper.UI
             hasSave = save != null;
             newGameArmedUntil = 0f;
             navButtons = hasSave ? buttonsWithSave : buttonsNoSave;
-            if (startLabel != null) startLabel.text = hasSave ? "Lanjutkan  [Enter]" : "Mulai  [Enter]";
+            if (startLabel != null) startLabel.text = hasSave ? "Lanjutkan" : "Mulai";
             if (saveLabel != null)
             {
                 saveLabel.gameObject.SetActive(hasSave);
                 if (hasSave) saveLabel.text = "Tersimpan " + save.savedAt;
             }
             if (newGameButton != null) newGameButton.gameObject.SetActive(hasSave);
-            if (newGameLabel != null) newGameLabel.text = "Permainan baru  [N]";
+            if (newGameLabel != null) newGameLabel.text = "Permainan baru";
 
             SetTopY(startButton, hasSave ? -262f : -246f);
             SetTopY(newGameButton, -332f);
@@ -410,21 +404,19 @@ namespace KaliRiverSweeper.UI
             if (rt != null) rt.anchoredPosition = new Vector2(rt.anchoredPosition.x, y);
         }
 
+        // Wesley 7 Dec: asks with the centred Tidak / Ya paper instead of a second press on the same button.
         private void ConfirmNewGame()
         {
-            if (Time.unscaledTime < newGameArmedUntil)
-            {
-                newGameArmedUntil = 0f;
-                KaliSave.Delete();
-                hasSave = false;
-                KaliNpcDialogue.Restart();
-                RiverGameManager.Instance?.StartRun();
-            }
-            else
-            {
-                newGameArmedUntil = Time.unscaledTime + ConfirmSeconds;
-                if (newGameLabel != null) newGameLabel.text = ConfirmLabel;
-            }
+            KaliConfirmDialog.Show("Mulai permainan baru?", "Simpanan yang sekarang akan terhapus.", StartNewGame);
+        }
+
+        private void StartNewGame()
+        {
+            newGameArmedUntil = 0f;
+            KaliSave.Delete();
+            hasSave = false;
+            KaliNpcDialogue.Restart();
+            RiverGameManager.Instance?.StartRun();
         }
 
         private void OnStartClicked()

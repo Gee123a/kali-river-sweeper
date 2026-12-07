@@ -39,6 +39,9 @@ namespace KaliRiverSweeper.Player
         private Button newGameButton, stuckButton;
         private float restartArmedUntil, newGameArmedUntil;
         private bool hasSave, wasTitle;
+        // Wesley 7 Dec: the pause sheet works like the title menu: [↑/↓] (or W/S) picks a button, Enter presses it.
+        private readonly System.Collections.Generic.List<Button> pauseButtons = new System.Collections.Generic.List<Button>();
+        private int pauseIndex;
 
         // Restarting and starting over both delete the save, so they take a second press.
         private static bool ConfirmedPress(ref float armedUntil)
@@ -52,15 +55,21 @@ namespace KaliRiverSweeper.Player
             return true;
         }
 
+        // Wesley 7 Dec: both ask with the centred Tidak / Ya paper (KaliConfirmDialog) instead of a second press.
         private void ConfirmRestart()
         {
-            if (ConfirmedPress(ref restartArmedUntil)) RiverGameManager.Instance?.RestartRun();
+            KaliConfirmDialog.Show("Ulang dari awal?", "Kemajuan permainan ini akan hilang.", () => RiverGameManager.Instance?.RestartRun());
         }
 
         private void ConfirmNewGame()
         {
+            KaliConfirmDialog.Show("Mulai permainan baru?", "Simpanan yang sekarang akan terhapus.", StartNewGame);
+        }
+
+        private void StartNewGame()
+        {
             RiverGameManager gm = RiverGameManager.Instance;
-            if (gm == null || !ConfirmedPress(ref newGameArmedUntil)) return;
+            if (gm == null) return;
             KaliSave.Delete();
             hasSave = false;
             KaliNpcDialogue.Restart(); // a new game starts every conversation over, like RestartRun
@@ -78,7 +87,7 @@ namespace KaliRiverSweeper.Player
             KaliSaveData save = KaliSave.Read();
             hasSave = save != null;
             newGameArmedUntil = 0f;
-            startLabel.text = hasSave ? "Lanjutkan  [Enter]" : "Mulai  [Enter]";
+            startLabel.text = hasSave ? "Lanjutkan" : "Mulai";
             titleSaveLabel.text = hasSave ? "Tersimpan " + save.savedAt : string.Empty;
             newGameButton.gameObject.SetActive(hasSave);
             title.sizeDelta = new Vector2(TitleWidth, hasSave ? TitleHeightWithSave : TitleHeight);
@@ -87,7 +96,8 @@ namespace KaliRiverSweeper.Player
         private void Update()
         {
             RiverGameManager gm = RiverGameManager.Instance;
-            bool toggleHelp = false, start = false, newGame = false, restartEnd = false;
+            if (KaliConfirmDialog.IsBusy) return; // the dialog has the keys
+            bool toggleHelp = false, start = false, newGame = false, restartEnd = false, up = false, down = false;
 #if ENABLE_INPUT_SYSTEM
             Keyboard k = Keyboard.current;
             if (k != null)
@@ -96,13 +106,24 @@ namespace KaliRiverSweeper.Player
                 start = k.enterKey.wasPressedThisFrame || k.numpadEnterKey.wasPressedThisFrame;
                 newGame = k.nKey.wasPressedThisFrame;
                 restartEnd = k.rKey.wasPressedThisFrame;
+                up = k.upArrowKey.wasPressedThisFrame || k.wKey.wasPressedThisFrame;
+                down = k.downArrowKey.wasPressedThisFrame || k.sKey.wasPressedThisFrame;
             }
 #elif ENABLE_LEGACY_INPUT_MANAGER
             toggleHelp = Input.GetKeyDown(KeyCode.H) || Input.GetKeyDown(KeyCode.F1);
             start = Input.GetKeyDown(KeyCode.Return) || Input.GetKeyDown(KeyCode.KeypadEnter);
             newGame = Input.GetKeyDown(KeyCode.N);
             restartEnd = Input.GetKeyDown(KeyCode.R);
+            up = Input.GetKeyDown(KeyCode.UpArrow) || Input.GetKeyDown(KeyCode.W);
+            down = Input.GetKeyDown(KeyCode.DownArrow) || Input.GetKeyDown(KeyCode.S);
 #endif
+            bool pauseNav = gm != null && gm.State == KaliGameState.Paused && !otherPauseMenu && !helpOpen && !settingsOpen && !achievementsOpen;
+            if (pauseNav && pauseButtons.Count > 0)
+            {
+                if (up || down) MovePauseSelection(up ? -1 : 1);
+                else if (start && pauseButtons[pauseIndex].interactable) pauseButtons[pauseIndex].onClick.Invoke();
+                if (up || down || start) return;
+            }
             if (toggleHelp) ToggleHelp();
             bool onTitle = gm != null && gm.State == KaliGameState.Title && !otherStartMenu;
             if (start && onTitle) gm.StartRun();
@@ -123,23 +144,29 @@ namespace KaliRiverSweeper.Player
             Head(title, 120, Kalkir.Ink, 0f, 26f, 560f, TextAnchor.UpperCenter).text = "KALI";
             Mono(title, 20, Kalkir.Dim, 0f, 170f, 560f, TextAnchor.UpperCenter).text = "PENYAPU SUNGAI";
             titleSaveLabel = Mono(title, 16, Kalkir.Dim, 0f, 202f, TitleWidth, TextAnchor.UpperCenter);
-            startLabel = MenuButton(title, "Mulai  [Enter]", 232f, () => RiverGameManager.Instance?.StartRun()).GetComponentInChildren<Text>();
+            startLabel = MenuButton(title, "Mulai", 232f, () => RiverGameManager.Instance?.StartRun()).GetComponentInChildren<Text>();
             MenuButton(title, "Panduan  [H]", 304f, ToggleHelp);
             MenuButton(title, "Keluar", 376f, Application.Quit);
-            newGameButton = MenuButton(title, "Permainan baru  [N]", 448f, ConfirmNewGame);
+            newGameButton = MenuButton(title, "Permainan baru", 448f, ConfirmNewGame);
             newGameLabel = newGameButton.GetComponentInChildren<Text>();
             newGameButton.gameObject.SetActive(false);
 
             pause = Menu(root, "Pause", 460f, 592f);
             Head(pause, 56, Kalkir.Ink, 0f, 26f, 460f, TextAnchor.UpperCenter).text = "Jeda";
-            MenuButton(pause, "Lanjut", 108f, () => RiverGameManager.Instance?.TogglePause());
+            pauseButtons.Clear();
+            pauseButtons.Add(MenuButton(pause, "Lanjut", 108f, () => RiverGameManager.Instance?.TogglePause()));
             stuckButton = MenuButton(pause, "Saya terjebak", 174f, OnStuckClicked);
+            pauseButtons.Add(stuckButton);
             stuckLabel = stuckButton.GetComponentInChildren<Text>();
-            restartLabel = MenuButton(pause, "Ulang dari awal", 240f, ConfirmRestart).GetComponentInChildren<Text>();
-            MenuButton(pause, "Panduan", 306f, ToggleHelp);
-            MenuButton(pause, "Pengaturan", 372f, OpenSettings);
-            achievementsLabel = MenuButton(pause, "Pencapaian", 438f, OpenAchievements).GetComponentInChildren<Text>();
-            MenuButton(pause, "Menu utama", 504f, () => RiverGameManager.Instance?.ReturnToTitle());
+            Button restartButton = MenuButton(pause, "Ulang dari awal", 240f, ConfirmRestart);
+            pauseButtons.Add(restartButton);
+            restartLabel = restartButton.GetComponentInChildren<Text>();
+            pauseButtons.Add(MenuButton(pause, "Panduan", 306f, ToggleHelp));
+            pauseButtons.Add(MenuButton(pause, "Pengaturan", 372f, OpenSettings));
+            Button achievementsButton = MenuButton(pause, "Pencapaian", 438f, OpenAchievements);
+            pauseButtons.Add(achievementsButton);
+            achievementsLabel = achievementsButton.GetComponentInChildren<Text>();
+            pauseButtons.Add(MenuButton(pause, "Menu utama", 504f, () => RiverGameManager.Instance?.ReturnToTitle()));
 
             settings = Menu(root, "Settings", 520f, 470f);
             Head(settings, 44, Kalkir.Ink, 0f, 24f, 520f, TextAnchor.UpperCenter).text = "Pengaturan";
@@ -269,6 +296,31 @@ namespace KaliRiverSweeper.Player
             achievementsOpen = true;
         }
 
+        // Skips buttons that cannot be pressed right now (Saya terjebak while it is still locked).
+        private void MovePauseSelection(int step)
+        {
+            int n = pauseButtons.Count;
+            for (int i = 0; i < n; i++)
+            {
+                pauseIndex = (pauseIndex + step + n) % n;
+                if (pauseButtons[pauseIndex].interactable) break;
+            }
+            KaliCues.Play(KaliCue.Tick);
+        }
+
+        // The chosen button turns dark with cream text, like the title menu's selection.
+        private void PaintPauseSelection()
+        {
+            for (int i = 0; i < pauseButtons.Count; i++)
+            {
+                Button b = pauseButtons[i];
+                bool chosen = i == pauseIndex;
+                if (b.image != null) b.image.color = chosen ? Kalkir.Ink : Kalkir.Cream;
+                Text label = b.GetComponentInChildren<Text>();
+                if (label != null) label.color = chosen ? Kalkir.Cream : b.interactable ? Kalkir.Ink : Kalkir.Dim;
+            }
+        }
+
         private Button MenuButton(RectTransform parent, string label, float y, Action onClick, float x = -1f, float w = 340f)
         {
             Image face = Kalkir.Box(label, parent, Kalkir.Cream);
@@ -321,7 +373,7 @@ namespace KaliRiverSweeper.Player
             bool showEnd = state == KaliGameState.Ended;
             // The pause sheet being laid on the desk / taken away.
             if (showPause != wasPaused && !helpOpen) KaliCues.Play(showPause ? KaliCue.PaperOpen : KaliCue.PaperClose);
-            if (showPause && !wasPaused) RefreshSettingLabels();
+            if (showPause && !wasPaused) { RefreshSettingLabels(); pauseIndex = 0; }
             wasPaused = showPause;
             if (!showPause) restartArmedUntil = 0f;
             restartLabel.text = Time.unscaledTime < restartArmedUntil ? ConfirmLabel : "Ulang dari awal";
@@ -329,9 +381,10 @@ namespace KaliRiverSweeper.Player
             stuckButton.interactable = canUnstuck;
             stuckLabel.text = canUnstuck ? "Saya terjebak" : "Saya terjebak (6d)";
             stuckLabel.color = canUnstuck ? Kalkir.Ink : Kalkir.Dim;
+            PaintPauseSelection();
             if (showTitle && !wasTitle) RefreshTitleSave();
             wasTitle = showTitle;
-            newGameLabel.text = Time.unscaledTime < newGameArmedUntil ? ConfirmLabel : "Permainan baru  [N]";
+            newGameLabel.text = Time.unscaledTime < newGameArmedUntil ? ConfirmLabel : "Permainan baru";
             savedLabel.enabled = gm != null && state != KaliGameState.Title && Time.unscaledTime - gm.LastSavedAt < 2f;
             title.gameObject.SetActive(showTitle && !helpOpen);
             if (!showPause) { achievementsOpen = false; settingsOpen = false; }
