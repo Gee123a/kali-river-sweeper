@@ -48,9 +48,9 @@ def _cone(verts, r1, r2, depth, loc, rot=(0.0, 0.0, 0.0)):
 MACHINE_AXIS = Vector((0.0, -0.03, -0.085))   # machine centre line (along X) beside the handle, on the fingers' side
 MACHINE_TOP = 0.22                             # where the old upright build's z = -MACHINE_TOP lands on the axis
 INLET = (0.16, -0.03, -0.085)                  # bottom of the inlet collar: hose root, Load pivot
-HOSE_PATH = [INLET, (0.21, -0.027, -0.078), (0.205, -0.099, -0.06), (0.128, -0.174, -0.02), (-0.004, -0.18, 0.067),
-             (0.047, -0.199, 0.043)]          # sags below the pump, rises over into the top of the wand
-WAND_DIR = (0.86, -0.306, -0.409)              # down, a little forward, in view at rest (the left hand's wand, then the nozzle)
+HOSE_PATH = [INLET, (0.21, -0.027, -0.078), (0.211, -0.083, -0.034), (0.189, -0.138, 0.04), (0.087, -0.163, 0.054),
+             (0.115, -0.198, 0.015)]          # sags below the pump, comes up into the back of the wand
+WAND_DIR = (0.473, -0.589, -0.655)             # forward in view at rest, a little left and down (the wand, then the nozzle)
 WAND_LEN, NOZZLE_LEN = 0.09, 0.11
 HOSE_R, HOSE_RIB = 0.020, 0.003                # radius, corrugation depth (m)
 SPEC["pivots"] = {"Load": INLET}
