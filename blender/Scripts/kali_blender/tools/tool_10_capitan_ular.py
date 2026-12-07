@@ -20,6 +20,22 @@ SPEC = {
 
 POLE_BOT, POLE_TOP = -0.1, 1.1   # 1.2 m pole; pistol grip at the origin below it
 JAW_HINGE_Z = 1.15
+# 7 Dec (JC): the grip ran 12 deg off the pole (the shaft looked bent in the hand): now on the pole's axis. The jaws are
+# their own piece ("Jaw", pivot on the hinge), open at rest; shape key "Close" pinches the tips together (ToolAction).
+JAW_LEN = 0.20
+SPEC["pivots"] = {"Jaw": (0.0, 0.0, JAW_HINGE_Z)}
+
+
+def close_shape(co):
+    """Open jaw -> closed: every point moves toward the pole axis, the tips most, so the orange pads meet."""
+    x, y, z = co
+    u = min(max((z - JAW_HINGE_Z) / JAW_LEN, 0.0), 1.0)
+    ax = abs(x)
+    nx = ax - max(0.0, ax - 0.012) * u
+    return (nx if x >= 0 else -nx, y, z)
+
+
+SHAPES = {"Jaw": ("Close", close_shape)}
 
 
 def _add(op, **kw):
@@ -55,7 +71,7 @@ def build():
     parts.append(tc.tag(_cyl((0, 0, (POLE_BOT + POLE_TOP) / 2), 0.011, POLE_TOP - POLE_BOT, 12), 0))
 
     # orange pistol grip centred on the origin, tilted like a pistol handle
-    grip = _cyl((0, 0, 0), 0.022, 0.16, 12, rot=(0, radians(12), 0))
+    grip = _cyl((0, 0, 0), 0.022, 0.16, 12)
     parts.append(tc.tag(grip, 2))
     # black trigger lever and trigger guard loop at the front of the grip
     parts.append(tc.tag(_box((0.008, 0.012, 0.035), (0, -0.024, 0.005), (radians(-20), 0, 0)), 1))
@@ -76,12 +92,13 @@ def build():
     pin = _cyl((0, 0, JAW_HINGE_Z), 0.004, 0.05, 8, rot=(pi / 2, 0, 0))
     parts.append(tc.tag(pin, 3))
 
-    # two curved serrated jaws closing toward +Z, one on each side of the pole tip
+    # two curved serrated jaws, open at rest, one on each side of the pole tip (piece "Jaw")
+    jaw = []
     for side in (1, -1):
         p0 = (side * 0.014, 0.0, JAW_HINGE_Z)
-        p1 = (side * 0.030, 0.0, JAW_HINGE_Z + 0.05)
-        p2 = (side * 0.028, 0.0, JAW_HINGE_Z + 0.12)
-        p3 = (side * 0.010, 0.0, JAW_HINGE_Z + 0.20)
+        p1 = (side * 0.036, 0.0, JAW_HINGE_Z + 0.05)
+        p2 = (side * 0.046, 0.0, JAW_HINGE_Z + 0.12)
+        p3 = (side * 0.050, 0.0, JAW_HINGE_Z + JAW_LEN)
         # quadratic bezier sampled into 4 segments
         pts = []
         for i in range(5):
@@ -91,13 +108,14 @@ def build():
                              (1 - t) ** 2 * p0[k] + 2 * (1 - t) * t * p2[k] + t * t * p3[k]
                              for k in range(3)))
         for a, b in zip(pts[:-1], pts[1:]):
-            parts.append(tc.tag(_seg(a, b, 0.0045, 6), 4))
+            jaw.append(tc.tag(_seg(a, b, 0.0045, 6), 4))
         # serrated teeth on the inner face of the jaw
         for a, b in zip(pts[1:-1], pts[2:-1] + pts[-1:]):
             mid = [(a[k] + b[k]) / 2 for k in range(3)]
             inner = -side * 0.006
-            parts.append(tc.tag(_box((0.004, 0.006, 0.01), (mid[0] + inner, 0, mid[2])), 4))
+            jaw.append(tc.tag(_box((0.004, 0.006, 0.01), (mid[0] + inner, 0, mid[2])), 4))
         # orange jaw tip pad
-        parts.append(tc.tag(_box((0.008, 0.012, 0.012), (pts[-1][0], 0, pts[-1][2])), 2))
-
-    return parts
+        jaw.append(tc.tag(_box((0.008, 0.012, 0.012), (pts[-1][0], 0, pts[-1][2])), 2))
+    for o in jaw:
+        o["kali_piece"] = "Jaw"
+    return parts + jaw

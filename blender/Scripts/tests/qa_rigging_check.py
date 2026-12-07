@@ -201,9 +201,9 @@ bpy.ops.import_scene.fbx(filepath=fbx)
 arms = [o for o in bpy.data.objects if o.type == "ARMATURE"]
 ms = [o for o in bpy.data.objects if o.type == "MESH"]
 FINGER_BONES = [b[0] for sd in "RL" for b in PA.FINGER_META[sd]]
-ARM_BONES = ["ToolHolder", "ToolLoad", "R_Hand", "L_Hand", "R_Arm", "L_Arm", "R_Forearm", "L_Forearm"] + FINGER_BONES
+ARM_BONES = ["ToolHolder", "ToolLoad", "ToolAction", "R_Hand", "L_Hand", "R_Arm", "L_Arm", "R_Forearm", "L_Forearm"] + FINGER_BONES
 check(len(FINGER_BONES) == 28 and len(arms) == 1 and sorted(arms[0].data.bones.keys()) == sorted(ARM_BONES),
-      "SK_PlayerArms bones ToolHolder, ToolLoad, R/L_Hand, R/L_Arm, R/L_Forearm + 14 finger bones per hand")
+      "SK_PlayerArms bones ToolHolder, ToolLoad, ToolAction, R/L_Hand, R/L_Arm, R/L_Forearm + 14 finger bones per hand")
 check(len(ms) == 1 and PA.TRI_BUDGET[0] <= tris(ms[0]) <= PA.TRI_BUDGET[1], f"SK_PlayerArms tris {tris(ms[0]) if ms else None}")
 check(bool(ms) and skin_stats(ms[0], ARM_BONES)[0] == 0, "SK_PlayerArms unweighted 0")
 for name, frames in PA.TAKES.items():
@@ -248,6 +248,9 @@ hang_rest = {b: rig.pose.bones[b].matrix_basis.copy() for b in ["R_Hand", "L_Han
 rc.set_take(rig, "Idle_Pole")                     # the mid-pole serok hold: the left hand grips where it reaches
 bpy.context.scene.frame_set(0)
 pole_rest = {b: rig.pose.bones[b].matrix_basis.copy() for b in ["R_Hand", "L_Hand"] + FINGER_BONES}
+rc.set_take(rig, "Idle_Siphon")                   # the hand siphon: hung, left hand on the barrel
+bpy.context.scene.frame_set(0)
+siphon_rest = {b: rig.pose.bones[b].matrix_basis.copy() for b in ["R_Hand", "L_Hand"] + FINGER_BONES}
 home = 0.0
 for take, frames in PA.TAKES.items():
     rc.set_take(rig, take)
@@ -255,7 +258,7 @@ for take, frames in PA.TAKES.items():
         bpy.context.scene.frame_set(fr)
         for b in ["R_Hand", "L_Hand"] + FINGER_BONES:
             pb = rig.pose.bones[b]
-            ref = hang_rest[b] if take in PA.HANG_TAKES else pole_rest[b] if take in PA.POLE_TAKES else Matrix.Identity(4)
+            ref = siphon_rest[b] if take in PA.SIPHON_TAKES else hang_rest[b] if take in PA.HANG_TAKES else pole_rest[b] if take in PA.POLE_TAKES else Matrix.Identity(4)
             d = ref.inverted() @ pb.matrix_basis
             home = max(home, d.to_quaternion().rotation_difference(Quaternion()).angle, d.translation.length)
 check(home < 1e-3, f"hands and fingers back on the grip at the start / end of every take (err {home:.5f})")
@@ -289,6 +292,28 @@ for take in PA.HAND_KEYS:
     check(far[take] > 1.5 and back < 1e-4, f"{take}: the load flies {far[take]:.2f} m out on the rope and is hauled home")
 check(tipd < 1e-4, f"the right fist stays closed on the coil / hand line through the throws (index tip moves {tipd:.5f} m)")
 check(stray < 1e-6, f"ToolLoad on ToolHolder in every other take (off by {stray:.6f})")
+# capit revisions (7 Dec, JC): the snake grabber's jaws pinch shut mid-thrust (ToolAction 0 -> 1 -> 0), ToolAction is
+# 0 in every other take; the hand siphon is held with both hands, the left on the barrel below the T-handle
+acts = {}
+for take, frames in PA.TAKES.items():
+    rc.set_take(rig, take)
+    vals = []
+    for fr in range(frames + 1):
+        bpy.context.scene.frame_set(fr)
+        vals.append(rig.pose.bones["ToolAction"].location.length)
+    acts[take] = vals
+ja = acts["CapitUlarJepit"]
+check(ja[0] < 1e-4 and ja[-1] < 1e-4 and max(ja) > 0.99, f"CapitUlarJepit: the jaws open -> pinch shut -> open (ToolAction max {max(ja):.2f})")
+check(max(max(v) for t, v in acts.items() if t not in PA.ACTION_KEYS) < 1e-6, "ToolAction 0 in every other take")
+sl, grip = 0.0, 0.0
+for take in PA.SIPHON_TAKES:
+    for st in PA.take_states(take):
+        sl = max(sl, st["let_go"])
+        tool = T.tool_world(st["H"], (-18, -8, 0))
+        palm = st["L"][0] @ PA._tool_frame() @ Vector((0, 0, PA.LEFT_ON_SHAFT))   # where the left grip centre went
+        local = tool.inverted() @ palm
+        grip = max(grip, Vector((local.x, local.y)).length, max(0.0, local.z + 0.1))   # on the axis, 0.1 m+ down it
+check(sl < 1e-6 and grip < 0.01, f"siphon takes: the left hand stays on the barrel (let go {sl:.2f}, off the barrel {grip:.3f} m)")
 # palm-out grip (7 Dec, JC's spoon / gayung references): the player sees the curled fingers round the handle, not the
 # back of the hand (the old 165 deg grip scored -0.039 m here)
 rc.set_take(rig, "Idle_Hold")
