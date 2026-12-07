@@ -91,9 +91,15 @@ namespace KaliRiverSweeper.Core
             Instance = this;
         }
 
+        /// <summary>Wesley 7 Dec: the camera the river trash is culled for while a cutscene films with its own camera
+        /// (null = Camera.main). Hidden = draw no trash at all (the clean river of the victory cutscene).</summary>
+        public static Camera ViewCamera;
+        public static bool Hidden;
+
         private void LateUpdate()
         {
-            Draw(Camera.main);
+            if (Hidden) return;
+            Draw(ViewCamera != null ? ViewCamera : Camera.main);
         }
 
         private void EnsureInit()

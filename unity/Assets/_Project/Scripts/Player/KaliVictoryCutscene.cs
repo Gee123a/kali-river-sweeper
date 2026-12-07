@@ -129,10 +129,14 @@ namespace KaliRiverSweeper.Player
             public Animator animator;
             public AnimationClip idle, talk;
             public PlayableGraph graph;
-            public AnimationClipPlayable playable;
-            public AnimationClip current;
-            public float clipTime;
+            public AnimationMixerPlayable mixer;
+            public AnimationClipPlayable playable, previous; // the clip now, and the one fading out under it
+            public AnimationClip current, previousClip;
+            public float clipTime, previousTime;
+            public float blend = 1f, blendTime = 0.25f; // 0..1 from previous to current
             public float rate = 1f;   // clip playback speed (walk and run clips are matched to the move speed)
+            public float previousRate = 1f;
+            public Coroutine turn;   // a turn on the spot still running
             public Transform hips, lUpLeg, rUpLeg, lLowLeg, rLowLeg, lUpArm, rUpArm;
             public float walk;       // 0 = standing, 1 = full stride
             public float phase;
@@ -140,18 +144,48 @@ namespace KaliRiverSweeper.Player
             public float swing = 26f;
             public Transform head;
 
-            public void Play(AnimationClip clip)
+            // Wesley 7 Dec: clips cross-fade (standing -> walking -> standing) instead of snapping from one pose to the
+            // next. fade 0 = cut (the first pose of a shot).
+            public void Play(AnimationClip clip, float fade = 0.25f)
             {
                 if (clip == null || clip == current || animator == null) return;
-                if (graph.IsValid()) graph.Destroy();
+                if (!graph.IsValid())
+                {
+                    graph = PlayableGraph.Create("KALI_Cutscene_" + root.name);
+                    graph.SetTimeUpdateMode(DirectorUpdateMode.Manual);
+                    AnimationPlayableOutput output = AnimationPlayableOutput.Create(graph, "Anim", animator);
+                    mixer = AnimationMixerPlayable.Create(graph, 2);
+                    output.SetSourcePlayable(mixer);
+                    graph.Play();
+                    fade = 0f;
+                }
+                // the clip now becomes the one fading out
+                if (previous.IsValid()) { graph.Disconnect(mixer, 1); previous.Destroy(); }
+                if (playable.IsValid())
+                {
+                    graph.Disconnect(mixer, 0);
+                    previous = playable;
+                    previousClip = current;
+                    previousTime = clipTime;
+                    previousRate = rate;
+                    graph.Connect(previous, 0, mixer, 1);
+                }
                 current = clip;
-                graph = PlayableGraph.Create("KALI_Cutscene_" + root.name);
-                graph.SetTimeUpdateMode(DirectorUpdateMode.Manual);
-                AnimationPlayableOutput output = AnimationPlayableOutput.Create(graph, "Anim", animator);
+                clipTime = 0f;
+                rate = 1f;
                 playable = AnimationClipPlayable.Create(graph, clip);
                 playable.SetSpeed(0.0);
-                output.SetSourcePlayable(playable);
-                graph.Play();
+                graph.Connect(playable, 0, mixer, 0);
+                blendTime = fade;
+                blend = fade > 0f && previous.IsValid() ? 0f : 1f;
+                Weights();
+            }
+
+            private void Weights()
+            {
+                float w = Mathf.SmoothStep(0f, 1f, blend);
+                mixer.SetInputWeight(0, w);
+                mixer.SetInputWeight(1, previous.IsValid() ? 1f - w : 0f);
             }
 
             public void Tick(float dt)
@@ -159,6 +193,13 @@ namespace KaliRiverSweeper.Player
                 if (!graph.IsValid() || current == null) return;
                 clipTime = (clipTime + dt * rate) % Mathf.Max(0.1f, current.length);
                 playable.SetTime(clipTime);
+                if (previous.IsValid() && previousClip != null)
+                {
+                    previousTime = (previousTime + dt * previousRate) % Mathf.Max(0.1f, previousClip.length);
+                    previous.SetTime(previousTime);
+                }
+                if (blend < 1f) blend = blendTime > 0f ? Mathf.Min(1f, blend + dt / blendTime) : 1f;
+                Weights();
                 graph.Evaluate(0f);
             }
 
@@ -269,11 +310,13 @@ namespace KaliRiverSweeper.Player
             Vector3 exitDir = right;
             Vector3 heroExit = heroAt + exitDir * 13f + fwd * 0.4f;
             Vector3 lifeExit = lifeEnd + exitDir * 12f;
-            Vector3 craneA = Clear(heroAt + Vector3.up * 1f, heroAt - exitDir * 3.5f + fwd * 0.5f + Vector3.up * 1.8f);
-            Vector3 craneB = Clear(heroAt + Vector3.up * 1f, heroAt - exitDir * 4.5f + fwd * 0.5f + Vector3.up * 5.5f);
+            CranePath(heroAt + Vector3.up * 1f, heroAt - exitDir * 3.5f + fwd * 0.5f + Vector3.up * 1.8f,
+                heroAt - exitDir * 4.5f + fwd * 0.5f + Vector3.up * 5.5f, fwd, out Vector3 craneA, out Vector3 craneB);
             Place(craneA, heroAt + exitDir * 6f + Vector3.up * 1f);
             StartCam(MoveRoutine(craneA, craneB, heroAt + exitDir * 6f + Vector3.up * 1f, heroAt + exitDir * 14f, 4.5f));
-            if (rt != null) FaceTowards(rt, heroExit);
+            // Pak RT heads back home the way he came (out of the frame) instead of staying with his head poking
+            // into the bottom of the rising shot
+            if (rt != null) StartCoroutine(Walk(rt, rt.root.position, rtStart, 1.2f));
             if (life != null) StartCoroutine(Walk(life, lifeEnd, lifeExit, 1.45f));
             if (hero != null) StartCoroutine(Walk(hero, heroAt, heroExit, 1.4f));
             yield return Wait(3.2f);
@@ -360,7 +403,7 @@ namespace KaliRiverSweeper.Player
             {
                 StartCam(Track(rt, farCam));
                 StartCoroutine(Say(rt, "???", "Ivan? Ivan! Itu kamu, Nak?", false));
-                yield return Walk(rt, rtStart, rtEnd, far > 12f ? 1.6f : 1.25f);
+                yield return Walk(rt, rtStart, rtEnd, 1.35f);
                 FaceTowards(rt, heroAt);
                 if (hero != null) FaceTowards(hero, rtEnd);
             }
@@ -383,10 +426,13 @@ namespace KaliRiverSweeper.Player
 
             // 6. Ivan turns to the river; the camera rises behind him toward the Pintu Air, then the game title
             if (hero != null) FaceTowards(hero, mountain);
-            Vector3 riseA = Clear(heroAt + Vector3.up * 1.2f, heroAt - toMountain * 3f + Vector3.up * 1.8f);
-            Vector3 riseB = Clear(heroAt + Vector3.up * 1.2f, heroAt - toMountain * 5f + Vector3.up * 7f);
+            // Wesley 7 Dec: the crane backs off as it rises, so Ivan stays in the bottom of the frame with the
+            // mountain ahead of him, and it rises along a line with nothing in the way.
+            Vector3 riseLook = heroAt + toMountain * 25f + Vector3.up * 0.5f;
+            CranePath(heroAt + Vector3.up * 1.2f, heroAt - toMountain * 3f + Vector3.up * 1.8f, heroAt - toMountain * 9f + Vector3.up * 5.5f,
+                Vector3.Cross(Vector3.up, toMountain), out Vector3 riseA, out Vector3 riseB);
             Place(riseA, heroAt + toMountain * 10f + Vector3.up * 1f);
-            StartCam(MoveRoutine(riseA, riseB, heroAt + toMountain * 10f + Vector3.up * 1f, mountain, 4.5f));
+            StartCam(MoveRoutine(riseA, riseB, heroAt + toMountain * 10f + Vector3.up * 1f, riseLook, 4.5f));
             yield return Wait(3.4f);
             yield return Fade(0f, 1f, 1f);
             SetCard("SEBELUM MUSIM HUJAN TIBA", "KALI", "Bersihkan sungai · selamatkan kampung");
@@ -453,6 +499,66 @@ namespace KaliRiverSweeper.Player
 
         private static IEnumerator Hold() { yield break; }
 
+        // A crane move from a to b that sees 'subject' all the way: tries the line as given, then shifted to either
+        // side, and takes the first one with nothing (wall, post, roof, tree) between the two ends or in front of
+        // the subject. Falls back to the given line pulled in by Clear().
+        private void CranePath(Vector3 subject, Vector3 a, Vector3 b, Vector3 side, out Vector3 from, out Vector3 to)
+        {
+            // nearest to the planned line first: shifted sideways, then with a shorter pull-back (a building behind)
+            foreach (float pull in new[] { 1f, 0.65f, 0.4f })
+                foreach (float s in new[] { 0f, 1.5f, -1.5f, 3f, -3f, 5f, -5f, 7f, -7f })
+                {
+                    Vector3 bb = subject + (b - subject) * pull;
+                    bb.y = b.y;
+                    Vector3 pa = a + side * s, pb = bb + side * s;
+                    if (!Blocked(subject, pa) && !Blocked(subject, pb) && !Blocked(pa, pb) && !PassesActor(pa, pb))
+                    {
+                        from = pa;
+                        to = pb;
+                        return;
+                    }
+                }
+            from = Clear(subject, a);
+            to = Clear(subject, b);
+        }
+
+        // True when the camera would pass through (or just over) one of the actors' heads or bodies on the way.
+        private bool PassesActor(Vector3 p, Vector3 q)
+        {
+            foreach (Actor a in actors)
+            {
+                if (a == null || a.root == null) continue;
+                Vector3 feetPos = a.root.position, head = HeadPos(a);
+                for (float k = 0f; k <= 1.001f; k += 0.25f)
+                {
+                    Vector3 body = Vector3.Lerp(feetPos, head + Vector3.up * 0.3f, k);
+                    Vector3 onPath = p + Vector3.Project(body - p, q - p);
+                    float along = Vector3.Dot(onPath - p, q - p) / Mathf.Max(0.0001f, (q - p).sqrMagnitude);
+                    if (along < 0f) onPath = p; else if (along > 1f) onPath = q;
+                    if ((onPath - body).sqrMagnitude < 1.1f * 1.1f) return true;
+                }
+            }
+            return false;
+        }
+
+        private bool Blocked(Vector3 p, Vector3 q)
+        {
+            Vector3 d = q - p;
+            float len = d.magnitude;
+            if (len < 0.01f) return false;
+            if (Physics.SphereCast(p, CamRadius, d / len, out RaycastHit hit, len, ~0, QueryTriggerInteraction.Ignore)
+                && !hit.transform.IsChildOf(transform) && !hit.transform.IsChildOf(player.transform))
+                return true;
+            Ray ray = new Ray(p, d / len);
+            foreach (Bounds box in solidBounds)
+            {
+                Bounds grown = box;
+                grown.Expand(CamRadius * 2f);
+                if (grown.IntersectRay(ray, out float at) && at < len && !grown.Contains(p)) return true;
+            }
+            return false;
+        }
+
         // Pulls a camera spot in toward what it films when a wall, roof or tree is in between.
         private static Vector3 Clear(Vector3 subject, Vector3 wanted)
         {
@@ -477,6 +583,37 @@ namespace KaliRiverSweeper.Player
         {
             if (!IsPlaying || finished) return;
             for (int i = 0; i < actors.Count; i++) Stride(actors[i]);
+            // Wesley 7 Dec: the river looks the way the story says, whatever the run's real clarity is: brown in the
+            // opening, clear in the victory. Set every frame, the game manager broadcasts its own value too.
+            if (forcedClarity >= 0f) Shader.SetGlobalFloat(WaterClarityId, forcedClarity);
+        }
+
+        private static readonly int WaterClarityId = Shader.PropertyToID("_WaterClarity");
+        private const float OpeningClarity = 0.05f; // brown sludge, the litter on the banks shows
+        private const float VictoryClarity = 1f;    // clear teal, the litter on the banks is gone
+        private float forcedClarity = -1f;
+
+        // River trash for the film: drawn for the cutscene camera (not the hidden player camera); none at all in
+        // the victory, where the river has been cleaned.
+        private void StageRiver()
+        {
+            forcedClarity = opening ? OpeningClarity : VictoryClarity;
+            Shader.SetGlobalFloat(WaterClarityId, forcedClarity);
+            KaliBundleField.ViewCamera = cam;
+            KaliBundleField.Hidden = !opening;
+            if (opening) return;
+            foreach (RiverTrashItem item in FindObjectsOfType<RiverTrashItem>())
+                foreach (Renderer r in item.GetComponentsInChildren<Renderer>())
+                    if (r.enabled) { r.enabled = false; hiddenPlayerRenderers.Add(r); }
+        }
+
+        private void RestoreRiver()
+        {
+            forcedClarity = -1f;
+            KaliBundleField.ViewCamera = null;
+            KaliBundleField.Hidden = false;
+            RiverGameManager gm = RiverGameManager.Instance;
+            if (gm != null) Shader.SetGlobalFloat(WaterClarityId, gm.waterClarity);
         }
 
         // ---------------- setup and cleanup ----------------
@@ -522,6 +659,8 @@ namespace KaliRiverSweeper.Player
             cam.depth = 50f; // above the player and menu cameras; they are left as they are
             cam.fieldOfView = 55f;
             CopyUrpSettings(playerCam, cam);
+            StageRiver();
+            CollectSolids();
 
             foreach (Canvas c in FindObjectsOfType<Canvas>())
                 if (c.isRootCanvas && c.enabled && c.renderMode != RenderMode.WorldSpace) { c.enabled = false; hiddenCanvases.Add(c); }
@@ -562,6 +701,8 @@ namespace KaliRiverSweeper.Player
             if (playerBody != null) playerBody.enabled = true;
             if (player != null) player.enabled = true;
             if (cam != null) Destroy(cam.gameObject);
+            RestoreRiver();
+            ReleaseProbe();
             IsPlaying = false;
             if (opening && RiverGameManager.Instance != null && RiverGameManager.Instance.State == KaliGameState.Playing) Time.timeScale = 1f;
 
@@ -601,6 +742,7 @@ namespace KaliRiverSweeper.Player
         {
             foreach (Actor a in actors) a.Dispose();
             if (finished) return;
+            RestoreRiver();
             IsPlaying = false;
             if (opening && Application.isPlaying) Time.timeScale = 1f;
         }
@@ -751,7 +893,7 @@ namespace KaliRiverSweeper.Player
                 a.idle = clipsFrom.idleClip;
                 a.talk = clipsFrom.talkClip != null ? clipsFrom.talkClip : clipsFrom.idleClip;
                 a.current = null;
-                a.Play(a.idle);
+                a.Play(a.idle, 0f);
             }
             return a;
         }
@@ -895,31 +1037,39 @@ namespace KaliRiverSweeper.Player
         private IEnumerator Walk(Actor a, Vector3 from, Vector3 to, float speed)
         {
             if (a == null) yield break;
+            StopTurn(a);
             Vector3 flatDir = Vector3.ProjectOnPlane(to - from, Vector3.up);
             float dist = flatDir.magnitude;
             if (dist < 0.05f) yield break;
-            a.root.rotation = Quaternion.LookRotation(flatDir, Vector3.up);
+            Quaternion heading = Quaternion.LookRotation(flatDir, Vector3.up);
 
-            if (runClip == null) speed = Mathf.Min(speed, 2f); // no run clip: a brisk walk reads better than a sped-up one
+            // Wesley 7 Dec: a normal walking pace. The villager walk clip is made for 1.25 m/s; much faster and the
+            // legs patter. Without a run clip even a hurry stays a brisk walk.
+            if (runClip == null) speed = Mathf.Min(speed, 1.7f);
             bool running = speed > 2.2f && runClip != null;
             AnimationClip gait = running ? runClip : walkClip;
-            if (gait != null)
-            {
-                a.Play(gait);
-                a.rate = speed / (running ? RunClipSpeed : WalkClipSpeed) / Mathf.Max(0.5f, a.root.lossyScale.y);
-            }
+            float clipSpeed = (running ? RunClipSpeed : WalkClipSpeed) * Mathf.Max(0.5f, a.root.lossyScale.y);
+            if (gait != null) a.Play(gait, 0.3f);
 
-            float time = dist / speed;
-            for (float t = 0f; t < time; t += Dt)
+            // speed up over the first steps, slow down into the last ones; the clip plays at the same pace as the
+            // feet move, so they never slide. The body turns toward the path over the first moments, not in one snap.
+            const float accelTime = 0.5f, decelDist = 0.6f;
+            float travelled = 0f, elapsed = 0f;
+            while (travelled < dist)
             {
-                float k = t / time;
-                if (gait == null)
+                float dt = Dt;
+                elapsed += dt;
+                float remaining = dist - travelled;
+                float v = speed * Mathf.Min(1f, Mathf.Lerp(0.3f, 1f, elapsed / accelTime), Mathf.Lerp(0.35f, 1f, remaining / decelDist));
+                travelled = Mathf.Min(dist, travelled + v * dt);
+                a.root.rotation = Quaternion.RotateTowards(a.root.rotation, heading, 420f * dt);
+                if (gait != null) a.rate = v / clipSpeed;
+                else
                 {
-                    float ease = Mathf.Clamp01(Mathf.Min(k / 0.12f, (1f - k) / 0.18f));
-                    a.walk = Mathf.Lerp(0.25f, 1f, ease);
-                    a.phase += Dt * speed / a.stride * Mathf.PI;
+                    a.walk = Mathf.Clamp01(v / speed);
+                    a.phase += dt * v / a.stride * Mathf.PI;
                 }
-                Vector3 p = Vector3.Lerp(from, to, k);
+                Vector3 p = from + flatDir / dist * travelled;
                 p.y = GroundY(p, groundY);
                 a.root.position = p;
                 yield return null;
@@ -927,16 +1077,41 @@ namespace KaliRiverSweeper.Player
             Vector3 end = to;
             end.y = GroundY(to, groundY);
             a.root.position = end;
+            a.root.rotation = heading;
             a.walk = 0f;
-            a.rate = 1f;
-            a.Play(a.idle);
+            a.Play(a.idle, 0.35f);
         }
 
-        private static void FaceTowards(Actor a, Vector3 target)
+        // Wesley 7 Dec: turns like a person does, over a short moment (feet shuffling with the walk clip when it is a
+        // big turn), instead of snapping round in one frame.
+        private void FaceTowards(Actor a, Vector3 target)
         {
-            if (a == null) return;
+            if (a == null || a.root == null) return;
             Vector3 d = Vector3.ProjectOnPlane(target - a.root.position, Vector3.up);
-            if (d.sqrMagnitude > 0.01f) a.root.rotation = Quaternion.LookRotation(d, Vector3.up);
+            if (d.sqrMagnitude <= 0.01f) return;
+            StopTurn(a);
+            a.turn = StartCoroutine(Turn(a, Quaternion.LookRotation(d, Vector3.up)));
+        }
+
+        private void StopTurn(Actor a)
+        {
+            if (a.turn != null) StopCoroutine(a.turn);
+            a.turn = null;
+        }
+
+        private IEnumerator Turn(Actor a, Quaternion to)
+        {
+            float angle = Quaternion.Angle(a.root.rotation, to);
+            bool step = angle > 50f && walkClip != null && a.current == a.idle;
+            if (step) { a.Play(walkClip, 0.15f); a.rate = 0.7f; }
+            while (a.root != null && Quaternion.Angle(a.root.rotation, to) > 0.5f)
+            {
+                a.root.rotation = Quaternion.RotateTowards(a.root.rotation, to, 300f * Dt);
+                yield return null;
+            }
+            if (a.root != null) a.root.rotation = to;
+            if (step && a.current == walkClip) a.Play(a.idle, 0.2f);
+            a.turn = null;
         }
 
         // ---------------- medal ----------------
@@ -1011,9 +1186,114 @@ namespace KaliRiverSweeper.Player
 
         private void Place(Vector3 pos, Vector3 lookAt)
         {
+            pos = KeepOutOfSolids(pos);
             cam.transform.position = pos;
-            cam.transform.rotation = Quaternion.LookRotation(lookAt - pos, Vector3.up);
+            Vector3 view = lookAt - pos;
+            if (view.sqrMagnitude > 0.0001f) cam.transform.rotation = Quaternion.LookRotation(view, Vector3.up);
         }
+
+        // ---------------- camera never inside a model ----------------
+        // Wesley 7 Dec: every camera spot, held or moving (the crane rises too), is pushed out of whatever it would
+        // end up inside: colliders, the houses and stalls that have no collider (their mesh box), the ground and
+        // the river surface. Shots are framed with Clear() first; this is the last guard, run on every frame.
+
+        private const float CamRadius = 0.32f;
+        private readonly List<Bounds> solidBounds = new List<Bounds>();
+        private readonly Collider[] overlapHits = new Collider[24];
+        private SphereCollider probe;
+
+        // Buildings and big props drawn without any collider: remember their box in the world. (Their mesh is no use:
+        // static batching hands back the whole combined batch.)
+        private void CollectSolids()
+        {
+            solidBounds.Clear();
+            foreach (MeshRenderer r in FindObjectsOfType<MeshRenderer>())
+            {
+                Bounds b = r.bounds;
+                if (!r.enabled || !r.gameObject.activeInHierarchy || b.size.y < 1f) continue;
+                if (b.size.x > 30f || b.size.z > 30f) continue; // terrain, hills: a box that big would swallow the shot
+                if (r.name.StartsWith("Backdrop_") || r.transform.IsChildOf(transform)) continue; // far scenery, our actors
+                if (r.GetComponentInParent<Collider>() != null || r.GetComponentInChildren<Collider>() != null) continue;
+                solidBounds.Add(b);
+            }
+        }
+
+        private SphereCollider Probe()
+        {
+            if (probe != null) return probe;
+            var go = new GameObject("CutsceneCameraProbe");
+            go.transform.SetParent(transform, false);
+            go.transform.position = new Vector3(0f, -5000f, 0f); // active (ComputePenetration needs it) but far away
+            probe = go.AddComponent<SphereCollider>();
+            probe.isTrigger = true;
+            probe.radius = CamRadius;
+            return probe;
+        }
+
+        private void ReleaseProbe()
+        {
+            if (probe != null) Destroy(probe.gameObject);
+            probe = null;
+        }
+
+        private Vector3 KeepOutOfSolids(Vector3 pos)
+        {
+            for (int pass = 0; pass < 3; pass++)
+            {
+                Vector3 before = pos;
+                pos = PushOutOfColliders(pos);
+                pos = PushOutOfBoxes(pos);
+                pos = AboveGroundAndWater(pos);
+                if ((pos - before).sqrMagnitude < 0.0001f) break;
+            }
+            return pos;
+        }
+
+        private Vector3 PushOutOfColliders(Vector3 pos)
+        {
+            int n = Physics.OverlapSphereNonAlloc(pos, CamRadius, overlapHits, ~0, QueryTriggerInteraction.Ignore);
+            if (n == 0) return pos;
+            SphereCollider p = Probe();
+            for (int i = 0; i < n; i++)
+            {
+                Collider c = overlapHits[i];
+                if (c == null || c == p || c.transform.IsChildOf(transform)) continue;
+                if (c.transform.IsChildOf(player.transform)) continue; // the hidden player body
+                if (Physics.ComputePenetration(p, pos, Quaternion.identity, c, c.transform.position, c.transform.rotation,
+                        out Vector3 dir, out float dist))
+                    pos += dir * (dist + 0.02f);
+            }
+            return pos;
+        }
+
+        private Vector3 PushOutOfBoxes(Vector3 pos)
+        {
+            for (int i = 0; i < solidBounds.Count; i++)
+            {
+                Bounds b = solidBounds[i];
+                b.Expand(CamRadius * 2f);
+                if (!b.Contains(pos)) continue;
+                // out through the nearest side or the roof (never down into the ground)
+                Vector3 min = b.min, max = b.max;
+                float best = max.y - pos.y;
+                Vector3 outPos = new Vector3(pos.x, max.y, pos.z);
+                if (pos.x - min.x < best) { best = pos.x - min.x; outPos = new Vector3(min.x, pos.y, pos.z); }
+                if (max.x - pos.x < best) { best = max.x - pos.x; outPos = new Vector3(max.x, pos.y, pos.z); }
+                if (pos.z - min.z < best) { best = pos.z - min.z; outPos = new Vector3(pos.x, pos.y, min.z); }
+                if (max.z - pos.z < best) { outPos = new Vector3(pos.x, pos.y, max.z); }
+                pos = outPos;
+            }
+            return pos;
+        }
+
+        private Vector3 AboveGroundAndWater(Vector3 pos)
+        {
+            if (!float.IsInfinity(waterY) && pos.y < waterY + 0.3f && IsOverWater(pos)) pos.y = waterY + 0.3f;
+            return pos;
+        }
+
+        private static bool IsOverWater(Vector3 pos) =>
+            Mathf.Abs(pos.x - KaliBundleField.ChannelCenterX(pos.z)) < KaliBundleField.ChannelHalfWidth(pos.z) + 0.5f;
 
         private IEnumerator MoveRoutine(Vector3 fromPos, Vector3 toPos, Vector3 fromLook, Vector3 toLook, float seconds)
         {
