@@ -1,7 +1,7 @@
 """Ember cat 5L - used 5 litre paint pail: tapered galvanised body, rolled rim, ear lugs,
 wire bail with a plastic grip tube and paint drip streaks.
 
-Grip at the origin = middle of the bail's grip tube; the pail hangs below (-Z).
+Grip at the origin = the rim of a rope coil; the pail hangs on the rope below it (-Z) and is the thrown piece.
 """
 import bpy  # must be first
 from math import cos, radians, sin, pi
@@ -18,6 +18,7 @@ SPEC = {
         ("#c8402a", 0.0, 0.45),  # 1 paint drip streaks
         ("#1e1e1e", 0.0, 0.30),  # 2 bail grip tube
         ("#6f767d", 1.0, 0.45),  # 3 wire bail, ear lugs, pins
+        ("#c9a46a", 0.0, 0.30),  # 4 rope
     ],
 }
 
@@ -28,6 +29,12 @@ R_BOT = 0.095        # bottom diameter 0.19 m
 EAR_Z = -0.06        # bail ends (ear lugs) height
 BAIL_RX = 0.11       # bail half width (ends on the ears)
 BAIL_RZ = 0.06       # bail arc height above EAR_Z (top of arc at z = 0)
+# 7 Dec (JC): thrown on a rope like the 20 L pail: the fist grips a rope coil, the pail (piece "Load") hangs under it and
+# flies, the rope (piece "Rope") stretches from the coil's bottom to the bail's grip tube.
+COIL_R = 0.05
+LOAD_SHIFT = (COIL_R, 0.0, -0.13)
+ROPE_TOP = (COIL_R, 0.0, -COIL_R)
+SPEC["pivots"] = {"Rope": ROPE_TOP, "Load": LOAD_SHIFT}       # the load pivot is the grip tube (bail top)
 
 
 def _add(op, **kw):
@@ -63,12 +70,23 @@ def _wall_r(z):
 
 def build():
     parts = []
+    hand = []
+    for y in (-0.009, 0.009):                        # rope coil, gripped on its rim at the origin
+        ring = _add("torus", major_segments=12, minor_segments=5, major_radius=COIL_R, minor_radius=0.009,
+                    location=(COIL_R, y, 0.0), rotation=(radians(90), 0, 0))
+        hand.append(tc.tag(ring, 4))
+    hand.append(tc.tag(_seg(ROPE_TOP, LOAD_SHIFT, 0.005), 4, "Rope"))
 
     # tapered pail body, open top; bottom closed separately
     body = _add("cone", vertices=16, radius1=R_BOT, radius2=R_TOP, depth=TOP_Z - BOT_Z,
                 end_fill_type="NOTHING", location=(0, 0, (TOP_Z + BOT_Z) / 2))
     parts.append(tc.tag(body, 0))
     parts.append(tc.tag(_cyl((0, 0, BOT_Z + 0.002), R_BOT, 0.004, 16), 0))
+    # inner wall (normals inward): the open one-sided body showed a hole when seen from inside (7 Dec)
+    inner = _add("cone", vertices=16, radius1=R_BOT - 0.004, radius2=R_TOP - 0.004, depth=TOP_Z - BOT_Z - 0.004,
+                 end_fill_type="NOTHING", location=(0, 0, (TOP_Z + BOT_Z) / 2 + 0.002))
+    inner.data.flip_normals()
+    parts.append(tc.tag(inner, 0))
 
     # rolled rim around the opening
     rim = _add("torus", major_segments=16, minor_segments=5, major_radius=R_TOP,
@@ -102,4 +120,7 @@ def build():
     grip = _cyl((0, 0, 0), 0.011, 0.09, 10, rot=(0, radians(90), 0))
     parts.append(tc.tag(grip, 2))
 
-    return parts
+    for o in parts:                                  # under the coil, thrown on its own
+        o.location += Vector(LOAD_SHIFT)
+        o["kali_piece"] = "Load"
+    return hand + parts

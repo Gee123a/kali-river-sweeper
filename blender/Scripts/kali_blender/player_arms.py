@@ -8,6 +8,9 @@ Unity) placed at the camera's ToolSocket:
                     L_Arm > L_Forearm             shoulder point beside the camera, so the elbow bends and the wrist
                                                   stays on the hand. L_Arm must stay a direct child of the rig root:
                                                   KaliPlayerController scales it to hide the left arm.
+                    ToolLoad                      the thrown load (bucket, magnet, cast net: the tool FBX's _Load
+                                                  child, KaliArmsDriver): on ToolHolder, except in a throw, where it
+                                                  flies on the take's keys while the fist keeps the grip (7 Dec).
 Takes: Idle_Hold (2 s loop) + every take in tool_swing.KEYS.
 """
 import math
@@ -30,7 +33,7 @@ PALETTE = rc.Palette([
     ("sleeve_dark", "#C2410C"), ("cuff", "#FDBA74"),
 ])
 IDLE_FRAMES = 60
-TAKES = {"Idle_Hold": IDLE_FRAMES, "Idle_Hang": IDLE_FRAMES, **T.TAKES}
+TAKES = {"Idle_Hold": IDLE_FRAMES, "Idle_Hang": IDLE_FRAMES, "Idle_Pole": IDLE_FRAMES, **T.TAKES}
 LEFT_ON_SHAFT = 0.18                     # metres up the tool shaft from the grip (rest; the hand slides in takes)
 # Shoulder joints in camera space (Unity metres), where a real body has them: 0.19 m either side of the chest centre,
 # 0.27 m below the eyes. The chest is turned TORSO_YAW deg to the right of the view (left shoulder forward), the way
@@ -48,9 +51,22 @@ HOLD_EULER = (10.0, -35.0, 0.0)
 # shaft grip their load would reach back into the camera, so in these takes the tool is not welded to the hand: the right
 # arm rests in HANG_Q (FK_NAMES, deg: fist low on the right) and ToolHolder sits in the fist at HANG_HOLDER_EULER (Unity
 # camera-space Euler), the load hanging below it. Moves of the take turn both the same way.
-HANG_Q = (81.0, -30.0, 41.0, 68.0, 1.0, 4.0, -9.0)
-HANG_HOLDER_EULER = (80.0, 0.0, 0.0)
+# 7 Dec (JC): Euler(80, 0, 0) turned the load back into the camera (the bucket hung behind the view, only the rope coil
+# showed). Now the fist is held out ahead on the right and the load hangs forward-down (head 32 deg below level), so the
+# bucket / net bundle / pump is in view at the bottom right (searched: fist at camera (0.24, -0.14, 0.42), no violation).
+HANG_Q = (90.0, -30.0, 40.0, 35.0, 1.0, 4.0, -9.0)
+HANG_HOLDER_EULER = (-40.0, 0.0, 0.0)
 HANG_TAKES = ("Idle_Hang", "EmberLempar", "JalaTebar", "PompaSedot")
+# Long pole scoops held in the middle like a spear (7 Dec, JC: Serok Saringan): the same grip, the hold turned about the
+# right fist so the head (POLE_HEAD m up the shaft) sits in the middle of the screen. Serok Jaring / Jumbo too:
+# their meshes put the hoop centre POLE_HEAD m from the grip. Their take moves in camera axes.
+POLE_TAKES = ("Idle_Pole", "SerokTombak")
+POLE_HEAD = 1.52
+# The right fist low at the side: the palm-out grip cannot turn a visible fist far enough left to aim the head at the
+# middle (searched 7 Dec), so the right hand sits below the screen and the left hand holds POLE_LEFT_ON_SHAFT m up the
+# shaft, in view at the bottom, like the front hand on a spear.
+POLE_GRIP_IN_CAMERA = (0.24, -0.42, 0.28)
+POLE_LEFT_ON_SHAFT = 0.35
 SHOULDER_SLACK = 0.08                    # the shoulder blade moves this far at most (shrug / protraction), metres
 UPPER_LEN, FORE_LEN = 0.30, 0.27
 WRIST_U, WRIST_W = 0.026, -0.080         # wrist point in the hand frame
@@ -64,8 +80,8 @@ PHOTO_BACK = (0.80, 0.10, -0.60)
 # Solved 5 Dec by a search over these values against the anatomy checks (wrist ext 10-40, ulnar <= 25, elbow 20-120
 # deg and pointing down, thumb on top): back-of-hand roll about the shaft from the photo pose, oblique angle, which
 # way the shaft runs, wrist extension and deviation (+ radial, - ulnar).
-GRIP = {"R": {"roll": 165, "oblique": 20, "sign": 1, "ext": 25, "dev": 10},
-        "L": {"roll": 105, "oblique": 20, "sign": -1, "ext": 25, "dev": 0}}
+GRIP = {"R": {"roll": 345, "oblique": 20, "sign": 1, "ext": 25, "dev": 10},
+        "L": {"roll": 165, "oblique": 20, "sign": -1, "ext": 25, "dev": 0}}
 # Anatomical ranges (deg) checked by the QA: wrist extension 70 / flexion 80 / radial 25 / ulnar 40; elbow 0..145.
 WRIST_LIMITS = {"ext": 70.0, "flex": 80.0, "radial": 25.0, "ulnar": 40.0}
 
@@ -97,9 +113,10 @@ HAND_KEYS = {
 }
 # Finger opening per take: (frame, (right, left)); 0 = grip, 1 = open hand, negative = squeeze harder.
 FINGER_KEYS = {
-    "JalaTebar": [(0, (0, 0)), (25, (0, 0)), (28, (1, 1)), (33, (0.8, 0.8)), (37, (0, 0)), (41, (0.5, 0.5)),
+    # 7 Dec (JC): the right fist keeps the rope coil / hand line through the throw (only the load flies)
+    "JalaTebar": [(0, (0, 0)), (25, (0, 0)), (28, (0, 1)), (33, (0, 0.8)), (37, (0, 0)), (41, (0, 0.5)),
                   (45, (0, 0)), (54, (0, 0))],
-    "EmberLempar": [(0, (0, 0)), (13, (0, 0)), (16, (0.6, 0.6)), (24, (0.4, 0.4)), (27, (0, 0)), (30, (0.5, 0.5)),
+    "EmberLempar": [(0, (0, 0)), (13, (0, 0)), (16, (0, 0.6)), (24, (0, 0.4)), (27, (0, 0)), (30, (0, 0.5)),
                     (34, (0, 0)), (48, (0, 0))],
     "CapitJepit": [(0, (0, 0)), (9, (0, 0)), (12, (-0.3, -0.3)), (22, (-0.3, -0.3)), (27, (0, 0)), (30, (0, 0))],
     "PompaSedot": [(0, (0, 0)), (6, (0, 0)), (10, (-0.15, -0.15)), (14, (0, 0)), (18, (-0.15, -0.15)), (22, (0, 0)),
@@ -361,7 +378,8 @@ def _bones_world():
     """Rest bones in world space: (name, head, tail, parent)."""
     tool = _tool_frame()
     shaft = tool.to_3x3() @ Z
-    out = [("ToolHolder", Vector((0, 0, 0)), Vector((0, 0, 0.15)), None)]
+    out = [("ToolHolder", Vector((0, 0, 0)), Vector((0, 0, 0.15)), None),
+           ("ToolLoad", Vector((0, 0, 0)), Vector((0, 0, 0.15)), None)]
     for side, gz in (("R", 0.0), ("L", LEFT_ON_SHAFT)):
         grip = tool.translation + shaft * gz
         out.append((f"{side}_Hand", grip, grip + shaft * 0.08, "ToolHolder"))
@@ -521,11 +539,24 @@ def solve_fk(side, target_dh, q0, qreg, steps=(2.0, 1.0, 0.5, 0.25), smooth=True
     return q
 
 
-def _hold(hang=False):
+def _hold(hang=False, pole=False):
     if hang:                                             # the hanging rest is an arm pose, the hand goes where it lands
         return _dh_of("R", *fk_hand("R", HANG_Q)[2:])
     rot = (rc._F.inverted() @ rc.unity_euler_matrix(HOLD_EULER) @ rc._F).to_4x4()
-    return Matrix.Translation(rc.unity_to_blender_vec(HOLD_IN_CAMERA)) @ rot
+    hold = Matrix.Translation(rc.unity_to_blender_vec(HOLD_IN_CAMERA)) @ rot
+    return _pole_hold(hold) if pole else hold
+
+
+def _pole_hold(base):
+    """The shaft hold moved down to POLE_GRIP_IN_CAMERA and turned about the fist so the head lands on the view axis."""
+    hold = Matrix.Translation(_cam(POLE_GRIP_IN_CAMERA)) @ base.to_3x3().to_4x4()
+    tool = T.tool_world(hold @ _holder_world((0, 0, 0), (0, 0, 0)))
+    g, shaft = tool.translation, (tool.to_3x3() @ Z).normalized()
+    eye, fwd = _cam((0, 0, 0)), (_cam((0, 0, 1)) - _cam((0, 0, 0))).normalized()
+    e = g - eye                                          # head on the view axis: |eye + fwd * d - g| = POLE_HEAD
+    d = e.dot(fwd) + math.sqrt(max(0.0, e.dot(fwd) ** 2 - e.length_squared + POLE_HEAD ** 2))
+    turn = shaft.rotation_difference((eye + fwd * d - g).normalized()).to_matrix().to_4x4()
+    return Matrix.Translation(g) @ turn @ Matrix.Translation(-g) @ hold
 
 
 def _hang_holder(grip, move):
@@ -547,13 +578,13 @@ def _target(hold, dh, hang):
 _CACHE = {}
 
 
-def rest_fk(hang=False):
+def rest_fk(hang=False, pole=False):
     """The right arm's rest angles: closest real pose to the (pulled-in) tool hold, tried from a few starts."""
-    key = "rest_hang" if hang else "rest"
+    key = "rest_pole" if pole else "rest"
     if hang:
         return list(HANG_Q)
     if key not in _CACHE:
-        hold = _hold(hang)
+        hold = _hold(hang, pole)
         mid = [(lo + hi) / 2 for lo, hi in FK_LIMITS]
         starts = [(fl, ab, ro, el, 0, 10, -10) for fl in (20, 50) for ab in (0, 30) for ro in (0, 40) for el in (80, 120)]
         best = min((solve_fk("R", hold, s0, mid, (8.0, 4.0, 2.0, 1.0, 0.5), False) for s0 in starts),
@@ -619,23 +650,29 @@ def take_states(take):
     keys = IDLE_KEYS if take.startswith("Idle_") else T.KEYS[take]
     hand = HAND_KEYS.get(take)
     n = TAKES[take]
-    hang = take in HANG_TAKES
-    q_rest = rest_fk(hang)
-    rest_er_key = "rest_er_hang" if hang else "rest_er"
+    hang, pole = take in HANG_TAKES, take in POLE_TAKES
+    q_rest = rest_fk(hang, pole)
+    rest_er_key = "rest_er_hang" if hang else "rest_er_pole" if pole else "rest_er"
     h0inv = _holder_world((0, 0, 0), (0, 0, 0)).inverted()
-    hold = _hold(hang)
+    hold = _hold(hang, pole)
     rest_dh = _dh_of("R", *fk_hand("R", q_rest)[2:])
     # right arm angles per frame, then eased onto the rest angles over the last frames so every take ends exactly home
     qs, q = [], list(q_rest)
     for f in range(n + 1):
         hw, dh = hand_delta(keys, f, hand)
         at_rest = (dh.to_translation().length < 1e-6 and dh.to_quaternion().angle < 1e-6)
-        q = list(q_rest) if (at_rest and f == 0) else solve_fk("R", _target(hold, dh, hang), q, q_rest)
+        q = list(q_rest) if (at_rest and f == 0) else solve_fk("R", _target(hold, dh, hang or pole), q, q_rest)
         qs.append(q)
     for f in range(max(1, n - END_EASE), n + 1):
         t = _smooth((f - (n - END_EASE)) / END_EASE)
         qs[f] = [x + (y - x) * t for x, y in zip(qs[f], q_rest)]
-    out, left, er = [], (LEFT_ON_SHAFT, 0.0), None
+    home_left = (LEFT_ON_SHAFT, 0.0)
+    if pole:                                             # the turned hold: the left hand takes the shaft where it can
+        def cost(s_, th):                                # in reach, forearm turned least (room for the take's moves)
+            st = arm_state("L", _left_dh(rest_dh, s_, th))
+            return arm_violation(st) * 10 + abs(s_ - POLE_LEFT_ON_SHAFT) * 2 + abs(st["pron"]) * 0.01
+        home_left = min((cost(s_, th), s_, th) for s_ in (0.3, 0.35) for th in range(-120, 121, 6))[1:]
+    out, left, er = [], home_left, None
     for f in range(n + 1):
         hw, dh = hand_delta(keys, f, hand)
         q = qs[f]
@@ -646,16 +683,18 @@ def take_states(take):
         else:
             holder = dh_r @ h0inv.inverted()
         tool_move = holder @ h0inv                       # the left hand holds the tool in hand, not the thrown one
-        if hand:                                         # the thrown net / bucket flies on its own keys
+        load = holder
+        if hand:                                         # the thrown net / bucket flies on its own keys (ToolLoad);
+                                                         # the fist keeps the grip, the rope stretches after it
             (i0, i1, o0, o1), _hk = hand
             wfly = _smooth((f - i0) / (i1 - i0)) * (1.0 - _smooth((f - o0) / (o1 - o0)))
             if wfly > 0.0:
                 move = hw @ h0inv
                 fly = (_hang_holder((rest_dh @ h0inv.inverted()).translation + move.translation, move) if hang
                        else rest_dh @ hw)
-                holder = _blend(holder, fly, wfly)
+                load = _blend(holder, fly, wfly)
         if at_rest:
-            left = (LEFT_ON_SHAFT, 0.0)
+            left = home_left
             if rest_er_key not in _CACHE:
                 _CACHE[rest_er_key] = arm_state("L", _left_dh(rest_dh, *left))["er"]
             st_l = arm_state("L", _left_dh(tool_move, *left), _CACHE[rest_er_key])
@@ -664,12 +703,12 @@ def take_states(take):
             left = (s_, th)
             if f > n - END_EASE:                         # settle back onto the rest grip with the right arm
                 t = _smooth((f - (n - END_EASE)) / END_EASE)
-                left = (s_ + (LEFT_ON_SHAFT - s_) * t, th * (1 - t))
+                left = (s_ + (home_left[0] - s_) * t, th + (home_left[1] - th) * t)
                 home = _CACHE.get(rest_er_key) or st_l["er"]
                 er_mix = tuple(x + (y - x) * t for x, y in zip(st_l["er"], home))
                 st_l = arm_state("L", _left_dh(tool_move, *left), er_mix)
         er = st_l["er"]
-        out.append({"H": holder, "q": q, "R": (dh_r, fk_state("R", q)), "L": (_left_dh(tool_move, *left), st_l),
+        out.append({"H": holder, "Load": load, "q": q, "R": (dh_r, fk_state("R", q)), "L": (_left_dh(tool_move, *left), st_l),
                     "grip": left, "hold": arm_violation(st_l) == 0})
     # the left hand lets go where its arm cannot hold the shaft, and takes hold again after: ease to L_FREE and back
     free_dh = _dh_of("L", *fk_hand("L", L_FREE)[2:])
@@ -696,7 +735,9 @@ def pose_at(rig, take, f, fingers=None):
     hw = fr["H"]
     world, arm_inv, bones = rig.matrix_world, rig.matrix_world.inverted(), rig.data.bones
     basis = bones["ToolHolder"].matrix_local.inverted() @ (arm_inv @ hw)
-    out = {"ToolHolder": (basis.to_quaternion(), basis.translation.copy())}
+    lb = bones["ToolLoad"].matrix_local.inverted() @ (arm_inv @ fr["Load"])
+    out = {"ToolHolder": (basis.to_quaternion(), basis.translation.copy()),
+           "ToolLoad": (lb.to_quaternion(), lb.translation.copy())}
     opened = rc.hermite_keys(fingers, f) if fingers else (0.0, 0.0)
     for side, op in zip(("R", "L"), opened):
         dh, st = fr[side]

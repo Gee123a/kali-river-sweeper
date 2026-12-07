@@ -201,9 +201,9 @@ bpy.ops.import_scene.fbx(filepath=fbx)
 arms = [o for o in bpy.data.objects if o.type == "ARMATURE"]
 ms = [o for o in bpy.data.objects if o.type == "MESH"]
 FINGER_BONES = [b[0] for sd in "RL" for b in PA.FINGER_META[sd]]
-ARM_BONES = ["ToolHolder", "R_Hand", "L_Hand", "R_Arm", "L_Arm", "R_Forearm", "L_Forearm"] + FINGER_BONES
+ARM_BONES = ["ToolHolder", "ToolLoad", "R_Hand", "L_Hand", "R_Arm", "L_Arm", "R_Forearm", "L_Forearm"] + FINGER_BONES
 check(len(FINGER_BONES) == 28 and len(arms) == 1 and sorted(arms[0].data.bones.keys()) == sorted(ARM_BONES),
-      "SK_PlayerArms bones ToolHolder, R/L_Hand, R/L_Arm, R/L_Forearm + 14 finger bones per hand")
+      "SK_PlayerArms bones ToolHolder, ToolLoad, R/L_Hand, R/L_Arm, R/L_Forearm + 14 finger bones per hand")
 check(len(ms) == 1 and PA.TRI_BUDGET[0] <= tris(ms[0]) <= PA.TRI_BUDGET[1], f"SK_PlayerArms tris {tris(ms[0]) if ms else None}")
 check(bool(ms) and skin_stats(ms[0], ARM_BONES)[0] == 0, "SK_PlayerArms unweighted 0")
 for name, frames in PA.TAKES.items():
@@ -241,10 +241,13 @@ check(gap < 1e-3 and stretch < 1e-3, f"wrist stays on the hand (gap {gap:.5f} m)
 check(min(bend) > 10 and max(bend) < 145, f"elbow bent on every frame, inside 10-145 (min {min(bend):.1f}, max {max(bend):.1f} deg)")
 check(max(olec_up) < 0.0, f"elbow points down on every frame (highest olecranon z {max(olec_up):+.2f})")
 # every take starts and ends with the hands on the tool grip, fingers closed round it; the hanging takes start and
-# end on Idle_Hang (tool hanging from the fist, left hand free)
+# end on Idle_Hang (tool hanging from the fist, left hand free), the mid-pole serok takes on Idle_Pole
 rc.set_take(rig, "Idle_Hang")
 bpy.context.scene.frame_set(0)
 hang_rest = {b: rig.pose.bones[b].matrix_basis.copy() for b in ["R_Hand", "L_Hand"] + FINGER_BONES}
+rc.set_take(rig, "Idle_Pole")                     # the mid-pole serok hold: the left hand grips where it reaches
+bpy.context.scene.frame_set(0)
+pole_rest = {b: rig.pose.bones[b].matrix_basis.copy() for b in ["R_Hand", "L_Hand"] + FINGER_BONES}
 home = 0.0
 for take, frames in PA.TAKES.items():
     rc.set_take(rig, take)
@@ -252,25 +255,50 @@ for take, frames in PA.TAKES.items():
         bpy.context.scene.frame_set(fr)
         for b in ["R_Hand", "L_Hand"] + FINGER_BONES:
             pb = rig.pose.bones[b]
-            ref = hang_rest[b] if take in PA.HANG_TAKES else Matrix.Identity(4)
+            ref = hang_rest[b] if take in PA.HANG_TAKES else pole_rest[b] if take in PA.POLE_TAKES else Matrix.Identity(4)
             d = ref.inverted() @ pb.matrix_basis
             home = max(home, d.to_quaternion().rotation_difference(Quaternion()).angle, d.translation.length)
 check(home < 1e-3, f"hands and fingers back on the grip at the start / end of every take (err {home:.5f})")
-# hanging tools (buckets, net, pumps) hang below the fist on Idle_Hang: the tool's -Z head points down
+# hanging tools (buckets, net, pumps) on Idle_Hang: the tool's -Z head points down and ahead, into the view (7 Dec: the
+# old check measured an extra axis swap and passed while the load hung back behind the camera)
 hold = PA.take_states("Idle_Hang")[0]["H"]
-head = T.tool_world(hold, (-18, -8, 0)).to_3x3() @ rc._F @ Vector((0, 0, -1))   # tool mesh head (-Y data)
-check(head.normalized().z < -0.7, f"Idle_Hang: a -Z tool hangs down from the fist (head dir z {head.normalized().z:+.2f})")
-# the cast net opens the right hand: index fingertip moves away from the palm when the net is let go
-rc.set_take(rig, "JalaTebar")
-tip = {}
-for fr in (20, 28):
-    bpy.context.scene.frame_set(fr)
-    pb = rig.pose.bones
-    tip[fr] = (pb["R_Index3"].tail - pb["R_Hand"].head).length
-check(tip[28] > tip[20] + 0.02, f"JalaTebar opens the hand on release (index tip {tip[20]:.3f} -> {tip[28]:.3f} m)")
-_o, _a, _b, _w, _f = PA._hand_frame("R", 0.0)
-thumb = (_a * 0.5 - _b).normalized()
-check(thumb.z > 0.2, f"R thumb on top of the grip (up {thumb.z:+.2f})")   # the left hand holds the shaft from below
+head = (T.tool_world(hold, (-18, -8, 0)).to_3x3() @ Vector((0, 0, -1))).normalized()   # tool data head = -Z
+_eye = PA._cam((0, 0, 0))
+_down, _fwd = -(PA._cam((0, 1, 0)) - _eye).normalized(), (PA._cam((0, 0, 1)) - _eye).normalized()
+check(head.dot(_down) > 0.3 and head.dot(_fwd) > 0.5,
+      f"Idle_Hang: a -Z tool hangs down and ahead of the fist (down {head.dot(_down):+.2f}, forward {head.dot(_fwd):+.2f})")
+# thrown loads (7 Dec, JC): the right fist keeps the rope coil / hand line, only ToolLoad flies (2 m+ out) and comes back;
+# in every other take ToolLoad stays on ToolHolder
+far, stray, tipd = {}, 0.0, 0.0
+for take in PA.TAKES:
+    for f, st in enumerate(PA.take_states(take)):
+        d = (st["Load"].translation - st["H"].translation).length
+        if take in PA.HAND_KEYS:
+            far[take] = max(far.get(take, 0.0), d)
+        else:
+            stray = max(stray, d, st["Load"].to_quaternion().rotation_difference(st["H"].to_quaternion()).angle)
+for take in PA.HAND_KEYS:
+    rc.set_take(rig, take)
+    tips = []
+    for fr in range(PA.TAKES[take] + 1):
+        bpy.context.scene.frame_set(fr)
+        tips.append((rig.pose.bones["R_Index3"].tail - rig.pose.bones["R_Hand"].head).length)
+    tipd = max(tipd, max(tips) - min(tips))
+    st0, st1 = PA.take_states(take)[0], PA.take_states(take)[-1]
+    back = max((st["Load"].translation - st["H"].translation).length for st in (st0, st1))
+    check(far[take] > 1.5 and back < 1e-4, f"{take}: the load flies {far[take]:.2f} m out on the rope and is hauled home")
+check(tipd < 1e-4, f"the right fist stays closed on the coil / hand line through the throws (index tip moves {tipd:.5f} m)")
+check(stray < 1e-6, f"ToolLoad on ToolHolder in every other take (off by {stray:.6f})")
+# palm-out grip (7 Dec, JC's spoon / gayung references): the player sees the curled fingers round the handle, not the
+# back of the hand (the old 165 deg grip scored -0.039 m here)
+rc.set_take(rig, "Idle_Hold")
+bpy.context.scene.frame_set(0)
+pb, _m = rig.pose.bones, rig.matrix_world
+_names = ("Index", "Middle", "Ring", "Pinky")
+_knuck = sum((_m @ pb[f"R_{n}1"].head for n in _names), Vector()) / 4
+_curl = sum((_m @ pb[f"R_{n}2"].tail for n in _names), Vector()) / 4
+_face = (_curl - _knuck).dot((PA._cam((0, 0, 0)) - _knuck).normalized())
+check(_face > -0.02, f"R grip palm-out: curled fingers turned to the eye, not the back of the hand ({_face:+.3f} m)")
 # every joint of both arms inside human range on every frame of every take (a real arm could hold each pose):
 # the right arm by its joint angles, the left arm by the joints its IK found on the shaft
 lim, (sup, pro) = PA.WRIST_LIMITS, PA.PRONATION_LIMITS
