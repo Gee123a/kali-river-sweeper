@@ -178,15 +178,18 @@ namespace KaliRiverSweeper.Editor
                         Assert(startLbl != null && startLbl.text.StartsWith("Lanjutkan"), "StartMenu shows 'Lanjutkan' when save exists");
                         Assert(saveLbl != null && saveLbl.gameObject.activeSelf && saveLbl.text.StartsWith("Tersimpan "),
                             "StartMenu shows 'Tersimpan ...' subtitle when save exists");
-                        Assert(newGameBtn != null && newGameBtn.gameObject.activeSelf && newGameLbl != null && newGameLbl.text == "Permainan baru  [N]",
-                            "StartMenu shows 'Permainan baru  [N]' when save exists");
+                        Assert(newGameBtn != null && newGameBtn.gameObject.activeSelf && newGameLbl != null && newGameLbl.text == "Permainan baru",
+                            "StartMenu shows 'Permainan baru' when save exists");
 
-                        // 2-press confirm deletes save and RefreshTitleSave cleans UI.
+                        // Permainan baru asks with the Tidak / Ya dialog: Tidak keeps the save, Ya deletes it.
                         InvokeNonPublic(menu, "ConfirmNewGame");
-                        Assert(newGameLbl.text == "Yakin? Simpanan terhapus" && KaliSave.Read() != null,
-                            "First press on Permainan baru arms confirm without deleting save");
+                        Assert(KaliConfirmDialog.IsOpen && KaliSave.Read() != null,
+                            "Permainan baru opens the confirm dialog without deleting save");
+                        KaliConfirmDialog.AnswerForTest(false);
+                        Assert(!KaliConfirmDialog.IsOpen && KaliSave.Read() != null, "Tidak closes the dialog and keeps the save");
                         InvokeNonPublic(menu, "ConfirmNewGame");
-                        Assert(KaliSave.Read() == null, "Second press on Permainan baru deletes save");
+                        KaliConfirmDialog.AnswerForTest(true);
+                        Assert(KaliSave.Read() == null, "Ya on Permainan baru deletes save");
                         InvokeNonPublic(menu, "RefreshTitleSave");
                         Assert(startLbl.text.StartsWith("Mulai") && !saveLbl.gameObject.activeSelf && !newGameBtn.gameObject.activeSelf,
                             "Deleting save restores 'Mulai' and hides save subtitle + Permainan baru");

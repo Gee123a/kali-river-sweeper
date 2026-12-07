@@ -252,7 +252,7 @@ namespace KaliRiverSweeper.Player
             if (gm != null && (gm.State != KaliGameState.Playing || gm.activeEnding != GameEnding.None))
             {
                 // Spec I: input frozen outside Playing. Title is driven by the menu; Esc resumes from Paused; [R] restarts at the end.
-                if (gm.State == KaliGameState.Paused && WasKeyPressed(KeyAction.Escape)) gm.TogglePause();
+                if (gm.State == KaliGameState.Paused && !KaliConfirmDialog.IsBusy && WasKeyPressed(KeyAction.Escape)) gm.TogglePause();
                 else if (gm.activeEnding != GameEnding.None && WasKeyPressed(KeyAction.R)) gm.RestartRun();
                 scoopHolding = false;
                 return;
@@ -272,7 +272,7 @@ namespace KaliRiverSweeper.Player
                 // Shop UI owns the mouse; movement, look and scoop are paused. Esc / [E] closes.
                 if (WasKeyPressed(KeyAction.Escape) || WasKeyPressed(KeyAction.E)) CloseShop();
             }
-            else if (gm != null && WasKeyPressed(KeyAction.Escape))
+            else if (gm != null && !KaliConfirmDialog.IsBusy && WasKeyPressed(KeyAction.Escape))
             {
                 gm.TogglePause();
                 return;
