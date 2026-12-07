@@ -1920,7 +1920,8 @@ namespace KaliRiverSweeper.Player
         {
             while (t != null)
             {
-                if (t.name.Contains(token)) return t;
+                // Drop-off kiosks such as "DropOffB3_DermagaTengah" are named after the dock they stand beside: never a dock.
+                if (t.name.Contains(token) && !(token == "Dermaga" && t.name.StartsWith("DropOff", StringComparison.Ordinal))) return t;
                 t = t.parent;
             }
             return null;
