@@ -7,6 +7,6 @@ river with floating trash (bottle, kresek, styrofoam, can) and a bamboo serok sc
 
 It is a 2048 px wide transparent PNG. In Unity set Texture Type to **Sprite (2D and UI)** for the welcome screen.
 
-Source: `blender/build_logo.py` (rebuilds the PNG and the scene) and `blender/KALI_Logo.blend`:
+Source: `blender/Scripts/build_logo.py` (rebuilds the PNG and the scene) and `blender/Modelling/Branding/KALI_Logo.blend`:
 
-    blender -b --factory-startup -P blender/build_logo.py
+    blender -b --factory-startup -P blender/Scripts/build_logo.py

@@ -321,7 +321,7 @@ Open follow-ups:
 - [ ] Re-test in Play Mode.
 
 ## Playtest round 2 (2026-11-29)
-- [x] Hand no longer wraps backward: elbow points moved low and outward in `blender/kali_blender/player_arms.py`, FBX rebuilt.
+- [x] Hand no longer wraps backward: elbow points moved low and outward in `blender/Scripts/kali_blender/player_arms.py`, FBX rebuilt.
 - [x] Quests harder, cash + trust prizes only; quest tools sold at Kopdes.
 - [x] 20 drop points; petugas collects after 15 s and pays then. Trash Boom labelled as the automatic machine.
 - [x] New player-centred, zoomable, animated map (`KaliMinimap`, `[M]` big, `[N]` zoom).

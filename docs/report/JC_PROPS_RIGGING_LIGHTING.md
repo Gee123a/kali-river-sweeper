@@ -21,7 +21,7 @@ Author: Jason Christopher (JC). Task J6 in `plan.md`. Numbers are from `main` on
 
 ## 2. Process (rubric: Process Proof)
 
-- **Every asset comes from code.** Each prop family has a Python module under `blender/kali_blender/` (`trash/`, `tools/`, `products/`, `equipment/`, `bundles/`, `villager*.py`, `player_arms.py`, `excavator_*.py`). One headless command rebuilds a family: `blender -b --factory-startup -P blender/build_all.py -- --only <family>`. The `.blend` files in `blender/` are what was last built, so the meshes, UVs and rigs can be opened and shown live.
+- **Every asset comes from code.** Each prop family has a Python module under `blender/Scripts/kali_blender/` (`trash/`, `tools/`, `products/`, `equipment/`, `bundles/`, `villager*.py`, `player_arms.py`, `excavator_*.py`). One headless command rebuilds a family: `blender -b --factory-startup -P blender/Scripts/build_all.py -- --only <family>`. The `.blend` files in `blender/` are what was last built, so the meshes, UVs and rigs can be opened and shown live.
 - **Export contract.** Every exported FBX has its transforms applied, `-Z Forward`, `Y Up` and scale 1.0. Unity builders turn the FBX files into prefabs with the same settings each time:
   - `KaliPropPrefabBuilder`: **KALI > JC > Build All JC Prefabs**
   - `KaliToolSwingBuilder`: **KALI > JC > Build Tool Swing Rig**

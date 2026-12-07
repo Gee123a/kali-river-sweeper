@@ -11,7 +11,7 @@ Two builders live here:
 ## Lantern & beacon (JC)
 
 1. Export the meshes and atlas first (Blender 5.x, headless):
-   `blender -b --factory-startup -P blender/build_all.py -- --only equipment`
+   `blender -b --factory-startup -P blender/Scripts/build_all.py -- --only equipment`
    -> `Props/Equipment/Meshes/SM_Prop_{LanternWarung,WarningBeacon,BeaconRotor}.fbx`
    + `Props/Equipment/Textures/T_Equipment_Atlas_{Albedo,Normal,Mask,Emission}.png`.
 2. In Unity: **KALI > Lighting > Build Lantern & Beacon Prefabs**. It creates or updates (GUIDs kept):

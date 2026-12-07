@@ -12,7 +12,7 @@ namespace KaliRiverSweeper.EnvEditor
     ///   PF_Env_RumahBiasa_A / _B      ordinary ground houses for the inner rows.
     /// Same contract as PF_Env_RumahPanggung (pivot bottom centre, front +X, stilts from -0.5, solid Rumah_*
     /// colliders on floor and stairs), so KaliKampungBuilder can mix them. Meshes and collider boxes come
-    /// from blender/wesley_env/rumah_varian.py (SM_Env_RumahVarian.fbx + Data/rumah_varian.json).
+    /// from blender/Scripts/wesley_env/rumah_varian.py (SM_Env_RumahVarian.fbx + Data/rumah_varian.json).
     /// Also makes M_Env_TembokRumah (plaster walls, tinted per house) and M_Env_JalanKampung (village lanes).
     /// </summary>
     public static class EnvHouseBuilder
