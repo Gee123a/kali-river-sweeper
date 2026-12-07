@@ -132,6 +132,7 @@ Import: **Animation Type = Generic**, Avatar = Create From This Model, Root node
 | `SerokanScoop` | 0.8 s | small pull back, net dips forward-down, drags, lifts out, settles |
 | `GancoHookSwing` | 0.7 s | hook raised, strikes forward-down, bites, yanks back toward the player |
 | `TombakThrust` | 0.6 s | spear levelled and drawn back, stabs straight forward, holds, pulls out |
+| `SerokTombak` | 0.8 s | serok saringan held mid-pole: draw back, stab forward head-down, handle drops so the head scoops up, lift |
 
 Use:
 1. Drop the FBX model under the camera's `ToolSocket` (local position / rotation 0) and add an `Animator`
@@ -157,12 +158,14 @@ Import: **Generic**, Avatar Create From This Model, Root node None. Clips:
 | Clip | Frames (s) | Loop | Notes |
 |---|---|---|---|
 | `Idle_Hold` | 60 (2.0) | yes | slight breathing sway of the held tool |
-| `Idle_Hang` | 60 (2.0) | yes | same sway for hanging tools: fist low on the right, the load hangs below it, left hand free |
+| `Idle_Hang` | 60 (2.0) | yes | same sway for hanging tools: fist held out on the right, the load hangs forward-down in view at the bottom right, left hand free |
+| `Idle_Pole` | 60 (2.0) | yes | same sway, serok saringan (#6) held mid-pole like a spear, its head in the middle of the screen |
 | `SerokanScoop` | 24 (0.8) | no | identical ToolHolder motion to `Anim_PlayerToolSwing` |
 | `GancoHookSwing` | 21 (0.7) | no | identical ToolHolder motion to `Anim_PlayerToolSwing` |
 | `TombakThrust` | 18 (0.6) | no | identical ToolHolder motion to `Anim_PlayerToolSwing` |
-| `JalaTebar` | 54 (1.8) | no | J2 cast net: wind up right, swing across, fingers open on release, net flies 2.6 m, haul back |
-| `EmberLempar` | 48 (1.6) | no | J2 rope bucket / magnet: swing back, toss out, haul in hand over hand |
+| `SerokTombak` | 24 (0.8) | no | identical ToolHolder motion to `Anim_PlayerToolSwing` |
+| `JalaTebar` | 54 (1.8) | no | J2 cast net: wind up right, swing across, the fist keeps the hand line, the net (`ToolLoad`) flies out, spreads on the water, gathers as it is hauled back |
+| `EmberLempar` | 48 (1.6) | no | J2 rope bucket / magnet: swing back, toss out, the fist keeps the rope coil, the bucket (`ToolLoad`) lands ~2.5 m out on the rope, haul in |
 | `CapitJepit` | 30 (1.0) | no | J2 grabber / tongs: reach down, squeeze, lift out |
 | `PompaSedot` | 36 (1.2) | no | J2 pump / siphon / skimmer: nozzle down, three strokes |
 | `AmbilAlat` | 21 (0.7) | no | J3 pick the tool up from below into the hold |
@@ -184,6 +187,26 @@ engine pump, magnet) reached back into the camera and filled the screen. The rop
 (`EmberLempar`, `JalaTebar`, `PompaSedot`) now rest in `Idle_Hang`: the right arm in a fixed pose (`HANG_Q`), the
 tool not welded to the hand but sitting in the fist turned so its load hangs down (`HANG_HOLDER_EULER`), the left
 hand free. The skimmer (#20) is in the pump family, so it is held low across the bottom right.
+
+**Changed 7 Dec (JC, serok saringan):** tool #6 is held in the middle of its pole (the mesh grip moved 0.9 m up the
+pole) and has its own family `PoleScoop` (7): it rests in `Idle_Pole` and scoops with `SerokTombak`. The same
+palm-out grip; the right fist sits low at the side (`POLE_GRIP_IN_CAMERA`), the hold turned so the cup lands in the
+middle of the screen, the left hand 0.35 m up the shaft. The palm-out grip cannot aim the head at the middle from a
+fist that is in view, so the right fist is below the screen. Rebuild the controller: KALI > JC > Build Tool Swing Rig.
+
+**Changed 7 Dec (JC, ember and jala):** in `Idle_Hang` the bucket hung behind the view (only the rope coil showed).
+`HANG_HOLDER_EULER` is now `(-40, 0, 0)` and `HANG_Q` holds the fist out ahead on the right, so the bucket, net bundle
+or pump hangs forward-down in view at the bottom right (also tools 15, 18, 20). The `EmberLempar` and `JalaTebar`
+flight keys are higher, so the load flies through the view. Buckets #5 and #9 are open at the top with an inner wall.
+No controller rebuild: the states are the same, only the clip data changed.
+
+**Changed 7 Dec (JC, thrown on a rope):** the fist now grips the rope coil / hand line on its rim (it sat inside the
+coil, holding air) and keeps it through the throw: only the load flies, on a new bone `ToolLoad` (sibling of
+`ToolHolder`; on it in every other take). Tools 5, 9, 14 and 16 have FBX children `<name>_Load` (pivot = rope tie) and
+`<name>_Rope` (pivot = rope start). `KaliArmsDriver` puts the load on `ToolLoad` and stretches the rope from its pivot to
+the load's; the cast net's blend shape `Open` spreads it between 1.5 and 2.4 m of rope out. After a pull, Unity rebuilds
+`PF_PlayerArms` (new bone) and the tool prefabs (new children) by itself once it is out of Play mode
+(`RebuildIfStale`, `RebuildToolPrefabsIfStale`); by hand: KALI > JC > Build Tool Swing Rig and Build Tool Prefabs.
 
 Camera setup:
 1. Put the `SK_PlayerArms` model under `Main Camera/ToolSocket` with localPosition 0, localRotation 0

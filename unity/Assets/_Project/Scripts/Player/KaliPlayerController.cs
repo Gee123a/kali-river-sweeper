@@ -1847,7 +1847,11 @@ namespace KaliRiverSweeper.Player
             {
                 activeToolVisual = Instantiate(prefab, toolSocket);
                 activeToolVisual.transform.localPosition = Vector3.zero;
-                activeToolVisual.transform.localRotation = Quaternion.Euler(tool.HeadDir == "-Z" ? -18f : 65f, -8f, 0f);
+                // JC 7 Dec: +Z tools also turn -90 deg round their handle: the palm-out grip turned the hand round the
+                // shaft, this keeps every tool facing as before (tool_swing.TOOL_ROLL).
+                activeToolVisual.transform.localRotation = tool.HeadDir == "-Z"
+                    ? Quaternion.Euler(-18f, -8f, 0f)
+                    : Quaternion.Euler(65f, -8f, 0f) * Quaternion.Euler(0f, -90f, 0f);
 
                 // Ensure equipped PF_Tool_* BoxCollider never collides with player CharacterController or raycasts
                 foreach (Collider col in activeToolVisual.GetComponentsInChildren<Collider>(true))
@@ -1889,7 +1893,7 @@ namespace KaliRiverSweeper.Player
             if (leftHandBone != null) leftHandBone.localScale = Vector3.zero;
         }
 
-        private const float ShortToolScale = 1.5f, ShortToolLift = 0.13f;
+        private const float ShortToolScale = 1.5f, ShortToolLift = 0.055f; // JC 7 Dec: handle runs through the fist, not pinched at its end
         public const float ShaftReachM = 0.30f; // lowered from 0.40: the left fist now rests 0.18 m up the shaft (player_arms.py LEFT_ON_SHAFT, slides 0.16-0.60 m), not 0.42 m. Short tools top out at 0.224 m, poles start at 1.135 m, so 0.30 keeps #1-#4 one-handed and all poles two-handed
 
         // ponytail: mesh AABB corners in the tool root's local space; the shaft runs along local +Y (measured in Unity).

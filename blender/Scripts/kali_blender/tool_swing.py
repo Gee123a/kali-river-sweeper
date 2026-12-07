@@ -32,6 +32,15 @@ KEYS = {
         (21, (0, 0.05, -0.03), (-14, 0, 2)),
         (24, (0, 0, 0), (0, 0, 0)),
     ],
+    "SerokTombak": [           # 0.8 s long pole scoop held mid-shaft like a spear (camera axes, about the fist): draw
+        (0, (0, 0, 0), (0, 0, 0)),                  # back, stab forward with the head dipping in, keep pushing while
+        (4, (0.01, 0.03, -0.10), (-4, 0, 0)),       # the handle drops so the head scoops up, lift the load, settle
+        (9, (-0.02, 0.03, 0.26), (14, 0, 0)),
+        (13, (-0.03, -0.10, 0.34), (-10, 0, 0)),
+        (17, (-0.02, -0.06, 0.20), (-14, 0, 0)),
+        (21, (0, -0.01, 0.04), (-5, 0, 0)),
+        (24, (0, 0, 0), (0, 0, 0)),
+    ],
     "GancoHookSwing": [        # 0.7 s: raise, strike forward-down, bite, yank back
         (0, (0, 0, 0), (0, 0, 0)),
         (5, (0.02, 0.15, -0.12), (-42, 0, 6)),
@@ -58,9 +67,9 @@ KEYS = {
         (16, (0.12, 0.03, -0.12), (-12, 36, 15)),
         (24, (-0.06, 0.09, 0.22), (-25, -18, -8)),
         (28, (-0.05, 0.30, 1.30), (-55, -10, 0)),
-        (36, (0.00, -0.55, 2.60), (35, 0, 0)),
-        (42, (0.00, -0.70, 2.40), (40, 0, 0)),
-        (47, (0.00, -0.35, 1.20), (20, 0, 0)),
+        (36, (0.00, 0.49, 2.60), (35, 0, 0)),      # 7 Dec: the spread net lands on the water ~3 m out, in view
+        (42, (0.00, 0.40, 2.40), (40, 0, 0)),      # (was -0.55 / -0.70 / -0.35: it sank out of sight); the hand
+        (47, (0.00, 0.10, 1.20), (20, 0, 0)),      # keeps the hand line, the net gathers as it is hauled in
         (51, (0.00, -0.08, 0.30), (5, 0, 0)),
         (54, (0, 0, 0), (0, 0, 0)),
     ],
@@ -68,9 +77,9 @@ KEYS = {
         (0, (0, 0, 0), (0, 0, 0)),                  # haul it back hand over hand
         (8, (0.03, -0.05, -0.08), (35, 0, 0)),
         (15, (0.00, 0.12, 0.40), (-55, 0, 0)),
-        (22, (0.00, -0.60, 2.00), (-15, 0, 0)),
-        (28, (0.00, -1.00, 2.10), (0, 0, 0)),
-        (36, (0.00, -0.55, 1.00), (10, 0, 0)),
+        (22, (0.00, 0.45, 1.60), (-15, 0, 0)),     # 7 Dec: arcs up and lands on the water ~2.5 m out, in view
+        (28, (0.00, 0.30, 2.10), (0, 0, 0)),       # (was -0.60 / -1.00 / -0.55: under the water); the fist keeps
+        (36, (0.00, 0.15, 1.00), (10, 0, 0)),      # the rope coil, only the bucket flies
         (43, (0.00, -0.12, 0.25), (5, 0, 0)),
         (48, (0, 0, 0), (0, 0, 0)),
     ],
@@ -119,8 +128,11 @@ KEYS = {
     ],
 }
 TAKES = {name: keys[-1][0] for name, keys in KEYS.items()}
-# KaliPlayerController parents +Z-head tools with this localRotation (kept under ToolHolder).
+# KaliPlayerController parents +Z-head tools with this localRotation (kept under ToolHolder), then turns them
+# TOOL_ROLL deg about their own handle (Unity local up): the palm-out grip (player_arms GRIP roll 345, 7 Dec) turned
+# the hand round the shaft, and the roll keeps every tool facing as before (tool +X data = up in the hand).
 TOOL_LOCAL_EULER = (65, -8, 0)
+TOOL_ROLL = -90
 SOCKET_IN_CAMERA = (0.30, -0.22, 0.68)      # KaliToolSwingSetup.cs
 
 
@@ -134,7 +146,8 @@ def unity_bone_world(pos, euler):
 
 def tool_world(holder_world, euler=TOOL_LOCAL_EULER):
     """World matrix of a tool mesh (Blender data, grip at origin) parented under ToolHolder in Unity."""
-    m = (holder_world.to_3x3() @ S_FLIP @ rc.unity_euler_matrix(euler) @ rc._F).to_4x4()
+    roll = rc.unity_euler_matrix((0, TOOL_ROLL, 0)) if euler == TOOL_LOCAL_EULER else rc.unity_euler_matrix((0, 0, 0))
+    m = (holder_world.to_3x3() @ S_FLIP @ rc.unity_euler_matrix(euler) @ roll @ rc._F).to_4x4()
     m.translation = holder_world.translation
     return m
 
