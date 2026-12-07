@@ -22,6 +22,8 @@ Thrown tools (rope bucket, magnet, cast net; 7 Dec): parts tagged tag(obj, swatc
 into child objects <name>_Load / <name>_Rope with their pivot at SPEC["pivots"][piece]. In the game the hand keeps the
 root (the grip), the load flies on the arms' ToolLoad bone and the rope stretches from its pivot to the load's pivot
 (KaliArmsDriver). A module function open_shape(co) -> co adds shape key "Open" to the load (the cast net spreads).
+A "Jaw" piece (snake grabber, 7 Dec) is a moving part on the grip: module SHAPES = {"Jaw": ("Close", fn)} gives it a
+shape key the arms' ToolAction bone drives.
 """
 import importlib
 import math
@@ -124,7 +126,7 @@ def tag(obj, swatch, piece=None):
     return obj
 
 
-PIECES = ("Load", "Rope")
+PIECES = ("Load", "Rope", "Jaw")
 
 
 def meshes_of(obj):
@@ -190,7 +192,7 @@ def _finish(obj, material_name):
         poly.use_smooth = False
 
 
-def assemble(spec, parts, material_name=MATERIAL_NAME, open_shape=None):
+def assemble(spec, parts, material_name=MATERIAL_NAME, open_shape=None, shapes=None):
     """Join tagged parts into one finished tool object named spec['name'] (+ thrown pieces as children)."""
     if not parts:
         raise ValueError(f"{spec['name']}: build() returned no parts")
@@ -226,11 +228,15 @@ def assemble(spec, parts, material_name=MATERIAL_NAME, open_shape=None):
         pivot = Vector(spec["pivots"][pc])
         for v in child.data.vertices:
             v.co -= pivot
-        if pc == "Load" and open_shape is not None:   # cast net: closed bundle -> spread net
+        shape = dict(shapes or {})
+        if open_shape is not None:                    # cast net: closed bundle -> spread net
+            shape["Load"] = ("Open", open_shape)
+        if pc in shape:
+            key_name, fn = shape[pc]
             child.shape_key_add(name="Basis", from_mix=False)
-            key = child.shape_key_add(name="Open", from_mix=False)
+            key = child.shape_key_add(name=key_name, from_mix=False)
             for kv, v in zip(key.data, child.data.vertices):
-                kv.co = Vector(open_shape(v.co + pivot)) - pivot
+                kv.co = Vector(fn(v.co + pivot)) - pivot
         child.location = pivot
         children.append(child)
     obj = _join(root_parts, spec["name"])
@@ -251,7 +257,7 @@ def build_tool(mod_name, collection=None):
     """Import a tool module, build it, assemble it, link to `collection`. Returns object."""
     mod = load_tool_module(mod_name)
     parts = mod.build()
-    obj = assemble(mod.SPEC, parts, open_shape=getattr(mod, "open_shape", None))
+    obj = assemble(mod.SPEC, parts, open_shape=getattr(mod, "open_shape", None), shapes=getattr(mod, "SHAPES", None))
     if collection is not None:
         for o in meshes_of(obj):
             for c in list(o.users_collection):

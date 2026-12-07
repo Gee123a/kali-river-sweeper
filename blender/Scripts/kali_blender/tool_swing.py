@@ -102,6 +102,41 @@ KEYS = {
         (30, (0.00, -0.02, 0.05), (10, 0, 0)),
         (36, (0, 0, 0), (0, 0, 0)),
     ],
+    # 7 Dec (JC): capit revisions. The garden fork jabs, the snake grabber thrusts and pinches (player_arms.ACTION_KEYS
+    # works its jaws), the hand siphon is pumped with both hands, shaking back and forth while it sucks.
+    "GarpuTusuk": [            # 1.0 s garden fork: draw back, three quick jabs forward-down into the water, settle
+        (0, (0, 0, 0), (0, 0, 0)),
+        (4, (0.02, 0.02, -0.10), (28, 0, 0)),
+        (7, (-0.03, -0.05, 0.20), (34, -2, 0)),
+        (10, (0.01, 0.00, -0.04), (28, 0, 0)),
+        (13, (-0.03, -0.05, 0.20), (34, -2, 0)),
+        (16, (0.01, 0.00, -0.04), (28, 0, 0)),
+        (19, (-0.03, -0.05, 0.22), (35, -2, 0)),
+        (24, (0.00, 0.00, -0.03), (12, 0, 0)),
+        (30, (0, 0, 0), (0, 0, 0)),
+    ],
+    "CapitUlarJepit": [        # 1.0 s snake grabber held like the pole scoops (Idle_Pole: tip in the middle of the screen,
+        (0, (0, 0, 0), (0, 0, 0)),                  # camera axes): draw back, thrust straight ahead, the jaws pinch the
+        (5, (0.01, 0.02, -0.10), (-3, 0, 0)),       # item (frames 10-13), lift it out, bring it in, jaws open
+        (10, (-0.01, -0.02, 0.28), (6, 0, 0)),
+        (14, (-0.01, -0.02, 0.28), (6, 0, 0)),
+        (20, (0.00, 0.04, 0.08), (-8, 0, 0)),
+        (25, (0.00, 0.01, -0.02), (-2, 0, 0)),
+        (30, (0, 0, 0), (0, 0, 0)),
+    ],
+    "PompaSiphon": [           # 1.2 s hand siphon, both hands: lower the foot valve into the water, shake it back and
+        (0, (0, 0, 0), (0, 0, 0)),                  # forth to suck (short quick strokes), lift out
+        (6, (0.00, -0.06, 0.08), (12, 0, 0)),
+        (9, (0.00, -0.06, 0.13), (14, 0, 0)),
+        (12, (0.00, -0.06, 0.05), (12, 0, 0)),
+        (15, (0.00, -0.06, 0.13), (14, 0, 0)),
+        (18, (0.00, -0.06, 0.05), (12, 0, 0)),
+        (21, (0.00, -0.06, 0.13), (14, 0, 0)),
+        (24, (0.00, -0.06, 0.05), (12, 0, 0)),
+        (27, (0.00, -0.06, 0.12), (14, 0, 0)),
+        (31, (0.00, -0.02, 0.04), (5, 0, 0)),
+        (36, (0, 0, 0), (0, 0, 0)),
+    ],
     # J3: taking a tool up, emptying the load at a station / drop box, and the Q dump into the river.
     "AmbilAlat": [             # 0.7 s pick the tool up from below into the hold
         (0, (0.05, -0.32, -0.05), (60, 0, 15)),
