@@ -41,6 +41,21 @@ KEYS = {
         (17, (0.01, -0.03, -0.12), (22, 0, 0)),
         (21, (0, 0, 0), (0, 0, 0)),
     ],
+    "GergajiSweep": [          # 1.0 s petrol pole cutter (#19): lower the blade bar toward the water, sweep right to left
+        # low across the surface, pull the cut mat back toward the player, settle
+        (0, (0, 0, 0), (0, 0, 0)),
+        (5, (0.14, -0.1, 0.16), (40, 40, 0)),
+        (8, (0.1, -0.14, 0.24), (46, 30, -4)),
+        (10, (0.043, -0.14, 0.24), (50, 30.0, -4)),
+        (12, (-0.013, -0.14, 0.24), (50, 13.0, -4)),
+        (14, (-0.07, -0.14, 0.24), (50, -4.0, -4)),
+        (16, (-0.127, -0.14, 0.24), (50, -21.0, -4)),
+        (18, (-0.183, -0.14, 0.24), (50, -38.0, -4)),
+        (20, (-0.24, -0.14, 0.24), (50, -55.0, -4)),
+        (22, (-0.24, -0.14, 0.24), (50, -55, 4)),
+        (25, (-0.02, -0.06, -0.08), (25, -8, 0)),
+        (30, (0, 0, 0), (0, 0, 0)),
+    ],
     "TombakThrust": [          # 0.6 s pike-pole pull: raise and level, reach forward-down to the water, tilt so the
         (0, (0, 0, 0), (0, 0, 0)),                  # hook bites the rim, brief hold, strong pull back, settle
         (4, (0.02, 0.06, -0.10), (-30, 0, 4)),

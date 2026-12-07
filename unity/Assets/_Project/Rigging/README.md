@@ -132,6 +132,7 @@ Import: **Animation Type = Generic**, Avatar = Create From This Model, Root node
 | `SerokanScoop` | 0.8 s | small pull back, net dips forward-down, drags, lifts out, settles |
 | `GancoHookSwing` | 0.7 s | hook raised, strikes forward-down, bites, yanks back toward the player |
 | `TombakThrust` | 0.6 s | spear levelled and drawn back, stabs straight forward, holds, pulls out |
+| `GergajiSweep` | 1.0 s | petrol pole cutter (#19): blade bar lowered to the water in front-right, swept right to left across the surface with a buzz jitter, cut mat pulled back toward the player |
 
 Use:
 1. Drop the FBX model under the camera's `ToolSocket` (local position / rotation 0) and add an `Animator`
@@ -161,6 +162,7 @@ Import: **Generic**, Avatar Create From This Model, Root node None. Clips:
 | `SerokanScoop` | 24 (0.8) | no | identical ToolHolder motion to `Anim_PlayerToolSwing` |
 | `GancoHookSwing` | 21 (0.7) | no | identical ToolHolder motion to `Anim_PlayerToolSwing` |
 | `TombakThrust` | 18 (0.6) | no | identical ToolHolder motion to `Anim_PlayerToolSwing` |
+| `GergajiSweep` | 30 (1.0) | no | identical ToolHolder motion to `Anim_PlayerToolSwing`; no hand-off keys (both hands stay on the shaft) |
 | `JalaTebar` | 54 (1.8) | no | J2 cast net: wind up right, swing across, fingers open on release, net flies 2.6 m, haul back |
 | `EmberLempar` | 48 (1.6) | no | J2 rope bucket / magnet: swing back, toss out, haul in hand over hand |
 | `CapitJepit` | 30 (1.0) | no | J2 grabber / tongs: reach down, squeeze, lift out |
@@ -206,7 +208,8 @@ Menu **KALI > JC > Build Tool Swing Rig** (run in the team's Unity 2022.3):
   `Idle_Hold`, one-shot `SerokanScoop` on trigger `Scoop`, `GancoHookSwing` on
   trigger `Hook` and `TombakThrust` on trigger `Thrust`, all returning to the default state at the end of the clip;
 - J2/J3: int `ToolFamily` (default -1) makes `Scoop` / `Hook` play that family's take (0 SerokanScoop, 1 EmberLempar,
-  2 JalaTebar, 3 CapitJepit, 4 PompaSedot, 5 GancoHookSwing, 6 TombakThrust); at -1 the old Scoop/Hook clips play.
+  2 JalaTebar, 3 CapitJepit, 4 PompaSedot, 5 GancoHookSwing, 6 TombakThrust, 7 GergajiSweep); at -1 the old Scoop/Hook clips play.
+  `KaliArmsDriver.FamilyOf(19)` (Ganco Gergaji, tool #19) is family 7 `Sweep`, no longer `Hook`; the Scoop/Hook trigger plays it.
   Triggers `PickUp` > `AmbilAlat`, `PutAway` > `SetorMuatan`, `Dump` > `BuangMuatan`, from either idle;
 - arms rig: `ToolFamily` 1, 2 or 4 cross-fades `Idle_Hold` to `Idle_Hang` (0.2 s) and any other value back; those
   families' takes start from and return to `Idle_Hang`;
