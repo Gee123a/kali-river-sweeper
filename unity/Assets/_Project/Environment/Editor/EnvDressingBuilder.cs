@@ -18,7 +18,7 @@ namespace KaliRiverSweeper.EnvEditor
     ///    Pos Ronda) + wayfinding signposts, positions from env_dressing.json
     /// 5. PF_Env_TandaLayanan: floor mark + post sign at every station service point (Core Mechanics v2,
     ///    spec A); EnvServicePointMarks snaps them onto Ivan's "&lt;Station&gt;_ServicePoint" triggers
-    /// 6. PF_Env_KampungDressing: every street lamp and plant laid out by blender/wesley_env/dressing.py;
+    /// 6. PF_Env_KampungDressing: every street lamp and plant laid out by blender/Scripts/wesley_env/dressing.py;
     ///    run it with Main.unity open so spots inside houses / near NPCs are skipped
     /// Re-running is safe: assets are updated in place (GUIDs kept), old lamps are replaced.
     /// </summary>
