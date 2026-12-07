@@ -4,7 +4,7 @@ both meeting a small yoke under a 0.60 m wire hoop at the top (+Z). The hoop pla
 the pole axis and a deep black nylon mesh bag hangs back from it.
 
 7 Dec (JC): held mid-pole like a spear: the grip (origin, on the left pole's grip tape) sits POLE_HEAD m below the
-hoop centre, so the net lands in the middle of the screen. The hoop is turned to the YZ plane and the bag hangs to -X,
+hoop centre and on the left pole (the hand held the gap between the poles), so the net lands in the middle of the screen. The hoop is turned to the YZ plane and the bag hangs to -X,
 mouth on +X, which the hand turns up; the bag has an inner wall so it shows no hole from inside.
 """
 import bpy  # must be first
@@ -98,6 +98,6 @@ def build():
     turn = Matrix.Translation((0, 0, HOOP_C)) @ Matrix.Rotation(radians(90), 4, "Z") @ Matrix.Translation((0, 0, -HOOP_C))
     for p in parts[first_head:]:           # bag +Y -> -X: hangs down in the hand, mouth up
         p.matrix_world = turn @ p.matrix_world
-    for p in parts:
-        p.matrix_world = Matrix.Translation((0, 0, -GRIP_Z)) @ p.matrix_world
+    for p in parts:                        # grip on the left pole itself, not in the gap between the two
+        p.matrix_world = Matrix.Translation((-POLE_XS[0], 0, -GRIP_Z)) @ p.matrix_world
     return parts
