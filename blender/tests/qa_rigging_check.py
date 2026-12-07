@@ -259,10 +259,14 @@ for take, frames in PA.TAKES.items():
             d = ref.inverted() @ pb.matrix_basis
             home = max(home, d.to_quaternion().rotation_difference(Quaternion()).angle, d.translation.length)
 check(home < 1e-3, f"hands and fingers back on the grip at the start / end of every take (err {home:.5f})")
-# hanging tools (buckets, net, pumps) hang below the fist on Idle_Hang: the tool's -Z head points down
+# hanging tools (buckets, net, pumps) on Idle_Hang: the tool's -Z head points down and ahead, into the view (7 Dec: the
+# old check measured an extra axis swap and passed while the load hung back behind the camera)
 hold = PA.take_states("Idle_Hang")[0]["H"]
-head = T.tool_world(hold, (-18, -8, 0)).to_3x3() @ rc._F @ Vector((0, 0, -1))   # tool mesh head (-Y data)
-check(head.normalized().z < -0.7, f"Idle_Hang: a -Z tool hangs down from the fist (head dir z {head.normalized().z:+.2f})")
+head = (T.tool_world(hold, (-18, -8, 0)).to_3x3() @ Vector((0, 0, -1))).normalized()   # tool data head = -Z
+_eye = PA._cam((0, 0, 0))
+_down, _fwd = -(PA._cam((0, 1, 0)) - _eye).normalized(), (PA._cam((0, 0, 1)) - _eye).normalized()
+check(head.dot(_down) > 0.3 and head.dot(_fwd) > 0.5,
+      f"Idle_Hang: a -Z tool hangs down and ahead of the fist (down {head.dot(_down):+.2f}, forward {head.dot(_fwd):+.2f})")
 # the cast net opens the right hand: index fingertip moves away from the palm when the net is let go
 rc.set_take(rig, "JalaTebar")
 tip = {}

@@ -60,10 +60,17 @@ def build():
     for p, q in zip(pts[:-1], pts[1:]):
         parts.append(tc.tag(_seg(p, q, 0.0035, 6), 2))
 
-    # 20 L bucket: tapered cone, narrow bottom, top diameter 0.30 m, body hangs to -Z
+    # 20 L bucket: tapered cone, narrow bottom, top diameter 0.30 m, body hangs to -Z. Open top (7 Dec: it was capped
+    # like a lid), closed bottom, and an inner wall so the open one-sided body shows no hole from inside.
     bucket = _add("cone", vertices=16, radius1=0.13, radius2=0.15, depth=BUCKET_H,
-                  end_fill_type="NGON", location=(0, 0, BUCKET_TOP - BUCKET_H / 2))
+                  end_fill_type="NOTHING", location=(0, 0, BUCKET_TOP - BUCKET_H / 2))
     parts.append(tc.tag(bucket, 0))
+    parts.append(tc.tag(_add("cylinder", vertices=16, radius=0.13, depth=0.004, end_fill_type="NGON",
+                             location=(0, 0, BUCKET_TOP - BUCKET_H + 0.002)), 0))
+    inner = _add("cone", vertices=16, radius1=0.126, radius2=0.146, depth=BUCKET_H - 0.004,
+                 end_fill_type="NOTHING", location=(0, 0, BUCKET_TOP - BUCKET_H / 2 + 0.002))
+    inner.data.flip_normals()
+    parts.append(tc.tag(inner, 0))
 
     # rolled rim bead
     rim = _add("torus", major_segments=16, minor_segments=4, major_radius=0.15,

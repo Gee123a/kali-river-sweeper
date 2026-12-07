@@ -48,8 +48,11 @@ HOLD_EULER = (10.0, -35.0, 0.0)
 # shaft grip their load would reach back into the camera, so in these takes the tool is not welded to the hand: the right
 # arm rests in HANG_Q (FK_NAMES, deg: fist low on the right) and ToolHolder sits in the fist at HANG_HOLDER_EULER (Unity
 # camera-space Euler), the load hanging below it. Moves of the take turn both the same way.
-HANG_Q = (81.0, -30.0, 41.0, 68.0, 1.0, 4.0, -9.0)
-HANG_HOLDER_EULER = (80.0, 0.0, 0.0)
+# 7 Dec (JC): Euler(80, 0, 0) turned the load back into the camera (the bucket hung behind the view, only the rope coil
+# showed). Now the fist is held out ahead on the right and the load hangs forward-down (head 32 deg below level), so the
+# bucket / net bundle / pump is in view at the bottom right (searched: fist at camera (0.24, -0.14, 0.42), no violation).
+HANG_Q = (90.0, -30.0, 40.0, 35.0, 1.0, 4.0, -9.0)
+HANG_HOLDER_EULER = (-40.0, 0.0, 0.0)
 HANG_TAKES = ("Idle_Hang", "EmberLempar", "JalaTebar", "PompaSedot")
 # Long pole scoops held in the middle like a spear (7 Dec, JC: Serok Saringan): the same grip, the hold turned about the
 # right fist so the head (POLE_HEAD m up the shaft) sits in the middle of the screen. Serok Jaring / Jumbo too:
