@@ -26,6 +26,7 @@ namespace KaliRiverSweeper.Core
         public const float HitAimDot = 0.7f;     // within about 45 degrees of where the player looks
         public const float ExcavatorHitRange = 7.5f;   // Wesley 6 Dec: the bucket reaches further than a hand tool
         private const float ExcavatorVerticalGap = 6f; // the cab sits high
+        private const float ExcavatorAimDot = 0.5f;    // Wesley 7 Dec: the bucket is wide, about 60 degrees either side
         public const float ExcavatorImpactDelay = 0.3f; // the bucket comes down about 0.3 s into the dig
 
         public static event System.Action<KaliNpcInteractable, string> OnSpoke;
@@ -241,19 +242,65 @@ namespace KaliRiverSweeper.Core
         {
             RiverGameManager gm = RiverGameManager.Instance;
             if (gm == null || gm.State != KaliGameState.Playing || playerTf == null) return false;
-            KaliNpcInteractable npc = fromExcavator ? FindForHit(playerTf, ExcavatorHitRange, ExcavatorVerticalGap) : FindForHit(playerTf);
+            if (fromExcavator) return SquashAllUnderBucket(playerTf);
+            KaliNpcInteractable npc = FindForHit(playerTf);
             if (npc == null) return false;
             KaliAmbientNpc body = npc.GetComponent<KaliAmbientNpc>();
             bool kid = body != null && body.role == AmbientNpcRole.Kids;
-            npc.Say(PickHitLine(fromExcavator ? ExcavatorHitLines
-                    : npc.hitOnly ? PetugasHitLines : kid ? KidHitLines : npc.isEsTehSeller ? SellerHitLines : HitLines),
+            npc.Say(PickHitLine(npc.hitOnly ? PetugasHitLines : kid ? KidHitLines : npc.isEsTehSeller ? SellerHitLines : HitLines),
                 notify: false); // not a talk: no quest start
-            if (body != null && !fromExcavator) body.PlayAngry(); // JC 7 Dec: shakes a fist at the player
+            if (body != null) body.PlayAngry(); // JC 7 Dec: shakes a fist at the player
             KaliHitStagger stagger = npc.GetComponent<KaliHitStagger>();
             if (stagger == null) stagger = npc.gameObject.AddComponent<KaliHitStagger>();
-            if (fromExcavator) stagger.Squash(ExcavatorImpactDelay);          // Wesley 6 Dec: flat, then hop back up
-            else stagger.Stagger(npc.transform.position - playerTf.position); // Wesley 6 Dec: kids stagger like everyone else
+            stagger.Stagger(npc.transform.position - playerTf.position); // Wesley 6 Dec: kids stagger like everyone else
             return true;
+        }
+
+        // Wesley 7 Dec: the excavator bucket squashes everyone under it, not only the one in the middle: villagers,
+        // kids in the water, the drop-box petugas, es teh sellers and the Regu Warga crew. Each goes flat and hops back up.
+        private static bool SquashAllUnderBucket(Transform from)
+        {
+            Vector3 fwd = from.forward;
+            fwd.y = 0f;
+            fwd.Normalize();
+            int hit = 0;
+            for (int i = 0; i < Registry.Count; i++)
+            {
+                KaliNpcInteractable npc = Registry[i];
+                KaliAmbientNpc body = npc.GetComponent<KaliAmbientNpc>();
+                if (body != null && !body.IsShown) continue;
+                if (!UnderBucket(from.position, fwd, npc.transform.position)) continue;
+                npc.Say(PickHitLine(ExcavatorHitLines), notify: false);
+                SquashFlat(npc.gameObject);
+                hit++;
+            }
+            KaliCrewWorkers crew = KaliCrewWorkers.Instance;
+            if (crew != null)
+                for (int i = 0; i < crew.ActiveWorkerCount; i++)
+                {
+                    GameObject worker = crew.GetWorkerObject(i);
+                    if (worker == null || !crew.IsWorkerVisible(i) || !UnderBucket(from.position, fwd, worker.transform.position)) continue;
+                    SquashFlat(worker);
+                    hit++;
+                }
+            return hit > 0;
+        }
+
+        private static bool UnderBucket(Vector3 from, Vector3 fwd, Vector3 at)
+        {
+            Vector3 d = at - from;
+            if (Mathf.Abs(d.y) > ExcavatorVerticalGap) return false;
+            d.y = 0f;
+            float dist = d.magnitude;
+            if (dist > ExcavatorHitRange) return false;
+            return dist < 1.5f || Vector3.Dot(fwd, d / dist) >= ExcavatorAimDot;
+        }
+
+        private static void SquashFlat(GameObject who)
+        {
+            KaliHitStagger stagger = who.GetComponent<KaliHitStagger>();
+            if (stagger == null) stagger = who.AddComponent<KaliHitStagger>();
+            stagger.Squash(ExcavatorImpactDelay);
         }
 
         /// <summary>Speech bubble from outside the talk flow (a quest or helper reaction). Does not fire OnSpoke.</summary>

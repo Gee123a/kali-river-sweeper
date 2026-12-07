@@ -354,7 +354,7 @@ namespace KaliRiverSweeper.Core
                     break;
                 }
 
-                if (blockedIn < 0 && b.jammed && from == to && from + 1 < SliceCount && sliceCount[from + 1] >= cap)
+                if (blockedIn < 0 && from == to && from + 1 < SliceCount && sliceCount[from + 1] >= cap)
                     blockedIn = from;
                 if (blockedIn < 0 && (target >= BarrierZ || (b.jammed && from == SliceCount - 1)))
                     blockedIn = SliceCount - 1;
@@ -364,7 +364,10 @@ namespace KaliRiverSweeper.Core
                     float sliceMin = SourceZ + to * SliceLen;
                     float sliceMax = Mathf.Min(BarrierZ, sliceMin + SliceLen - 0.01f);
                     float slotZ = Mathf.Lerp(sliceMin + 0.08f, sliceMax, b.phase / (Mathf.PI * 2f));
-                    target = Mathf.Clamp(Mathf.Min(target, Mathf.Max(b.pos.z, slotZ)), sliceMin + 0.001f, sliceMax);
+                    // Upstream of the gate slice a packed bundle eases back to its slot, so jams spread evenly instead of
+                    // piling at the slice edge (which draws as a row every 2 m).
+                    float hold = to < SliceCount - 1 ? Mathf.Max(slotZ, b.pos.z - drift) : Mathf.Max(b.pos.z, slotZ);
+                    target = Mathf.Clamp(Mathf.Min(target, hold), sliceMin + 0.001f, sliceMax);
                 }
 
                 float prevLat = b.lateral;
@@ -439,7 +442,7 @@ namespace KaliRiverSweeper.Core
                     bool near = d2 <= nearSqr;
                     if (near && pass == 1) continue;
 
-                    float pack = sliceCount != null ? Mathf.Clamp01(sliceCount[SliceOf(b.pos.z)] / (float)cap) : 0f;
+                    float pack = sliceCount != null ? SmoothPack(b.pos.z, cap) : 0f;
                     float nearGate = Mathf.Clamp01((b.pos.z - (BarrierZ - 8f)) / 8f);
                     float mound = (pack > 0.35f || nearGate > 0.01f)
                         ? Mathf.Max(pack * 0.6f, nearGate) * 0.60f * Mathf.Abs(Mathf.Sin(b.phase * 3.7f))
@@ -476,6 +479,14 @@ namespace KaliRiverSweeper.Core
             {
                 if (fills[v] > 0) Flush(v, fills[v]);
             }
+        }
+
+        // Fill blended between neighbouring slice centres, so the heap height does not step every 2 m.
+        private float SmoothPack(float z, int cap)
+        {
+            float u = (z - SourceZ) / SliceLen - 0.5f;
+            int s0 = Mathf.Clamp(Mathf.FloorToInt(u), 0, SliceCount - 1), s1 = Mathf.Min(s0 + 1, SliceCount - 1);
+            return Mathf.Clamp01(Mathf.Lerp(sliceCount[s0], sliceCount[s1], Mathf.Clamp01(u - s0)) / cap);
         }
 
         private void Flush(int v, int count)

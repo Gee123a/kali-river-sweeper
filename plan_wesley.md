@@ -374,3 +374,9 @@ All five are wired in `MapJsonImporter` / `KaliEasterEggSetup` and survive a re-
 - Hook: `RiverGameManager.EndingCutscene` + `FinishEnding()` (Ivan's file; the report still fires from `OnEndingTriggered`, just later).
 - Replay in Play Mode: **KALI > Debug > Putar Cutscene Kemenangan** (no ending, save untouched).
 - Excavator hits squash villagers flat, then they hop back up (`KaliHitStagger.Squash`, called from `KaliNpcInteractable.TryHitNearest(..., fromExcavator)`, range 7.5 m, 0.3 s after the dig starts).
+
+## Opening cutscene "Pulang Kampung" (6 Dec)
+- A new game (no save to continue) opens with a third-person scene: title card, Ivan walks in from the city, looks down the brown river, crane shot of the **Gunung Sampah** at the Pintu Air, Pak RT Agus walks up from the far end of the road and tells him that since his father passed away nobody has handled the village's trash. Ivan vows to clean the river; Pak RT explains serok, pilah, Bank Sampah / Pos Medis / Karantina. End card "KALI · Sebelum musim hujan tiba".
+- Same class as the victory scene (`KaliVictoryCutscene.RunOpening`). Time is frozen (`timeScale 0`) while it plays, restored after. Continue (save present) does not play it.
+- Hook: `RiverGameManager.OpeningCutscene`, called at the end of `StartRun()` when there is no save (Ivan's file).
+- Replay in Play Mode: **KALI > Debug > Putar Cutscene Pembuka**.
