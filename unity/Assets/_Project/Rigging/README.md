@@ -164,8 +164,8 @@ Import: **Generic**, Avatar Create From This Model, Root node None. Clips:
 | `GancoHookSwing` | 21 (0.7) | no | identical ToolHolder motion to `Anim_PlayerToolSwing` |
 | `TombakThrust` | 18 (0.6) | no | identical ToolHolder motion to `Anim_PlayerToolSwing` |
 | `SerokTombak` | 24 (0.8) | no | identical ToolHolder motion to `Anim_PlayerToolSwing` |
-| `JalaTebar` | 54 (1.8) | no | J2 cast net: wind up right, swing across, fingers open on release, net flies out and up into view, haul back |
-| `EmberLempar` | 48 (1.6) | no | J2 rope bucket / magnet: swing back, toss out, haul in hand over hand |
+| `JalaTebar` | 54 (1.8) | no | J2 cast net: wind up right, swing across, the fist keeps the hand line, the net (`ToolLoad`) flies out, spreads on the water, gathers as it is hauled back |
+| `EmberLempar` | 48 (1.6) | no | J2 rope bucket / magnet: swing back, toss out, the fist keeps the rope coil, the bucket (`ToolLoad`) lands ~2.5 m out on the rope, haul in |
 | `CapitJepit` | 30 (1.0) | no | J2 grabber / tongs: reach down, squeeze, lift out |
 | `PompaSedot` | 36 (1.2) | no | J2 pump / siphon / skimmer: nozzle down, three strokes |
 | `AmbilAlat` | 21 (0.7) | no | J3 pick the tool up from below into the hold |
@@ -199,6 +199,14 @@ fist that is in view, so the right fist is below the screen. Rebuild the control
 or pump hangs forward-down in view at the bottom right (also tools 15, 18, 20). The `EmberLempar` and `JalaTebar`
 flight keys are higher, so the load flies through the view. Buckets #5 and #9 are open at the top with an inner wall.
 No controller rebuild: the states are the same, only the clip data changed.
+
+**Changed 7 Dec (JC, thrown on a rope):** the fist now grips the rope coil / hand line on its rim (it sat inside the
+coil, holding air) and keeps it through the throw: only the load flies, on a new bone `ToolLoad` (sibling of
+`ToolHolder`; on it in every other take). Tools 5, 9, 14 and 16 have FBX children `<name>_Load` (pivot = rope tie) and
+`<name>_Rope` (pivot = rope start). `KaliArmsDriver` puts the load on `ToolLoad` and stretches the rope from its pivot to
+the load's; the cast net's blend shape `Open` spreads it between 1.5 and 2.4 m of rope out. After a pull, Unity rebuilds
+`PF_PlayerArms` (new bone) and the tool prefabs (new children) by itself once it is out of Play mode
+(`RebuildIfStale`, `RebuildToolPrefabsIfStale`); by hand: KALI > JC > Build Tool Swing Rig and Build Tool Prefabs.
 
 Camera setup:
 1. Put the `SK_PlayerArms` model under `Main Camera/ToolSocket` with localPosition 0, localRotation 0

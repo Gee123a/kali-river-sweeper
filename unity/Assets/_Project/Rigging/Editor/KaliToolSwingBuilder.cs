@@ -43,8 +43,19 @@ namespace KaliRiverSweeper.RiggingEditor
                 var importer = AssetImporter.GetAtPath(ArmsFbx) as ModelImporter;
                 if (importer == null) return;
                 string[] clips = importer.defaultClipAnimations.Select(c => c.takeName).ToArray();
-                if (FamilyTakes.Concat(new[] { "Idle_Pole" }).Any(t => clips.Contains(t) && !states.Contains(t))) Build();
+                if (FamilyTakes.Concat(new[] { "Idle_Pole" }).Any(t => clips.Contains(t) && !states.Contains(t))) { Build(); return; }
+                // 7 Dec: the FBX gained the ToolLoad bone (thrown loads); the unpacked arms prefab keeps the old skeleton
+                var fbx = AssetDatabase.LoadAssetAtPath<GameObject>(ArmsFbx);
+                var prefab = AssetDatabase.LoadAssetAtPath<GameObject>(Root + "/PF_PlayerArms.prefab");
+                if (fbx != null && prefab != null && Has(fbx.transform, "ToolLoad") && !Has(prefab.transform, "ToolLoad")) Build();
             };
+        }
+
+        private static bool Has(Transform t, string name)
+        {
+            if (t.name == name) return true;
+            foreach (Transform c in t) if (Has(c, name)) return true;
+            return false;
         }
 
         [MenuItem("KALI/JC/Build Tool Swing Rig")]

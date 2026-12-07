@@ -124,6 +124,32 @@ namespace Kali.Props.EditorTools
             }
         }
 
+        // 7 Dec (JC): thrown tools (rope buckets, magnet, cast net) gained _Load / _Rope children in their FBX. The tool
+        // prefabs are committed unpacked copies: when a pull brings such an FBX but an old prefab without the children,
+        // rebuild the tool prefabs once on load so the load can fly (KaliArmsDriver) without anyone running the menu.
+        [InitializeOnLoadMethod]
+        private static void RebuildToolPrefabsIfStale()
+        {
+            EditorApplication.delayCall += () =>
+            {
+                if (EditorApplication.isPlayingOrWillChangePlaymode) return;
+                foreach (string guid in AssetDatabase.FindAssets("SM_Tool_ t:Model", new[] { ToolMeshFolder }))
+                {
+                    string fbx = AssetDatabase.GUIDToAssetPath(guid);
+                    var model = AssetDatabase.LoadAssetAtPath<GameObject>(fbx);
+                    var prefab = AssetDatabase.LoadAssetAtPath<GameObject>(
+                        ToolPrefabFolder + "/PF_Tool_" + Path.GetFileNameWithoutExtension(fbx).Substring("SM_Tool_".Length) + ".prefab");
+                    if (model == null || prefab == null) continue;
+                    if (model.transform.childCount != prefab.transform.childCount)
+                    {
+                        Debug.Log(LogPrefix + "Tool prefab older than " + fbx + ": rebuilding tool prefabs");
+                        BuildToolPrefabsMenu();
+                        return;
+                    }
+                }
+            };
+        }
+
         [MenuItem("KALI/JC/Build Tool Prefabs")]
         public static void BuildToolPrefabsMenu()
         {

@@ -301,7 +301,7 @@ def build_pack(root, report, kind):
             fbx_abs = os.path.join(root, cfg["fbx_dir"], spec["name"] + ".fbx")
             export_tool(obj, fbx_abs)
             entry["fbx"] = _rel(root, fbx_abs)
-            verify_fbx(fbx_abs, expected_meshes=[spec["name"]])
+            verify_fbx(fbx_abs, expected_meshes=[spec["name"]] + [c.name for c in obj.children])
             entry["status"] = "FAIL" if entry["issues"] else "PASS"
             built.append((slot, spec["name"], coll))
         except Exception as exc:  # broken / missing module: FAIL, keep looping
