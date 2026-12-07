@@ -362,7 +362,7 @@ namespace KaliRiverSweeper.Player
                 "Ganco  satu-satunya untuk drum\n\nKotak titip: bayar 70% saat diangkut,\ntanpa kepercayaan warga dan obat.\nGudang Pengepul beli semua, murah.\n\n" +
                 "Setor sampah benar: dapat bahan 1 per ikat\n(Plastik, APD, Logam). Pengepul tidak\nmemberi bahan.\nHanya alat terkuat di Kopdes butuh bahan\nselain Rupiah.\nPlastik: setor di Bank Sampah.\nLogam: drum B3 bersih di Karantina.\nAPD: jatah dari Pos Medis, dipakai\nuntuk Regu Warga Lv 2 dan 3.");
 
-            foreach (RectTransform sheet in new[] { title, pause, settings, achievements, ended, help }) sheet.gameObject.AddComponent<MenuFxEntrance>();
+            foreach (RectTransform sheet in new[] { title, pause, settings, ended, help }) sheet.gameObject.AddComponent<MenuFxEntrance>();
         }
 
         private RectTransform Menu(Transform root, string name, float w, float h)
