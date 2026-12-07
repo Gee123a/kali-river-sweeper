@@ -4,6 +4,7 @@ using UnityEngine.EventSystems;
 using UnityEngine.UI;
 using KaliRiverSweeper.Audio;
 using KaliRiverSweeper.Core;
+using KaliRiverSweeper.UI;
 #if ENABLE_INPUT_SYSTEM
 using UnityEngine.InputSystem;
 #endif
@@ -13,11 +14,53 @@ namespace KaliRiverSweeper.Player
     // Title, pause and end-of-run menus plus the [H] controls sheet, on their own canvas above the map.
     public sealed partial class KaliHud
     {
+        // Press tween: 1 to 0.97 on down and back on up/exit over PressSeconds, unscaled so it still runs at timeScale 0.
         private sealed class PressScale : MonoBehaviour, IPointerDownHandler, IPointerUpHandler, IPointerExitHandler
         {
-            public void OnPointerDown(PointerEventData e) => transform.localScale = Vector3.one * 0.97f;
-            public void OnPointerUp(PointerEventData e) => transform.localScale = Vector3.one;
-            public void OnPointerExit(PointerEventData e) => transform.localScale = Vector3.one;
+            private float menuFxTarget = 1f;
+
+            private void Update()
+            {
+                float step = (1f - KaliUiAnim.PressScale) / KaliUiAnim.PressSeconds * Time.unscaledDeltaTime;
+                float s = Mathf.MoveTowards(transform.localScale.x, menuFxTarget, step);
+                transform.localScale = Vector3.one * s;
+            }
+
+            public void OnPointerDown(PointerEventData e) => menuFxTarget = KaliUiAnim.PressScale;
+            public void OnPointerUp(PointerEventData e) => menuFxTarget = 1f;
+            public void OnPointerExit(PointerEventData e) => menuFxTarget = 1f;
+        }
+
+        // Entrance for a sheet that just became active (SetActive true): 0.97 to 1 scale and 0 to 1 alpha over EntranceSeconds, unscaled.
+        // ponytail: self-driven by its own OnEnable/Update, so RefreshMenus needs no hook.
+        private sealed class MenuFxEntrance : MonoBehaviour
+        {
+            private CanvasGroup menuFxGroup;
+            private float menuFxStartedAt;
+
+            private void OnEnable()
+            {
+                menuFxStartedAt = Time.unscaledTime;
+                menuFxApply(0f);
+            }
+
+            private void Update()
+            {
+                float e = Time.unscaledTime - menuFxStartedAt;
+                if (e > KaliUiAnim.EntranceSeconds + 0.05f) return; // settled: stop writing (not enabled=false, so OnEnable still replays)
+                menuFxApply(e);
+            }
+
+            private void menuFxApply(float elapsed)
+            {
+                if (menuFxGroup == null)
+                {
+                    menuFxGroup = KaliUiAnim.Group(this);
+                }
+                float t = Mathf.Clamp01(elapsed / KaliUiAnim.EntranceSeconds);
+                transform.localScale = Vector3.one * KaliUiAnim.EntranceScaleAt(t);
+                menuFxGroup.alpha = KaliUiAnim.EaseOutCubic(t);
+            }
         }
 
         private Canvas menuCanvas;
@@ -220,6 +263,8 @@ namespace KaliRiverSweeper.Player
                 "Normal  →  Bank Sampah (B)\nMedis   →  Pos Medis (M)\nBio     →  Karantina (K)\n\nSerok  Normal, juga yang tersangkut\nCapit  satu-satunya untuk medis\n" +
                 "Ganco  satu-satunya untuk drum\n\nKotak titip: bayar 70% saat diangkut,\ntanpa kepercayaan warga dan obat.\nGudang Pengepul beli semua, murah.\n\n" +
                 "Setor sampah benar: dapat bahan 1 per ikat\n(Plastik, APD, Logam). Pengepul tidak\nmemberi bahan.\nHanya alat terkuat di Kopdes butuh bahan\nselain Rupiah.\nPlastik: setor di Bank Sampah.\nLogam: drum B3 bersih di Karantina.\nAPD: jatah dari Pos Medis, dipakai\nuntuk Regu Warga Lv 2 dan 3.");
+
+            foreach (RectTransform sheet in new[] { title, pause, settings, achievements, ended, help }) sheet.gameObject.AddComponent<MenuFxEntrance>();
         }
 
         private RectTransform Menu(Transform root, string name, float w, float h)

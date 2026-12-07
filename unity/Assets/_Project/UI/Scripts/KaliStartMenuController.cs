@@ -80,6 +80,7 @@ namespace KaliRiverSweeper.UI
         private int selectedIndex;
         private bool isTitleVisible, hasSave;
         private float flyElapsed, introAnim, newGameArmedUntil;
+        private float subCardIntro = 1f; // 0 to 1 entrance of the PENGATURAN / KREDIT TIM card
         private int activeSubTab; // 0 = closed, 1 = Pengaturan, 2 = Kredit
         private GameObject settingsPanel;
         private Text sensValue, sfxValue, musicValue;
@@ -266,6 +267,7 @@ namespace KaliRiverSweeper.UI
             if (show)
             {
                 introAnim = 0f;
+                ApplyEntrance(menuCard, 0f); // start hidden on the same frame, no flash at full alpha
                 flyElapsed = 0f;
                 selectedIndex = 0;
                 RefreshTitleSave();
@@ -284,10 +286,25 @@ namespace KaliRiverSweeper.UI
 
         private void UpdateIntroAnimation(float dt)
         {
-            if (menuCard == null) return;
-            introAnim = Mathf.Clamp01(introAnim + dt * 2.8f);
-            float ease = 1f - Mathf.Pow(1f - introAnim, 3f);
-            menuCard.localScale = Vector3.one * Mathf.Lerp(0.96f, 1f, ease);
+            if (menuCard != null && introAnim < 1f)
+            {
+                introAnim = Mathf.Clamp01(introAnim + dt / KaliUiAnim.EntranceSeconds);
+                ApplyEntrance(menuCard, introAnim);
+            }
+            if (subCard != null && subCardIntro < 1f)
+            {
+                subCardIntro = Mathf.Clamp01(subCardIntro + dt / KaliUiAnim.EntranceSeconds);
+                ApplyEntrance(subCard, subCardIntro);
+            }
+        }
+
+        // Entrance: 0.97 to 1 scale plus fade over EntranceSeconds. ponytail: CanvasGroup added on first use.
+        private static void ApplyEntrance(RectTransform card, float t)
+        {
+            if (card == null) return;
+            CanvasGroup group = KaliUiAnim.Group(card);
+            card.localScale = Vector3.one * KaliUiAnim.EntranceScaleAt(t);
+            group.alpha = KaliUiAnim.EaseOutCubic(t);
         }
 
         private void UpdateFlyoverCamera(float dt)
@@ -443,6 +460,11 @@ namespace KaliRiverSweeper.UI
 
             if (subCard == null) return;
             subCard.gameObject.SetActive(next != 0);
+            if (next != 0)
+            {
+                subCardIntro = 0f;
+                ApplyEntrance(subCard, 0f);
+            }
             if (next == 1)
             {
                 if (subTitle != null) subTitle.text = "PENGATURAN";

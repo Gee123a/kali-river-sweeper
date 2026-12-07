@@ -2,6 +2,7 @@ using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.UI;
 using KaliRiverSweeper.Core;
+using Anim = KaliRiverSweeper.UI.KaliUiAnim;
 
 namespace KaliRiverSweeper.Player
 {
@@ -111,6 +112,21 @@ namespace KaliRiverSweeper.Player
         private bool tutorialPrevSet;
         private const float FloodShowY = 0.5f; // metres: the flood line appears above this, or in a storm
 
+        // HUD motion (fx*): Refresh (30 Hz) sets state and targets; FxTick applies them every frame. fx names avoid KaliHud.Menus.cs.
+        private const float FxRollSeconds = 0.4f, FxDrainSeconds = 0.4f, FxPulseSeconds = 0.2f, FxToastSlide = 16f, FxDeltaRise = 12f;
+        private static readonly Color FxGhostColor = new Color(1f, 0.8f, 0.8f, 0.6f);
+        private Image[] fxHpGhostCells;
+        private float fxHpReal, fxHpGhost, fxHpStart, fxHpT = FxDrainSeconds, fxVitalShake = Anim.ShakeSeconds;
+        private Vector2 fxVitalBase, fxFloodBase, fxMoneyBase, fxDeltaBase, fxToastBase = new Vector2(-36f, -NoticeTop);
+        private float fxMoneyShown, fxMoneyFrom, fxMoneyTo, fxMoneyT = FxRollSeconds, fxMoneyShake = Anim.ShakeSeconds;
+        private bool fxDeltaGain;
+        private bool fxFloodWas, fxGeigerWas, fxAlertWas, fxFloodAlarm;
+        private float fxFloodIn = Anim.EntranceSeconds, fxGeigerIn = Anim.EntranceSeconds, fxAlertIn = Anim.EntranceSeconds, fxToastIn = Anim.EntranceSeconds;
+        private float fxFloodShake = Anim.ShakeSeconds, fxAlertShake = Anim.ShakeSeconds;
+        private int fxGeigerSec = int.MinValue;
+        private float fxGeigerPulseT = FxPulseSeconds, fxGeigerAmp;
+        private string fxAlertTitle;
+
         private void Awake() => Instance = this;
 
         private void Start() => Build();
@@ -157,9 +173,12 @@ namespace KaliRiverSweeper.Player
             Subscribe(RiverGameManager.Instance);
             TickTutorial(subscribed, player);
             pending += Time.unscaledDeltaTime;
-            if (pending < RefreshSeconds) return; // 30 Hz is smooth for bars and spares per-frame text work
-            Refresh(subscribed, player, pending);
-            pending = 0f;
+            if (pending >= RefreshSeconds) // 30 Hz is smooth for bars and spares per-frame text work
+            {
+                Refresh(subscribed, player, pending);
+                pending = 0f;
+            }
+            FxTick(Time.unscaledDeltaTime); // every frame, after Refresh (Refresh runs in LateUpdate, so Update would be too early)
         }
 
         // ---------------------------------------------------------------- build
@@ -192,6 +211,10 @@ namespace KaliRiverSweeper.Player
             notices.blocksRaycasts = false;
             notices.interactable = false;
             BuildMessages(root, top.transform);
+            fxVitalBase = vital.anchoredPosition; // base positions for the FxTick shake/rise offsets
+            fxFloodBase = flood.anchoredPosition;
+            fxMoneyBase = money.rectTransform.anchoredPosition;
+            fxDeltaBase = moneyDelta.rectTransform.anchoredPosition;
             BuildMenus();
         }
 
@@ -259,9 +282,11 @@ namespace KaliRiverSweeper.Player
             Mono(hpRow, 14, Kalkir.Dim, 20f, 22f, 30f).text = "HP";
             hp = Mono(hpRow, 26, Kalkir.Ink, 50f, 14f, 52f);
             hpCells = new Image[10];
+            fxHpGhostCells = new Image[10];
             for (int i = 0; i < 10; i++)
             {
                 Bar(hpRow, 106f + i * 27.4f, 25f, 24.4f, 11f, Kalkir.Track);
+                fxHpGhostCells[i] = Bar(hpRow, 106f + i * 27.4f, 25f, 24.4f, 11f, FxGhostColor); // under the real fill: shows lost HP draining
                 hpCells[i] = Bar(hpRow, 106f + i * 27.4f, 25f, 24.4f, 11f, Kalkir.HpRed);
             }
 
@@ -581,7 +606,7 @@ namespace KaliRiverSweeper.Player
         {
             if (string.IsNullOrEmpty(message) || canvas == null || toast == null) return;
             if (IsRedundantToast(message)) return;
-            if (toast.left <= 0f || toast.message != message) toast.group.alpha = 0f;
+            if (toast.left <= 0f || toast.message != message) { toast.group.alpha = 0f; fxToastIn = 0f; }
             toast.message = message;
             toast.text.text = message;
             float textH = Mathf.Max(24f, toast.text.preferredHeight);
@@ -607,7 +632,90 @@ namespace KaliRiverSweeper.Player
             float target = Mathf.Clamp01(toast.left / 0.4f);
             toast.group.alpha = Mathf.MoveTowards(toast.group.alpha, target, dt * 6f);
             toast.root.localScale = Vector3.one * Mathf.Lerp(0.97f, 1f, toast.group.alpha);
-            toast.root.anchoredPosition = new Vector2(-36f, -top);
+            fxToastBase = new Vector2(-36f, -top);
+            toast.root.anchoredPosition = fxToastBase;
+        }
+
+        // ---------------------------------------------------------------- per-frame motion
+
+        // Entrance when a panel turns visible: alpha 0 -> 1 and 0.97 -> 1 scale over EntranceSeconds. Returns the scale to use.
+        private static float FxEnter(RectTransform rt, ref bool was, ref float t, float dt)
+        {
+            bool on = rt.gameObject.activeSelf;
+            if (on && !was) t = 0f;
+            was = on;
+            if (!on) return 1f;
+            t = Mathf.Min(t + dt, Anim.EntranceSeconds);
+            var group = rt.GetComponent<CanvasGroup>();
+            if (group == null) // ponytail: panels get a non-blocking group only when they first animate
+            {
+                group = rt.gameObject.AddComponent<CanvasGroup>();
+                group.blocksRaycasts = false;
+                group.interactable = false;
+            }
+            group.alpha = Anim.EaseOutCubic(t / Anim.EntranceSeconds);
+            return Anim.EntranceScaleAt(t / Anim.EntranceSeconds);
+        }
+
+        // Runs every frame after Refresh. Refresh sets targets; this writes absolute positions/scales from stored bases, so offsets never accumulate.
+        private void FxTick(float dt)
+        {
+            if (canvas == null) return;
+
+            // HP: the ghost drains from the value on screen when damage landed; lost cells show it; the card shakes.
+            if (fxHpT < FxDrainSeconds)
+            {
+                fxHpT += dt;
+                fxHpGhost = Mathf.Lerp(fxHpStart, fxHpReal, Anim.EaseOutCubic(fxHpT / FxDrainSeconds));
+            }
+            for (int i = 0; i < fxHpGhostCells.Length; i++) Width(fxHpGhostCells[i], 24.4f * Mathf.Clamp01(fxHpGhost * 10f - i));
+            if (fxVitalShake < Anim.ShakeSeconds)
+            {
+                fxVitalShake += dt;
+                vital.anchoredPosition = fxVitalBase + new Vector2(Anim.ShakeX(fxVitalShake), 0f);
+            }
+
+            // Money: the shown rupiah rolls to the real value; saldo shakes on a loss; a gain floats the delta chip up as it fades.
+            if (fxMoneyT < FxRollSeconds)
+            {
+                fxMoneyT += dt;
+                fxMoneyShown = Mathf.Lerp(fxMoneyFrom, fxMoneyTo, Anim.EaseOutCubic(fxMoneyT / FxRollSeconds));
+                money.text = Kalkir.Rp(Mathf.RoundToInt(fxMoneyShown));
+            }
+            if (fxMoneyShake < Anim.ShakeSeconds)
+            {
+                fxMoneyShake += dt;
+                money.rectTransform.anchoredPosition = fxMoneyBase + new Vector2(Anim.ShakeX(fxMoneyShake), 0f);
+            }
+            float fade = Mathf.Clamp01(deltaLeft / 0.5f); // same fade curve RefreshLedger uses for the chip alpha
+            moneyDelta.rectTransform.anchoredPosition = fxDeltaBase + new Vector2(0f, fxDeltaGain ? FxDeltaRise * Anim.EaseOutCubic(1f - fade) : 0f);
+
+            // Danger panels: entrance, escalation shake, geiger pulse.
+            flood.localScale = Vector3.one * FxEnter(flood, ref fxFloodWas, ref fxFloodIn, dt);
+            if (fxFloodShake < Anim.ShakeSeconds)
+            {
+                fxFloodShake += dt;
+                flood.anchoredPosition = fxFloodBase + new Vector2(Anim.ShakeX(fxFloodShake), 0f);
+            }
+            float geigerScale = FxEnter(geigerChip, ref fxGeigerWas, ref fxGeigerIn, dt);
+            fxGeigerPulseT = Mathf.Min(fxGeigerPulseT + dt, FxPulseSeconds);
+            geigerChip.localScale = Vector3.one * geigerScale * (1f + fxGeigerAmp * (1f - Anim.EaseOutCubic(fxGeigerPulseT / FxPulseSeconds)));
+            alert.root.localScale = Vector3.one * FxEnter(alert.root, ref fxAlertWas, ref fxAlertIn, dt);
+            if (fxAlertShake < Anim.ShakeSeconds)
+            {
+                fxAlertShake += dt;
+                alert.root.anchoredPosition = new Vector2(Anim.ShakeX(fxAlertShake), -NoticeTop);
+            }
+
+            // Toast: explicit eased entrance (alpha 0 -> 1, 0.97 -> 1, 16 px in from the right). Hold and fade stay in RefreshToasts.
+            if (toast != null && toast.root.gameObject.activeSelf && fxToastIn < Anim.EntranceSeconds)
+            {
+                fxToastIn += dt;
+                float p = Anim.EaseOutCubic(fxToastIn / Anim.EntranceSeconds);
+                toast.group.alpha = p;
+                toast.root.localScale = Vector3.one * Anim.EntranceScaleAt(fxToastIn / Anim.EntranceSeconds);
+                toast.root.anchoredPosition = fxToastBase + new Vector2(FxToastSlide * (1f - p), 0f);
+            }
         }
 
         // ---------------------------------------------------------------- refresh
@@ -650,6 +758,9 @@ namespace KaliRiverSweeper.Player
         private void RefreshSurvival(RiverGameManager gm)
         {
             float health = Mathf.Clamp01(gm.playerHealth / Mathf.Max(1f, gm.maxPlayerHealth));
+            if (health < fxHpReal) { fxHpStart = fxHpGhost; fxHpT = 0f; fxVitalShake = 0f; } // damage: ghost drains from what is shown, card shakes
+            else if (health > fxHpReal) { fxHpGhost = fxHpStart = health; fxHpT = FxDrainSeconds; } // healing: no ghost
+            fxHpReal = health;
             hp.text = Mathf.CeilToInt(gm.playerHealth).ToString();
             Color cell = health <= 0.4f || gm.IsDrowning ? Kalkir.Alarm : Kalkir.HpRed;
             for (int i = 0; i < hpCells.Length; i++)
@@ -716,11 +827,14 @@ namespace KaliRiverSweeper.Player
             if (show)
             {
                 bool alarm = siren || gm.IsSellLocked;
+                if (alarm && !fxFloodAlarm) fxFloodShake = 0f; // shake once when the flood turns red
+                fxFloodAlarm = alarm;
                 string sirenPrefix = siren ? $"SIAGA {gm.SiagaLevel} · SIRINE BANJIR · " : string.Empty;
                 floodText.text = sirenPrefix + $"Air +{Kalkir.Metres(gm.currentWaterLevelY, "0.0")} m · jual tutup di {Kalkir.Metres(gm.sellLockWaterY)} m · jebol di {Kalkir.Metres(gm.fatalFloodWaterY)} m. Serok sampah!";
                 floodText.color = alarm ? Kalkir.Alarm : Kalkir.Ink;
                 floodBar.color = alarm ? Kalkir.Alarm : Kalkir.Teal;
             }
+            else fxFloodAlarm = false;
 
             bool geiger = gm.biohazardCargo > 0;
             geigerChip.gameObject.SetActive(geiger);
@@ -729,17 +843,37 @@ namespace KaliRiverSweeper.Player
                 geigerText.text = gm.IsBiohazardDotActive
                     ? $"GEIGER B3 AKTIF · -{Kalkir.Metres(RiverGameManager.BiohazardDotPerSecond(gm.biohazardCargo), "0.0")} HP/dtk"
                     : $"GEIGER B3 AKTIF · aman {Kalkir.Clock(gm.BiohazardGraceRemaining)} → Karantina (K)";
+                if (!gm.IsBiohazardDotActive) // countdown mode: pulse each time the shown second changes, harder in the last 10 s
+                {
+                    int sec = Mathf.CeilToInt((float)gm.BiohazardGraceRemaining);
+                    if (sec != fxGeigerSec)
+                    {
+                        fxGeigerSec = sec;
+                        fxGeigerPulseT = 0f;
+                        fxGeigerAmp = sec <= 10 ? 0.07f : 0.04f;
+                    }
+                }
             }
         }
 
         private void RefreshLedger(RiverGameManager gm, float dt)
         {
-            if (shownRupiah != int.MinValue && gm.rupiah != shownRupiah)
+            if (shownRupiah == int.MinValue) // first sight (or new run): no roll
+            {
+                fxMoneyFrom = fxMoneyShown = fxMoneyTo = gm.rupiah;
+                fxMoneyT = FxRollSeconds;
+            }
+            else if (gm.rupiah != shownRupiah)
             {
                 int delta = gm.rupiah - shownRupiah;
                 moneyDelta.text = (delta > 0 ? "+" : "-") + Kalkir.Rp(Mathf.Abs(delta));
                 moneyDelta.color = delta > 0 ? Kalkir.Teal : Kalkir.Alarm;
                 deltaLeft = 2f;
+                fxDeltaGain = delta > 0;
+                if (delta < 0) fxMoneyShake = 0f; // loss: saldo shakes
+                fxMoneyFrom = fxMoneyShown; // roll from the value on screen, not from the old real value
+                fxMoneyTo = gm.rupiah;
+                fxMoneyT = 0f;
             }
             shownRupiah = gm.rupiah;
             deltaLeft -= dt;
@@ -1041,6 +1175,7 @@ namespace KaliRiverSweeper.Player
         {
             void Show(string title, string line, string note)
             {
+                if (title != fxAlertTitle) { fxAlertTitle = title; fxAlertShake = 0f; } // shake once per new danger message
                 alert.title.text = title;
                 alert.line.text = line;
                 alert.note.text = note ?? string.Empty;
@@ -1068,6 +1203,7 @@ namespace KaliRiverSweeper.Player
             else
             {
                 alert.root.gameObject.SetActive(false);
+                fxAlertTitle = null;
             }
         }
 
