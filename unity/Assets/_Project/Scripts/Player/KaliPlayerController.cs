@@ -121,19 +121,23 @@ namespace KaliRiverSweeper.Player
 
         public const float StuckSecondsToUnlock = 6.0f;
         public const float StuckMaxMoveDistance = 0.25f;
-        // Saya terjebak is always offered, once per minute of play (game time, so a paused menu does not count it down),
-        // and never while drowning: it only hops to the nearest bank, so the cooldown is the whole anti-abuse rule.
-        public const float UnstuckCooldownSeconds = 60f;
-        private float unstuckReadyAt;
+        // Saya terjebak: once per minute of play (game time, so a paused menu does not count it down). Still stuck where it
+        // dropped you? Press again for free within UnstuckRetrySeconds while still within UnstuckRetryRadius of that spot: each retry lands somewhere new
+        // (recent spots are skipped), but always within UnstuckSearchZ of where you first got stuck, so chaining retries
+        // never turns into travel. Usable while drowning (stuck in the water is real), but then it costs HP.
+        public const float UnstuckCooldownSeconds = 60f, UnstuckRetryRadius = 8f, UnstuckRetrySeconds = 30f, UnstuckDrowningHpCost = 15f;
+        private static readonly float[] UnstuckSearchZ = { 0f, 4f, -4f, 8f, -8f, 14f, -14f, 22f, -22f, 30f, -30f };
+        private const float RecentLandingRadius = 3f;
+        private float unstuckReadyAt, lastLandingTime;
+        private Vector3 unstuckOrigin, lastLanding;
+        private bool hasLanding;
+        private readonly Vector3[] recentLandings = new Vector3[4];
+        private int recentLandingCount, recentLandingNext;
         public float UnstuckSecondsLeft => Mathf.Max(0f, unstuckReadyAt - Time.time);
-        public bool CanUnstuck
-        {
-            get
-            {
-                RiverGameManager gm = RiverGameManager.Instance;
-                return UnstuckSecondsLeft <= 0f && (gm == null || !gm.IsDrowning);
-            }
-        }
+        public bool IsUnstuckRetry => hasLanding && Time.time - lastLandingTime < UnstuckRetrySeconds
+            && FlatDistance(transform.position, lastLanding) < UnstuckRetryRadius;
+        public bool CanUnstuck => UnstuckSecondsLeft <= 0f || IsUnstuckRetry;
+        private static float FlatDistance(Vector3 a, Vector3 b) => new Vector2(a.x - b.x, a.z - b.z).magnitude;
         private float stuckTimer;
         private bool stuckUnlocked;
         private Vector3 stuckAnchorPos;
@@ -373,52 +377,99 @@ namespace KaliRiverSweeper.Player
         public bool TryUnstuck()
         {
             if (!CanUnstuck) return false;
-            unstuckReadyAt = Time.time + UnstuckCooldownSeconds;
+            bool retry = IsUnstuckRetry;
+            if (!retry)
+            {
+                unstuckReadyAt = Time.time + UnstuckCooldownSeconds;
+                unstuckOrigin = transform.position;
+            }
             RiverGameManager gm = RiverGameManager.Instance;
             float waterY = gm != null ? gm.currentWaterLevelY : 0f;
+            bool drowning = gm != null && gm.IsDrowning;
             Vector3 target = isInBoat
                 ? ChannelPointNear(new Vector3(transform.position.x, waterY + boatRideHeight, transform.position.z))
-                : ResolveUnstuckLandPoint(transform.position, waterY, initialSpawnPos);
+                : FindUnstuckLandPoint(unstuckOrigin, waterY);
+            lastLanding = target;
+            lastLandingTime = Time.time;
+            hasLanding = true;
+            recentLandings[recentLandingNext] = target;
+            recentLandingNext = (recentLandingNext + 1) % recentLandings.Length;
+            recentLandingCount = Mathf.Min(recentLandingCount + 1, recentLandings.Length);
+            if (drowning) gm.playerHealth = Mathf.Max(1f, gm.playerHealth - UnstuckDrowningHpCost); // pulled out, not free
             verticalVel = 0f;
             SetSwimmingState(gm, false, false, false);
             TeleportPlayer(target);
             ResetStuckMonitor();
             RefreshNearbyHub();
-            gm?.NotifyInfo($"Dipindahkan ke titik aman terdekat. Bisa dipakai lagi dalam {UnstuckCooldownSeconds:0} detik.");
+            gm?.NotifyInfo((drowning ? $"Ditarik warga ke tepi (-{UnstuckDrowningHpCost:0} HP). " : "Dipindahkan ke titik aman. ")
+                + "Masih terjebak? Pakai lagi sebelum menjauh dari sini.");
             return true;
         }
 
-        private static Vector3 ResolveUnstuckLandPoint(Vector3 from, float waterY, Vector3 fallback)
+        private Vector3 FindUnstuckLandPoint(Vector3 from, float waterY)
         {
             RiverNavEdges(from.z, out float minX, out float maxX);
             float midX = (minX + maxX) * 0.5f;
-            bool preferEast = from.x >= midX;
-            float[] sideOrder = preferEast ? new[] { 1f, -1f } : new[] { -1f, 1f };
-            for (int s = 0; s < sideOrder.Length; s++)
+            float[] sideOrder = from.x >= midX ? new[] { 1f, -1f } : new[] { -1f, 1f };
+            foreach (float dz in UnstuckSearchZ)
             {
-                float dir = sideOrder[s];
-                float edgeX = dir > 0f ? maxX : minX;
-                for (float offset = 2.5f; offset <= 10.5f; offset += 2f)
+                float z = Mathf.Clamp(from.z + dz, RiverMath.MinWorldZ + 2f, RiverMath.MaxWorldZ - 2f);
+                RiverNavEdges(z, out minX, out maxX);
+                foreach (float dir in sideOrder)
                 {
-                    float probeX = Mathf.Clamp(edgeX + dir * offset, RiverMath.MinWorldX + 1.5f, RiverMath.MaxWorldX - 1.5f);
-                    Vector3 origin = new Vector3(probeX, 25f, Mathf.Clamp(from.z, RiverMath.MinWorldZ + 2f, RiverMath.MaxWorldZ - 2f));
-                    int count = Physics.RaycastNonAlloc(origin, Vector3.down, rayHitsBuf, 40f);
-                    float bestY = float.NegativeInfinity;
-                    for (int i = 0; i < count; i++)
+                    float edgeX = dir > 0f ? maxX : minX;
+                    for (float offset = 2.5f; offset <= 10.5f; offset += 2f)
                     {
-                        Collider col = rayHitsBuf[i].collider;
-                        if (col == null || col.isTrigger) continue;
-                        if (rayHitsBuf[i].point.y > bestY) bestY = rayHitsBuf[i].point.y;
-                    }
-                    if (bestY > waterY + 0.35f)
-                    {
-                        Vector3 candidate = new Vector3(probeX, bestY + 1.0f, origin.z);
-                        if (!RiverMath.IsInRiver(candidate) && !IsPointOnBridge(candidate)) return candidate;
+                        float probeX = Mathf.Clamp(edgeX + dir * offset, RiverMath.MinWorldX + 1.5f, RiverMath.MaxWorldX - 1.5f);
+                        if (!GroundAt(probeX, z, out float groundY) || groundY <= waterY + 0.35f) continue;
+                        Vector3 candidate = new Vector3(probeX, groundY + 1.0f, z);
+                        if (RiverMath.IsInRiver(candidate) || IsPointOnBridge(candidate)) continue;
+                        if (IsRecentLanding(candidate) || !CapsuleFits(candidate)) continue;
+                        return candidate;
                     }
                 }
             }
-            return fallback;
+            return initialSpawnPos; // ponytail: nothing fits within 30 m along the bank, so go home
         }
+
+        private static bool GroundAt(float x, float z, out float groundY)
+        {
+            int count = Physics.RaycastNonAlloc(new Vector3(x, 25f, z), Vector3.down, rayHitsBuf, 40f);
+            groundY = float.NegativeInfinity;
+            for (int i = 0; i < count; i++)
+            {
+                Collider col = rayHitsBuf[i].collider;
+                if (col == null || col.isTrigger) continue;
+                if (rayHitsBuf[i].point.y > groundY) groundY = rayHitsBuf[i].point.y;
+            }
+            return groundY > float.NegativeInfinity;
+        }
+
+        private bool IsRecentLanding(Vector3 p)
+        {
+            for (int i = 0; i < recentLandingCount; i++)
+                if (FlatDistance(p, recentLandings[i]) < RecentLandingRadius) return true;
+            return false;
+        }
+
+        // The walking capsule placed at p must not overlap anything solid (walls, fences, props), only touch the ground.
+        private bool CapsuleFits(Vector3 p)
+        {
+            float radius = controller != null ? controller.radius : 0.4f;
+            float height = controller != null ? controller.height : 1.8f;
+            Vector3 center = p + (controller != null ? controller.center : Vector3.zero);
+            float half = Mathf.Max(0f, height * 0.5f - radius);
+            Vector3 bottom = center + Vector3.down * half + Vector3.up * 0.15f, top = center + Vector3.up * half;
+            int count = Physics.OverlapCapsuleNonAlloc(bottom, top, radius * 0.95f, overlapBuf, ~0, QueryTriggerInteraction.Ignore);
+            for (int i = 0; i < count; i++)
+            {
+                Collider c = overlapBuf[i];
+                if (c != null && !c.transform.IsChildOf(transform)) return false;
+            }
+            return true;
+        }
+
+        private static readonly Collider[] overlapBuf = new Collider[16];
 
         private static readonly RaycastHit[] rayHitsBuf = new RaycastHit[16];
 

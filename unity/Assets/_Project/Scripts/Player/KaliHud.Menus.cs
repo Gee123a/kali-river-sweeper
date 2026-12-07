@@ -533,9 +533,8 @@ namespace KaliRiverSweeper.Player
             restartLabel.text = Time.unscaledTime < restartArmedUntil ? ConfirmLabel : "Ulang dari awal";
             bool canUnstuck = player != null && player.CanUnstuck;
             stuckButton.interactable = canUnstuck;
-            stuckLabel.text = canUnstuck ? "Saya terjebak"
-                : player != null && player.UnstuckSecondsLeft > 0f ? $"Saya terjebak ({Mathf.CeilToInt(player.UnstuckSecondsLeft)}d)"
-                : "Saya terjebak (tenggelam)";
+            stuckLabel.text = canUnstuck ? (player.IsUnstuckRetry ? "Masih terjebak" : "Saya terjebak")
+                : $"Saya terjebak ({Mathf.CeilToInt(player != null ? player.UnstuckSecondsLeft : 0f)}d)";
             stuckLabel.color = canUnstuck ? Kalkir.Ink : Kalkir.Dim;
             PaintPauseSelection();
             if (showTitle && !wasTitle) RefreshTitleSave();

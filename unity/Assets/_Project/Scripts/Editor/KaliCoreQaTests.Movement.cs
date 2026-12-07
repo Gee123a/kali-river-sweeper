@@ -107,8 +107,11 @@ namespace KaliRiverSweeper.Editor
                 Assert(player.TryUnstuck(), "TryUnstuck works on first use");
                 Assert(Vector3.Distance(beforeUnstuck, playerGo.transform.position) > 1f, "TryUnstuck moves stranded boat player into channel");
                 Assert(!player.IsStuckUnlocked && player.StuckSeconds == 0f, "TryUnstuck resets the stuck detector");
-                Assert(!player.CanUnstuck && !player.TryUnstuck() && player.UnstuckSecondsLeft > 59f,
-                    "TryUnstuck is on a 60 s cooldown after use");
+                Assert(player.IsUnstuckRetry && player.CanUnstuck, "Still at the landing spot: a free retry is offered");
+                Assert(player.TryUnstuck() && player.UnstuckSecondsLeft > 59f, "The retry works and does not restart the cooldown");
+                playerGo.transform.position += new Vector3(0f, 0f, 20f); // walked away: unstuck for real
+                Assert(!player.IsUnstuckRetry && !player.CanUnstuck && !player.TryUnstuck(),
+                    "Away from the landing spot, Saya terjebak waits for the 60 s cooldown");
 
                 // Excavator hitbox passability rules.
                 foreach (string passableName in new[] { "LampuJalan_01", "JalanSetapak_01", "LandasanEkskavator", "PagarKampung", "Pohon_Test", "NPC_Villager" })
