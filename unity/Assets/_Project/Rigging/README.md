@@ -233,7 +233,8 @@ the left hand holds the straight suction wand on the end of the short hose. The 
 child `<name>_Load`, pivoted on the pump inlet; in `PompaMesinSedot` the `ToolLoad` bone turns it about that pivot
 (`player_arms.LOAD_SWING`) so the nozzle dips and sweeps, the left hand riding the wand (family 11 `EnginePump`; a
 controller without the take falls back to `PompaSedot`). `KaliArmsDriver` shows the left arm for it like the siphon.
-The skimmer (#20) keeps `PompaSedot`.
+The skimmer rake (#20, a +Z tool) used `PompaSedot` and hung with its head up in the sky; it is a `PoleScoop` now:
+turned so its crossbar lies level across the view, on a centre handle both hands hold (`Idle_Pole` + `SerokTombak`).
 
 Camera setup:
 1. Put the `SK_PlayerArms` model under `Main Camera/ToolSocket` with localPosition 0, localRotation 0
