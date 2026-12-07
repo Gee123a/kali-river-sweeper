@@ -6,7 +6,7 @@ using KaliRiverSweeper.Lighting;
 namespace KaliRiverSweeper.LightingEditor
 {
     /// <summary>
-    /// Builds JC's two lighting props from the Blender meshes (blender/build_all.py --only equipment):
+    /// Builds JC's two lighting props from the Blender meshes (blender/Scripts/build_all.py --only equipment):
     ///   Prefabs/PF_Lantern_Warung.prefab        (MapJsonImporter puts one on each warung roof)
     ///   Prefabs/PF_WarningBeacon_PintuAir.prefab (MapJsonImporter puts it on the sluice gate)
     /// Menu: KALI > Lighting > Build Lantern &amp; Beacon Prefabs. The sun, sky, volume and PF_LightingRig are built by
@@ -17,7 +17,7 @@ namespace KaliRiverSweeper.LightingEditor
         private const string Root = "Assets/_Project/Lighting";
         private const string PrefabsDir = Root + "/Prefabs";
 
-        // Blender meshes + shared atlas (blender/build_all.py --only equipment). Missing meshes fall back to primitives.
+        // Blender meshes + shared atlas (blender/Scripts/build_all.py --only equipment). Missing meshes fall back to primitives.
         private const string PropEquipDir = "Assets/_Project/Props/Equipment";
         private const string LanternMeshPath = PropEquipDir + "/Meshes/SM_Prop_LanternWarung.fbx";
         private const string BeaconMeshPath = PropEquipDir + "/Meshes/SM_Prop_WarningBeacon.fbx";
@@ -28,7 +28,7 @@ namespace KaliRiverSweeper.LightingEditor
 
         // Prefab layout (Unity metres). The importer puts each prefab ORIGIN on the building's roof top
         // (MapJsonImporter.AttachOnTopIfPresent: bbox max.y + 0.05), so both props stand up from their origin.
-        // Values mirror blender/kali_blender/equipment/*.py (Blender -Y = Unity +Z, Blender +Z = Unity +Y).
+        // Values mirror blender/Scripts/kali_blender/equipment/*.py (Blender -Y = Unity +Z, Blender +Z = Unity +Y).
         private static readonly Vector3 LanternBulbPos = new Vector3(0f, 0.315f, 0.28f);   // equip_01 BULB
         private const float BeaconRotorY = 0.085f;                                          // equip_02 HOUSING_TOP
         private const float BeaconBeamY = 0.055f;                                           // equip_03 DISH_Z (rotor local)
@@ -65,7 +65,7 @@ namespace KaliRiverSweeper.LightingEditor
             }
             else
             {
-                Debug.LogWarning("[KALI] " + LanternMeshPath + " not found; using primitive lantern. Run blender/build_all.py --only equipment first.");
+                Debug.LogWarning("[KALI] " + LanternMeshPath + " not found; using primitive lantern. Run blender/Scripts/build_all.py --only equipment first.");
 
                 // Post standing on the origin, arm forward (+Z), bulb hanging under it (same layout as the mesh).
                 var post = GameObject.CreatePrimitive(PrimitiveType.Cylinder);
@@ -131,7 +131,7 @@ namespace KaliRiverSweeper.LightingEditor
             }
             else
             {
-                Debug.LogWarning("[KALI] " + BeaconMeshPath + " not found; using primitive beacon. Run blender/build_all.py --only equipment first.");
+                Debug.LogWarning("[KALI] " + BeaconMeshPath + " not found; using primitive beacon. Run blender/Scripts/build_all.py --only equipment first.");
 
                 var baseGo = GameObject.CreatePrimitive(PrimitiveType.Cylinder);
                 baseGo.name = "Base";
@@ -165,7 +165,7 @@ namespace KaliRiverSweeper.LightingEditor
             }
             else
             {
-                Debug.LogWarning("[KALI] " + RotorMeshPath + " not found; using primitive reflector. Run blender/build_all.py --only equipment first.");
+                Debug.LogWarning("[KALI] " + RotorMeshPath + " not found; using primitive reflector. Run blender/Scripts/build_all.py --only equipment first.");
 
                 var reflector = GameObject.CreatePrimitive(PrimitiveType.Cube);
                 reflector.name = "Reflector";

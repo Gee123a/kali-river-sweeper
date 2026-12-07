@@ -123,7 +123,7 @@ Menu item **`KALI > Load Default Purpose-Built Map`** splits West/East `Ground_D
    - Note: Blender's IK solver with a Pole Target overrides `Limit Rotation` constraints; keep `CTRL_IK_Bucket` keyframes within ergonomic reach (Boom `-15°..75°`, Stick `-110°..+10°`) when animating.
 3. **Zero-Clipping Hydraulic Pistons**: Mutual **`Damped Track` (`+Y`)** pairs (`Base` $\leftrightarrow$ `Rod`) for Boom L/R, Stick, and Bucket so chrome shafts telescope smoothly with zero gaps or clipping.
 4. **FBX Export Protocol (Blender 5.3 $\to$ Unity 2022.3)**:
-   - `Ctrl + A -> All Transforms` (`Scale: 1.0`, `Rot: 0,0,0`), reproducible build via `blender -b -P blender/build_all.py`.
+   - `Ctrl + A -> All Transforms` (`Scale: 1.0`, `Rot: 0,0,0`), reproducible build via `blender -b -P blender/Scripts/build_all.py`.
    - Forward: `-Z Forward`, Up: `Y Up`, Smoothing: `Face`.
    - Armature tab: **UNCHECK `Add Leaf Bones`** (verified zero `_end` bones).
    - Unity Inspector Rig tab: Animation Type **`Generic`**, Root Node **`B_Root_Hull`**.
