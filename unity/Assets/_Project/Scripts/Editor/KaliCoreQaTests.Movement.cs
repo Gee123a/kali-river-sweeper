@@ -102,18 +102,13 @@ namespace KaliRiverSweeper.Editor
                 InvokeNonPublic(player, "Awake");
                 player.isInBoat = true;
 
-                Assert(!player.IsStuckUnlocked && !player.TryUnstuck(), "TryUnstuck returns false when locked (< 6s)");
-
-                FieldInfo unlockedField = typeof(KaliPlayerController).GetField("stuckUnlocked", BindingFlags.Instance | BindingFlags.NonPublic);
-                FieldInfo timerField = typeof(KaliPlayerController).GetField("stuckTimer", BindingFlags.Instance | BindingFlags.NonPublic);
-                if (unlockedField == null || timerField == null) throw new System.InvalidOperationException("Missing stuck fields on KaliPlayerController");
-                timerField.SetValue(player, KaliPlayerController.StuckSecondsToUnlock);
-                unlockedField.SetValue(player, true);
-
+                Assert(player.CanUnstuck, "Saya terjebak is available without the stuck detector");
                 Vector3 beforeUnstuck = playerGo.transform.position;
-                Assert(player.TryUnstuck(), "TryUnstuck returns true once unlocked");
+                Assert(player.TryUnstuck(), "TryUnstuck works on first use");
                 Assert(Vector3.Distance(beforeUnstuck, playerGo.transform.position) > 1f, "TryUnstuck moves stranded boat player into channel");
-                Assert(!player.IsStuckUnlocked && player.StuckSeconds == 0f, "TryUnstuck resets IsStuckUnlocked back to false");
+                Assert(!player.IsStuckUnlocked && player.StuckSeconds == 0f, "TryUnstuck resets the stuck detector");
+                Assert(!player.CanUnstuck && !player.TryUnstuck() && player.UnstuckSecondsLeft > 59f,
+                    "TryUnstuck is on a 60 s cooldown after use");
 
                 // Excavator hitbox passability rules.
                 foreach (string passableName in new[] { "LampuJalan_01", "JalanSetapak_01", "LandasanEkskavator", "PagarKampung", "Pohon_Test", "NPC_Villager" })

@@ -121,6 +121,19 @@ namespace KaliRiverSweeper.Player
 
         public const float StuckSecondsToUnlock = 6.0f;
         public const float StuckMaxMoveDistance = 0.25f;
+        // Saya terjebak is always offered, once per minute of play (game time, so a paused menu does not count it down),
+        // and never while drowning: it only hops to the nearest bank, so the cooldown is the whole anti-abuse rule.
+        public const float UnstuckCooldownSeconds = 60f;
+        private float unstuckReadyAt;
+        public float UnstuckSecondsLeft => Mathf.Max(0f, unstuckReadyAt - Time.time);
+        public bool CanUnstuck
+        {
+            get
+            {
+                RiverGameManager gm = RiverGameManager.Instance;
+                return UnstuckSecondsLeft <= 0f && (gm == null || !gm.IsDrowning);
+            }
+        }
         private float stuckTimer;
         private bool stuckUnlocked;
         private Vector3 stuckAnchorPos;
@@ -359,7 +372,8 @@ namespace KaliRiverSweeper.Player
 
         public bool TryUnstuck()
         {
-            if (!IsStuckUnlocked) return false;
+            if (!CanUnstuck) return false;
+            unstuckReadyAt = Time.time + UnstuckCooldownSeconds;
             RiverGameManager gm = RiverGameManager.Instance;
             float waterY = gm != null ? gm.currentWaterLevelY : 0f;
             Vector3 target = isInBoat
@@ -370,7 +384,7 @@ namespace KaliRiverSweeper.Player
             TeleportPlayer(target);
             ResetStuckMonitor();
             RefreshNearbyHub();
-            gm?.NotifyInfo("Dipindahkan ke titik aman terdekat.");
+            gm?.NotifyInfo($"Dipindahkan ke titik aman terdekat. Bisa dipakai lagi dalam {UnstuckCooldownSeconds:0} detik.");
             return true;
         }
 
