@@ -264,7 +264,7 @@ def validate_tool(obj, spec):
     if not 0.12 <= max(dx, dy, dz) <= MAX_SIZE:
         issues.append(f"implausible size {max(dx, dy, dz):.2f} m")
     hd = spec.get("head_dir")
-    if hd == "+Z" and max(zs) < -min(zs):
+    if hd == "+Z" and max(zs) < -min(zs) and not spec.get("butt_behind"):   # butt_behind: long pole held near the head
         issues.append("head_dir +Z but mesh extends further to -Z")
     if hd == "-Z" and -min(zs) < max(zs):
         issues.append("head_dir -Z but mesh extends further to +Z")

@@ -1,12 +1,15 @@
 """Serokan jumbo 4.5 m - jumbo waring net: two separate parallel Petung bamboo poles (dual grip,
 0.10 m centre-to-centre along X) with node rings, joined by rope lashings and spacer blocks,
 both meeting a small yoke under a 0.60 m wire hoop at the top (+Z). The hoop plane contains
-the pole axis (XZ plane) and a deep black nylon mesh bag hangs back from it.
+the pole axis and a deep black nylon mesh bag hangs back from it.
 
-Grip at the origin, on the surface of the left pole's grip tape (within 0.05 m).
+7 Dec (JC): held mid-pole like a spear: the grip (origin, on the left pole's grip tape) sits POLE_HEAD m below the
+hoop centre, so the net lands in the middle of the screen. The hoop is turned to the YZ plane and the bag hangs to -X,
+mouth on +X, which the hand turns up; the bag has an inner wall so it shows no hole from inside.
 """
 import bpy  # must be first
 from math import radians
+from mathutils import Matrix
 from kali_blender import tools_common as tc
 
 SPEC = {
@@ -14,6 +17,7 @@ SPEC = {
     "name": "SM_Tool_SerokanJumbo4_5m",
     "label": "Serokan jumbo 4.5 m (jumbo waring net)",
     "head_dir": "+Z",
+    "butt_behind": True,   # held POLE_HEAD m below the hoop: 3.2 m of pole runs back past the arm
     "palette": [
         ("#c9a95a", 0.0, 0.40),   # 0 Petung bamboo poles and node rings
         ("#101010", 0.0, 0.25),   # 1 black nylon mesh bag
@@ -26,6 +30,8 @@ POLE_XS = (-0.05, 0.05)    # 0.10 m centre-to-centre
 POLE_R = 0.02
 BUTT, POLE_TOP = -0.80, 3.70
 HOOP_C = 3.88              # hoop centre height; top at 4.18 keeps the tool under 5 m
+POLE_HEAD = 1.52           # 7 Dec (JC): held POLE_HEAD m below the hoop centre (= player_arms.POLE_HEAD, Idle_Pole)
+GRIP_Z = HOOP_C - POLE_HEAD
 HOOP_R = 0.30
 YOKE_Z = 3.62
 
@@ -52,7 +58,7 @@ def build():
             parts.append(tc.tag(_cyl((x, 0, z), POLE_R + 0.003, 0.012, 8), 0))
 
     # black-free grip tape wrapped on the left pole at the origin (surface ~0.03 m from origin)
-    parts.append(tc.tag(_cyl((POLE_XS[0], 0, 0.0), POLE_R + 0.004, 0.14, 8), 3))
+    parts.append(tc.tag(_cyl((POLE_XS[0], 0, GRIP_Z), POLE_R + 0.004, 0.14, 8), 3))
 
     # four rope lashings encircling both poles, each with a spacer block between them
     for z in (0.50, 1.50, 2.50, 3.20):
@@ -67,6 +73,7 @@ def build():
     yoke = _cyl((0, 0, YOKE_Z), 0.011, 0.12, 6, rot=(0, radians(90), 0))
     parts.append(tc.tag(yoke, 2))
 
+    first_head = len(parts)
     # steel wire hoop in the XZ plane, centred above the pole tops
     hoop = _add("torus", major_segments=16, minor_segments=4, major_radius=HOOP_R,
                 minor_radius=0.011, location=(0, 0, HOOP_C), rotation=(radians(90), 0, 0))
@@ -78,9 +85,19 @@ def build():
                end_fill_type="NGON", location=(0, bag_len / 2, HOOP_C),
                rotation=(radians(-90), 0, 0))
     parts.append(tc.tag(bag, 1))
+    inner = _add("cone", vertices=12, radius1=HOOP_R - 0.014, radius2=0.046, depth=bag_len - 0.006,
+                 end_fill_type="NOTHING", location=(0, bag_len / 2, HOOP_C), rotation=(radians(-90), 0, 0))
+    inner.data.flip_normals()              # inner wall: a one-sided cone showed a hole when seen from inside
+    parts.append(tc.tag(inner, 1))
 
     # cod-end ring at the bag tip
     cod = _add("torus", major_segments=8, minor_segments=4, major_radius=0.05, minor_radius=0.010,
                location=(0, bag_len, HOOP_C), rotation=(radians(90), 0, 0))
     parts.append(tc.tag(cod, 2))
+
+    turn = Matrix.Translation((0, 0, HOOP_C)) @ Matrix.Rotation(radians(90), 4, "Z") @ Matrix.Translation((0, 0, -HOOP_C))
+    for p in parts[first_head:]:           # bag +Y -> -X: hangs down in the hand, mouth up
+        p.matrix_world = turn @ p.matrix_world
+    for p in parts:
+        p.matrix_world = Matrix.Translation((0, 0, -GRIP_Z)) @ p.matrix_world
     return parts
