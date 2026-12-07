@@ -52,11 +52,10 @@ namespace KaliRiverSweeper.Rigging
                 case 10: return Family.SnakeGrab;                    // snake grabber: two-hand thrust, jaws pinch
                 case 15: return Family.Siphon;                       // hand siphon: two hands, shaken to suck
                 case 18: return Family.EnginePump;                   // engine pump: two hands, the hose nozzle sucks
-                case 20: return Family.Pump;                         // skimmer
                 case 8: return Family.Hook;                          // short hand gancu: swing into the handle, yank
                 case 19: return Family.Sweep;                        // petrol twin-blade pole cutter (gergaji)
                 case 11: case 13: case 17: return Family.Harpoon;    // pole tools: reach, hook / bite the rim, pull (TombakThrust)
-                case 6: case 7: case 12: return Family.PoleScoop;    // pole scoops / nets: held mid-pole, stab-and-scoop
+                case 6: case 7: case 12: case 20: return Family.PoleScoop;   // pole scoops / nets / skimmer rake: held mid-pole
                 default: return Family.Scoop;                        // spoon, dippers, hand nets, jumbo net
             }
         }
