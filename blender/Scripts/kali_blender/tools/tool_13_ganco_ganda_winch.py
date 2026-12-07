@@ -50,6 +50,13 @@ def _seg(a, b, r, verts=6):
     return o
 
 
+def _torus_ring(x, z):
+    """Eyelet ring (horizontal, XY plane) around the rope at (x, 0, z)."""
+    bpy.ops.mesh.primitive_torus_add(major_radius=0.012, minor_radius=0.0025, major_segments=10,
+                                     minor_segments=4, location=(x, 0, z))
+    return bpy.context.object
+
+
 def build():
     parts = []
 
@@ -78,8 +85,15 @@ def build():
     parts.append(tc.tag(_cyl((crank_x + 0.02, 0.085, DRUM_Z), 0.014, 0.03, 8,
                              rot=(0, radians(90), 0)), 5))
 
-    # steel cable: from the drum tangent up the pole to the claw
-    parts.append(tc.tag(_seg((0, 0.03, DRUM_Z + 0.045), (0, 0.03, 1.35), 0.0045, 6), 4))
+    # steel rope (0.012 m dia): leaves the drum top, runs up the pole 0.03 m off-axis through three
+    # guide eyelets, and ties into the claw collar at the top
+    rope_x = 0.03
+    drum_top = DRUM_Z + 0.045          # drum surface straight above the rope's offset
+    for z in (0.25, 0.70, 1.20):   # eyelet: small ring on a bracket, rope passes through its centre
+        parts.append(tc.tag(_seg((0.012, 0, z), (rope_x, 0, z), 0.0025, 4), 3))
+        parts.append(tc.tag(_torus_ring(rope_x, z), 3))
+    parts.append(tc.tag(_seg((rope_x, 0, drum_top), (rope_x, 0, 1.33), 0.006, 8), 4))
+    parts.append(tc.tag(_seg((rope_x, 0, 1.33), (0.015, 0, 1.56), 0.006, 8), 4))
 
     # twin grappling claw at the top: hub, shackle stem, two opposing hook tines
     parts.append(tc.tag(_seg((0, 0, POLE_TOP - 0.02), (0, 0, 1.56), 0.010, 8), 3))

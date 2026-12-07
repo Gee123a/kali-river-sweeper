@@ -195,7 +195,7 @@ namespace KaliRiverSweeper.RiggingEditor
         // Index = KaliArmsDriver.Family.
         private static readonly string[] FamilyTakes =
             { "SerokanScoop", "EmberLempar", "JalaTebar", "CapitJepit", "PompaSedot", "GancoHookSwing", "TombakThrust", "SerokTombak",
-              "GarpuTusuk", "CapitUlarJepit", "PompaSiphon", "PompaMesinSedot" };
+              "GarpuTusuk", "CapitUlarJepit", "PompaSiphon", "PompaMesinSedot", "GergajiSweep" };
         private static readonly (string trigger, string take)[] EventTakes =
         {
             (Rigging.KaliArmsDriver.PickUpTrigger, "AmbilAlat"),
