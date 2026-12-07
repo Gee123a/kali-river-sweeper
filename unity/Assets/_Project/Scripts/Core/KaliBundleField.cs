@@ -401,6 +401,51 @@ namespace KaliRiverSweeper.Core
                 if (b.jammed) jamCount++;
                 items[i] = b;
             }
+            if (Time.time < pushUntil) ApplyHullPush();
+        }
+
+        // Wesley 7 Dec: the sampan's hull shoves floating bundles aside instead of sailing through them.
+        // The player sets the hull as a capsule (bow, stern, radius) each frame it rides; it lapses 0.2 s later.
+        private static Vector3 pushBow, pushStern;
+        private static float pushRadius, pushUntil = -1f;
+
+        public static void PushFromHull(Vector3 bow, Vector3 stern, float radius)
+        {
+            pushBow = bow;
+            pushStern = stern;
+            pushRadius = radius;
+            pushUntil = Time.time + 0.2f;
+        }
+
+        private void ApplyHullPush()
+        {
+            Vector2 a = new Vector2(pushBow.x, pushBow.z);
+            Vector2 ab = new Vector2(pushStern.x - pushBow.x, pushStern.z - pushBow.z);
+            float len2 = Mathf.Max(0.0001f, ab.sqrMagnitude);
+            Vector2 side = new Vector2(-ab.y, ab.x).normalized;
+            int edgeVersion = KaliRiverBanks.EdgeVersion;
+            for (int i = 0; i < items.Count; i++)
+            {
+                Bundle b = items[i];
+                Vector2 p = new Vector2(b.pos.x, b.pos.z);
+                float t = Mathf.Clamp01(Vector2.Dot(p - a, ab) / len2);
+                Vector2 d = p - (a + ab * t);
+                float dist = d.magnitude;
+                if (dist >= pushRadius) continue;
+                d = dist > 0.001f ? d / dist : side * (b.phase < Mathf.PI ? 1f : -1f); // dead centre: pick a side
+                Vector2 q = p + d * (pushRadius - dist);
+                float z = Mathf.Clamp(q.y, SourceZ, BarrierZ);
+                int from = SliceOf(b.pos.z), to = SliceOf(z);
+                if (from != to)
+                {
+                    sliceCount[from]--;
+                    sliceCount[to]++;
+                }
+                b.lateral = LateralOfX(z, q.x); // clamps at the bank, so trash never leaves the water
+                b.pos = ChannelPoint(z, b.lateral * 0.5f + 0.5f);
+                b.edgeVersion = edgeVersion;
+                items[i] = b;
+            }
         }
 
         // Instanced draw for one camera (null = Camera.main). Near bundles first, then an even sample of visible far bundles.
