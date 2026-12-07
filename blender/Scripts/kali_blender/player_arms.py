@@ -11,12 +11,15 @@ Unity) placed at the camera's ToolSocket:
                     ToolLoad                      the thrown load (bucket, magnet, cast net: the tool FBX's _Load
                                                   child, KaliArmsDriver): on ToolHolder, except in a throw, where it
                                                   flies on the take's keys while the fist keeps the grip (7 Dec).
+                    ToolAction                    a tool's moving part (snake grabber jaws): its local position's
+                                                  length 0..1 = how far the part is worked (KaliArmsDriver -> the
+                                                  _Jaw child's "Close" blend shape), 0 in every other take.
 Takes: Idle_Hold (2 s loop) + every take in tool_swing.KEYS.
 """
 import math
 
 import bpy  # noqa: F401
-from mathutils import Matrix, Vector
+from mathutils import Matrix, Quaternion, Vector
 
 from . import rigging_common as rc
 from . import tool_swing as T
@@ -33,7 +36,8 @@ PALETTE = rc.Palette([
     ("sleeve_dark", "#C2410C"), ("cuff", "#FDBA74"),
 ])
 IDLE_FRAMES = 60
-TAKES = {"Idle_Hold": IDLE_FRAMES, "Idle_Hang": IDLE_FRAMES, "Idle_Pole": IDLE_FRAMES, **T.TAKES}
+TAKES = {"Idle_Hold": IDLE_FRAMES, "Idle_Hang": IDLE_FRAMES, "Idle_Pole": IDLE_FRAMES, "Idle_Siphon": IDLE_FRAMES,
+         **T.TAKES}
 LEFT_ON_SHAFT = 0.18                     # metres up the tool shaft from the grip (rest; the hand slides in takes)
 # Shoulder joints in camera space (Unity metres), where a real body has them: 0.19 m either side of the chest centre,
 # 0.27 m below the eyes. The chest is turned TORSO_YAW deg to the right of the view (left shoulder forward), the way
@@ -56,7 +60,16 @@ HOLD_EULER = (10.0, -35.0, 0.0)
 # bucket / net bundle / pump is in view at the bottom right (searched: fist at camera (0.24, -0.14, 0.42), no violation).
 HANG_Q = (90.0, -30.0, 40.0, 35.0, 1.0, 4.0, -9.0)
 HANG_HOLDER_EULER = (-40.0, 0.0, 0.0)
-HANG_TAKES = ("Idle_Hang", "EmberLempar", "JalaTebar", "PompaSedot")
+HANG_TAKES = ("Idle_Hang", "EmberLempar", "JalaTebar", "PompaSedot", "Idle_Siphon", "PompaSiphon")
+# The hand siphon (#15, 7 Dec JC): hung the same way, but the left hand holds the barrel SIPHON_LEFT_ON_BARREL m below the
+# T-handle (the right fist), so it is pumped with two hands.
+SIPHON_TAKES = ("Idle_Siphon", "PompaSiphon")
+# ... and held higher and further out than the other hanging tools (camera space move, deg) so its barrel slants into
+# the view and the left hand on it can be seen; every siphon take's keys are on top of this.
+SIPHON_REST_MOVE = ((-0.08, 0.12, 0.12), (-15.0, 0.0, 0.0))
+SIPHON_LEFT_ON_BARREL = 0.15                # the left arm reaches the barrel bent only this high up
+# ToolAction per take: (frame, amount 0..1); the snake grabber's jaws pinch shut on the item and open when it is in.
+ACTION_KEYS = {"CapitUlarJepit": [(0, 0.0), (10, 0.0), (13, 1.0), (22, 1.0), (26, 0.0), (30, 0.0)]}
 # Long pole scoops held in the middle like a spear (7 Dec, JC: Serok Saringan): the same grip, the hold turned about the
 # right fist so the head (POLE_HEAD m up the shaft) sits in the middle of the screen. Serok Jaring / Jumbo too:
 # their meshes put the hoop centre POLE_HEAD m from the grip. Their take moves in camera axes.
@@ -379,7 +392,8 @@ def _bones_world():
     tool = _tool_frame()
     shaft = tool.to_3x3() @ Z
     out = [("ToolHolder", Vector((0, 0, 0)), Vector((0, 0, 0.15)), None),
-           ("ToolLoad", Vector((0, 0, 0)), Vector((0, 0, 0.15)), None)]
+           ("ToolLoad", Vector((0, 0, 0)), Vector((0, 0, 0.15)), None),
+           ("ToolAction", Vector((0, 0, 0)), Vector((0, 0, 0.15)), None)]
     for side, gz in (("R", 0.0), ("L", LEFT_ON_SHAFT)):
         grip = tool.translation + shaft * gz
         out.append((f"{side}_Hand", grip, grip + shaft * 0.08, "ToolHolder"))
@@ -643,6 +657,27 @@ def solve_left(tool_move, prev, er, wide=False):
     return best[2], best[3], best[1]
 
 
+def _barrel_left(holder, s, th, flip):
+    """Left hand moved from its rest grip (LEFT_ON_SHAFT up the rest shaft) onto a hanging tool's barrel: s m down it
+    from the grip, turned th deg round it, flip = the hand turned end for end."""
+    tool = T.tool_world(holder, (-18, -8, 0))           # KaliPlayerController: -Z tools at Euler(-18, -8, 0)
+    turn = Matrix.Rotation(math.radians(th), 4, "Z") @ (Matrix.Rotation(math.pi, 4, "X") if flip else Matrix())
+    return tool @ Matrix.Translation((0, 0, -s)) @ turn @ Matrix.Translation((0, 0, -LEFT_ON_SHAFT)) \
+        @ _tool_frame().inverted()
+
+
+def _siphon_left(holder):
+    """(s, theta, flip) of the left grip on the siphon barrel its arm holds best at rest."""
+    if "siphon_left" not in _CACHE:
+        def cost(s_, th, fl):
+            st = arm_state("L", _barrel_left(holder, s_, th, fl))
+            return (arm_violation(st) * 10 + abs(s_ - SIPHON_LEFT_ON_BARREL) * 2 + abs(st["bend"] - 70) * 0.02
+                    + abs(st["pron"]) * 0.01)                # elbow bent: room for the take's strokes
+        _CACHE["siphon_left"] = min((cost(s_, th, fl), s_, th, fl) for s_ in (0.12, 0.15, 0.18, 0.2)
+                                    for th in range(-180, 180, 15) for fl in (False, True))[1:]
+    return _CACHE["siphon_left"]
+
+
 def take_states(take):
     """Per frame of a take: {"H": ToolHolder world, "R"/"L": (hand move dh, arm state), "q": right arm angles}."""
     if take in _CACHE:
@@ -650,8 +685,19 @@ def take_states(take):
     keys = IDLE_KEYS if take.startswith("Idle_") else T.KEYS[take]
     hand = HAND_KEYS.get(take)
     n = TAKES[take]
-    hang, pole = take in HANG_TAKES, take in POLE_TAKES
+    hang, pole, siphon = take in HANG_TAKES, take in POLE_TAKES, take in SIPHON_TAKES
     q_rest = rest_fk(hang, pole)
+    base = Matrix()                                      # the rest move under the take's keys (siphon only)
+    if siphon:
+        (bp, be) = SIPHON_REST_MOVE
+        keys = [(k, tuple(a + b for a, b in zip(p_, bp)), tuple(a + b for a, b in zip(e_, be))) for k, p_, e_ in keys]
+        base = hand_delta([(0, bp, be)], 0)[1]
+        if "rest_siphon" not in _CACHE:
+            tgt = _target(_hold(True, False), base, True)  # from a few starts: HANG_Q alone sits in a local minimum
+            starts = [(fl, -30, ro, el, 1, 4, -9) for fl in (70, 90, 110) for ro in (20, 40, 60) for el in (35, 60, 90)]
+            sols = [solve_fk("R", tgt, s0, HANG_Q, smooth=False) for s0 in starts]
+            _CACHE["rest_siphon"] = min(sols, key=lambda q_: _fk_cost("R", q_, *_targets("R", tgt), HANG_Q))
+        q_rest = list(_CACHE["rest_siphon"])
     rest_er_key = "rest_er_hang" if hang else "rest_er_pole" if pole else "rest_er"
     h0inv = _holder_world((0, 0, 0), (0, 0, 0)).inverted()
     hold = _hold(hang, pole)
@@ -660,7 +706,8 @@ def take_states(take):
     qs, q = [], list(q_rest)
     for f in range(n + 1):
         hw, dh = hand_delta(keys, f, hand)
-        at_rest = (dh.to_translation().length < 1e-6 and dh.to_quaternion().angle < 1e-6)
+        rel = dh @ base.inverted()
+        at_rest = (rel.to_translation().length < 1e-6 and rel.to_quaternion().angle < 1e-6)
         q = list(q_rest) if (at_rest and f == 0) else solve_fk("R", _target(hold, dh, hang or pole), q, q_rest)
         qs.append(q)
     for f in range(max(1, n - END_EASE), n + 1):
@@ -693,6 +740,14 @@ def take_states(take):
                 fly = (_hang_holder((rest_dh @ h0inv.inverted()).translation + move.translation, move) if hang
                        else rest_dh @ hw)
                 load = _blend(holder, fly, wfly)
+        if siphon:                                       # the left hand rides the barrel with the tool
+            rest_holder = _hang_holder((rest_dh @ h0inv.inverted()).translation, base)
+            dh_l = holder @ rest_holder.inverted() @ _barrel_left(rest_holder, *_siphon_left(rest_holder))
+            st_l = arm_state("L", dh_l, er)
+            er = st_l["er"]
+            out.append({"H": holder, "Load": load, "q": q, "R": (dh_r, fk_state("R", q)), "L": (dh_l, st_l),
+                        "grip": left, "hold": arm_violation(st_l) == 0})
+            continue
         if at_rest:
             left = home_left
             if rest_er_key not in _CACHE:
@@ -713,7 +768,7 @@ def take_states(take):
     # the left hand lets go where its arm cannot hold the shaft, and takes hold again after: ease to L_FREE and back
     free_dh = _dh_of("L", *fk_hand("L", L_FREE)[2:])
     away = [not fr["hold"] for fr in out]
-    if hang:                                             # nothing for the left hand to hold: it stays free
+    if hang and not siphon:                              # nothing for the left hand to hold: it stays free
         away = [True] * len(out)
     er = None
     for f, fr in enumerate(out):
@@ -736,8 +791,10 @@ def pose_at(rig, take, f, fingers=None):
     world, arm_inv, bones = rig.matrix_world, rig.matrix_world.inverted(), rig.data.bones
     basis = bones["ToolHolder"].matrix_local.inverted() @ (arm_inv @ hw)
     lb = bones["ToolLoad"].matrix_local.inverted() @ (arm_inv @ fr["Load"])
+    act = rc.hermite_keys([(k, (a,)) for k, a in ACTION_KEYS[take]], f)[0] if take in ACTION_KEYS else 0.0
     out = {"ToolHolder": (basis.to_quaternion(), basis.translation.copy()),
-           "ToolLoad": (lb.to_quaternion(), lb.translation.copy())}
+           "ToolLoad": (lb.to_quaternion(), lb.translation.copy()),
+           "ToolAction": (Quaternion(), Vector((0.0, min(max(act, 0.0), 1.0), 0.0)))}
     opened = rc.hermite_keys(fingers, f) if fingers else (0.0, 0.0)
     for side, op in zip(("R", "L"), opened):
         dh, st = fr[side]
