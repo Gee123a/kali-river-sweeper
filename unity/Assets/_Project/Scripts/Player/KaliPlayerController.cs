@@ -1147,9 +1147,10 @@ namespace KaliRiverSweeper.Player
         private const float ExcavatorBlockedNoticeSeconds = 3f;
         private float nextBlockedNotice;
         private const float ExcavatorRayTop = 3f, ExcavatorRayDepth = 12f; // height probe starts this far above the pivot
-        // Ground follow alone rode up any hill, bank or wall top. Ground this far past the pivot (just beyond the nose)
+        // Ground follow alone rode up the trash mound, hills and wall tops. Ground this far past the pivot (just beyond the nose)
         // rising steeper than ExcavatorMaxClimbDeg stops the drive; slab seams under ExcavatorStepHeight stay drivable.
         public const float ExcavatorSlopeProbe = 3.5f, ExcavatorMaxClimbDeg = 30f;
+        private const float ExcavatorRoofHeight = 5.1f; // collider top over the pivot
         private Transform parkedExcavator;
         private Vector3 parkedStartPos;
         private Quaternion parkedStartRot;
@@ -1343,8 +1344,7 @@ namespace KaliRiverSweeper.Player
                 step = Vector3.zero;
                 blocked = true;
             }
-            else if (step.sqrMagnitude > 0f && TryGroundBelow(parked, pos + step.normalized * ExcavatorSlopeProbe, out float aheadY)
-                && ExcavatorTooSteep(pos.y, aheadY))
+            else if (step.sqrMagnitude > 0f && SteepAhead(parked, pos, pos + step.normalized * ExcavatorSlopeProbe))
             {
                 step = Vector3.zero;
                 blocked = steep = true;
@@ -1357,6 +1357,16 @@ namespace KaliRiverSweeper.Player
 
             float y = Mathf.Lerp(pos.y, targetY, 1f - Mathf.Exp(-ExcavatorHeightRate * dt));
             parked.SetPositionAndRotation(new Vector3(pos.x + step.x, y, pos.z + step.z), rot);
+        }
+
+        // Amphibious: climbing out of the channel onto the bank is always allowed. Inside the channel (the trash mound
+        // at its end) and on land, ground rising steeper than ExcavatorMaxClimbDeg ahead stops the drive.
+        private bool SteepAhead(Transform parked, Vector3 pos, Vector3 probe)
+        {
+            if (RiverMath.IsInRiver(pos) && !RiverMath.IsInRiver(probe)) return false;
+            // Probe from roof height: from ExcavatorRayTop a face taller than 3 m starts the ray inside the mound and is missed.
+            probe.y += ExcavatorRoofHeight - ExcavatorRayTop;
+            return TryGroundBelow(parked, probe, out float aheadY) && ExcavatorTooSteep(pos.y, aheadY);
         }
 
         // Left in the channel, the machine keeps floating: the water rises in a storm and drains afterwards.
