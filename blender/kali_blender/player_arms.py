@@ -8,6 +8,9 @@ Unity) placed at the camera's ToolSocket:
                     L_Arm > L_Forearm             shoulder point beside the camera, so the elbow bends and the wrist
                                                   stays on the hand. L_Arm must stay a direct child of the rig root:
                                                   KaliPlayerController scales it to hide the left arm.
+                    ToolLoad                      the thrown load (bucket, magnet, cast net: the tool FBX's _Load
+                                                  child, KaliArmsDriver): on ToolHolder, except in a throw, where it
+                                                  flies on the take's keys while the fist keeps the grip (7 Dec).
 Takes: Idle_Hold (2 s loop) + every take in tool_swing.KEYS.
 """
 import math
@@ -110,9 +113,10 @@ HAND_KEYS = {
 }
 # Finger opening per take: (frame, (right, left)); 0 = grip, 1 = open hand, negative = squeeze harder.
 FINGER_KEYS = {
-    "JalaTebar": [(0, (0, 0)), (25, (0, 0)), (28, (1, 1)), (33, (0.8, 0.8)), (37, (0, 0)), (41, (0.5, 0.5)),
+    # 7 Dec (JC): the right fist keeps the rope coil / hand line through the throw (only the load flies)
+    "JalaTebar": [(0, (0, 0)), (25, (0, 0)), (28, (0, 1)), (33, (0, 0.8)), (37, (0, 0)), (41, (0, 0.5)),
                   (45, (0, 0)), (54, (0, 0))],
-    "EmberLempar": [(0, (0, 0)), (13, (0, 0)), (16, (0.6, 0.6)), (24, (0.4, 0.4)), (27, (0, 0)), (30, (0.5, 0.5)),
+    "EmberLempar": [(0, (0, 0)), (13, (0, 0)), (16, (0, 0.6)), (24, (0, 0.4)), (27, (0, 0)), (30, (0, 0.5)),
                     (34, (0, 0)), (48, (0, 0))],
     "CapitJepit": [(0, (0, 0)), (9, (0, 0)), (12, (-0.3, -0.3)), (22, (-0.3, -0.3)), (27, (0, 0)), (30, (0, 0))],
     "PompaSedot": [(0, (0, 0)), (6, (0, 0)), (10, (-0.15, -0.15)), (14, (0, 0)), (18, (-0.15, -0.15)), (22, (0, 0)),
@@ -374,7 +378,8 @@ def _bones_world():
     """Rest bones in world space: (name, head, tail, parent)."""
     tool = _tool_frame()
     shaft = tool.to_3x3() @ Z
-    out = [("ToolHolder", Vector((0, 0, 0)), Vector((0, 0, 0.15)), None)]
+    out = [("ToolHolder", Vector((0, 0, 0)), Vector((0, 0, 0.15)), None),
+           ("ToolLoad", Vector((0, 0, 0)), Vector((0, 0, 0.15)), None)]
     for side, gz in (("R", 0.0), ("L", LEFT_ON_SHAFT)):
         grip = tool.translation + shaft * gz
         out.append((f"{side}_Hand", grip, grip + shaft * 0.08, "ToolHolder"))
@@ -678,14 +683,16 @@ def take_states(take):
         else:
             holder = dh_r @ h0inv.inverted()
         tool_move = holder @ h0inv                       # the left hand holds the tool in hand, not the thrown one
-        if hand:                                         # the thrown net / bucket flies on its own keys
+        load = holder
+        if hand:                                         # the thrown net / bucket flies on its own keys (ToolLoad);
+                                                         # the fist keeps the grip, the rope stretches after it
             (i0, i1, o0, o1), _hk = hand
             wfly = _smooth((f - i0) / (i1 - i0)) * (1.0 - _smooth((f - o0) / (o1 - o0)))
             if wfly > 0.0:
                 move = hw @ h0inv
                 fly = (_hang_holder((rest_dh @ h0inv.inverted()).translation + move.translation, move) if hang
                        else rest_dh @ hw)
-                holder = _blend(holder, fly, wfly)
+                load = _blend(holder, fly, wfly)
         if at_rest:
             left = home_left
             if rest_er_key not in _CACHE:
@@ -701,7 +708,7 @@ def take_states(take):
                 er_mix = tuple(x + (y - x) * t for x, y in zip(st_l["er"], home))
                 st_l = arm_state("L", _left_dh(tool_move, *left), er_mix)
         er = st_l["er"]
-        out.append({"H": holder, "q": q, "R": (dh_r, fk_state("R", q)), "L": (_left_dh(tool_move, *left), st_l),
+        out.append({"H": holder, "Load": load, "q": q, "R": (dh_r, fk_state("R", q)), "L": (_left_dh(tool_move, *left), st_l),
                     "grip": left, "hold": arm_violation(st_l) == 0})
     # the left hand lets go where its arm cannot hold the shaft, and takes hold again after: ease to L_FREE and back
     free_dh = _dh_of("L", *fk_hand("L", L_FREE)[2:])
@@ -728,7 +735,9 @@ def pose_at(rig, take, f, fingers=None):
     hw = fr["H"]
     world, arm_inv, bones = rig.matrix_world, rig.matrix_world.inverted(), rig.data.bones
     basis = bones["ToolHolder"].matrix_local.inverted() @ (arm_inv @ hw)
-    out = {"ToolHolder": (basis.to_quaternion(), basis.translation.copy())}
+    lb = bones["ToolLoad"].matrix_local.inverted() @ (arm_inv @ fr["Load"])
+    out = {"ToolHolder": (basis.to_quaternion(), basis.translation.copy()),
+           "ToolLoad": (lb.to_quaternion(), lb.translation.copy())}
     opened = rc.hermite_keys(fingers, f) if fingers else (0.0, 0.0)
     for side, op in zip(("R", "L"), opened):
         dh, st = fr[side]

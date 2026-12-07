@@ -17,6 +17,11 @@ Tool module contract (blender/kali_blender/tools/tool_XX_name.py):
             "palette": [("#7c4a1e", 0.0, 0.25), ...]}   # (sRGB hex, metallic, smoothness)
     def build():      # creates parts in the current scene, returns [obj, ...]
         ...           # each part tagged with tag(obj, swatch_index)
+
+Thrown tools (rope bucket, magnet, cast net; 7 Dec): parts tagged tag(obj, swatch, piece="Load") or "Rope" are joined
+into child objects <name>_Load / <name>_Rope with their pivot at SPEC["pivots"][piece]. In the game the hand keeps the
+root (the grip), the load flies on the arms' ToolLoad bone and the rope stretches from its pivot to the load's pivot
+(KaliArmsDriver). A module function open_shape(co) -> co adds shape key "Open" to the load (the cast net spreads).
 """
 import importlib
 import math
@@ -111,10 +116,20 @@ def _fit_label_uvs(obj, rect):
 
 
 # ---------------------------------------------------------------- parts
-def tag(obj, swatch):
-    """Mark a part object with the palette swatch it uses. Returns obj for chaining."""
+def tag(obj, swatch, piece=None):
+    """Mark a part object with the palette swatch it uses (and the thrown piece it belongs to). Returns obj."""
     obj["kali_swatch"] = int(swatch)
+    if piece:
+        obj["kali_piece"] = piece
     return obj
+
+
+PIECES = ("Load", "Rope")
+
+
+def meshes_of(obj):
+    """The tool object and its piece children (thrown tools), world matrices current."""
+    return [obj] + [c for c in obj.children if c.type == "MESH"]
 
 
 def _box_project_into(obj, rect):
@@ -152,8 +167,31 @@ def atlas_material(name=MATERIAL_NAME):
     return mat
 
 
-def assemble(spec, parts, material_name=MATERIAL_NAME):
-    """Join tagged parts into one finished tool object named spec['name']."""
+def _join(parts, name):
+    bpy.ops.object.select_all(action="DESELECT")
+    for p in parts:
+        p.select_set(True)
+    bpy.context.view_layer.objects.active = parts[0]
+    if len(parts) > 1:
+        bpy.ops.object.join()
+    obj = bpy.context.view_layer.objects.active
+    obj.name = name
+    obj.data.name = name
+    return obj
+
+
+def _finish(obj, material_name):
+    for k in list(obj.keys()):
+        del obj[k]
+    obj.data.materials.clear()
+    obj.data.materials.append(atlas_material(material_name))
+    for poly in obj.data.polygons:
+        poly.material_index = 0
+        poly.use_smooth = False
+
+
+def assemble(spec, parts, material_name=MATERIAL_NAME, open_shape=None):
+    """Join tagged parts into one finished tool object named spec['name'] (+ thrown pieces as children)."""
     if not parts:
         raise ValueError(f"{spec['name']}: build() returned no parts")
     for p in parts:
@@ -177,26 +215,34 @@ def assemble(spec, parts, material_name=MATERIAL_NAME):
             _fit_label_uvs(p, label_uv_rect(spec["index"], spec["label_art"]["rows"]))
         else:
             _box_project_into(p, swatch_rect(spec["index"], p["kali_swatch"] + spec.get("swatch_base", 0)))
-    for p in parts:
-        p.select_set(True)
-    bpy.context.view_layer.objects.active = parts[0]
-    if len(parts) > 1:
-        bpy.ops.object.join()
-    obj = bpy.context.view_layer.objects.active
-    obj.name = spec["name"]
-    obj.data.name = spec["name"]
-    for k in list(obj.keys()):
-        del obj[k]
-    obj.data.materials.clear()
-    obj.data.materials.append(atlas_material(material_name))
-    for poly in obj.data.polygons:
-        poly.material_index = 0
-        poly.use_smooth = False
+    groups = {pc: [p for p in parts if p.get("kali_piece") == pc] for pc in PIECES}
+    root_parts = [p for p in parts if p.get("kali_piece") not in PIECES]
+    children = []
+    for pc, ps in groups.items():
+        if not ps:
+            continue
+        child = _join(ps, f"{spec['name']}_{pc}")
+        _finish(child, material_name)
+        pivot = Vector(spec["pivots"][pc])
+        for v in child.data.vertices:
+            v.co -= pivot
+        if pc == "Load" and open_shape is not None:   # cast net: closed bundle -> spread net
+            child.shape_key_add(name="Basis", from_mix=False)
+            key = child.shape_key_add(name="Open", from_mix=False)
+            for kv, v in zip(key.data, child.data.vertices):
+                kv.co = Vector(open_shape(v.co + pivot)) - pivot
+        child.location = pivot
+        children.append(child)
+    obj = _join(root_parts, spec["name"])
+    _finish(obj, material_name)
     obj.location = (0, 0, 0)
     obj.rotation_euler = (0, 0, 0)
     obj.scale = (1, 1, 1)
     obj["kali_tool_index"] = spec["index"]
     obj["kali_head_dir"] = spec["head_dir"]
+    for child in children:
+        child.parent = obj
+    bpy.context.view_layer.update()
     obj.select_set(False)
     return obj
 
@@ -205,18 +251,22 @@ def build_tool(mod_name, collection=None):
     """Import a tool module, build it, assemble it, link to `collection`. Returns object."""
     mod = load_tool_module(mod_name)
     parts = mod.build()
-    obj = assemble(mod.SPEC, parts)
+    obj = assemble(mod.SPEC, parts, open_shape=getattr(mod, "open_shape", None))
     if collection is not None:
-        for c in list(obj.users_collection):
-            c.objects.unlink(obj)
-        collection.objects.link(obj)
+        for o in meshes_of(obj):
+            for c in list(o.users_collection):
+                c.objects.unlink(o)
+            collection.objects.link(o)
     return obj
 
 
 # ---------------------------------------------------------------- validation
 def tri_count(obj):
-    obj.data.calc_loop_triangles()
-    return len(obj.data.loop_triangles)
+    n = 0
+    for o in meshes_of(obj):
+        o.data.calc_loop_triangles()
+        n += len(o.data.loop_triangles)
+    return n
 
 
 def validate_tool(obj, spec):
@@ -236,28 +286,33 @@ def validate_tool(obj, spec):
         issues.append("scale not applied")
     if len(me.materials) != 1 or me.materials[0] is None or me.materials[0].name != MATERIAL_NAME:
         issues.append(f"materials {[m.name if m else None for m in me.materials]} != [{MATERIAL_NAME}]")
-    if not me.uv_layers:
-        issues.append("no UV layer")
-    else:
+    for o in meshes_of(obj):
+        if not o.data.uv_layers:
+            issues.append(f"{o.name}: no UV layer")
+            continue
         u0, v0, u1, v1 = cell_rect(spec["index"])
         eps = 1e-5
-        bad = sum(1 for d in me.uv_layers.active.data
+        bad = sum(1 for d in o.data.uv_layers.active.data
                   if not (u0 - eps <= d.uv.x <= u1 + eps and v0 - eps <= d.uv.y <= v1 + eps))
         if bad:
-            issues.append(f"{bad} UVs outside atlas cell {spec['index']}")
+            issues.append(f"{o.name}: {bad} UVs outside atlas cell {spec['index']}")
     if not me.vertices:
         issues.append("empty mesh")
         return issues
-    # grip: nearest surface point to origin
+    # grip: nearest surface point to origin (the root holds the grip); size checks over every piece at rest
     import mathutils.bvhtree as bvh
     tree = bvh.BVHTree.FromPolygons([v.co.copy() for v in me.vertices], [tuple(p.vertices) for p in me.polygons])
+    for o in meshes_of(obj)[1:]:
+        if any(abs(v) > 1e-6 for v in o.rotation_euler) or any(abs(v - 1) > 1e-6 for v in o.scale):
+            issues.append(f"{o.name}: piece must only be moved to its pivot")
     hit = tree.find_nearest(Vector((0, 0, 0)))
     if hit[0] is None or hit[3] > GRIP_TOLERANCE:
         issues.append(f"grip: nearest surface {None if hit[0] is None else round(hit[3], 3)} m from origin "
                       f"(> {GRIP_TOLERANCE})")
-    xs = [v.co.x for v in me.vertices]
-    ys = [v.co.y for v in me.vertices]
-    zs = [v.co.z for v in me.vertices]
+    pts = [o.location + v.co for o in meshes_of(obj) for v in o.data.vertices]
+    xs = [p.x for p in pts]
+    ys = [p.y for p in pts]
+    zs = [p.z for p in pts]
     dx, dy, dz = max(xs) - min(xs), max(ys) - min(ys), max(zs) - min(zs)
     if dz < max(dx, dy):
         issues.append(f"long axis not Z (dims x{dx:.2f} y{dy:.2f} z{dz:.2f})")

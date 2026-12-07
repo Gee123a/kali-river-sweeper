@@ -101,9 +101,9 @@ def export_excavator(armature_obj, mesh_obj, filepath):
 
 
 def export_tool(obj, filepath):
-    """Export one static tool mesh."""
+    """Export one static tool mesh (+ its thrown pieces, children moved to their pivots: not applied)."""
     apply_all_transforms([obj])
-    _select_only([obj])
+    _select_only([obj] + [c for c in obj.children if c.type == "MESH"])
     return _fbx_export(filepath, object_types={"MESH"})
 
 
