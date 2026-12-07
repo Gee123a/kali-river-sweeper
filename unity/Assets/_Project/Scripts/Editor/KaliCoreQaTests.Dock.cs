@@ -83,6 +83,22 @@ namespace KaliRiverSweeper.Editor
                 Assert((bool)toggle.Invoke(player, new object[] { ctx.Manager }) && player.isInBoat, "Boards from the kampung jetty deck");
                 Assert(RiverMath.IsInRiver(go.transform.position), "Kampung jetty boarding puts the sampan in the river");
             }
+
+            // The east B3 kiosk by Dermaga Tengah is a drop-off, never a boarding spot; its drop points stay.
+            MethodInfo boardingRoot = typeof(KaliPlayerController).GetMethod("FindBoardingRoot", BindingFlags.Static | BindingFlags.NonPublic);
+            GameObject kiosk = GameObject.Find("DropOffB3_DermagaTengah");
+            Assert(kiosk != null, "The scene has the east kiosk DropOffB3_DermagaTengah");
+            Collider[] kioskCols = kiosk.GetComponentsInChildren<Collider>();
+            Assert(kioskCols.Length > 0, "The kiosk has colliders to check");
+            foreach (Collider c in kioskCols)
+            {
+                Assert(boardingRoot.Invoke(null, new object[] { c.transform }) == null, "Kiosk collider " + c.name + " is never a boarding spot");
+            }
+            foreach (string suffix in new[] { "Kotak Pos Medis Timur_ServicePoint", "Kotak Karantina Biohazard Timur_ServicePoint" })
+            {
+                Assert(System.Array.Exists(kiosk.GetComponentsInChildren<Transform>(true), t => t.name.EndsWith(suffix, System.StringComparison.Ordinal)),
+                    "Kiosk has a service point " + suffix);
+            }
         }
     }
 }
