@@ -158,13 +158,13 @@ Import: **Generic**, Avatar Create From This Model, Root node None. Clips:
 | Clip | Frames (s) | Loop | Notes |
 |---|---|---|---|
 | `Idle_Hold` | 60 (2.0) | yes | slight breathing sway of the held tool |
-| `Idle_Hang` | 60 (2.0) | yes | same sway for hanging tools: fist low on the right, the load hangs below it, left hand free |
+| `Idle_Hang` | 60 (2.0) | yes | same sway for hanging tools: fist held out on the right, the load hangs forward-down in view at the bottom right, left hand free |
 | `Idle_Pole` | 60 (2.0) | yes | same sway, serok saringan (#6) held mid-pole like a spear, its head in the middle of the screen |
 | `SerokanScoop` | 24 (0.8) | no | identical ToolHolder motion to `Anim_PlayerToolSwing` |
 | `GancoHookSwing` | 21 (0.7) | no | identical ToolHolder motion to `Anim_PlayerToolSwing` |
 | `TombakThrust` | 18 (0.6) | no | identical ToolHolder motion to `Anim_PlayerToolSwing` |
 | `SerokTombak` | 24 (0.8) | no | identical ToolHolder motion to `Anim_PlayerToolSwing` |
-| `JalaTebar` | 54 (1.8) | no | J2 cast net: wind up right, swing across, fingers open on release, net flies 2.6 m, haul back |
+| `JalaTebar` | 54 (1.8) | no | J2 cast net: wind up right, swing across, fingers open on release, net flies out and up into view, haul back |
 | `EmberLempar` | 48 (1.6) | no | J2 rope bucket / magnet: swing back, toss out, haul in hand over hand |
 | `CapitJepit` | 30 (1.0) | no | J2 grabber / tongs: reach down, squeeze, lift out |
 | `PompaSedot` | 36 (1.2) | no | J2 pump / siphon / skimmer: nozzle down, three strokes |
@@ -193,6 +193,12 @@ pole) and has its own family `PoleScoop` (7): it rests in `Idle_Pole` and scoops
 palm-out grip; the right fist sits low at the side (`POLE_GRIP_IN_CAMERA`), the hold turned so the cup lands in the
 middle of the screen, the left hand 0.35 m up the shaft. The palm-out grip cannot aim the head at the middle from a
 fist that is in view, so the right fist is below the screen. Rebuild the controller: KALI > JC > Build Tool Swing Rig.
+
+**Changed 7 Dec (JC, ember and jala):** in `Idle_Hang` the bucket hung behind the view (only the rope coil showed).
+`HANG_HOLDER_EULER` is now `(-40, 0, 0)` and `HANG_Q` holds the fist out ahead on the right, so the bucket, net bundle
+or pump hangs forward-down in view at the bottom right (also tools 15, 18, 20). The `EmberLempar` and `JalaTebar`
+flight keys are higher, so the load flies through the view. Buckets #5 and #9 are open at the top with an inner wall.
+No controller rebuild: the states are the same, only the clip data changed.
 
 Camera setup:
 1. Put the `SK_PlayerArms` model under `Main Camera/ToolSocket` with localPosition 0, localRotation 0

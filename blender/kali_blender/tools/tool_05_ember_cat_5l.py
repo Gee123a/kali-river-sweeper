@@ -69,6 +69,11 @@ def build():
                 end_fill_type="NOTHING", location=(0, 0, (TOP_Z + BOT_Z) / 2))
     parts.append(tc.tag(body, 0))
     parts.append(tc.tag(_cyl((0, 0, BOT_Z + 0.002), R_BOT, 0.004, 16), 0))
+    # inner wall (normals inward): the open one-sided body showed a hole when seen from inside (7 Dec)
+    inner = _add("cone", vertices=16, radius1=R_BOT - 0.004, radius2=R_TOP - 0.004, depth=TOP_Z - BOT_Z - 0.004,
+                 end_fill_type="NOTHING", location=(0, 0, (TOP_Z + BOT_Z) / 2 + 0.002))
+    inner.data.flip_normals()
+    parts.append(tc.tag(inner, 0))
 
     # rolled rim around the opening
     rim = _add("torus", major_segments=16, minor_segments=5, major_radius=R_TOP,
