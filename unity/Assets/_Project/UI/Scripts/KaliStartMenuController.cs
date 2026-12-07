@@ -256,13 +256,15 @@ namespace KaliRiverSweeper.UI
                 canvasGroup.interactable = show;
             }
 
-            if (mainCam == null) mainCam = Camera.main;
-            if (mainCam != null && mainCam != flyoverCamera)
+            // Wesley 7 Dec: edit-mode QA switches game states too; toggling cameras there left the scene's Main Camera
+            // switched off ("No cameras rendering" on the next Play). Cameras are only swapped in Play mode.
+            if (Application.isPlaying && mainCam == null) mainCam = Camera.main;
+            if (Application.isPlaying && mainCam != null && mainCam != flyoverCamera)
             {
                 mainCam.enabled = !show;
             }
 
-            if (flyoverCamera != null)
+            if (Application.isPlaying && flyoverCamera != null)
             {
                 flyoverCamera.gameObject.SetActive(show);
             }
