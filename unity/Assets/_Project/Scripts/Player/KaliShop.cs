@@ -3,6 +3,7 @@ using UnityEngine;
 using UnityEngine.UI;
 using KaliRiverSweeper.Audio;
 using KaliRiverSweeper.Core;
+using KaliRiverSweeper.UI;
 
 namespace KaliRiverSweeper.Player
 {
@@ -74,6 +75,8 @@ namespace KaliRiverSweeper.Player
         private KaliPlayerController player;
         private bool open, showItems;
         private float refreshIn, nextLookup;
+        private float shopIntro = 1f; // 0 to 1 entrance of the sheet on open
+        private float sheetFit = 1f;  // screen-fit scale from Refresh; the entrance multiplies it
 
         public bool IsOpen => open;
 
@@ -116,6 +119,11 @@ namespace KaliRiverSweeper.Player
                 nextLookup = Time.unscaledTime + 0.5f;
                 Listen(FindObjectOfType<KaliPlayerController>());
             }
+            if (shopIntro < 1f)
+            {
+                shopIntro = Mathf.Clamp01(shopIntro + Time.unscaledDeltaTime / KaliUiAnim.EntranceSeconds);
+                applySheetIntro(shopIntro);
+            }
             if (!open) return;
             refreshIn -= Time.unscaledDeltaTime;
             if (refreshIn <= 0f) Refresh(RiverGameManager.Instance);
@@ -126,7 +134,20 @@ namespace KaliRiverSweeper.Player
             Build();
             open = value;
             canvas.gameObject.SetActive(value);
-            if (value) Refresh(RiverGameManager.Instance);
+            if (value)
+            {
+                shopIntro = 0f; // sheet eases in from 0.97 / alpha 0, unscaled
+                applySheetIntro(0f);
+                Refresh(RiverGameManager.Instance);
+            }
+        }
+
+        // ponytail: CanvasGroup added on first use, same as the menus.
+        private void applySheetIntro(float t)
+        {
+            CanvasGroup g = KaliUiAnim.Group(sheet);
+            sheet.localScale = Vector3.one * sheetFit * KaliUiAnim.EntranceScaleAt(t);
+            g.alpha = KaliUiAnim.EaseOutCubic(t);
         }
 
         public void ShowPage(bool boatsAndMachines)
@@ -351,7 +372,8 @@ namespace KaliRiverSweeper.Player
             float fit = canvasRect.width > 0f && canvasRect.height > 0f
                 ? Mathf.Min(1f, (canvasRect.width - 24f) / 1840f, (canvasRect.height - 24f) / 1024f)
                 : 1f;
-            sheet.localScale = Vector3.one * fit;
+            sheetFit = fit;
+            sheet.localScale = Vector3.one * fit * (shopIntro < 1f ? KaliUiAnim.EntranceScaleAt(shopIntro) : 1f);
             refreshIn = 0.25f;
             money.text = Kalkir.Rp(gm.rupiah);
             stock.enabled = gm.MaterialsMatter;

@@ -32,6 +32,8 @@ namespace KaliRiverSweeper.UI
         private RiverGameManager manager;
         private KaliPlayerController player;
         private CanvasGroup group;
+        private RectTransform shopCard; // "Card" sheet, scales in on open
+        private float shopIntro = 1f;   // 0 to 1 entrance progress
         private float subscribeRetryTimer;
 
         private TMP_Text rupiahValue;
@@ -60,6 +62,9 @@ namespace KaliRiverSweeper.UI
         private void Awake()
         {
             group = GetComponent<CanvasGroup>();
+            if (group != null) { group.alpha = 0f; group.blocksRaycasts = false; group.interactable = false; } // closed until SetOpen(true)
+            Transform card = transform.Find("Card");
+            shopCard = (card != null ? card : transform) as RectTransform;
 
             rupiahValue = Find<TMP_Text>("Header/TMP_RupiahValue");
             trustValue = Find<TMP_Text>("Header/TMP_TrustValue");
@@ -136,6 +141,13 @@ namespace KaliRiverSweeper.UI
 
         private void Update()
         {
+            // Open entrance, unscaled (the shop runs at timeScale 0). ponytail: the group alpha is the fade.
+            if (shopIntro < 1f && group != null && group.blocksRaycasts)
+            {
+                shopIntro = Mathf.Clamp01(shopIntro + Time.unscaledDeltaTime / KaliUiAnim.EntranceSeconds);
+                ApplyShopIntro(shopIntro);
+            }
+
             // Subscription retry at 2 Hz. Not a gameplay poll.
             subscribeRetryTimer -= Time.unscaledDeltaTime;
             if (subscribeRetryTimer <= 0f)
@@ -233,21 +245,33 @@ namespace KaliRiverSweeper.UI
         private void SetOpen(bool open)
         {
             if (group == null) return;
-            group.alpha = open ? 1f : 0f;
-            group.blocksRaycasts = open;
+            group.blocksRaycasts = open; // input is live at once; only the picture eases in
             group.interactable = open;
             if (open)
             {
+                shopIntro = 0f;
+                ApplyShopIntro(0f);
                 Cursor.lockState = CursorLockMode.None;
                 Cursor.visible = true;
                 Refresh();
             }
+            else
+            {
+                group.alpha = 0f;
+            }
+        }
+
+        // Card 0.97 to 1 scale, whole shop fades in, over EntranceSeconds.
+        private void ApplyShopIntro(float t)
+        {
+            group.alpha = KaliUiAnim.EaseOutCubic(t);
+            if (shopCard != null) shopCard.localScale = Vector3.one * KaliUiAnim.EntranceScaleAt(t);
         }
 
         private void Refresh()
         {
             if (manager == null || group == null) return;
-            if (group.alpha <= 0f) return;
+            if (!group.blocksRaycasts) return; // closed: skip the refresh (was alpha 0 before)
 
             SetText(rupiahValue, "Rp " + FormatRupiah(manager.rupiah));
             SetText(trustValue, "Kepercayaan warga " + manager.communityTrust.ToString(Invariant));
