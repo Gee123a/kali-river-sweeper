@@ -16,13 +16,15 @@ namespace KaliRiverSweeper.Rigging
     /// - capit revisions (7 Dec): the garden fork jabs (Stab), the snake grabber thrusts with both hands and its _Jaw
     ///   child's "Close" blend shape follows the ToolAction bone (SnakeGrab), the hand siphon is pumped with both hands
     ///   (Siphon: the left arm is shown again after KaliPlayerController hides it for -Z tools).
+    /// - engine pump (7 Dec, v3): the right fist on its upright side handle, the left hand on the hose wand; the hose is
+    ///   the tool's _Load child on ToolLoad, which swings it about the pump inlet so the nozzle dips and sucks (EnginePump).
     /// </summary>
     [RequireComponent(typeof(Animator))]
     [DefaultExecutionOrder(100)]   // after KaliPlayerController's LateUpdate left-arm hide
     public class KaliArmsDriver : MonoBehaviour
     {
         public const string FamilyParam = "ToolFamily", PickUpTrigger = "PickUp", PutAwayTrigger = "PutAway", DumpTrigger = "Dump";
-        public enum Family { Scoop = 0, RopeBucket = 1, CastNet = 2, Grabber = 3, Pump = 4, Hook = 5, Harpoon = 6, PoleScoop = 7, Stab = 8, SnakeGrab = 9, Siphon = 10 }
+        public enum Family { Scoop = 0, RopeBucket = 1, CastNet = 2, Grabber = 3, Pump = 4, Hook = 5, Harpoon = 6, PoleScoop = 7, Stab = 8, SnakeGrab = 9, Siphon = 10, EnginePump = 11 }
 
         private static readonly int FamilyId = Animator.StringToHash(FamilyParam);
         private static readonly int PickUpId = Animator.StringToHash(PickUpTrigger);
@@ -32,6 +34,7 @@ namespace KaliRiverSweeper.Rigging
         private static readonly int StabTakeId = Animator.StringToHash("GarpuTusuk");
         private static readonly int SnakeTakeId = Animator.StringToHash("CapitUlarJepit");
         private static readonly int SiphonTakeId = Animator.StringToHash("PompaSiphon");
+        private static readonly int EngineTakeId = Animator.StringToHash("PompaMesinSedot");
 
         private Animator anim;
         private RiverGameManager gm;
@@ -47,7 +50,8 @@ namespace KaliRiverSweeper.Rigging
                 case 4: return Family.Stab;                          // garden fork: quick jabs
                 case 10: return Family.SnakeGrab;                    // snake grabber: two-hand thrust, jaws pinch
                 case 15: return Family.Siphon;                       // hand siphon: two hands, shaken to suck
-                case 18: case 20: return Family.Pump;                // engine pump, skimmer
+                case 18: return Family.EnginePump;                   // engine pump: two hands, the hose nozzle sucks
+                case 20: return Family.Pump;                         // skimmer
                 case 8: case 11: case 13: case 19: return Family.Hook;
                 case 17: return Family.Harpoon;
                 case 6: case 7: case 12: return Family.PoleScoop;    // pole scoops / nets: held mid-pole, stab-and-scoop
@@ -77,7 +81,7 @@ namespace KaliRiverSweeper.Rigging
         private void LateUpdate()
         {
             FollowLoad();
-            if (family == Family.Siphon)                    // both hands on the siphon: undo the -Z tool left-arm hide
+            if (family == Family.Siphon || family == Family.EnginePump)   // both hands on it: undo the -Z tool left-arm hide
             {
                 if (leftArm != null) leftArm.localScale = Vector3.one;
                 if (leftHand != null) leftHand.localScale = Vector3.one;
@@ -211,6 +215,7 @@ namespace KaliRiverSweeper.Rigging
             if (family == Family.Stab && !anim.HasState(0, StabTakeId)) family = Family.Grabber;
             if (family == Family.SnakeGrab && !anim.HasState(0, SnakeTakeId)) family = Family.Grabber;
             if (family == Family.Siphon && !anim.HasState(0, SiphonTakeId)) family = Family.Pump;
+            if (family == Family.EnginePump && !anim.HasState(0, EngineTakeId)) family = Family.Pump;
             anim.SetInteger(FamilyId, (int)family);
         }
 

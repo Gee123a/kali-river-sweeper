@@ -137,6 +137,18 @@ KEYS = {
         (31, (0.00, -0.02, 0.04), (5, 0, 0)),
         (36, (0, 0, 0), (0, 0, 0)),
     ],
+    "PompaMesinSedot": [       # 1.2 s engine pump (7 Dec JC v3): push it out a little, the running engine shakes the fist while
+        (0, (0, 0, 0), (0, 0, 0)),                  # the left hand dips the hose nozzle into the water and sweeps it
+        (6, (0.00, -0.005, 0.05), (2, 0, 0)),       # (player_arms.LOAD_SWING), straighten up
+        (9, (0.004, -0.005, 0.055), (3, 0, 1)),
+        (12, (-0.004, -0.01, 0.05), (2, 0, -1)),
+        (15, (0.004, -0.005, 0.055), (3, 0, 1)),
+        (18, (-0.004, -0.01, 0.05), (2, 0, -1)),
+        (21, (0.004, -0.005, 0.055), (3, 0, 1)),
+        (24, (-0.004, -0.01, 0.05), (2, 0, -1)),
+        (30, (0.00, 0.00, 0.025), (1, 0, 0)),
+        (36, (0, 0, 0), (0, 0, 0)),
+    ],
     # J3: taking a tool up, emptying the load at a station / drop box, and the Q dump into the river.
     "AmbilAlat": [             # 0.7 s pick the tool up from below into the hold
         (0, (0.05, -0.32, -0.05), (60, 0, 15)),
