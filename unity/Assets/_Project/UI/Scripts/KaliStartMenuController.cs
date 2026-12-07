@@ -445,7 +445,11 @@ namespace KaliRiverSweeper.UI
         private void OnQuitClicked()
         {
             KaliCues.Play(KaliCue.Tick);
+#if UNITY_EDITOR
+            UnityEditor.EditorApplication.isPlaying = false; // Application.Quit is ignored in the Editor
+#else
             Application.Quit();
+#endif
         }
 
         private void ToggleSubCard(int tab, bool playCue = true)

@@ -207,6 +207,15 @@ namespace KaliRiverSweeper.Player
         }
 
         // Wesley 7 Dec: both ask with the centred Tidak / Ya paper (KaliConfirmDialog) instead of a second press.
+        private static void QuitGame()
+        {
+#if UNITY_EDITOR
+            UnityEditor.EditorApplication.isPlaying = false; // Application.Quit is ignored in the Editor
+#else
+            Application.Quit();
+#endif
+        }
+
         private void ConfirmRestart()
         {
             KaliConfirmDialog.Show("Ulang dari awal?", "Kemajuan permainan ini akan hilang.", () => RiverGameManager.Instance?.RestartRun());
@@ -297,7 +306,7 @@ namespace KaliRiverSweeper.Player
             titleSaveLabel = Mono(title, 16, Kalkir.Dim, 0f, 202f, TitleWidth, TextAnchor.UpperCenter);
             startLabel = MenuButton(title, "Mulai", 232f, () => RiverGameManager.Instance?.StartRun()).GetComponentInChildren<Text>();
             MenuButton(title, "Panduan  [H]", 304f, ToggleHelp);
-            MenuButton(title, "Keluar", 376f, Application.Quit);
+            MenuButton(title, "Keluar", 376f, QuitGame);
             newGameButton = MenuButton(title, "Permainan baru", 448f, ConfirmNewGame);
             newGameLabel = newGameButton.GetComponentInChildren<Text>();
             newGameButton.gameObject.SetActive(false);
