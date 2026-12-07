@@ -880,16 +880,7 @@ namespace KaliRiverSweeper.Player
                 pengepulHoldDone = false;
             }
 
-            if (WasKeyPressed(KeyAction.E) && !isFreeCam)
-            {
-                if (!TryInteractWithNearbyHub() && !(gm != null && gm.State == KaliGameState.Playing && KaliEasterEgg.TryCollectNearest(transform.position, 2.5f)))
-                {
-                    if (!TryToggleExcavator(gm) && (isInBoat || !KaliRiverSweeper.Core.KaliNpcInteractable.TryTalkNearest(transform)))
-                    {
-                        TryToggleBoat(gm);
-                    }
-                }
-            }
+            if (WasKeyPressed(KeyAction.E) && !isFreeCam) OnInteractPressed(gm);
 
             bool pointerOverUi = EventSystem.current != null && EventSystem.current.IsPointerOverGameObject();
             bool bagFull = gm != null && gm.cargoCount >= gm.cargoCapacity;
@@ -1024,6 +1015,19 @@ namespace KaliRiverSweeper.Player
             }
 
             return found;
+        }
+
+        private void OnInteractPressed(RiverGameManager gm)
+        {
+            // The parked excavator's load comes off before any nearby hub, same order as the HUD prompt.
+            bool unloaded = CanUnloadExcavatorHere(gm) && gm.UnloadExcavator() > 0;
+            if (!unloaded && !TryInteractWithNearbyHub() && !(gm != null && gm.State == KaliGameState.Playing && KaliEasterEgg.TryCollectNearest(transform.position, 2.5f)))
+            {
+                if (!TryToggleExcavator(gm) && (isInBoat || !KaliRiverSweeper.Core.KaliNpcInteractable.TryTalkNearest(transform)))
+                {
+                    TryToggleBoat(gm);
+                }
+            }
         }
 
         private bool TryInteractWithNearbyHub()
@@ -1404,6 +1408,8 @@ namespace KaliRiverSweeper.Player
                 && parked != null && DistanceToMachine(parked) <= ExcavatorBoardReach;
         }
 
+        public bool CanUnloadExcavatorHere(RiverGameManager gm) => CanBoardExcavator(gm) && gm.CanUnloadExcavator;
+
         // Feet to the machine's collider surface; the pivot sits deep inside the hull, so it is no measure.
         private float DistanceToMachine(Transform parked)
         {
@@ -1451,7 +1457,7 @@ namespace KaliRiverSweeper.Player
             verticalVel = 0f;
             TeleportPlayer(ExcavatorCab(ParkedExcavator()));
             RefreshNearbyHub();
-            gm.NotifyInfo("Naik ekskavator. Serok bisa dipakai dari kabin.");
+            gm.NotifyInfo(gm.ExcavatorLoad > 0 ? "Muatanmu penuh, setor dulu. Naik ekskavator." : "Naik ekskavator. Serok bisa dipakai dari kabin.");
             return true;
         }
 

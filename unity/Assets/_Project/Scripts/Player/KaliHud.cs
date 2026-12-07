@@ -971,7 +971,7 @@ namespace KaliRiverSweeper.Player
                 ShowCard(null, who.HoldLabel, null, "Tahan terus…", null, false, who.HoldProgress);
                 return none;
             }
-            if (who.HasNearbyHub)
+            if (who.HasNearbyHub && !who.CanUnloadExcavatorHere(gm))
             {
                 aim.gameObject.SetActive(false);
                 return none;
@@ -1021,10 +1021,11 @@ namespace KaliRiverSweeper.Player
         private string PromptFor(RiverGameManager gm, KaliPlayerController who)
         {
             if (gm.State != KaliGameState.Playing || who.IsInBoat) return null;
+            if (who.CanUnloadExcavatorHere(gm)) return "[E] Ambil muatan ekskavator"; // E unloads before the hub and the egg
             string egg = eggs != null ? eggs.PromptFor(who.transform.position) : null;
             if (egg != null && egg.StartsWith("[E]")) return egg; // E handles the egg before the machine
             string machine = !who.IsAboardExcavator && who.CanBoardExcavator(gm)
-                ? (gm.CanUnloadExcavator ? "[E] Ambil muatan ekskavator" : "[E] Naik ekskavator")
+                ? (gm.ExcavatorLoad > 0 ? "[E] Naik ekskavator (muatanmu penuh, setor dulu)" : "[E] Naik ekskavator")
                 : null;
             if (machine != null) return machine;
             if (!who.IsSwimming && KaliNpcInteractable.TryGetPrompt(who.transform, out string talk)) return talk;
