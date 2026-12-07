@@ -139,7 +139,7 @@ Use:
    on its root with a small controller: an empty default state plus the two clips, triggered on scoop.
 2. Instantiate the equipped `PF_Tool_*` under **`ToolHolder`** (instead of `ToolSocket`) with the same
    localPosition 0 / localRotation `Euler(65, -8, 0)` that `KaliPlayerController` uses today.
-3. Use `SerokanScoop` for the serokan / net / scoop tools and `GancoHookSwing` for hooks, sickles, rakes.
+3. Use `SerokanScoop` for the serokan / net / scoop tools, `GancoHookSwing` for the short hand hook (#8), and `TombakThrust` for the pole tools (#11, #13, #17).
    The clips start and end at rest, so they can cut back to the empty state.
 4. `KaliPlayerController` currently also rocks `ToolSocket.localRotation` (procedural 32 deg swing); disable
    that when the Animator drives the swing, or the two motions add up.
@@ -210,6 +210,7 @@ Menu **KALI > JC > Build Tool Swing Rig** (run in the team's Unity 2022.3):
 - J2/J3: int `ToolFamily` (default -1) makes `Scoop` / `Hook` play that family's take (0 SerokanScoop, 1 EmberLempar,
   2 JalaTebar, 3 CapitJepit, 4 PompaSedot, 5 GancoHookSwing, 6 TombakThrust, 7 GergajiSweep); at -1 the old Scoop/Hook clips play.
   `KaliArmsDriver.FamilyOf(19)` (Ganco Gergaji, tool #19) is family 7 `Sweep`, no longer `Hook`; the Scoop/Hook trigger plays it.
+  `FamilyOf(11)`, `(13)` and `(17)` (pole tools) are family 6 `Harpoon` = `TombakThrust`, no longer `Hook`; only `FamilyOf(8)` stays `Hook` = `GancoHookSwing`.
   Triggers `PickUp` > `AmbilAlat`, `PutAway` > `SetorMuatan`, `Dump` > `BuangMuatan`, from either idle;
 - arms rig: `ToolFamily` 1, 2 or 4 cross-fades `Idle_Hold` to `Idle_Hang` (0.2 s) and any other value back; those
   families' takes start from and return to `Idle_Hang`;

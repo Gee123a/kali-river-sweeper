@@ -34,9 +34,9 @@ namespace KaliRiverSweeper.Rigging
                 case 14: return Family.CastNet;                      // jala lempar
                 case 3: case 4: case 10: return Family.Grabber;      // rice paddle pinch, hand fork, snake grabber
                 case 15: case 18: case 20: return Family.Pump;       // siphon, engine pump, skimmer
-                case 8: case 11: case 13: return Family.Hook;
+                case 8: return Family.Hook;                          // short hand gancu: swing into the handle, yank
                 case 19: return Family.Sweep;                        // petrol twin-blade pole cutter (gergaji)
-                case 17: return Family.Harpoon;
+                case 11: case 13: case 17: return Family.Harpoon;    // pole tools: reach, hook / bite the rim, pull (TombakThrust)
                 default: return Family.Scoop;                        // spoon, dippers, hand nets, jumbo net
             }
         }
