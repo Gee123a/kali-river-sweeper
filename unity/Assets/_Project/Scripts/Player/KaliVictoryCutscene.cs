@@ -594,6 +594,7 @@ namespace KaliRiverSweeper.Player
         private const float OpeningClarity = 0.05f; // brown sludge, the litter on the banks shows
         private const float VictoryClarity = 1f;    // clear teal, the litter on the banks is gone
         private float forcedClarity = -1f;
+        private int? playerCamMask; // the player camera's culling mask while the cutscene blanks it
 
         // River trash for the film: drawn for the cutscene camera (not the hidden player camera); none at all in
         // the victory, where the river has been cleaned.
@@ -601,6 +602,14 @@ namespace KaliRiverSweeper.Player
         {
             forcedClarity = opening ? OpeningClarity : VictoryClarity;
             Shader.SetGlobalFloat(WaterClarityId, forcedClarity);
+            // Wesley 8 Dec: the player camera still renders under ours (depth 0 vs 50), and a second base camera
+            // spoils SG_KaliWater's Scene Depth for the cutscene camera: the clear victory river came out brown with
+            // one teal patch. It keeps rendering nothing (Camera.main stays valid for other scripts) until restored.
+            if (playerCam != null && playerCamMask == null)
+            {
+                playerCamMask = playerCam.cullingMask;
+                playerCam.cullingMask = 0;
+            }
             KaliBundleField.ViewCamera = cam;
             KaliBundleField.Hidden = !opening;
             if (opening) return;
@@ -612,6 +621,8 @@ namespace KaliRiverSweeper.Player
         private void RestoreRiver()
         {
             forcedClarity = -1f;
+            if (playerCam != null && playerCamMask != null) playerCam.cullingMask = playerCamMask.Value;
+            playerCamMask = null;
             KaliBundleField.ViewCamera = null;
             KaliBundleField.Hidden = false;
             RiverGameManager gm = RiverGameManager.Instance;
