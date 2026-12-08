@@ -641,9 +641,13 @@ namespace KaliRiverSweeper.Player
                     gm.NotifyInfo("Air surut: perahu kembali ke alur sungai.");
                 }
                 verticalVel = (targetBoatY - transform.position.y) * 5.0f;
-                Vector3 rawStep = (dir * boatSpeed + Vector3.forward * (0.45f * stormMult)) * dt;
+                // Feel pack 9 Dec: the sampan picks up speed and glides to a stop instead of starting and stopping dead.
+                boatVel = Approach(boatVel, dir * boatSpeed, dir.sqrMagnitude > 0.05f ? BoatAccel : BoatDrag, dt);
+                Vector3 rawStep = (boatVel + Vector3.forward * (0.45f * stormMult)) * dt;
                 SteerBoat(dir, dt, gm);
                 Vector3 horizMove = ResolvePermittedMoveInBoat(transform.position, ClampStepToWorldBounds(transform.position, rawStep), gm);
+                if (horizMove.x == 0f && rawStep.x != 0f) boatVel.x = 0f; // ran into the bank: lose that speed, keep sliding along it
+                if (horizMove.z == 0f && rawStep.z != 0f) boatVel.z = 0f;
                 MoveController(horizMove + Vector3.up * (verticalVel * dt));
                 // Wesley 7 Dec: the hull (3.7 m long, along its own heading) pushes floating trash aside.
                 Vector3 hullAxis = Quaternion.Euler(0f, boatYaw, 0f) * Vector3.forward * 1.45f;
@@ -1279,6 +1283,14 @@ namespace KaliRiverSweeper.Player
         public static bool ExcavatorTooSteep(float pivotY, float groundAheadY) =>
             groundAheadY + ExcavatorGroundClearance - pivotY > ExcavatorSlopeProbe * Mathf.Tan(ExcavatorMaxClimbDeg * Mathf.Deg2Rad);
 
+        // Feel pack 9 Dec (1/s for Approach): tracks spin up in ~0.4 s and brake hard on land; afloat it drifts.
+        public const float ExcavatorAccel = 2.5f, ExcavatorBrakeLand = 5f, ExcavatorBrakeWater = 1.2f, ExcavatorTurnResponse = 5f;
+        private float excavatorSpeed, excavatorTurnRate;
+
+        /// <summary>Ease rate toward the target speed: accelerate, or brake (slowing down or reversing) harder on land than afloat.</summary>
+        public static float ExcavatorSpeedRate(float speed, float target, bool afloat) =>
+            Mathf.Abs(target) > Mathf.Abs(speed) && target * speed >= 0f ? ExcavatorAccel : afloat ? ExcavatorBrakeWater : ExcavatorBrakeLand;
+
         /// <summary>Yaw change for one frame; positive turns right (D).</summary>
         public static float ExcavatorTurnStep(float turn, float dt) => turn * ExcavatorTurnSpeed * dt;
 
@@ -1406,8 +1418,15 @@ namespace KaliRiverSweeper.Player
             // A/D still turn the hull (and the view with it); S reverses along the hull.
             float hullYaw = Quaternion.LookRotation(Vector3.ProjectOnPlane(rot * Vector3.forward, Vector3.up)).eulerAngles.y;
             bool lookSteer = axis.y > 0.01f && Mathf.Abs(axis.x) < 0.01f;
-            float turn = lookSteer ? ExcavatorLookTurn(hullYaw, yaw, dt) : ExcavatorTurnStep(axis.x, dt);
+            float turnWant = lookSteer ? ExcavatorLookTurn(hullYaw, yaw, dt) : ExcavatorTurnStep(axis.x, dt);
             if (lookSteer) axis.y *= ExcavatorLookThrottle(hullYaw, yaw);
+            // Feel pack 9 Dec: the machine winds its turn and speed up and down instead of jumping to them.
+            excavatorTurnRate = Approach(excavatorTurnRate, turnWant / dt, ExcavatorTurnResponse, dt);
+            float turn = excavatorTurnRate * dt;
+            if (lookSteer) turn = Mathf.Clamp(turn, -Mathf.Abs(Mathf.DeltaAngle(hullYaw, yaw)), Mathf.Abs(Mathf.DeltaAngle(hullYaw, yaw))); // never past the view
+            if (Mathf.Abs(turn) < 0.0001f) turn = 0f;
+            float targetSpeed = ExcavatorDriveStep(Vector3.forward, axis.y, afloat, 1f).z;
+            excavatorSpeed = Approach(excavatorSpeed, targetSpeed, ExcavatorSpeedRate(excavatorSpeed, targetSpeed, afloat), dt);
             bool blocked = false;
             if (turn != 0f)
             {
@@ -1418,11 +1437,11 @@ namespace KaliRiverSweeper.Player
                     if (!lookSteer) yaw += turn;
                     transform.rotation = Quaternion.Euler(0f, yaw, 0f);
                 }
-                else blocked = true;
+                else { blocked = true; excavatorTurnRate = 0f; }
             }
 
             Vector3 flatForward = Vector3.ProjectOnPlane(rot * Vector3.forward, Vector3.up).normalized;
-            Vector3 step = ClampStepToWorldBounds(pos, ExcavatorDriveStep(flatForward, axis.y, afloat, dt));
+            Vector3 step = ClampStepToWorldBounds(pos, flatForward * (excavatorSpeed * dt));
             bool steep = false;
             if (box != null && step.sqrMagnitude > 0f && PoseBlocked(parked, box, pos + step, rot, nowCount))
             {
@@ -1434,6 +1453,7 @@ namespace KaliRiverSweeper.Player
                 step = Vector3.zero;
                 blocked = steep = true;
             }
+            if (blocked && step == Vector3.zero) excavatorSpeed = 0f;
             if (blocked && gm != null && Time.time >= nextBlockedNotice)
             {
                 nextBlockedNotice = Time.time + ExcavatorBlockedNoticeSeconds;
@@ -1558,6 +1578,7 @@ namespace KaliRiverSweeper.Player
             SetSwimmingState(gm, false, false, false);
             climbOutAssistTimer = 0f;
             isAboardExcavator = true;
+            excavatorSpeed = excavatorTurnRate = 0f;
             gm.isPlayerAboardExcavator = true;
             verticalVel = 0f;
             TeleportPlayer(ExcavatorCab(ParkedExcavator()));
@@ -1656,6 +1677,23 @@ namespace KaliRiverSweeper.Player
         // the washing steps, a bank, a jetty floor. Flood water over the steps or a yard makes them water again.
         // A move is allowed when it touches no more blocked points than now, so a boat already touching land can back out.
         private const float BoatClearance = 1.5f, BoatTurnSpeed = 110f;
+        // Feel pack 9 Dec (rates are 1/s for Approach): ~0.5 s to pick up speed, ~6 m glide from full speed.
+        public const float BoatAccel = 2f, BoatDrag = 1.5f, BoatTurnGain = 3f, BoatTurnResponse = 5f, BoatMinTurnAuthority = 0.4f;
+        public const float BoatReverseOn = 110f, BoatReverseOff = 70f;
+        private Vector3 boatVel;
+        private float boatTurnRate;
+        private bool boatReverse;
+        private Vector2 boatLean; // x pitch, y roll (deg), eased
+
+        /// <summary>Frame-rate independent ease toward a target: the same curve at 20 or 300 fps.</summary>
+        public static float Approach(float value, float target, float rate, float dt) =>
+            Mathf.Lerp(value, target, 1f - Mathf.Exp(-rate * dt));
+        public static Vector3 Approach(Vector3 value, Vector3 target, float rate, float dt) =>
+            Vector3.Lerp(value, target, 1f - Mathf.Exp(-rate * dt));
+
+        /// <summary>Reverse when the wanted heading is more than BoatReverseOn off the bow, back to forward under BoatReverseOff.</summary>
+        public static bool BoatReverse(bool wasReverse, float offBowDeg) =>
+            wasReverse ? offBowDeg > BoatReverseOff : offBowDeg > BoatReverseOn;
         // Hull outline in boat space (side, along): keel line bow to stern plus both gunwales. The sampan is 3.7 x 1.2 m.
         private static readonly Vector2[] HullPoints =
         {
@@ -1670,15 +1708,25 @@ namespace KaliRiverSweeper.Player
         private void SteerBoat(Vector3 dir, float dt, RiverGameManager gm)
         {
             if (!boatYawSet) { boatYaw = transform.eulerAngles.y; boatYawSet = true; }
-            if (dir.sqrMagnitude < 0.05f) return;
-            float want = Mathf.Atan2(dir.x, dir.z) * Mathf.Rad2Deg;
-            // a sampan goes backwards as happily as forwards: aim whichever end is closer
-            if (Mathf.Abs(Mathf.DeltaAngle(boatYaw, want)) > 100f) want += 180f;
-            float next = Mathf.MoveTowardsAngle(boatYaw, want, BoatTurnSpeed * dt);
+            float targetRate = 0f;
+            if (dir.sqrMagnitude >= 0.05f)
+            {
+                float want = Mathf.Atan2(dir.x, dir.z) * Mathf.Rad2Deg;
+                // a sampan goes backwards as happily as forwards: aim whichever end is closer, with a dead band so the bow does not flicker
+                boatReverse = BoatReverse(boatReverse, Mathf.Abs(Mathf.DeltaAngle(boatYaw, want)));
+                if (boatReverse) want += 180f;
+                // Feel pack 9 Dec: a slow hull turns slowly; the turn rate eases in and out instead of a fixed 110 deg/s.
+                float max = BoatTurnSpeed * Mathf.Lerp(BoatMinTurnAuthority, 1f, Mathf.Clamp01(boatVel.magnitude / boatSpeed));
+                targetRate = Mathf.Clamp(Mathf.DeltaAngle(boatYaw, want) * BoatTurnGain, -max, max);
+            }
+            boatTurnRate = Approach(boatTurnRate, targetRate, BoatTurnResponse, dt);
+            if (Mathf.Abs(boatTurnRate) < 0.01f) return;
+            float next = boatYaw + boatTurnRate * dt;
             float waterY = gm != null ? gm.currentWaterLevelY : 0f;
             bool flooded = gm != null && gm.IsBankOverflowing;
             if (BoatHullScore(transform.position, next, waterY, flooded) <= BoatHullScore(transform.position, boatYaw, waterY, flooded) + 0.0001f)
                 boatYaw = next;
+            else boatTurnRate = 0f;
         }
         private static readonly RaycastHit[] landHits = new RaycastHit[16];
 
@@ -1870,11 +1918,21 @@ namespace KaliRiverSweeper.Player
                 boatVisual.transform.localRotation = Quaternion.Euler(boatVisualEuler);
             }
             if (boatVisual != null && boatVisual.activeSelf != isInBoat) boatVisual.SetActive(isInBoat);
-            if (!isInBoat) boatYawSet = false;
+            if (!isInBoat) { boatYawSet = false; boatVel = Vector3.zero; boatTurnRate = 0f; boatLean = Vector2.zero; }
             else if (!boatYawSet) { boatYaw = transform.eulerAngles.y; boatYawSet = true; }
             // Wesley 7 Dec: the hull keeps its own heading, so looking around never swings the bow into the steps.
             if (boatVisual != null && isInBoat)
-                boatVisual.transform.rotation = Quaternion.Euler(0f, boatYaw, 0f) * Quaternion.Euler(boatVisualEuler);
+            {
+                // Feel pack 9 Dec: the hull model (not the camera) leans into turns, lifts its bow with speed and rocks on the water.
+                Quaternion heading = Quaternion.Euler(0f, boatYaw, 0f);
+                float forwardSpeed = Vector3.Dot(heading * Vector3.forward, boatVel);
+                Vector2 lean = new Vector2(-Mathf.Clamp(forwardSpeed * 0.3f, -3f, 3f), Mathf.Clamp(-boatTurnRate * 0.06f, -7f, 7f));
+                boatLean = Approach(boatLean, lean, 4f, Time.deltaTime);
+                float t = Time.time;
+                float pitch = boatLean.x + Mathf.Sin(t * 0.9f + 1f) * 0.8f, roll = boatLean.y + Mathf.Sin(t * 1.3f) * 1.2f;
+                boatVisual.transform.rotation = heading * Quaternion.Euler(pitch, 0f, roll) * Quaternion.Euler(boatVisualEuler);
+                boatVisual.transform.localPosition = new Vector3(0f, boatVisualYOffset - boatRideHeight + Mathf.Sin(t * 1.7f) * 0.04f, 0f);
+            }
         }
 
         private void TeleportPlayer(Vector3 worldPos)
