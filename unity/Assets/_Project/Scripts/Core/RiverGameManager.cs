@@ -376,8 +376,7 @@ namespace KaliRiverSweeper.Core
         {
             bool wasIdle = IsIdlePaused;
             idleTimer = AnyPlayerInput() ? 0f : idleTimer + Time.unscaledDeltaTime;
-            if (IsIdlePaused != wasIdle && State == KaliGameState.Playing)
-                RaiseAlert(IsIdlePaused ? "Permainan dijeda (tidak ada pemain). Gerak untuk lanjut. / Paused: move to continue." : "Lanjut! / Resumed.", false);
+            if (wasIdle && !IsIdlePaused && State == KaliGameState.Playing) RaiseAlert("Lanjut! / Resumed.", false); // KaliAttractScreen shows the pause
             if (IsIdlePaused) { if (State == KaliGameState.Playing && activeEnding == GameEnding.None) BundleField?.Step(Time.deltaTime, currentWaterLevelY, 1f); } // trash keeps drifting, nothing else ticks
             else Tick(Time.deltaTime);
             TickAutosave();
