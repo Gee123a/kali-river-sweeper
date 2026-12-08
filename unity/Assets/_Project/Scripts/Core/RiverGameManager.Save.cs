@@ -48,9 +48,9 @@ namespace KaliRiverSweeper.Core
                 extraJossSeconds = ExtraJossSecondsLeft,
                 hotbar = (int[])hotbar.Clone(), activeSlot = activeSlot,
                 galah = galahUnlocked, sack = sackOwned, gerobak = gerobakOwned, sampan = sampanUnlocked,
-                boom = trashBoomActive, excavator = excavatorUnlocked, bins = kampungBinsInstalled,
+                boom = trashBoomActive, excavator = excavatorUnlocked, truk = trukOwned, bins = kampungBinsInstalled,
                 crewLevel = crewLevel, crewUpkeepTimer = crewUpkeepTimer, crewUpkeepUnpaid = crewUpkeepUnpaid,
-                storage = new int[15],
+                storage = new int[18], // 6 holders x 3 classes (Truk added 9 Dec; older 15-slot saves still load)
                 mountainHp = mountainHp, stockNormal = stockNormal, stockMedical = stockMedical, stockBiohazard = stockBiohazard,
                 rainRiseY = rainRiseY, monsoonCountdown = monsoonCountdownRemaining, boomTimer = boomTimer,
                 storm = isMonsoonStorm, stormWarned = stormWarned, stormsSurvived = stormsSurvived,
@@ -105,7 +105,7 @@ namespace KaliRiverSweeper.Core
             equippedToolIndex = Mathf.Max(1, hotbar[activeSlot]);
 
             galahUnlocked = data.galah; sackOwned = data.sack; gerobakOwned = data.gerobak;
-            sampanUnlocked = data.sampan; trashBoomActive = data.boom; excavatorUnlocked = data.excavator;
+            sampanUnlocked = data.sampan; trashBoomActive = data.boom; excavatorUnlocked = data.excavator; trukOwned = data.truk;
             kampungBinsInstalled = data.bins;
             crewLevel = Mathf.Clamp(data.crewLevel, 0, CrewLevels.Length);
             crewUpkeepTimer = data.crewUpkeepTimer; crewUpkeepUnpaid = data.crewUpkeepUnpaid;

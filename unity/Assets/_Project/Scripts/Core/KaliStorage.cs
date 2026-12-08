@@ -11,16 +11,18 @@ namespace KaliRiverSweeper.Core
             Sack,
             Sampan,
             Excavator,
-            Gerobak
+            Gerobak,
+            Truk // Truk Sampah (9 Dec): land hauler, active only while driving it
         }
 
-        private readonly int[,] counts = new int[5, 3];
+        private readonly int[,] counts = new int[6, 3];
 
         // The excavator hold is active only while aboard; on foot the gerobak, sack or hands carry the load.
         public static Holder ActiveHolder(bool hasGerobak, bool hasSack, bool hasSampan, bool hasExcavator,
-            bool inBoat, bool aboardExcavator)
+            bool inBoat, bool aboardExcavator, bool hasTruk = false, bool aboardTruk = false)
         {
             if (hasExcavator && aboardExcavator) return Holder.Excavator;
+            if (hasTruk && aboardTruk) return Holder.Truk;
             if (hasSampan && inBoat) return Holder.Sampan;
             if (hasGerobak) return Holder.Gerobak;
             return hasSack ? Holder.Sack : Holder.Hands;
@@ -33,6 +35,7 @@ namespace KaliRiverSweeper.Core
             Holder.Sampan => 1200,
             Holder.Excavator => 3000,
             Holder.Gerobak => 1000,
+            Holder.Truk => 2000,
             _ => throw new ArgumentOutOfRangeException(nameof(holder))
         };
 
@@ -43,6 +46,7 @@ namespace KaliRiverSweeper.Core
             Holder.Sampan => 166000,
             Holder.Excavator => 1589000,
             Holder.Gerobak => 400000,
+            Holder.Truk => 750000,
             _ => throw new ArgumentOutOfRangeException(nameof(holder))
         };
 

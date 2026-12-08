@@ -120,6 +120,7 @@ namespace KaliRiverSweeper.Editor
                 VerifyMonsoonStormCycle,
                 VerifyLiftTableAndScoopRadius,
                 VerifyStorageLevelsAndHolders,
+                VerifyTrukSampah,
                 VerifyPayTrustFinesAndPrick,
                 VerifyBakedDropBoxes,
                 VerifyExcavatorUnloadRepeatsAndBeatsHub,
