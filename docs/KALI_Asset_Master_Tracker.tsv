@@ -383,3 +383,4 @@ SM_Prop_SpillBarrierFloat	Props - Equipment	SM Prop SpillBarrierFloat	JC	Assets/
 KaliCoreQaTests.ExcavatorUnload.cs	Core Code	KaliCoreQaTests.ExcavatorUnload	Ivan (Lead)	Assets/_Project/Scripts/Editor/	CS	Auto	DONE (In main)	Auto-Discovered	Detected at unity/Assets/_Project/Scripts/Editor/KaliCoreQaTests.ExcavatorUnload.cs
 KaliConfirmDialog.cs	Core Code	KaliConfirmDialog	Ivan (Lead)	Assets/_Project/Scripts/Player/	CS	Auto	DONE (In main)	Auto-Discovered	Detected at unity/Assets/_Project/Scripts/Player/KaliConfirmDialog.cs
 KaliUiAnim.cs	UI & Audio	KaliUiAnim	Niki	Assets/_Project/UI/Scripts/	CS	Auto	DONE (In main)	Auto-Discovered	Detected at unity/Assets/_Project/UI/Scripts/KaliUiAnim.cs
+KaliAttractScreen.cs	Core Code	KaliAttractScreen	Ivan (Lead)	Assets/_Project/Scripts/Player/	CS	Auto	In Branch (feat/exhibition-idle-endgame) - Scripted Ready	Auto-Discovered	Detected at unity/Assets/_Project/Scripts/Player/KaliAttractScreen.cs
