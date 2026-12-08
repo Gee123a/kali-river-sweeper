@@ -82,7 +82,7 @@ namespace KaliRiverSweeper.UI
         private float flyElapsed, introAnim, newGameArmedUntil;
         private float subCardIntro = 1f; // 0 to 1 entrance of the PENGATURAN / KREDIT TIM card
         private int activeSubTab; // 0 = closed, 1 = Pengaturan, 2 = Kredit
-        private GameObject settingsPanel;
+        private GameObject settingsPanel, creditsPanel;
         private Text sensValue, sfxValue, musicValue;
 
         private void Awake()
@@ -150,6 +150,7 @@ namespace KaliRiverSweeper.UI
             }
 
             BuildSettingsPanel();
+            BuildCreditsPanel();
             ApplyWoodTheme();
 
             UpdateButtonVisuals();
@@ -474,26 +475,18 @@ namespace KaliRiverSweeper.UI
                 subCard.sizeDelta = new Vector2(subCard.sizeDelta.x, 468f);
                 if (subTitle != null) subTitle.text = "PENGATURAN";
                 if (subBody != null) subBody.gameObject.SetActive(false);
+                if (creditsPanel != null) creditsPanel.SetActive(false);
                 if (settingsPanel != null) settingsPanel.SetActive(true);
                 if (tutorialBtnLabel != null) tutorialBtnLabel.text = "Tampilkan Tutorial Lagi";
                 RefreshSettingLabels();
             }
             else if (next == 2)
             {
-                subCard.sizeDelta = new Vector2(subCard.sizeDelta.x, 410f);
+                subCard.sizeDelta = new Vector2(subCard.sizeDelta.x, 476f);
                 if (settingsPanel != null) settingsPanel.SetActive(false);
-                if (subBody != null) subBody.gameObject.SetActive(true);
+                if (subBody != null) subBody.gameObject.SetActive(false);
+                if (creditsPanel != null) creditsPanel.SetActive(true);
                 if (subTitle != null) subTitle.text = "KREDIT TIM";
-                if (subBody != null)
-                {
-                    subBody.text =
-                        "KALI: INDONESIAN RIVER SWEEPER\n" +
-                        "Universitas Ciputra · ALP Computer Graphics\n\n" +
-                        "Stevanus Ivan Santoso  —  Core & Gameplay\n" +
-                        "Wesley Goeinawan  —  Environment & Water Shaders\n" +
-                        "Nicholas Gerwin Mawardji  —  VFX, UI & Flow\n" +
-                        "Jason Christopher  —  Props, Rigging & Lighting";
-                }
             }
         }
 
@@ -566,6 +559,75 @@ namespace KaliRiverSweeper.UI
             });
             RefreshSettingLabels();
             settingsPanel.SetActive(false);
+        }
+
+        private void BuildCreditsPanel()
+        {
+            if (subCard == null || creditsPanel != null) return;
+            Font font = subBody != null ? subBody.font : Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
+            Font headFont = subTitle != null ? subTitle.font : font;
+
+            var panel = new GameObject("CreditsPanel", typeof(RectTransform));
+            panel.transform.SetParent(subCard, false);
+            var prt = panel.GetComponent<RectTransform>();
+            prt.anchorMin = Vector2.zero;
+            prt.anchorMax = Vector2.one;
+            prt.offsetMin = Vector2.zero;
+            prt.offsetMax = Vector2.zero;
+            creditsPanel = panel;
+
+            Text sub = CreateText("Subtitle", prt, font, 13, Dim, TextAnchor.MiddleLeft);
+            SetTopLeft(sub.rectTransform, 28f, 84f, 504f, 22f);
+            sub.text = "Universitas Ciputra · ALP Computer Graphics";
+
+            (string key, string name, string role)[] members =
+            {
+                ("Ivan", "Stevanus Ivan Santoso", "Core & Gameplay"),
+                ("Wesley", "Wesley Goeinawan", "Environment & Water Shaders"),
+                ("Niki", "Nicholas Gerwin Mawardji", "VFX, UI & Flow"),
+                ("JC", "Jason Christopher", "Props, Rigging & Lighting")
+            };
+
+            for (int i = 0; i < members.Length; i++)
+            {
+                float y = 118f + i * 86f;
+                var frameGo = new GameObject("Portrait_" + members[i].key, typeof(RectTransform), typeof(Image));
+                frameGo.transform.SetParent(prt, false);
+                var frt = frameGo.GetComponent<RectTransform>();
+                SetTopLeft(frt, 28f, y, 72f, 72f);
+                var frameBg = frameGo.GetComponent<Image>();
+                frameBg.color = Cream;
+                frameBg.raycastTarget = false;
+                AddEdge(frt, 0f, 1f, 1f, 1f, new Vector2(0f, -0.75f), new Vector2(0f, 1.5f));
+                AddEdge(frt, 0f, 1f, 0f, 0f, new Vector2(0f, 0.75f), new Vector2(0f, 1.5f));
+                AddEdge(frt, 0f, 0f, 0f, 1f, new Vector2(0.75f, 0f), new Vector2(1.5f, 0f));
+                AddEdge(frt, 1f, 1f, 0f, 1f, new Vector2(-0.75f, 0f), new Vector2(1.5f, 0f));
+
+                Texture2D tex = Resources.Load<Texture2D>("Credits/" + members[i].key);
+                if (tex != null)
+                {
+                    var rawGo = new GameObject("Photo", typeof(RectTransform), typeof(RawImage));
+                    rawGo.transform.SetParent(frt, false);
+                    var rrt = rawGo.GetComponent<RectTransform>();
+                    rrt.anchorMin = Vector2.zero;
+                    rrt.anchorMax = Vector2.one;
+                    rrt.offsetMin = new Vector2(2f, 2f);
+                    rrt.offsetMax = new Vector2(-2f, -2f);
+                    var raw = rawGo.GetComponent<RawImage>();
+                    raw.texture = tex;
+                    raw.raycastTarget = false;
+                }
+
+                Text nameTxt = CreateText("Name_" + members[i].key, prt, headFont, 22, Ink, TextAnchor.MiddleLeft);
+                SetTopLeft(nameTxt.rectTransform, 116f, y + 6f, 412f, 30f);
+                nameTxt.text = members[i].name;
+
+                Text roleTxt = CreateText("Role_" + members[i].key, prt, font, 15, Dim, TextAnchor.MiddleLeft);
+                SetTopLeft(roleTxt.rectTransform, 116f, y + 38f, 412f, 24f);
+                roleTxt.text = members[i].role;
+            }
+
+            creditsPanel.SetActive(false);
         }
 
         private static Text CreateActionButton(RectTransform parent, Font font, float x, float y, float w, float h, string text, System.Action onClick)
