@@ -1,7 +1,7 @@
 import bpy  # must be first
 import bmesh  # noqa: F401
 from math import radians
-from mathutils import Vector
+from mathutils import Matrix, Vector
 from kali_blender import tools_common as tc
 
 SPEC = {
@@ -19,6 +19,13 @@ SPEC = {
 }
 
 HINGE = Vector((0.0, 0.0, 0.0))
+# 7 Dec (JC): held like the pole scoops (KaliArmsDriver PoleScoop, Idle_Pole). The rake used to sit on a barge-bow hinge
+# with its crossbar along X, which the hand's roll turns upright; now the whole rake is turned RAKE_TURN deg about Z
+# (crossbar level across the view in Idle_Pole, searched 7 Dec) and moved RAKE_START up a centre handle tube that both
+# hands hold (right fist at the origin, left hand Idle_Pole's 0.35 m up it), the old hinge pin becoming the yoke the
+# boom arms start from.
+RAKE_START = 0.55
+RAKE_TURN = 80.0
 
 
 def _cyl(verts, radius, depth, loc, rot=(0.0, 0.0, 0.0)):
@@ -92,4 +99,11 @@ def build():
     for k in range(6):
         x = -0.75 + k * 0.30
         parts.append(tc.tag(_seg((x, -0.05, 2.70), (x, -0.05, 2.80), 0.004, 4), 3))
+    turn = Matrix.Translation((0.0, 0.0, RAKE_START)) @ Matrix.Rotation(radians(RAKE_TURN), 4, "Z")
+    for p in parts:
+        p.matrix_world = turn @ p.matrix_world
+    # centre handle tube from just behind the fist up to the yoke, with a rubber grip for each hand
+    parts.append(tc.tag(_seg((0, 0, -0.12), (0, 0, RAKE_START), 0.022, 10), 0))
+    for z0, z1 in ((-0.08, 0.08), (0.28, 0.42)):
+        parts.append(tc.tag(_seg((0, 0, z0), (0, 0, z1), 0.026, 10), 4))
     return parts

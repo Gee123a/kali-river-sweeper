@@ -1,94 +1,81 @@
+"""Ganco tombak - long pike pole (galah pengait) 2.3 m, steel spear point + recurved side hook, +Z head.
+
+Grip at the origin (front hand). Butt ends 0.40 m behind the origin so it does not stab the camera.
+The hook opens toward the tip and curls back toward the handle: it catches a drum rim or rope and pulls.
+"""
 import bpy  # must be first
-import bmesh  # noqa: F401
-from math import radians
+from mathutils import Vector
 from kali_blender import tools_common as tc
 
 SPEC = {
     "index": 17,
     "name": "SM_Tool_SenapanPanahTali",
-    "label": "Senapan panah tali (pneumatic harpoon launcher)",
+    "label": "Ganco tombak (galah pengait / pike pole)",
     "head_dir": "+Z",
     "palette": [
-        ("#1f1f22", 0.0, 0.30),   # 0 black polymer grip, trigger guard and pump
-        ("#b8bec6", 0.9, 0.60),   # 1 aluminium barrel and muzzle
-        ("#2e5d7a", 0.5, 0.40),   # 2 blue painted air reservoir
-        ("#d8d2c0", 0.0, 0.20),   # 3 fabric line
-        ("#8c939b", 1.0, 0.70),   # 4 steel harpoon dart and barbs
-        ("#e8702a", 0.0, 0.35),   # 5 orange reel spool
+        ("#b58b4c", 0.0, 0.30),   # 0 bamboo petung pole and butt cap
+        ("#9aa3ab", 1.0, 0.70),   # 1 forged steel spear point, hook and socket collar
+        ("#1d1d1d", 0.0, 0.35),   # 2 rubber / tape grip wraps
+        ("#b89968", 0.0, 0.20),   # 3 rope lashing binding the hook
     ],
 }
 
+POLE_BOT, POLE_TOP = -0.40, 1.90   # 2.30 m straight pole, head at +Z
+POLE_R = 0.0175                    # 35 mm diameter
+FRONT_GRIP_Z = 0.0                 # origin: front hand
+REAR_GRIP_Z = -0.33                # rear hand, kept clear of the butt
+SPEAR_BASE = POLE_TOP
+SPEAR_LEN = 0.18
 
-def _cyl(verts, radius, depth, loc, rot=(0.0, 0.0, 0.0)):
-    bpy.ops.mesh.primitive_cylinder_add(vertices=verts, radius=radius, depth=depth,
-                                        location=loc, rotation=rot)
+
+def _add(op, **kw):
+    getattr(bpy.ops.mesh, "primitive_%s_add" % op)(**kw)
     return bpy.context.object
 
 
-def _box(size, loc, rot=(0.0, 0.0, 0.0)):
-    bpy.ops.mesh.primitive_cube_add(size=1.0, location=loc, rotation=rot)
-    obj = bpy.context.object
-    obj.scale = size
-    obj.rotation_euler = rot
-    return obj
+def _cyl(loc, r, depth, verts):
+    return _add("cylinder", vertices=verts, radius=r, depth=depth, end_fill_type="NGON", location=loc)
 
 
-def _cone(verts, r1, r2, depth, loc, rot=(0.0, 0.0, 0.0)):
-    bpy.ops.mesh.primitive_cone_add(vertices=verts, radius1=r1, radius2=r2, depth=depth,
-                                    location=loc, rotation=rot)
-    return bpy.context.object
-
-
-def _ball(seg, rings, r, loc):
-    bpy.ops.mesh.primitive_uv_sphere_add(segments=seg, ring_count=rings, radius=r, location=loc)
-    return bpy.context.object
-
-
-def _torus(major, minor, maj_seg, min_seg, loc, rot=(0.0, 0.0, 0.0)):
-    bpy.ops.mesh.primitive_torus_add(major_radius=major, minor_radius=minor,
-                                     major_segments=maj_seg, minor_segments=min_seg,
-                                     location=loc, rotation=rot)
-    return bpy.context.object
-
-
-def _seg(p0, p1, r, n=4):
-    """Thin cylinder from point p0 to point p1 (the line from reel to dart)."""
-    from mathutils import Vector
-    a, b = Vector(p0), Vector(p1)
-    d = b - a
-    bpy.ops.mesh.primitive_cylinder_add(vertices=n, radius=r, depth=d.length, location=(a + b) / 2)
-    obj = bpy.context.object
-    obj.rotation_euler = d.to_track_quat("Z", "Y").to_euler()
+def _seg(p, q, r, verts=6):
+    """Cylinder segment from point p to point q (used for the hook wire)."""
+    p, q = Vector(p), Vector(q)
+    d = q - p
+    obj = _add("cylinder", vertices=verts, radius=r, depth=d.length, end_fill_type="NGON",
+               location=tuple((p + q) / 2))
+    obj.rotation_mode = "QUATERNION"
+    obj.rotation_quaternion = Vector((0, 0, 1)).rotation_difference(d.normalized())
     return obj
 
 
 def build():
     parts = []
-    # pistol grip along Z, origin inside the grip
-    parts.append(tc.tag(_cyl(12, 0.020, 0.14, (0, 0, -0.04)), 0))
-    parts.append(tc.tag(_cyl(12, 0.021, 0.010, (0, 0, -0.105)), 0))       # grip butt cap
-    # trigger guard: small loop in front of the grip
-    parts.append(tc.tag(_torus(0.022, 0.0035, 10, 4, (0, 0.012, 0.005), (0, radians(90), 0)), 0))
-    # barrel 0.9 m running to +Z, with aluminium muzzle collar
-    parts.append(tc.tag(_cyl(12, 0.016, 0.90, (0, 0, 0.48)), 1))
-    parts.append(tc.tag(_cyl(12, 0.020, 0.020, (0, 0, 0.14)), 1))         # receiver collar
-    parts.append(tc.tag(_cyl(12, 0.020, 0.024, (0, 0, 0.93)), 1))         # muzzle collar
-    # blue air reservoir tube underneath the barrel (-Y side), with end caps
-    parts.append(tc.tag(_cyl(12, 0.020, 0.56, (0, -0.036, 0.42)), 2))
-    parts.append(tc.tag(_ball(8, 4, 0.020, (0, -0.036, 0.14)), 2))
-    parts.append(tc.tag(_ball(8, 4, 0.020, (0, -0.036, 0.70)), 2))
-    # pump slide: rod across the barrel with a knob
-    parts.append(tc.tag(_cyl(8, 0.006, 0.09, (0, -0.045, 0.56), (radians(90), 0, 0)), 0))
-    parts.append(tc.tag(_box((0.03, 0.03, 0.04), (0, -0.095, 0.56)), 0))
-    # rope reel spool on the +X side near the grip, with its bracket
-    parts.append(tc.tag(_cyl(12, 0.012, 0.030, (0.040, 0, 0.09), (0, radians(90), 0)), 5))
-    parts.append(tc.tag(_cyl(12, 0.026, 0.004, (0.060, 0, 0.09), (0, radians(90), 0)), 5))
-    parts.append(tc.tag(_cyl(12, 0.026, 0.004, (0.020, 0, 0.09), (0, radians(90), 0)), 5))
-    parts.append(tc.tag(_box((0.012, 0.008, 0.04), (0.024, 0, 0.05)), 0))
-    # harpoon dart protruding from the muzzle with barbed tip
-    parts.append(tc.tag(_cyl(6, 0.004, 0.16, (0, 0, 1.00)), 4))
-    parts.append(tc.tag(_cone(8, 0.010, 0.0, 0.05, (0, 0, 1.11)), 4))
-    parts.append(tc.tag(_cone(6, 0.008, 0.0, 0.02, (0.0, 0.0, 1.06), (radians(90), 0, 0)), 4))
-    # fabric line from the reel to the dart
-    parts.append(tc.tag(_seg((0.040, 0, 0.09), (0, 0, 1.00), 0.0015), 3))
+
+    # straight bamboo pole, butt at -0.40 m, head end at +1.90 m
+    parts.append(tc.tag(_cyl((0, 0, (POLE_BOT + POLE_TOP) / 2), POLE_R,
+                             POLE_TOP - POLE_BOT, 12), 0))
+
+    # front-hand wrap (origin) and rear-hand wrap
+    parts.append(tc.tag(_cyl((0, 0, FRONT_GRIP_Z), POLE_R + 0.003, 0.10, 12), 2))
+    parts.append(tc.tag(_cyl((0, 0, REAR_GRIP_Z), POLE_R + 0.003, 0.09, 12), 2))
+
+    # steel socket collar sleeved over the pole tip
+    parts.append(tc.tag(_cyl((0, 0, POLE_TOP - 0.015), 0.022, 0.04, 12), 1))
+
+    # forged spear point at the very tip
+    spear = _add("cone", vertices=10, radius1=0.018, radius2=0.0, depth=SPEAR_LEN,
+                 end_fill_type="NGON", location=(0, 0, SPEAR_BASE + SPEAR_LEN / 2))
+    parts.append(tc.tag(spear, 1))
+
+    # recurved side hook in the XZ plane: out from the pole below the socket, round, and the tip
+    # curls back toward the handle (-Z). Tip sits ~0.077 m from the pole = hook opening.
+    hook = [(0.020, 0.0, 1.850), (0.060, 0.0, 1.870), (0.100, 0.0, 1.855),
+            (0.108, 0.0, 1.800), (0.095, 0.0, 1.745)]
+    for p, q in zip(hook[:-1], hook[1:]):
+        parts.append(tc.tag(_seg(p, q, 0.0065, 8), 1))
+
+    # rope lashing binding the hook to the pole just under its root
+    for z in (1.815, 1.830, 1.845):
+        parts.append(tc.tag(_cyl((0, 0, z), POLE_R + 0.0015, 0.008, 10), 3))
+
     return parts

@@ -7,6 +7,8 @@
 - **Game Over End Screen (`KaliHud.Menus.cs`, `SdgImpactReportController.cs`):** Replaced the Laporan SDG end-of-run popup with a wood-and-parchment **GAME OVER** screen (red `"GAME OVER"` title, cause of loss for drowning/`TENGGELAM` vs flood limit/`BANJIR MELUAP`, plus `Main lagi` and `Menu utama`), while keeping Wesley's `KaliVictoryCutscene` for `TrueSdgVictory` followed by a clean `MISI SELESAI` card.
 - **Excavator Prompt Cleanup (`KaliHud.cs`):** Removed the redundant center `[E] Turun dari ekskavator` popup while aboard the excavator (still shown in the bottom key hint strip).
 - **Big Map Tag Proportions (`KaliMinimap.cs`):** Replaced 9-sliced `NewSheet` on `TitleTag` (`PETA ALUR · KALI`) and `OpenTag` (`[M] Peta besar`) with crisp ink-bordered `NewTag` pills (fixing the squished 9-slice paper and overhanging shadow) and scaled/repositioned `titleTag` and `compass` proportionally for the `[M]` big map view.
+- **Toggleable Trash Hover Popups (`KaliSettings.cs`, `KaliHud.cs`, `KaliHud.Menus.cs`, `KaliStartMenuController.cs`):** Added persisted `Label Sampah` toggle (`Aktif` / `Mati`, default `Aktif`) in both Start Menu and Pause Menu Settings to hide or show the center trash hover popups (`Sampah Normal`, `Limbah medis`, `Drum Biohazard`).
+- **Ecology Sign Padding & Pause Cleanup (`KaliHud.cs`, `KaliHud.Menus.cs`):** Shifted text/bars down inside `SignMountain` and `SignMonsoon` wooden signs (`26 px` side margin) so labels no longer hug the edges, and removed the `Pencapaian` button and Achievements panel from the Pause menu.
 
 ## Update 6 December 2026: read this first
 

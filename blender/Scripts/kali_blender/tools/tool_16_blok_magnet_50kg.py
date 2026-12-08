@@ -57,7 +57,8 @@ def _seg(p0, p1, r, n=6):
 def build():
     parts = []
     # wooden T-toggle: shaft through the origin, crossbar along X above the grip
-    parts.append(tc.tag(_cyl(10, 0.012, 0.08, (0, 0, -0.01)), 2))
+    # shaft runs down to the eyebolt centre so the eye at its end threads the ring (no gap)
+    parts.append(tc.tag(_cyl(10, 0.012, 0.10, (0, 0, -0.02)), 2))
     parts.append(tc.tag(_cyl(10, 0.011, 0.16, (0, 0, 0.03), (0, radians(90), 0)), 2))
     parts.append(tc.tag(_ball(8, 4, 0.012, (0.08, 0, 0.03)), 2))
     parts.append(tc.tag(_ball(8, 4, 0.012, (-0.08, 0, 0.03)), 2))

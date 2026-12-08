@@ -121,6 +121,23 @@ namespace KaliRiverSweeper.Player
 
         public const float StuckSecondsToUnlock = 6.0f;
         public const float StuckMaxMoveDistance = 0.25f;
+        // Saya terjebak: once per minute of play (game time, so a paused menu does not count it down). Still stuck where it
+        // dropped you? Press again for free within UnstuckRetrySeconds while still within UnstuckRetryRadius of that spot: each retry lands somewhere new
+        // (recent spots are skipped), but always within UnstuckSearchZ of where you first got stuck, so chaining retries
+        // never turns into travel. Usable while drowning (stuck in the water is real), but then it costs HP.
+        public const float UnstuckCooldownSeconds = 60f, UnstuckRetryRadius = 8f, UnstuckRetrySeconds = 30f, UnstuckDrowningHpCost = 15f;
+        private static readonly float[] UnstuckSearchZ = { 0f, 4f, -4f, 8f, -8f, 14f, -14f, 22f, -22f, 30f, -30f };
+        private const float RecentLandingRadius = 3f;
+        private float unstuckReadyAt, lastLandingTime;
+        private Vector3 unstuckOrigin, lastLanding;
+        private bool hasLanding;
+        private readonly Vector3[] recentLandings = new Vector3[4];
+        private int recentLandingCount, recentLandingNext;
+        public float UnstuckSecondsLeft => Mathf.Max(0f, unstuckReadyAt - Time.time);
+        public bool IsUnstuckRetry => hasLanding && Time.time - lastLandingTime < UnstuckRetrySeconds
+            && FlatDistance(transform.position, lastLanding) < UnstuckRetryRadius;
+        public bool CanUnstuck => UnstuckSecondsLeft <= 0f || IsUnstuckRetry;
+        private static float FlatDistance(Vector3 a, Vector3 b) => new Vector2(a.x - b.x, a.z - b.z).magnitude;
         private float stuckTimer;
         private bool stuckUnlocked;
         private Vector3 stuckAnchorPos;
@@ -359,52 +376,100 @@ namespace KaliRiverSweeper.Player
 
         public bool TryUnstuck()
         {
-            if (!IsStuckUnlocked) return false;
+            if (!CanUnstuck) return false;
+            bool retry = IsUnstuckRetry;
+            if (!retry)
+            {
+                unstuckReadyAt = Time.time + UnstuckCooldownSeconds;
+                unstuckOrigin = transform.position;
+            }
             RiverGameManager gm = RiverGameManager.Instance;
             float waterY = gm != null ? gm.currentWaterLevelY : 0f;
+            bool drowning = gm != null && gm.IsDrowning;
             Vector3 target = isInBoat
                 ? ChannelPointNear(new Vector3(transform.position.x, waterY + boatRideHeight, transform.position.z))
-                : ResolveUnstuckLandPoint(transform.position, waterY, initialSpawnPos);
+                : FindUnstuckLandPoint(unstuckOrigin, waterY);
+            lastLanding = target;
+            lastLandingTime = Time.time;
+            hasLanding = true;
+            recentLandings[recentLandingNext] = target;
+            recentLandingNext = (recentLandingNext + 1) % recentLandings.Length;
+            recentLandingCount = Mathf.Min(recentLandingCount + 1, recentLandings.Length);
+            if (drowning) gm.playerHealth = Mathf.Max(1f, gm.playerHealth - UnstuckDrowningHpCost); // pulled out, not free
             verticalVel = 0f;
             SetSwimmingState(gm, false, false, false);
             TeleportPlayer(target);
             ResetStuckMonitor();
             RefreshNearbyHub();
-            gm?.NotifyInfo("Dipindahkan ke titik aman terdekat.");
+            gm?.NotifyInfo((drowning ? $"Ditarik warga ke tepi (-{UnstuckDrowningHpCost:0} HP). " : "Dipindahkan ke titik aman. ")
+                + "Masih terjebak? Pakai lagi sebelum menjauh dari sini.");
             return true;
         }
 
-        private static Vector3 ResolveUnstuckLandPoint(Vector3 from, float waterY, Vector3 fallback)
+        private Vector3 FindUnstuckLandPoint(Vector3 from, float waterY)
         {
             RiverNavEdges(from.z, out float minX, out float maxX);
             float midX = (minX + maxX) * 0.5f;
-            bool preferEast = from.x >= midX;
-            float[] sideOrder = preferEast ? new[] { 1f, -1f } : new[] { -1f, 1f };
-            for (int s = 0; s < sideOrder.Length; s++)
+            float[] sideOrder = from.x >= midX ? new[] { 1f, -1f } : new[] { -1f, 1f };
+            foreach (float dz in UnstuckSearchZ)
             {
-                float dir = sideOrder[s];
-                float edgeX = dir > 0f ? maxX : minX;
-                for (float offset = 2.5f; offset <= 10.5f; offset += 2f)
+                float z = Mathf.Clamp(from.z + dz, RiverMath.MinWorldZ + 2f, RiverMath.MaxWorldZ - 2f);
+                RiverNavEdges(z, out minX, out maxX);
+                foreach (float dir in sideOrder)
                 {
-                    float probeX = Mathf.Clamp(edgeX + dir * offset, RiverMath.MinWorldX + 1.5f, RiverMath.MaxWorldX - 1.5f);
-                    Vector3 origin = new Vector3(probeX, 25f, Mathf.Clamp(from.z, RiverMath.MinWorldZ + 2f, RiverMath.MaxWorldZ - 2f));
-                    int count = Physics.RaycastNonAlloc(origin, Vector3.down, rayHitsBuf, 40f);
-                    float bestY = float.NegativeInfinity;
-                    for (int i = 0; i < count; i++)
+                    float edgeX = dir > 0f ? maxX : minX;
+                    for (float offset = 2.5f; offset <= 10.5f; offset += 2f)
                     {
-                        Collider col = rayHitsBuf[i].collider;
-                        if (col == null || col.isTrigger) continue;
-                        if (rayHitsBuf[i].point.y > bestY) bestY = rayHitsBuf[i].point.y;
-                    }
-                    if (bestY > waterY + 0.35f)
-                    {
-                        Vector3 candidate = new Vector3(probeX, bestY + 1.0f, origin.z);
-                        if (!RiverMath.IsInRiver(candidate) && !IsPointOnBridge(candidate)) return candidate;
+                        float probeX = Mathf.Clamp(edgeX + dir * offset, RiverMath.MinWorldX + 1.5f, RiverMath.MaxWorldX - 1.5f);
+                        if (!GroundAt(probeX, z, out float groundY) || groundY <= waterY + 0.35f) continue;
+                        Vector3 candidate = new Vector3(probeX, groundY + 1.0f, z);
+                        if (RiverMath.IsInRiver(candidate) || IsPointOnBridge(candidate)) continue;
+                        if (IsRecentLanding(candidate) || !CapsuleFits(candidate)) continue;
+                        return candidate;
                     }
                 }
             }
-            return fallback;
+            return initialSpawnPos; // ponytail: nothing fits within 30 m along the bank, so go home
         }
+
+        private static bool GroundAt(float x, float z, out float groundY)
+        {
+            int count = Physics.RaycastNonAlloc(new Vector3(x, 25f, z), Vector3.down, rayHitsBuf, 40f);
+            groundY = float.NegativeInfinity;
+            for (int i = 0; i < count; i++)
+            {
+                Collider col = rayHitsBuf[i].collider;
+                if (col == null || col.isTrigger) continue;
+                if (rayHitsBuf[i].point.y > groundY) groundY = rayHitsBuf[i].point.y;
+            }
+            return groundY > float.NegativeInfinity;
+        }
+
+        private bool IsRecentLanding(Vector3 p)
+        {
+            for (int i = 0; i < recentLandingCount; i++)
+                if (FlatDistance(p, recentLandings[i]) < RecentLandingRadius) return true;
+            return false;
+        }
+
+        // The walking capsule placed at p must not overlap anything solid (walls, fences, props), only touch the ground.
+        private bool CapsuleFits(Vector3 p)
+        {
+            float radius = controller != null ? controller.radius : 0.4f;
+            float height = controller != null ? controller.height : 1.8f;
+            Vector3 center = p + (controller != null ? controller.center : Vector3.zero);
+            float half = Mathf.Max(0f, height * 0.5f - radius);
+            Vector3 bottom = center + Vector3.down * half + Vector3.up * 0.15f, top = center + Vector3.up * half;
+            int count = Physics.OverlapCapsuleNonAlloc(bottom, top, radius * 0.95f, overlapBuf, ~0, QueryTriggerInteraction.Ignore);
+            for (int i = 0; i < count; i++)
+            {
+                Collider c = overlapBuf[i];
+                if (c != null && !c.transform.IsChildOf(transform)) return false;
+            }
+            return true;
+        }
+
+        private static readonly Collider[] overlapBuf = new Collider[16];
 
         private static readonly RaycastHit[] rayHitsBuf = new RaycastHit[16];
 
@@ -880,16 +945,7 @@ namespace KaliRiverSweeper.Player
                 pengepulHoldDone = false;
             }
 
-            if (WasKeyPressed(KeyAction.E) && !isFreeCam)
-            {
-                if (!TryInteractWithNearbyHub() && !(gm != null && gm.State == KaliGameState.Playing && KaliEasterEgg.TryCollectNearest(transform.position, 2.5f)))
-                {
-                    if (!TryToggleExcavator(gm) && (isInBoat || !KaliRiverSweeper.Core.KaliNpcInteractable.TryTalkNearest(transform)))
-                    {
-                        TryToggleBoat(gm);
-                    }
-                }
-            }
+            if (WasKeyPressed(KeyAction.E) && !isFreeCam) OnInteractPressed(gm);
 
             bool pointerOverUi = EventSystem.current != null && EventSystem.current.IsPointerOverGameObject();
             bool bagFull = gm != null && gm.cargoCount >= gm.cargoCapacity;
@@ -1026,6 +1082,19 @@ namespace KaliRiverSweeper.Player
             return found;
         }
 
+        private void OnInteractPressed(RiverGameManager gm)
+        {
+            // The parked excavator's load comes off before any nearby hub, same order as the HUD prompt.
+            bool unloaded = CanUnloadExcavatorHere(gm) && gm.UnloadExcavator() > 0;
+            if (!unloaded && !TryInteractWithNearbyHub() && !(gm != null && gm.State == KaliGameState.Playing && KaliEasterEgg.TryCollectNearest(transform.position, 2.5f)))
+            {
+                if (!TryToggleExcavator(gm) && (isInBoat || !KaliRiverSweeper.Core.KaliNpcInteractable.TryTalkNearest(transform)))
+                {
+                    TryToggleBoat(gm);
+                }
+            }
+        }
+
         private bool TryInteractWithNearbyHub()
         {
             RiverGameManager gm = RiverGameManager.Instance;
@@ -1147,6 +1216,10 @@ namespace KaliRiverSweeper.Player
         private const float ExcavatorBlockedNoticeSeconds = 3f;
         private float nextBlockedNotice;
         private const float ExcavatorRayTop = 3f, ExcavatorRayDepth = 12f; // height probe starts this far above the pivot
+        // Ground follow alone rode up the trash mound, hills and wall tops. Ground this far past the pivot (just beyond the nose)
+        // rising steeper than ExcavatorMaxClimbDeg stops the drive; slab seams under ExcavatorStepHeight stay drivable.
+        public const float ExcavatorSlopeProbe = 3.5f, ExcavatorMaxClimbDeg = 30f;
+        private const float ExcavatorRoofHeight = 5.1f; // collider top over the pivot
         private Transform parkedExcavator;
         private Vector3 parkedStartPos;
         private Quaternion parkedStartRot;
@@ -1201,6 +1274,10 @@ namespace KaliRiverSweeper.Player
         /// <summary>One drive step along the machine's flat forward. Pure, so the QA tests can check speed and direction.</summary>
         public static Vector3 ExcavatorDriveStep(Vector3 flatForward, float throttle, bool afloat, float dt) =>
             flatForward * (throttle * (afloat ? ExcavatorWaterSpeed : ExcavatorLandSpeed) * dt);
+
+        /// <summary>True when the pivot would have to climb steeper than ExcavatorMaxClimbDeg to reach the ground probed ExcavatorSlopeProbe ahead.</summary>
+        public static bool ExcavatorTooSteep(float pivotY, float groundAheadY) =>
+            groundAheadY + ExcavatorGroundClearance - pivotY > ExcavatorSlopeProbe * Mathf.Tan(ExcavatorMaxClimbDeg * Mathf.Deg2Rad);
 
         /// <summary>Yaw change for one frame; positive turns right (D).</summary>
         public static float ExcavatorTurnStep(float turn, float dt) => turn * ExcavatorTurnSpeed * dt;
@@ -1330,19 +1407,35 @@ namespace KaliRiverSweeper.Player
 
             Vector3 flatForward = Vector3.ProjectOnPlane(rot * Vector3.forward, Vector3.up).normalized;
             Vector3 step = ClampStepToWorldBounds(pos, ExcavatorDriveStep(flatForward, axis.y, afloat, dt));
+            bool steep = false;
             if (box != null && step.sqrMagnitude > 0f && PoseBlocked(parked, box, pos + step, rot, nowCount))
             {
                 step = Vector3.zero;
                 blocked = true;
             }
+            else if (step.sqrMagnitude > 0f && SteepAhead(parked, pos, pos + step.normalized * ExcavatorSlopeProbe))
+            {
+                step = Vector3.zero;
+                blocked = steep = true;
+            }
             if (blocked && gm != null && Time.time >= nextBlockedNotice)
             {
                 nextBlockedNotice = Time.time + ExcavatorBlockedNoticeSeconds;
-                gm.NotifyInfo("Ekskavator terhalang. Mundur atau belok.", true);
+                gm.NotifyInfo(steep ? "Terlalu curam untuk ekskavator. Mundur atau belok." : "Ekskavator terhalang. Mundur atau belok.", true);
             }
 
             float y = Mathf.Lerp(pos.y, targetY, 1f - Mathf.Exp(-ExcavatorHeightRate * dt));
             parked.SetPositionAndRotation(new Vector3(pos.x + step.x, y, pos.z + step.z), rot);
+        }
+
+        // Amphibious: climbing out of the channel onto the bank is always allowed. Inside the channel (the trash mound
+        // at its end) and on land, ground rising steeper than ExcavatorMaxClimbDeg ahead stops the drive.
+        private bool SteepAhead(Transform parked, Vector3 pos, Vector3 probe)
+        {
+            if (RiverMath.IsInRiver(pos) && !RiverMath.IsInRiver(probe)) return false;
+            // Probe from roof height: from ExcavatorRayTop a face taller than 3 m starts the ray inside the mound and is missed.
+            probe.y += ExcavatorRoofHeight - ExcavatorRayTop;
+            return TryGroundBelow(parked, probe, out float aheadY) && ExcavatorTooSteep(pos.y, aheadY);
         }
 
         // Left in the channel, the machine keeps floating: the water rises in a storm and drains afterwards.
@@ -1404,6 +1497,8 @@ namespace KaliRiverSweeper.Player
                 && parked != null && DistanceToMachine(parked) <= ExcavatorBoardReach;
         }
 
+        public bool CanUnloadExcavatorHere(RiverGameManager gm) => CanBoardExcavator(gm) && gm.CanUnloadExcavator;
+
         // Feet to the machine's collider surface; the pivot sits deep inside the hull, so it is no measure.
         private float DistanceToMachine(Transform parked)
         {
@@ -1451,7 +1546,7 @@ namespace KaliRiverSweeper.Player
             verticalVel = 0f;
             TeleportPlayer(ExcavatorCab(ParkedExcavator()));
             RefreshNearbyHub();
-            gm.NotifyInfo("Naik ekskavator. Serok bisa dipakai dari kabin.");
+            gm.NotifyInfo(gm.ExcavatorLoad > 0 ? "Muatanmu penuh, setor dulu. Naik ekskavator." : "Naik ekskavator. Serok bisa dipakai dari kabin.");
             return true;
         }
 
@@ -1920,7 +2015,8 @@ namespace KaliRiverSweeper.Player
         {
             while (t != null)
             {
-                if (t.name.Contains(token)) return t;
+                // Drop-off kiosks such as "DropOffB3_DermagaTengah" are named after the dock they stand beside: never a dock.
+                if (t.name.Contains(token) && !(token == "Dermaga" && t.name.StartsWith("DropOff", StringComparison.Ordinal))) return t;
                 t = t.parent;
             }
             return null;

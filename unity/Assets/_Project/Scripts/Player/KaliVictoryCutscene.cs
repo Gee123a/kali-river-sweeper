@@ -276,8 +276,9 @@ namespace KaliRiverSweeper.Player
             yield return Say(rt, rtName, "Pakai dengan bangga, Nak. Kampung ini berutang padamu.");
 
             // 5. Life runs in from the side: wide shot of all three
+            // she comes up from the riverbank (where the boat from the muara put her ashore), not out of the kampung
             Vector3 lifeEnd = heroAt + fwd * 0.9f + right * 1.5f;
-            Vector3 lifeStart = heroAt + right * 11f + fwd * 2.5f;
+            Vector3 lifeStart = lifeEnd + right * Mathf.Max(4f, DryReach(lifeEnd, right, 10f)) + fwd * 1.2f;
             Actor life = MakeLife(lifeSource, rtSource, lifeStart, -right);
             Vector3 wide = Clear(heroAt + fwd * 0.8f + Vector3.up * 1f, heroAt + fwd * 0.8f - right * 5.5f + Vector3.up * 2.1f);
             Place(wide, heroAt + fwd * 0.8f + right * 2.5f + Vector3.up * 0.9f);
@@ -307,9 +308,10 @@ namespace KaliRiverSweeper.Player
             HideSubtitle();
 
             // 6. the hero and Life walk off together; the camera rises behind them, then the end card
+            // toward the water and downstream, to the boat at the muara; they stop at the bank, not in the river
             Vector3 exitDir = right;
-            Vector3 heroExit = heroAt + exitDir * 13f + fwd * 0.4f;
-            Vector3 lifeExit = lifeEnd + exitDir * 12f;
+            Vector3 heroExit = heroAt + exitDir * Mathf.Max(4f, DryReach(heroAt, exitDir, 13f)) + fwd * 0.4f;
+            Vector3 lifeExit = lifeEnd + exitDir * Mathf.Max(4f, DryReach(lifeEnd, exitDir, 12f));
             CranePath(heroAt + Vector3.up * 1f, heroAt - exitDir * 3.5f + fwd * 0.5f + Vector3.up * 1.8f,
                 heroAt - exitDir * 4.5f + fwd * 0.5f + Vector3.up * 5.5f, fwd, out Vector3 craneA, out Vector3 craneB);
             Place(craneA, heroAt + exitDir * 6f + Vector3.up * 1f);
@@ -592,6 +594,7 @@ namespace KaliRiverSweeper.Player
         private const float OpeningClarity = 0.05f; // brown sludge, the litter on the banks shows
         private const float VictoryClarity = 1f;    // clear teal, the litter on the banks is gone
         private float forcedClarity = -1f;
+        private int? playerCamMask; // the player camera's culling mask while the cutscene blanks it
 
         // River trash for the film: drawn for the cutscene camera (not the hidden player camera); none at all in
         // the victory, where the river has been cleaned.
@@ -599,6 +602,14 @@ namespace KaliRiverSweeper.Player
         {
             forcedClarity = opening ? OpeningClarity : VictoryClarity;
             Shader.SetGlobalFloat(WaterClarityId, forcedClarity);
+            // Wesley 8 Dec: the player camera still renders under ours (depth 0 vs 50), and a second base camera
+            // spoils SG_KaliWater's Scene Depth for the cutscene camera: the clear victory river came out brown with
+            // one teal patch. It keeps rendering nothing (Camera.main stays valid for other scripts) until restored.
+            if (playerCam != null && playerCamMask == null)
+            {
+                playerCamMask = playerCam.cullingMask;
+                playerCam.cullingMask = 0;
+            }
             KaliBundleField.ViewCamera = cam;
             KaliBundleField.Hidden = !opening;
             if (opening) return;
@@ -610,6 +621,8 @@ namespace KaliRiverSweeper.Player
         private void RestoreRiver()
         {
             forcedClarity = -1f;
+            if (playerCam != null && playerCamMask != null) playerCam.cullingMask = playerCamMask.Value;
+            playerCamMask = null;
             KaliBundleField.ViewCamera = null;
             KaliBundleField.Hidden = false;
             RiverGameManager gm = RiverGameManager.Instance;
@@ -650,7 +663,15 @@ namespace KaliRiverSweeper.Player
             // the opening is staged where the new run starts, so Ivan ends the scene about where the player stands
             Vector3 origin = rtHome != null && !opening ? rtHome.transform.position : player.transform.position;
             waterY = gm != null ? gm.currentWaterLevelY : float.NegativeInfinity;
-            ChooseStage(origin);
+            // Wesley 7 Dec: in the victory Life comes up from the river and leaves with Ivan for the boat at the muara,
+            // so the side the scene opens onto faces the water (and downstream), never back toward Bank Sampah
+            Vector3 lean = Vector3.zero;
+            if (!opening)
+            {
+                Vector3 toRiver = new Vector3(RiverX(origin.z) - origin.x, 0f, 0f).normalized;
+                lean = (toRiver + Vector3.back * 0.6f).normalized; // the river runs toward -Z, the muara
+            }
+            ChooseStage(origin, lean);
             eye = feet + Vector3.up * 1.6f;
 
             cam = new GameObject("CutsceneCamera").AddComponent<Camera>();
@@ -754,8 +775,9 @@ namespace KaliRiverSweeper.Player
         // Tries spots around 'origin' (Pak RT's place) and 12 headings, both sides. A stage counts when the hero's spot,
         // Pak RT's 8 m walk in, and Life's 13 m run in from the side (the same line the two walk off along) are all
         // open, dry land: no wall in the way, ground found, not in the river or under the water line, no steps.
-        private void ChooseStage(Vector3 origin)
+        private void ChooseStage(Vector3 origin, Vector3 lean)
         {
+            bool leaning = lean.sqrMagnitude > 0.01f;
             Vector3 baseFwd = Vector3.ProjectOnPlane(player.transform.forward, Vector3.up).normalized;
             if (baseFwd.sqrMagnitude < 0.01f) baseFwd = Vector3.forward;
             float best = -1f;
@@ -777,12 +799,31 @@ namespace KaliRiverSweeper.Player
                     for (int side = 1; side >= -1; side -= 2)
                     {
                         Vector3 r = Vector3.Cross(Vector3.up, f) * side;
-                        float score = LineScore(spot, f, 8.5f, y0) + LineScore(spot + f * 0.9f, r, 13f, y0) + LineScore(spot, -r, 5f, y0) * 0.25f;
+                        if (leaning && Vector3.Dot(r, lean) < 0.35f) continue;
+                        // toward the river the ground runs out at the bank, so only the first metres must be dry
+                        float score = LineScore(spot, f, 8.5f, y0) + LineScore(spot + f * 0.9f, r, leaning ? 6f : 13f, y0) + LineScore(spot, -r, 5f, y0) * 0.25f;
                         if (score > best) { best = score; feet = spot; groundY = y0; fwd = f; right = r; }
                         if (score >= 2.24f) return; // all three lines fully clear
                     }
                 }
             }
+            if (leaning && Vector3.Dot(right, lean) < 0f) right = -right;
+        }
+
+        // How far a walk can go along dir before it meets a wall, a step or the water's edge (the bank).
+        private float DryReach(Vector3 from, Vector3 dir, float max)
+        {
+            float reach = 0f;
+            if (Physics.SphereCast(from + Vector3.up * 1.2f, 0.35f, dir, out RaycastHit hit, max, ~0, QueryTriggerInteraction.Ignore))
+                max = Mathf.Max(0f, hit.distance - 0.6f);
+            for (float d = 0.5f; d <= max; d += 0.5f)
+            {
+                Vector3 p = from + dir * d;
+                float y = GroundY(p, float.NaN);
+                if (float.IsNaN(y) || Mathf.Abs(y - groundY) > 0.8f || !Dry(p, y)) break;
+                reach = d;
+            }
+            return Mathf.Max(0f, reach - 0.4f);
         }
 
         // 1 when the whole line is open and dry, less for each blocked or wet sample along it.
@@ -1341,7 +1382,8 @@ namespace KaliRiverSweeper.Player
 
         private IEnumerator Say(Actor who, string name, string line, bool wait = true)
         {
-            if (who != null) who.Play(who.talk);
+            // Wesley 7 Dec: a line called out on the move keeps the walk clip, or the feet freeze and the body glides
+            if (who != null && !Walking(who)) who.Play(who.talk);
             ShowSubtitle(name);
             KaliRiverSweeper.Audio.KaliCues.Play(KaliRiverSweeper.Audio.KaliCue.PageFlip);
             nextText.enabled = false;
@@ -1356,7 +1398,7 @@ namespace KaliRiverSweeper.Player
                 yield return null;
             }
             lineText.text = line;
-            if (who != null) who.Play(who.idle);
+            if (who != null && !Walking(who)) who.Play(who.idle);
             if (!wait) yield break;
 
             nextText.enabled = true;
@@ -1368,6 +1410,8 @@ namespace KaliRiverSweeper.Player
             }
             nextText.enabled = false;
         }
+
+        private bool Walking(Actor a) => a.current != null && (a.current == walkClip || a.current == runClip);
 
         private static IEnumerator Wait(float seconds)
         {
