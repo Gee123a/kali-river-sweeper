@@ -1282,6 +1282,17 @@ namespace KaliRiverSweeper.Player
         /// <summary>Yaw change for one frame; positive turns right (D).</summary>
         public static float ExcavatorTurnStep(float turn, float dt) => turn * ExcavatorTurnSpeed * dt;
 
+        /// <summary>W steering: turn the hull toward the view yaw at the A/D turn rate, never past it.</summary>
+        public static float ExcavatorLookTurn(float hullYaw, float viewYaw, float dt)
+        {
+            float max = ExcavatorTurnSpeed * dt;
+            return Mathf.Clamp(Mathf.DeltaAngle(hullYaw, viewYaw), -max, max);
+        }
+
+        /// <summary>W throttle while steering: full when lined up, none at 90 deg or more (the hull pivots in place first).</summary>
+        public static float ExcavatorLookThrottle(float hullYaw, float viewYaw) =>
+            Mathf.Clamp01(Mathf.Cos(Mathf.DeltaAngle(hullYaw, viewYaw) * Mathf.Deg2Rad));
+
         /// <summary>
         /// The overlap rule: a pose is blocked only by a collider it does not already touch, so a machine that starts
         /// inside something can still drive out of it.
@@ -1391,7 +1402,12 @@ namespace KaliRiverSweeper.Player
             float targetY = ExcavatorTargetY(parked, pos, waterY, out bool afloat);
             int nowCount = box != null ? CollectMachineBlockers(ref machineNow, parked, box, pos, rot) : 0;
 
-            float turn = ExcavatorTurnStep(axis.x, dt);
+            // Drive where you look: W alone steers the hull toward the view and eases the throttle until it lines up.
+            // A/D still turn the hull (and the view with it); S reverses along the hull.
+            float hullYaw = Quaternion.LookRotation(Vector3.ProjectOnPlane(rot * Vector3.forward, Vector3.up)).eulerAngles.y;
+            bool lookSteer = axis.y > 0.01f && Mathf.Abs(axis.x) < 0.01f;
+            float turn = lookSteer ? ExcavatorLookTurn(hullYaw, yaw, dt) : ExcavatorTurnStep(axis.x, dt);
+            if (lookSteer) axis.y *= ExcavatorLookThrottle(hullYaw, yaw);
             bool blocked = false;
             if (turn != 0f)
             {
@@ -1399,7 +1415,7 @@ namespace KaliRiverSweeper.Player
                 if (box == null || !PoseBlocked(parked, box, pos, turned, nowCount))
                 {
                     rot = turned;
-                    yaw += turn;
+                    if (!lookSteer) yaw += turn;
                     transform.rotation = Quaternion.Euler(0f, yaw, 0f);
                 }
                 else blocked = true;

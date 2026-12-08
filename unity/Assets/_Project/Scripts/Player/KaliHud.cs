@@ -741,7 +741,7 @@ namespace KaliRiverSweeper.Player
             // The boat line lives here, not on the aim card: on the river there is nearly always trash to aim at.
             keyHint.text = who.IsStuckUnlocked && who.CanUnstuck ? "Terjebak? Tekan [Esc] -> Saya terjebak"
                 : who.IsInBoat && !who.HasNearbyDermaga ? "WASD kemudikan · dekati dermaga mana saja untuk turun"
-                : who.IsAboardExcavator ? "[W/S] maju/mundur · [A/D] belok · Klik: keruk · [E] turun" : KeyHintText;
+                : who.IsAboardExcavator ? "[W] maju ke arah pandang · [S] mundur · [A/D] belok · Klik: keruk · [E] turun" : KeyHintText;
             RefreshSurvival(gm);
             RefreshEcology(gm);
             RefreshFlood(gm);
