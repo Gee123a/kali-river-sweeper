@@ -43,7 +43,7 @@ namespace KaliRiverSweeper.RiggingEditor
                 var importer = AssetImporter.GetAtPath(ArmsFbx) as ModelImporter;
                 if (importer == null) return;
                 string[] clips = importer.defaultClipAnimations.Select(c => c.takeName).ToArray();
-                if (FamilyTakes.Concat(new[] { "Idle_Pole", "Idle_Siphon" }).Any(t => clips.Contains(t) && !states.Contains(t))) { Build(); return; }
+                if (FamilyTakes.Concat(new[] { "Idle_Pole", "Idle_Siphon", "Idle_PompaMesin" }).Any(t => clips.Contains(t) && !states.Contains(t))) { Build(); return; }
                 // 7 Dec: the FBX gained the ToolLoad (thrown loads) and ToolAction (grabber jaws) bones; the unpacked arms
                 // prefab keeps the old skeleton
                 var fbx = AssetDatabase.LoadAssetAtPath<GameObject>(ArmsFbx);
@@ -119,12 +119,15 @@ namespace KaliRiverSweeper.RiggingEditor
             AnimatorState pole = hasIdle ? AddIdle(sm, rest, all, "Idle_Pole", PoleFamilies) : null;
             // The hand siphon hangs too, but the left hand holds its barrel (Idle_Siphon).
             AnimatorState siphon = hasIdle ? AddIdle(sm, rest, all, "Idle_Siphon", SiphonFamilies) : null;
+            // The engine pump: right fist on its upright side handle, left hand on the hose wand (Idle_PompaMesin).
+            AnimatorState engine = hasIdle ? AddIdle(sm, rest, all, "Idle_PompaMesin", EngineFamilies) : null;
             // One state per family take; Scoop or Hook enters the take of the current ToolFamily.
             for (int family = 0; family < FamilyTakes.Length; family++)
             {
                 AnimatorState home = hang != null && System.Array.IndexOf(HangFamilies, family) >= 0 ? hang
                     : pole != null && System.Array.IndexOf(PoleFamilies, family) >= 0 ? pole
-                    : siphon != null && System.Array.IndexOf(SiphonFamilies, family) >= 0 ? siphon : rest;
+                    : siphon != null && System.Array.IndexOf(SiphonFamilies, family) >= 0 ? siphon
+                    : engine != null && System.Array.IndexOf(EngineFamilies, family) >= 0 ? engine : rest;
                 AnimatorState s = AddSwing(sm, home, Clip(FamilyTakes[family]), null);
                 foreach (string trig in new[] { ScoopTrigger, HookTrigger })
                     Enter(home, s, trig).AddCondition(AnimatorConditionMode.Equals, family, Rigging.KaliArmsDriver.FamilyParam);
@@ -139,6 +142,7 @@ namespace KaliRiverSweeper.RiggingEditor
                 if (hang != null) Enter(hang, s, e.trigger);   // ends on Idle_Hold, which hands back to Idle_Hang / Idle_Pole
                 if (pole != null) Enter(pole, s, e.trigger);
                 if (siphon != null) Enter(siphon, s, e.trigger);
+                if (engine != null) Enter(engine, s, e.trigger);
             }
 
             var src = AssetDatabase.LoadAssetAtPath<GameObject>(fbxPath);
@@ -163,6 +167,8 @@ namespace KaliRiverSweeper.RiggingEditor
         private static readonly int[] PoleFamilies = { 7, 9 };
         // KaliArmsDriver.Family.Siphon.
         private static readonly int[] SiphonFamilies = { 10 };
+        // KaliArmsDriver.Family.EnginePump.
+        private static readonly int[] EngineFamilies = { 11 };
 
         /// <summary>A second rest state for some families: entered from Idle_Hold while ToolFamily is one of them.</summary>
         private static AnimatorState AddIdle(AnimatorStateMachine sm, AnimatorState rest, AnimationClip[] all, string name, int[] families)
@@ -189,7 +195,7 @@ namespace KaliRiverSweeper.RiggingEditor
         // Index = KaliArmsDriver.Family.
         private static readonly string[] FamilyTakes =
             { "SerokanScoop", "EmberLempar", "JalaTebar", "CapitJepit", "PompaSedot", "GancoHookSwing", "TombakThrust", "SerokTombak",
-              "GarpuTusuk", "CapitUlarJepit", "PompaSiphon" };
+              "GarpuTusuk", "CapitUlarJepit", "PompaSiphon", "PompaMesinSedot", "GergajiSweep" };
         private static readonly (string trigger, string take)[] EventTakes =
         {
             (Rigging.KaliArmsDriver.PickUpTrigger, "AmbilAlat"),

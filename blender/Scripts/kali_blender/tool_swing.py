@@ -50,13 +50,28 @@ KEYS = {
         (17, (0.01, -0.03, -0.12), (22, 0, 0)),
         (21, (0, 0, 0), (0, 0, 0)),
     ],
-    "TombakThrust": [          # 0.6 s: level the spear, draw back, stab straight forward, hold, pull out
+    "GergajiSweep": [          # 1.0 s petrol pole cutter (#19): lower the blade bar toward the water, sweep right to left
+        # low across the surface, pull the cut mat back toward the player, settle
         (0, (0, 0, 0), (0, 0, 0)),
-        (5, (0.02, 0.02, -0.17), (30, 0, 0)),
-        (8, (-0.03, -0.04, 0.22), (34, -2, 0)),
-        (10, (-0.04, -0.06, 0.30), (35, -3, 0)),
-        (12, (-0.04, -0.06, 0.28), (35, -3, 0)),
-        (15, (0, 0, -0.05), (20, 0, 0)),
+        (5, (0.14, -0.1, 0.16), (40, 40, 0)),
+        (8, (0.1, -0.14, 0.24), (46, 30, -4)),
+        (10, (0.043, -0.14, 0.24), (50, 30.0, -4)),
+        (12, (-0.013, -0.14, 0.24), (50, 13.0, -4)),
+        (14, (-0.07, -0.14, 0.24), (50, -4.0, -4)),
+        (16, (-0.127, -0.14, 0.24), (50, -21.0, -4)),
+        (18, (-0.183, -0.14, 0.24), (50, -38.0, -4)),
+        (20, (-0.24, -0.14, 0.24), (50, -55.0, -4)),
+        (22, (-0.24, -0.14, 0.24), (50, -55, 4)),
+        (25, (-0.02, -0.06, -0.08), (25, -8, 0)),
+        (30, (0, 0, 0), (0, 0, 0)),
+    ],
+    "TombakThrust": [          # 0.6 s pike-pole pull: raise and level, reach forward-down to the water, tilt so the
+        (0, (0, 0, 0), (0, 0, 0)),                  # hook bites the rim, brief hold, strong pull back, settle
+        (4, (0.02, 0.06, -0.10), (-30, 0, 4)),
+        (8, (0.00, -0.04, 0.22), (40, -2, -3)),
+        (10, (-0.01, -0.09, 0.30), (52, -3, -5)),
+        (12, (-0.01, -0.09, 0.30), (52, -3, -5)),
+        (15, (0.00, 0.03, -0.20), (-8, 0, 2)),
         (18, (0, 0, 0), (0, 0, 0)),
     ],
     # J2: one take per tool family, each copied from how the real tool is used. The tool (ToolHolder) may leave the
@@ -135,6 +150,18 @@ KEYS = {
         (24, (0.00, -0.06, 0.05), (12, 0, 0)),
         (27, (0.00, -0.06, 0.12), (14, 0, 0)),
         (31, (0.00, -0.02, 0.04), (5, 0, 0)),
+        (36, (0, 0, 0), (0, 0, 0)),
+    ],
+    "PompaMesinSedot": [       # 1.2 s engine pump (7 Dec JC v3): push it out a little, the running engine shakes the fist while
+        (0, (0, 0, 0), (0, 0, 0)),                  # the left hand dips the hose nozzle into the water and sweeps it
+        (6, (0.00, -0.005, 0.05), (2, 0, 0)),       # (player_arms.LOAD_SWING), straighten up
+        (9, (0.004, -0.005, 0.055), (3, 0, 1)),
+        (12, (-0.004, -0.01, 0.05), (2, 0, -1)),
+        (15, (0.004, -0.005, 0.055), (3, 0, 1)),
+        (18, (-0.004, -0.01, 0.05), (2, 0, -1)),
+        (21, (0.004, -0.005, 0.055), (3, 0, 1)),
+        (24, (-0.004, -0.01, 0.05), (2, 0, -1)),
+        (30, (0.00, 0.00, 0.025), (1, 0, 0)),
         (36, (0, 0, 0), (0, 0, 0)),
     ],
     # J3: taking a tool up, emptying the load at a station / drop box, and the Q dump into the river.

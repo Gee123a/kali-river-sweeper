@@ -40,6 +40,16 @@ namespace KaliRiverSweeper.Core
             }
         }
 
+        public static bool ShowTrashLabels
+        {
+            get => PlayerPrefs.GetInt("kali_trash_labels", 1) != 0;
+            set
+            {
+                PlayerPrefs.SetInt("kali_trash_labels", value ? 1 : 0);
+                PlayerPrefs.Save();
+            }
+        }
+
         public const int TargetFrameRate = 60;
 
         [RuntimeInitializeOnLoadMethod]

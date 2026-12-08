@@ -4,6 +4,7 @@ using UnityEngine.EventSystems;
 using UnityEngine.UI;
 using KaliRiverSweeper.Audio;
 using KaliRiverSweeper.Core;
+using KaliRiverSweeper.UI;
 #if ENABLE_INPUT_SYSTEM
 using UnityEngine.InputSystem;
 #endif
@@ -13,26 +14,176 @@ namespace KaliRiverSweeper.Player
     // Title, pause and end-of-run menus plus the [H] controls sheet, on their own canvas above the map.
     public sealed partial class KaliHud
     {
+        // Press tween: 1 to 0.97 on down and back on up/exit over PressSeconds, unscaled so it still runs at timeScale 0.
         private sealed class PressScale : MonoBehaviour, IPointerDownHandler, IPointerUpHandler, IPointerExitHandler
         {
-            public void OnPointerDown(PointerEventData e) => transform.localScale = Vector3.one * 0.97f;
-            public void OnPointerUp(PointerEventData e) => transform.localScale = Vector3.one;
-            public void OnPointerExit(PointerEventData e) => transform.localScale = Vector3.one;
+            private float menuFxTarget = 1f;
+
+            private void Update()
+            {
+                float step = (1f - KaliUiAnim.PressScale) / KaliUiAnim.PressSeconds * Time.unscaledDeltaTime;
+                float s = Mathf.MoveTowards(transform.localScale.x, menuFxTarget, step);
+                transform.localScale = Vector3.one * s;
+            }
+
+            public void OnPointerDown(PointerEventData e) => menuFxTarget = KaliUiAnim.PressScale;
+            public void OnPointerUp(PointerEventData e) => menuFxTarget = 1f;
+            public void OnPointerExit(PointerEventData e) => menuFxTarget = 1f;
+        }
+
+        // Entrance for a sheet that just became active (SetActive true): 0.97 to 1 scale and 0 to 1 alpha over EntranceSeconds, unscaled.
+        // ponytail: self-driven by its own OnEnable/Update, so RefreshMenus needs no hook.
+        private sealed class MenuFxEntrance : MonoBehaviour
+        {
+            private CanvasGroup menuFxGroup;
+            private float menuFxStartedAt;
+
+            private void OnEnable()
+            {
+                menuFxStartedAt = Time.unscaledTime;
+                menuFxApply(0f);
+            }
+
+            private void Update()
+            {
+                float e = Time.unscaledTime - menuFxStartedAt;
+                if (e > KaliUiAnim.EntranceSeconds + 0.05f) return; // settled: stop writing (not enabled=false, so OnEnable still replays)
+                menuFxApply(e);
+            }
+
+            private void menuFxApply(float elapsed)
+            {
+                if (menuFxGroup == null)
+                {
+                    menuFxGroup = KaliUiAnim.Group(this);
+                }
+                float t = Mathf.Clamp01(elapsed / KaliUiAnim.EntranceSeconds);
+                transform.localScale = Vector3.one * KaliUiAnim.EntranceScaleAt(t);
+                menuFxGroup.alpha = KaliUiAnim.EaseOutCubic(t);
+            }
+        }
+
+        // Staggered reveal of the End card, replayed on every OnEnable. Unscaled seconds from OnEnable:
+        // title 0.10 (fail: scale 1.35 to 1, shake from 0.32; victory: soft overshoot), divider 0.35, cause title 0.50 (rises 8 px),
+        // cause body 0.65, buttons 0.90 and 0.98. Stops writing once the last button is in.
+        // ponytail: one flat timeline applied per frame instead of a tween per element.
+        private sealed class MenuFxEndReveal : MonoBehaviour
+        {
+            private const float MenuFxTotalSeconds = 1.18f;
+            private Text menuFxTitle, menuFxCauseTitle, menuFxCauseBody;
+            private Image menuFxBar;
+            private Button menuFxRestart, menuFxMenu;
+            private CanvasGroup menuFxTitleGroup, menuFxCauseTitleGroup, menuFxCauseBodyGroup, menuFxRestartGroup, menuFxMenuGroup;
+            private Vector2 menuFxTitleBase, menuFxCauseTitleBase;
+            private float menuFxStartedAt;
+            private bool menuFxDecided, menuFxVictory, menuFxDone;
+
+            // Binds the pieces once after layout. Pivot goes to the centre so scale grows from the middle; the anchored position is moved by half the size so nothing shifts on screen.
+            // Assumes the piece is top-left anchored (Kalkir.TL), which is true for all four.
+            public void menuFxBind(Text title, Image bar, Text causeTitle, Text causeBody, Button restart, Button menu)
+            {
+                menuFxTitle = title;
+                menuFxBar = bar;
+                menuFxCauseTitle = causeTitle;
+                menuFxCauseBody = causeBody;
+                menuFxRestart = restart;
+                menuFxMenu = menu;
+                menuFxTitleGroup = KaliUiAnim.Group(title);
+                menuFxCauseTitleGroup = KaliUiAnim.Group(causeTitle);
+                menuFxCauseBodyGroup = KaliUiAnim.Group(causeBody);
+                menuFxRestartGroup = KaliUiAnim.Group(restart);
+                menuFxMenuGroup = KaliUiAnim.Group(menu);
+                menuFxCentre((RectTransform)title.transform);
+                menuFxCentre((RectTransform)bar.transform);
+                menuFxTitleBase = ((RectTransform)title.transform).anchoredPosition;
+                menuFxCauseTitleBase = ((RectTransform)causeTitle.transform).anchoredPosition;
+            }
+
+            private static void menuFxCentre(RectTransform rt)
+            {
+                Vector2 size = rt.sizeDelta;
+                rt.pivot = new Vector2(0.5f, 0.5f);
+                rt.anchoredPosition += new Vector2(size.x * 0.5f, -size.y * 0.5f);
+            }
+
+            private void OnEnable()
+            {
+                menuFxStartedAt = Time.unscaledTime;
+                menuFxDecided = false;
+                menuFxDone = false;
+            }
+
+            private void Update()
+            {
+                if (menuFxDone) return; // settled: stop writing (not enabled=false, so OnEnable still replays)
+                if (!menuFxDecided)
+                {
+                    // Decided on the first frame, after RefreshEndedCard has set the ending.
+                    RiverGameManager gm = RiverGameManager.Instance;
+                    menuFxVictory = gm != null && gm.activeEnding == GameEnding.TrueSdgVictory;
+                    menuFxDecided = true;
+                }
+                float e = Time.unscaledTime - menuFxStartedAt;
+                menuFxApply(e);
+                if (e >= MenuFxTotalSeconds) menuFxDone = true;
+            }
+
+            private static float menuFxProgress(float e, float start, float seconds) => Mathf.Clamp01((e - start) / seconds);
+
+            private static void menuFxShow(CanvasGroup g, float alpha)
+            {
+                g.alpha = alpha;
+                g.interactable = g.blocksRaycasts = alpha >= 0.5f; // nothing clickable while still mostly invisible
+            }
+
+            private void menuFxApply(float e)
+            {
+                RectTransform titleRt = (RectTransform)menuFxTitle.transform;
+                float fade = menuFxProgress(e, 0.10f, 0.22f);
+                menuFxTitleGroup.alpha = KaliUiAnim.EaseOutCubic(fade);
+                if (menuFxVictory)
+                {
+                    // Soft rise with overshoot: 0.9 to 1.06 over the first 60%, then settle to 1.
+                    float p = menuFxProgress(e, 0.10f, 0.35f);
+                    float s = p < 0.6f
+                        ? Mathf.LerpUnclamped(0.9f, 1.06f, KaliUiAnim.EaseOutCubic(p / 0.6f))
+                        : Mathf.LerpUnclamped(1.06f, 1f, KaliUiAnim.EaseOutCubic((p - 0.6f) / 0.4f));
+                    titleRt.localScale = Vector3.one * s;
+                    titleRt.anchoredPosition = menuFxTitleBase;
+                }
+                else
+                {
+                    titleRt.localScale = Vector3.one * Mathf.LerpUnclamped(1.35f, 1f, KaliUiAnim.EaseOutCubic(fade));
+                    titleRt.anchoredPosition = menuFxTitleBase + new Vector2(KaliUiAnim.ShakeX(e - 0.32f), 0f); // impact at 0.10 + 0.22
+                }
+
+                ((RectTransform)menuFxBar.transform).localScale = new Vector3(KaliUiAnim.EaseOutCubic(menuFxProgress(e, 0.35f, 0.3f)), 1f, 1f);
+
+                float cause = menuFxProgress(e, 0.50f, 0.25f);
+                menuFxCauseTitleGroup.alpha = KaliUiAnim.EaseOutCubic(cause);
+                ((RectTransform)menuFxCauseTitle.transform).anchoredPosition = menuFxCauseTitleBase + new Vector2(0f, -8f * (1f - KaliUiAnim.EaseOutCubic(cause)));
+
+                menuFxCauseBodyGroup.alpha = KaliUiAnim.EaseOutCubic(menuFxProgress(e, 0.65f, 0.3f));
+
+                menuFxShow(menuFxRestartGroup, KaliUiAnim.EaseOutCubic(menuFxProgress(e, 0.90f, 0.2f)));
+                menuFxShow(menuFxMenuGroup, KaliUiAnim.EaseOutCubic(menuFxProgress(e, 0.98f, 0.2f)));
+            }
         }
 
         private Canvas menuCanvas;
         private Image menuDim;
         private RectTransform title, pause, ended, help;
-        private Button endRestart;
+        private Button endRestart, menuFxEndMenu;
+        private Image menuFxEndBar;
         private Text endTitle, endCauseTitle, endCauseBody;
         private static readonly Color GameOverRed = new Color32(0xB9, 0x1C, 0x1C, 255);
         private bool helpOpen, wasPaused;
         private CanvasGroup report;
         private bool otherStartMenu, otherPauseMenu;
         private float nextMenuScan;
-        private Text sensValue, sfxValue, musicValue, achievementsLabel, achievementBody;
-        private RectTransform achievements, settings;
-        private bool achievementsOpen, settingsOpen;
+        private Text sensValue, sfxValue, musicValue, trashLabelValue;
+        private RectTransform settings;
+        private bool settingsOpen;
         private const float ConfirmSeconds = 3f, TitleWidth = 560f, TitleHeight = 480f, TitleHeightWithSave = 552f;
         private const string ConfirmLabel = "Yakin? Simpanan terhapus";
         private Text restartLabel, savedLabel, startLabel, newGameLabel, titleSaveLabel, stuckLabel;
@@ -56,6 +207,15 @@ namespace KaliRiverSweeper.Player
         }
 
         // Wesley 7 Dec: both ask with the centred Tidak / Ya paper (KaliConfirmDialog) instead of a second press.
+        private static void QuitGame()
+        {
+#if UNITY_EDITOR
+            UnityEditor.EditorApplication.isPlaying = false; // Application.Quit is ignored in the Editor
+#else
+            Application.Quit();
+#endif
+        }
+
         private void ConfirmRestart()
         {
             KaliConfirmDialog.Show("Ulang dari awal?", "Kemajuan permainan ini akan hilang.", () => RiverGameManager.Instance?.RestartRun());
@@ -117,7 +277,7 @@ namespace KaliRiverSweeper.Player
             up = Input.GetKeyDown(KeyCode.UpArrow) || Input.GetKeyDown(KeyCode.W);
             down = Input.GetKeyDown(KeyCode.DownArrow) || Input.GetKeyDown(KeyCode.S);
 #endif
-            bool pauseNav = gm != null && gm.State == KaliGameState.Paused && !otherPauseMenu && !helpOpen && !settingsOpen && !achievementsOpen;
+            bool pauseNav = gm != null && gm.State == KaliGameState.Paused && !otherPauseMenu && !helpOpen && !settingsOpen;
             if (pauseNav && pauseButtons.Count > 0)
             {
                 if (up || down) MovePauseSelection(up ? -1 : 1);
@@ -146,12 +306,12 @@ namespace KaliRiverSweeper.Player
             titleSaveLabel = Mono(title, 16, Kalkir.Dim, 0f, 202f, TitleWidth, TextAnchor.UpperCenter);
             startLabel = MenuButton(title, "Mulai", 232f, () => RiverGameManager.Instance?.StartRun()).GetComponentInChildren<Text>();
             MenuButton(title, "Panduan  [H]", 304f, ToggleHelp);
-            MenuButton(title, "Keluar", 376f, Application.Quit);
+            MenuButton(title, "Keluar", 376f, QuitGame);
             newGameButton = MenuButton(title, "Permainan baru", 448f, ConfirmNewGame);
             newGameLabel = newGameButton.GetComponentInChildren<Text>();
             newGameButton.gameObject.SetActive(false);
 
-            pause = Menu(root, "Pause", 460f, 592f);
+            pause = Menu(root, "Pause", 460f, 526f);
             Head(pause, 56, Kalkir.Ink, 0f, 26f, 460f, TextAnchor.UpperCenter).text = "Jeda";
             pauseButtons.Clear();
             pauseButtons.Add(MenuButton(pause, "Lanjut", 108f, () => RiverGameManager.Instance?.TogglePause()));
@@ -163,44 +323,34 @@ namespace KaliRiverSweeper.Player
             restartLabel = restartButton.GetComponentInChildren<Text>();
             pauseButtons.Add(MenuButton(pause, "Panduan", 306f, ToggleHelp));
             pauseButtons.Add(MenuButton(pause, "Pengaturan", 372f, OpenSettings));
-            Button achievementsButton = MenuButton(pause, "Pencapaian", 438f, OpenAchievements);
-            pauseButtons.Add(achievementsButton);
-            achievementsLabel = achievementsButton.GetComponentInChildren<Text>();
-            pauseButtons.Add(MenuButton(pause, "Menu utama", 504f, () => RiverGameManager.Instance?.ReturnToTitle()));
+            pauseButtons.Add(MenuButton(pause, "Menu utama", 438f, () => RiverGameManager.Instance?.ReturnToTitle()));
 
-            settings = Menu(root, "Settings", 520f, 470f);
+            settings = Menu(root, "Settings", 520f, 536f);
             Head(settings, 44, Kalkir.Ink, 0f, 24f, 520f, TextAnchor.UpperCenter).text = "Pengaturan";
             Bar(settings, 32f, 84f, 456f, 1f, Kalkir.Ink);
             sensValue = SettingRow(settings, 108f, "Sensitivitas mouse", () => StepSensitivity(-0.2f), () => StepSensitivity(0.2f));
             sfxValue = SettingRow(settings, 170f, "Volume suara", () => StepSfx(-0.1f), () => StepSfx(0.1f));
             musicValue = SettingRow(settings, 232f, "Volume musik", () => StepMusic(-0.1f), () => StepMusic(0.1f));
-            MenuButton(settings, "Tampilkan Tutorial Lagi", 298f, () =>
+            trashLabelValue = MenuButton(settings, "Label Sampah: Aktif", 298f, ToggleTrashLabels, 32f, 456f).GetComponentInChildren<Text>();
+            MenuButton(settings, "Tampilkan Tutorial Lagi", 364f, () =>
             {
                 KaliTutorial.ShowAgain();
                 settingsOpen = false;
                 RiverGameManager.Instance?.NotifyInfo("Tutorial akan ditampilkan ulang.");
             }, 32f, 456f);
-            MenuButton(settings, "Kembali", 376f, () => settingsOpen = false);
+            MenuButton(settings, "Kembali", 442f, () => settingsOpen = false);
 
-            achievements = Kalkir.At(Kalkir.Sheet("Achievements", root, 0.98f), 0.5f, 0.5f, 0f, 0f, 620f, 660f);
-            Kalkir.AddPlanks(achievements, 4, 18f, 12f);
-            Kalkir.Nail(achievements, 0f, 1f, 14f, -14f, 18f);
-            Kalkir.Nail(achievements, 1f, 1f, -14f, -14f, 18f);
-            Head(achievements, 40, Kalkir.Ink, 32f, 22f, 556f).text = "Pencapaian";
-            Bar(achievements, 32f, 82f, 556f, 1f, Kalkir.Ink);
-            achievementBody = Kalkir.TL(Kalkir.Text("Body", achievements, monoFont, 15, Kalkir.Ink, TextAnchor.UpperLeft, true), 32f, 100f, 556f, 440f);
-            achievementBody.lineSpacing = 1.15f;
-            MenuButton(achievements, "Kembali", 556f, () => achievementsOpen = false);
 
             ended = Menu(root, "Ended", 560f, 396f);
             endTitle = Head(ended, 76, GameOverRed, 0f, 26f, 560f, TextAnchor.UpperCenter);
             endTitle.text = "GAME OVER";
-            Bar(ended, 40f, 118f, 480f, 1.5f, Kalkir.Ink);
+            menuFxEndBar = Bar(ended, 40f, 118f, 480f, 1.5f, Kalkir.Ink);
             endCauseTitle = Head(ended, 32, Kalkir.Ink, 40f, 134f, 480f, TextAnchor.UpperCenter);
             endCauseBody = Kalkir.TL(Kalkir.Text("CauseBody", ended, monoFont, 18, Kalkir.Dim, TextAnchor.UpperCenter, true), 44f, 180f, 472f, 64f);
             endCauseBody.lineSpacing = 1.2f;
             endRestart = MenuButton(ended, "Main lagi", 254f, () => RiverGameManager.Instance?.RestartRun(), -1f, 340f);
-            MenuButton(ended, "Menu utama", 318f, () => RiverGameManager.Instance?.ReturnToTitle(), -1f, 340f);
+            menuFxEndMenu = MenuButton(ended, "Menu utama", 318f, () => RiverGameManager.Instance?.ReturnToTitle(), -1f, 340f);
+            ended.gameObject.AddComponent<MenuFxEndReveal>().menuFxBind(endTitle, menuFxEndBar, endCauseTitle, endCauseBody, endRestart, menuFxEndMenu);
 
             savedLabel = Mono(root, 16, Kalkir.Cream, 0f, 0f, 220f, TextAnchor.LowerRight);
             savedLabel.text = "Tersimpan otomatis";
@@ -220,6 +370,8 @@ namespace KaliRiverSweeper.Player
                 "Normal  →  Bank Sampah (B)\nMedis   →  Pos Medis (M)\nBio     →  Karantina (K)\n\nSerok  Normal, juga yang tersangkut\nCapit  satu-satunya untuk medis\n" +
                 "Ganco  satu-satunya untuk drum\n\nKotak titip: bayar 70% saat diangkut,\ntanpa kepercayaan warga dan obat.\nGudang Pengepul beli semua, murah.\n\n" +
                 "Setor sampah benar: dapat bahan 1 per ikat\n(Plastik, APD, Logam). Pengepul tidak\nmemberi bahan.\nHanya alat terkuat di Kopdes butuh bahan\nselain Rupiah.\nPlastik: setor di Bank Sampah.\nLogam: drum B3 bersih di Karantina.\nAPD: jatah dari Pos Medis, dipakai\nuntuk Regu Warga Lv 2 dan 3.");
+
+            foreach (RectTransform sheet in new[] { title, pause, settings, ended, help }) sheet.gameObject.AddComponent<MenuFxEntrance>();
         }
 
         private RectTransform Menu(Transform root, string name, float w, float h)
@@ -276,24 +428,24 @@ namespace KaliRiverSweeper.Player
             RefreshSettingLabels();
         }
 
+        private void ToggleTrashLabels()
+        {
+            KaliSettings.ShowTrashLabels = !KaliSettings.ShowTrashLabels;
+            RefreshSettingLabels();
+        }
+
         private void RefreshSettingLabels()
         {
             sensValue.text = KaliSettings.MouseSensitivity.ToString("0.0").Replace('.', ',');
             sfxValue.text = Mathf.RoundToInt(KaliSettings.MasterVolume * 100f) + "%";
             musicValue.text = Mathf.RoundToInt(KaliSettings.MusicVolume * 100f) + "%";
-            achievementsLabel.text = "Pencapaian (" + KaliAchievements.UnlockedCount + "/" + KaliAchievements.All.Length + ")";
+            if (trashLabelValue != null) trashLabelValue.text = "Label Sampah: " + (KaliSettings.ShowTrashLabels ? "Aktif" : "Mati");
         }
 
         private void OpenSettings()
         {
             RefreshSettingLabels();
             settingsOpen = true;
-        }
-
-        private void OpenAchievements()
-        {
-            achievementBody.text = KaliAchievements.ListText();
-            achievementsOpen = true;
         }
 
         // Skips buttons that cannot be pressed right now (Saya terjebak while it is still locked).
@@ -377,9 +529,10 @@ namespace KaliRiverSweeper.Player
             wasPaused = showPause;
             if (!showPause) restartArmedUntil = 0f;
             restartLabel.text = Time.unscaledTime < restartArmedUntil ? ConfirmLabel : "Ulang dari awal";
-            bool canUnstuck = player != null && player.IsStuckUnlocked;
+            bool canUnstuck = player != null && player.CanUnstuck;
             stuckButton.interactable = canUnstuck;
-            stuckLabel.text = canUnstuck ? "Saya terjebak" : "Saya terjebak (6d)";
+            stuckLabel.text = canUnstuck ? (player.IsUnstuckRetry ? "Masih terjebak" : "Saya terjebak")
+                : $"Saya terjebak ({Mathf.CeilToInt(player != null ? player.UnstuckSecondsLeft : 0f)}d)";
             stuckLabel.color = canUnstuck ? Kalkir.Ink : Kalkir.Dim;
             PaintPauseSelection();
             if (showTitle && !wasTitle) RefreshTitleSave();
@@ -387,10 +540,9 @@ namespace KaliRiverSweeper.Player
             newGameLabel.text = Time.unscaledTime < newGameArmedUntil ? ConfirmLabel : "Permainan baru";
             savedLabel.enabled = gm != null && state != KaliGameState.Title && Time.unscaledTime - gm.LastSavedAt < 2f;
             title.gameObject.SetActive(showTitle && !helpOpen);
-            if (!showPause) { achievementsOpen = false; settingsOpen = false; }
-            pause.gameObject.SetActive(showPause && !helpOpen && !achievementsOpen && !settingsOpen);
-            settings.gameObject.SetActive(showPause && settingsOpen && !helpOpen && !achievementsOpen);
-            achievements.gameObject.SetActive(showPause && achievementsOpen && !helpOpen);
+            if (!showPause) settingsOpen = false;
+            pause.gameObject.SetActive(showPause && !helpOpen && !settingsOpen);
+            settings.gameObject.SetActive(showPause && settingsOpen && !helpOpen);
             if (showEnd) RefreshEndedCard(gm);
             ended.gameObject.SetActive(showEnd);
             menuCanvas.sortingOrder = showEnd ? 35 : 15;

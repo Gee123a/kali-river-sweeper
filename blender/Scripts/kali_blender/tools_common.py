@@ -320,7 +320,7 @@ def validate_tool(obj, spec):
     ys = [p.y for p in pts]
     zs = [p.z for p in pts]
     dx, dy, dz = max(xs) - min(xs), max(ys) - min(ys), max(zs) - min(zs)
-    if dz < max(dx, dy):
+    if dz < max(dx, dy) and not spec.get("side_handle"):      # side_handle: hung by a handle beside the body (#18)
         issues.append(f"long axis not Z (dims x{dx:.2f} y{dy:.2f} z{dz:.2f})")
     if not 0.12 <= max(dx, dy, dz) <= MAX_SIZE:
         issues.append(f"implausible size {max(dx, dy, dz):.2f} m")

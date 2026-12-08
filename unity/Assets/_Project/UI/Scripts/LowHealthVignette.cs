@@ -96,15 +96,15 @@ namespace KaliRiverSweeper.UI
 
             if (lastHealth >= 0f && gm.playerHealth < lastHealth - 0.5f)
             {
-                // Brief damage flash on sharp hits (e.g., medical needle prick).
+                // Brief damage flash on sharp hits (e.g., medical needle prick). ponytail: peak and decay tuned so it reads (~0.4 s).
                 float drop = lastHealth - gm.playerHealth;
-                hitFlashAlpha = Mathf.Max(hitFlashAlpha, Mathf.Clamp01(0.25f + drop * 0.03f));
+                hitFlashAlpha = Mathf.Max(hitFlashAlpha, Mathf.Clamp01(0.40f + drop * 0.04f));
             }
             lastHealth = gm.playerHealth;
 
             if (hitFlashAlpha > 0f)
             {
-                hitFlashAlpha = Mathf.Max(0f, hitFlashAlpha - Time.unscaledDeltaTime * 2.2f);
+                hitFlashAlpha = Mathf.Max(0f, hitFlashAlpha - Time.unscaledDeltaTime * 1.6f);
             }
 
             float hpFrac = gm.maxPlayerHealth > 0f ? Mathf.Clamp01(gm.playerHealth / gm.maxPlayerHealth) : 1f;
@@ -128,9 +128,9 @@ namespace KaliRiverSweeper.UI
                 baseDanger = 0.22f + pulse * 0.18f;
             }
 
-            float targetAlpha = Mathf.Clamp(Mathf.Max(baseDanger, hitFlashAlpha), 0f, MaxBorderAlpha);
-            currentAlpha = Mathf.MoveTowards(currentAlpha, targetAlpha, Time.unscaledDeltaTime * 5f);
-            ApplyAlpha(currentAlpha);
+            // The danger/pulse stays smoothed; the hit flash is added unsmoothed so the spike is instant. ponytail: no extra state.
+            currentAlpha = Mathf.MoveTowards(currentAlpha, Mathf.Clamp(baseDanger, 0f, MaxBorderAlpha), Time.unscaledDeltaTime * 5f);
+            ApplyAlpha(Mathf.Clamp(Mathf.Max(currentAlpha, hitFlashAlpha), 0f, MaxBorderAlpha));
         }
 
         private void ApplyAlpha(float alpha)
