@@ -30,8 +30,6 @@ Everything below is unchecked or not reported. "Say if done" means nothing in th
 - One full human run each (Ivan, JC, Wesley, Niki): buy tools, sort at all three stations, a storm, a flood, Continue after quitting. Note every confusing moment.
 - Drive the excavator: board, drive on land and river, scoop, unload, restart, storm and pause while aboard. Two people should do it.
 - Lift the drawbridge with the excavator.
-- Check the first-person tool, pick-up, unload and `Q` dump clips in play (JC).
-- Check the quests once, including the material prizes and waypoints (JC).
 
 ### Ivan
 
@@ -63,6 +61,13 @@ Everything below is unchecked or not reported. "Say if done" means nothing in th
 - Quest tools and egg tools: the shop should show their source instead of a Beli button.
 - Report section: VFX, UI and narrative.
 
+### JC
+
+- Check the first-person tool, pick-up, unload and `Q` dump clips in play.
+- Check the quests once, including the material prizes and waypoints.
+- Do not change the player hand rig (agreed with Agus and Cecil).
+- Report section: props, rigging and lighting.
+
 ### Team
 
 - A trash-not-drawn bug on one friend's laptop (6 Dec, unresolved): the 14 bundle variants point at meshes by GUID. If that copy created its own `.meta` files for `Props/Bundles/Meshes/` and `Branding/` before the committed ones arrived, the GUIDs differ and nothing is drawn, with no error. Check `git status` for untracked `.meta` files there and the `Managers` object's `KaliBundleField` variants for "None (Mesh)".
@@ -76,8 +81,8 @@ Not planned: truck service, kampung projects, map rebalancing, driving the boat 
 - [ ] Open the fresh build and check the start menu, then a full start-to-first-sale in under a minute.
 - [ ] Every visitor can start a fresh game: with a save present the title shows `Lanjutkan` and `Permainan baru` (press it twice, or `N` twice, to delete the save and start clean). Check this on the exhibition laptop. After an ending the save is deleted and `R` restarts.
 - [ ] Booth runs staffed, so no idle-reset timer is needed. A staff member restarts from the Pause menu (`Esc`, then `Ulang dari awal`, confirm) or the ending screen (`R`) between visitors.
-- [ ] How-to-play card at the booth: print the controls from README "How to play" plus the one-line goal (clear the Gunung Sampah before the river floods). Keep it to one page.
-- [ ] English pitch (30 to 60 seconds): the problem (trash blocks the only river of a village), what the player does (scoop, sort at three stations, buy better tools, survive storms), the SDG links (6.3, 11.5, 14.1), and what the team built (Unity, Blender, shaders). Write it in `docs/` or on the card; Ivan owns it.
+- [ ] How-to-play card at the booth: print [docs/BOOTH.md](./docs/BOOTH.md) (one page).
+- [ ] English pitch (30 to 60 seconds): the problem (trash blocks the only river of a village), what the player does (scoop, sort at three stations, buy better tools, survive storms), the SDG links (6.3, 11.5, 14.1), and what the team built (Unity, Blender, shaders). Draft in [docs/BOOTH.md](./docs/BOOTH.md); Ivan owns it.
 - [ ] Demo key `U` (+Rp 1,000,000) is on; mention it to staff for skipping ahead.
 - [ ] Frame rate and sound checked on the exhibition laptop at the booth's screen size.
 

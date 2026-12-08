@@ -56,6 +56,7 @@ Do not commit `unity/ProjectSettings/ProjectVersion.txt` from a different Unity 
 - [AGENTS.md](./AGENTS.md) and [CLAUDE.md](./CLAUDE.md): rules for AI agents and code contracts.
 - [plan.md](./plan.md): status, ownership, open work, exhibition checklist.
 - [docs/PRD.md](./docs/PRD.md): game rules as built.
+- [docs/BOOTH.md](./docs/BOOTH.md): exhibition card, English pitch, booth routine.
 - [docs/ARCHITECTURE.md](./docs/ARCHITECTURE.md): folders, coordinate math, runtime hooks, excavator rig.
 - [docs/DESIGN.md](./docs/DESIGN.md): visual identity, colours, HUD typography.
 - [docs/TECH_STACK.md](./docs/TECH_STACK.md): versions, polygon budgets, script list.
