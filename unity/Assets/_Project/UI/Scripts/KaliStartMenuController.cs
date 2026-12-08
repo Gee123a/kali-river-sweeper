@@ -181,6 +181,7 @@ namespace KaliRiverSweeper.UI
         private void Update()
         {
             if (subscribed == null) TrySubscribe();
+            UpdateIdleScenery();
             if (!isTitleVisible) return;
 
             bool upPressed = false;
@@ -283,6 +284,24 @@ namespace KaliRiverSweeper.UI
             {
                 ToggleSubCard(0, playCue: false);
             }
+        }
+
+        // Exhibition: an idle-paused run borrows the title fly-over over the live river (KaliAttractScreen draws the strip).
+        private bool idleScenery;
+        private void UpdateIdleScenery()
+        {
+            RiverGameManager gm = RiverGameManager.Instance;
+            bool want = Application.isPlaying && !isTitleVisible && gm != null && gm.InIdleScenery;
+            if (want != idleScenery)
+            {
+                idleScenery = want;
+                if (isTitleVisible) return; // the title owns the cameras (ApplyState)
+                if (mainCam == null) mainCam = Camera.main;
+                if (mainCam != null && mainCam != flyoverCamera) mainCam.enabled = !want;
+                if (flyoverCamera != null) flyoverCamera.gameObject.SetActive(want);
+                if (want) flyElapsed = 0f;
+            }
+            if (idleScenery) UpdateFlyoverCamera(Time.unscaledDeltaTime);
         }
 
         private void UpdateIntroAnimation(float dt)

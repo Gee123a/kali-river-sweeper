@@ -371,6 +371,7 @@ namespace KaliRiverSweeper.Core
         public float idlePauseSeconds = 60f;
         private float idleTimer;
         public bool IsIdlePaused => idlePauseSeconds > 0f && idleTimer >= idlePauseSeconds;
+        public bool InIdleScenery => IsIdlePaused && State == KaliGameState.Playing && activeEnding == GameEnding.None;
 
         private void Update()
         {
