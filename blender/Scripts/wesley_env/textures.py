@@ -113,35 +113,6 @@ def _clutter(seed, n, palette, weights, shade=0.45, grime=0.25, cavity=1.0):
     return np.clip((out * 0.55 + lum2 * 0.45) * cavity, 0, 1)
 
 
-def trash_lumpur(seed=41):
-    """Bottom zone (< 0.8 m): black anaerobic silt #1C1917 with half-buried scraps."""
-    rng = np.random.default_rng(seed)
-    base = 0.09 + (_fbm(rng, SIZE, 5, 6) - 0.5) * 0.08
-    mud = np.stack([base * 1.10, base, base * 0.88], -1)
-    scraps = _clutter(seed + 1, 70, [(0.30, 0.27, 0.22), (0.22, 0.25, 0.28), (0.35, 0.30, 0.18)], [3, 2, 1], 0.5, 0.5)
-    mask = np.clip((_fbm(rng, SIZE, 8, 4) - 0.58) * 6.0, 0, 1)[..., None]
-    return mud * (1 - mask) + scraps * 0.55 * mask
-
-
-def trash_kasur_medis(seed=51):
-    """Middle zone (0.8-2.5 m): soggy kasur kapuk ticking + yellow B3 medical bags."""
-    rng = np.random.default_rng(seed)
-    pal = [(0.62, 0.55, 0.48), (0.55, 0.42, 0.40), (0.48, 0.50, 0.42),  # stained mattress fabric
-           (0.80, 0.62, 0.10), (0.75, 0.58, 0.08),                     # hazard yellow #EAB308, faded
-           (0.62, 0.16, 0.14), (0.28, 0.25, 0.22)]                     # red B3 stripe, dark rag
-    out = _clutter(seed, 160, pal, [3, 2, 2, 2, 1, 1, 2], 0.25, 0.45, cavity=0.55)
-    yy = np.arange(SIZE)[:, None] * np.ones((1, SIZE))
-    stripes = ((yy // 10) % 2 == 0)[..., None] * 0.06                  # faded ticking stripes
-    return np.clip(out - stripes, 0, 1)
-
-
-def trash_plastik(seed=61):
-    """Top zone (> 2.5 m): dry sun-faded PET bottles, kresek bags, sachets, styrofoam."""
-    pal = [(0.80, 0.80, 0.76), (0.42, 0.58, 0.70), (0.38, 0.58, 0.40), (0.12, 0.12, 0.13),
-           (0.70, 0.28, 0.24), (0.82, 0.74, 0.40), (0.55, 0.40, 0.62), (0.88, 0.86, 0.80)]
-    return _clutter(seed, 280, pal, [6, 2, 1, 3, 1, 1, 0.5, 5], 0.25, 0.5, cavity=0.5)
-
-
 def kayu_lapuk(seed=71):
     """Weathered teak/plank grain (light, tinted per material); grain runs along V."""
     rng = np.random.default_rng(seed)
@@ -480,6 +451,286 @@ def jalan_tanah(seed=133):
     col = col * occl[..., None]
     HEIGHTS["T_Env_JalanTanah"] = hgt
     return np.clip(col, 0, 1)
+
+
+# --- Gunung Sampah textures v2 ------------------------------------------------------------
+# Gunung Sampah textures v2 (Wesley 2026-12-09), 1024 px, read by SG_TrashTriplanar at
+# _Tiling 0.12 (one tile = 8.3 m, so 1 px = 8 mm).
+#
+# The first versions were flat Voronoi cells in palette colours and read as stained glass. These
+# stack real pieces of waste back to front, each with its own shape and shading and a contact
+# shadow on what lies under it, with dark grime in the gaps: crumpled kresek bags, PET bottles,
+# sachets, styrofoam, cans, cardboard, rags and leaves on top; soggy mattress and B3 bags in the
+# middle band; black silt with half-buried scraps at the bottom.
+
+def _sd_box(u, v, hx, hy, r=0.0):
+    """Signed distance (px) to a rounded box centred at 0."""
+    qx, qy = np.abs(u) - hx + r, np.abs(v) - hy + r
+    return np.sqrt(np.maximum(qx, 0) ** 2 + np.maximum(qy, 0) ** 2) + np.minimum(np.maximum(qx, qy), 0) - r
+
+
+class Pile:
+    """A canvas that pieces are laid onto, back to front."""
+
+    def __init__(self, rng, base_col):
+        self.rng = rng
+        self.col = np.broadcast_to(np.asarray(base_col, float), (HI, HI, 3)).copy()
+        self.crumple = _fbm2(rng, HI, 48, 3)                   # shared wrinkle field for bags and rags
+        self.fine = _fbm2(rng, HI, 160, 2)
+        self._edge = _fbm2(rng, 128, 16, 2)
+
+    def crumple_at(self, u, v):
+        """Small tileable noise in piece-local coords, so every outline is torn differently."""
+        return self._edge[(v * 0.7).astype(int) % 128, (u * 0.7).astype(int) % 128]
+
+    def lay(self, cx, cy, rad, ang, shape, paint, shadow=5.0, alpha=1.0):
+        """shape(u, v) -> signed distance in px; paint(u, v, idx) -> rgb. u runs along ang."""
+        idx, lx, ly = _window(HI, cx, cy, rad + shadow + 2)
+        ca, sa = np.cos(ang), np.sin(ang)
+        u, v = lx * ca + ly * sa, -lx * sa + ly * ca
+        sd = shape(u, v)
+        ring = np.clip(1 - sd / shadow, 0, 1) * (sd > 0)
+        self.col[idx] *= (1 - 0.45 * ring ** 1.5)[..., None]     # it shades what it rests on
+        m = (np.clip(0.5 - sd, 0, 1) * alpha)[..., None]
+        self.col[idx] = self.col[idx] * (1 - m) + paint(u, v, idx) * m
+
+    def finish(self, grime_col, grime=0.35, fade=0.25):
+        dust = _fbm2(self.rng, HI, 6, 4, warp=0.4)
+        g = np.clip((dust - 0.45) * 2.2, 0, 1)[..., None] * grime
+        out = self.col * (1 - g) + grime_col * g * (0.6 + self.col.mean(-1, keepdims=True))
+        lum = out.mean(-1, keepdims=True)
+        out = out * (1 - fade) + lum * np.array([1.06, 0.97, 0.84]) * fade   # sun-faded, brown cast
+        tone = _fbm2(self.rng, HI, 3, 3, warp=0.3)                  # large-scale variation hides the tile
+        return np.clip(out * (0.86 + tone[..., None] * 0.24), 0, 1)
+
+
+# --- pieces ------------------------------------------------------------------------------------
+
+def _kresek(p, x, y, col):
+    """Crumpled plastic bag: lobed outline, wrinkles, a shiny fold or two."""
+    r = p.rng.uniform(18, 42)
+    ph = p.rng.uniform(0, 6.3, 3)
+    sq = p.rng.uniform(0.55, 0.95)
+
+    def shape(u, v):
+        th = np.arctan2(v, u)
+        rr = r * (1 + 0.08 * np.sin(2 * th + ph[0]) + 0.05 * np.sin(5 * th + ph[1]) + 0.03 * np.sin(11 * th + ph[2]))
+        return np.sqrt(u * u + (v / sq) ** 2) - rr + (p.crumple_at(u, v) - 0.5) * r * 0.35
+
+    def paint(u, v, idx):
+        c = p.crumple[idx]
+        sh = 0.62 + 0.55 * c + 0.25 * np.clip((p.fine[idx] - 0.75) * 4, 0, 1)
+        knot = np.clip(1 - np.sqrt(u * u + v * v) / (r * 0.25), 0, 1) * 0.25   # pinched handles darker
+        return np.asarray(col) * (sh - knot)[..., None]
+    p.lay(x, y, r * 1.3, p.rng.uniform(0, 6.3), shape, paint)
+
+
+def _bottle(p, x, y, body, cap, label):
+    L, W = p.rng.uniform(30, 40), p.rng.uniform(9, 12)
+    crushed = p.rng.uniform(0.75, 1.0)
+
+    def shape(u, v):
+        neck = np.where(u > L * 0.28, 1 - np.clip((u - L * 0.28) / (L * 0.2), 0, 1) * 0.55, 1.0)
+        return _sd_box(u, v / np.maximum(neck * crushed, 0.3), L * 0.5, W * 0.5, W * 0.45)
+
+    def paint(u, v, idx):
+        cyl = 1 - (v / (W * 0.5 * crushed)) ** 2
+        sh = 0.55 + 0.45 * np.sqrt(np.clip(cyl, 0, 1))
+        spec = np.clip(1 - np.abs(v / (W * 0.5) + 0.35) * 6, 0, 1) * 0.35   # long highlight
+        c = np.broadcast_to(np.asarray(body, float), u.shape + (3,)).copy()
+        lab = (np.abs(u + L * 0.05) < L * 0.17)[..., None]
+        c = np.where(lab, np.asarray(label, float), c)
+        c = np.where((u > L * 0.44)[..., None], np.asarray(cap, float), c)
+        return c * sh[..., None] + spec[..., None]
+    p.lay(x, y, L * 0.6, p.rng.uniform(0, 6.3), shape, paint, alpha=p.rng.uniform(0.8, 0.95))
+
+
+def _sachet(p, x, y, a, b):
+    w, h = p.rng.uniform(9, 15), p.rng.uniform(6, 10)
+
+    def shape(u, v):
+        return _sd_box(u, v, w * 0.5, h * 0.5, 1.0)
+
+    def paint(u, v, idx):
+        c = np.where((np.abs(v) < h * 0.18)[..., None], np.asarray(b, float), np.asarray(a, float))
+        crimp = (np.abs(u) > w * 0.5 - 1.6) * ((np.floor(v) % 2) * 0.18)
+        foil = 0.85 + 0.3 * p.crumple[idx]
+        return c * (foil - crimp)[..., None]
+    p.lay(x, y, max(w, h) * 0.8, p.rng.uniform(0, 6.3), shape, paint, shadow=3)
+
+
+def _styrofoam(p, x, y):
+    w, h = p.rng.uniform(16, 40), p.rng.uniform(10, 24)
+    ph = p.rng.uniform(0, 6.3)
+
+    def shape(u, v):
+        jag = (p.crumple_at(u + ph * 40, v) - 0.5) * 7                            # broken edges
+        return _sd_box(u, v, w * 0.5, h * 0.5) + jag
+
+    def paint(u, v, idx):
+        bead = 0.9 + 0.12 * p.fine[idx]
+        return np.array([0.90, 0.89, 0.84]) * bead[..., None]
+    p.lay(x, y, max(w, h) * 0.75, p.rng.uniform(0, 6.3), shape, paint)
+
+
+def _can(p, x, y, col):
+    L, W = p.rng.uniform(13, 16), p.rng.uniform(7.5, 8.5)
+
+    def shape(u, v):
+        return _sd_box(u, v, L * 0.5, W * 0.5, 1.5)
+
+    def paint(u, v, idx):
+        cyl = np.sqrt(np.clip(1 - (v / (W * 0.5)) ** 2, 0, 1))
+        rim = (np.abs(u) > L * 0.5 - 1.5)[..., None]
+        c = np.where(rim, np.array([0.70, 0.70, 0.68]), np.asarray(col, float))
+        return c * (0.45 + 0.6 * cyl)[..., None] + (cyl > 0.92)[..., None] * 0.2
+    p.lay(x, y, L * 0.7, p.rng.uniform(0, 6.3), shape, paint, shadow=3)
+
+
+def _cardboard(p, x, y):
+    w, h = p.rng.uniform(20, 50), p.rng.uniform(14, 34)
+    tone = p.rng.uniform(0.85, 1.1)
+
+    def shape(u, v):
+        return _sd_box(u, v, w * 0.5, h * 0.5, 2)
+
+    def paint(u, v, idx):
+        flute = 0.94 + 0.06 * np.sin(u * 1.6)
+        soak = np.clip((p.crumple[idx] - 0.55) * 3, 0, 1) * 0.35
+        return np.array([0.55, 0.42, 0.27]) * tone * (flute - soak)[..., None]
+    p.lay(x, y, max(w, h) * 0.75, p.rng.uniform(0, 6.3), shape, paint)
+
+
+def _rag(p, x, y, col, stripes=None, r=None):
+    """Cloth or mattress piece: soft blob with folds; stripes for kasur ticking."""
+    r = r or p.rng.uniform(22, 46)
+    ph = p.rng.uniform(0, 6.3, 2)
+    sq = p.rng.uniform(0.5, 0.9)
+
+    def shape(u, v):
+        th = np.arctan2(v, u)
+        rr = r * (1 + 0.12 * np.sin(2 * th + ph[0]) + 0.08 * np.sin(4 * th + ph[1]))
+        return np.sqrt(u * u + (v / sq) ** 2) - rr
+
+    def paint(u, v, idx):
+        fold = 0.7 + 0.45 * p.crumple[idx]
+        c = np.broadcast_to(np.asarray(col, float), u.shape + (3,)).copy()
+        if stripes is not None:
+            vv = v + (p.crumple[idx] - 0.5) * 14                        # the cloth sags, so do the stripes
+            on = np.clip(1.2 - np.abs((vv / 5.0) % 3 - 1.0) * 2, 0, 1)[..., None] * 0.55
+            c = c * (1 - on) + np.asarray(stripes, float) * on
+        return c * fold[..., None]
+    p.lay(x, y, r * 1.25, p.rng.uniform(0, 6.3), shape, paint)
+
+
+def _trash_leaf(p, x, y):
+    L = p.rng.uniform(12, 30)
+    col = [np.array([0.30, 0.28, 0.12]), np.array([0.40, 0.30, 0.14]), np.array([0.22, 0.26, 0.10])][p.rng.integers(0, 3)]
+
+    def shape(u, v):
+        half = 0.3 * L * np.sqrt(np.clip(1 - (u / L) ** 2, 0, 1))
+        return np.maximum(np.abs(v) - half, np.abs(u) - L)
+
+    def paint(u, v, idx):
+        rib = np.clip(1 - np.abs(v) * 0.9, 0, 1) * 0.25
+        return col * (0.9 - rib + 0.2 * p.fine[idx])[..., None]
+    p.lay(x, y, L + 2, p.rng.uniform(0, 6.3), shape, paint, shadow=3)
+
+
+def _medbag(p, x, y):
+    """Yellow B3 bag (#EAB308, faded) with the red hazard band."""
+    r = p.rng.uniform(16, 30)
+    ph = p.rng.uniform(0, 6.3, 2)
+
+    def shape(u, v):
+        th = np.arctan2(v, u)
+        return np.sqrt(u * u + (v / 0.75) ** 2) - r * (1 + 0.12 * np.sin(3 * th + ph[0]) + 0.07 * np.sin(6 * th + ph[1]))
+
+    def paint(u, v, idx):
+        band = (np.abs(v + r * 0.1 + (p.crumple[idx] - 0.5) * 8) < r * 0.07)[..., None]
+        c = np.where(band, np.array([0.62, 0.22, 0.14]), np.array([0.80, 0.64, 0.14]))
+        return c * (0.6 + 0.55 * p.crumple[idx])[..., None]
+    p.lay(x, y, r * 1.3, p.rng.uniform(0, 6.3), shape, paint)
+
+
+# --- the three bands ---------------------------------------------------------------------------
+
+def _scatter(p, n, table):
+    """Lay n pieces, picking makers by weight; positions are uniform (the texture wraps)."""
+    makers, weights = zip(*table)
+    w = np.array(weights, float) / sum(weights)
+    for _ in range(n):
+        x, y = p.rng.uniform(0, HI, 2)
+        makers[p.rng.choice(len(makers), p=w)](p, x, y)
+
+
+def trash_plastik(seed=61):
+    """Top band (> 2.5 m): dry, sun-faded household waste, white and black kresek dominating."""
+    rng = np.random.default_rng(seed)
+    p = Pile(rng, (0.15, 0.11, 0.08))
+    kres = [(0.84, 0.84, 0.80)] * 5 + [(0.11, 0.11, 0.12)] * 4 + [(0.55, 0.55, 0.52)] * 2 + [
+            (0.64, 0.18, 0.15), (0.26, 0.40, 0.60), (0.28, 0.48, 0.30)]
+    btl = [(0.72, 0.82, 0.86), (0.72, 0.82, 0.86), (0.36, 0.58, 0.40), (0.62, 0.44, 0.22)]
+    caps = [(0.15, 0.32, 0.70), (0.85, 0.85, 0.82), (0.70, 0.15, 0.12), (0.15, 0.50, 0.25)]
+    labels = [(0.80, 0.16, 0.12), (0.12, 0.35, 0.70), (0.90, 0.90, 0.88), (0.20, 0.55, 0.25), (0.92, 0.70, 0.10)]
+    sach = [(0.92, 0.72, 0.12), (0.80, 0.18, 0.12), (0.18, 0.48, 0.22), (0.92, 0.48, 0.10), (0.72, 0.72, 0.74)]
+    pick = lambda pal: pal[rng.integers(0, len(pal))]
+    table = [
+        (lambda p, x, y: _kresek(p, x, y, pick(kres)), 30),
+        (lambda p, x, y: _bottle(p, x, y, pick(btl), pick(caps), pick(labels)), 14),
+        (lambda p, x, y: _sachet(p, x, y, pick(sach), pick(sach)), 9),
+        (lambda p, x, y: _styrofoam(p, x, y), 8),
+        (lambda p, x, y: _can(p, x, y, pick([(0.72, 0.72, 0.74), (0.70, 0.16, 0.14), (0.20, 0.42, 0.24)])), 5),
+        (lambda p, x, y: _cardboard(p, x, y), 5),
+        (lambda p, x, y: _rag(p, x, y, pick([(0.32, 0.30, 0.42), (0.55, 0.30, 0.26), (0.45, 0.42, 0.36)])), 4),
+        (lambda p, x, y: _trash_leaf(p, x, y), 12),
+    ]
+    _scatter(p, 2300, table)
+    return p.finish(np.array([0.30, 0.22, 0.14]), grime=0.45, fade=0.42)
+
+
+def trash_kasur_medis(seed=51):
+    """Middle band (0.8-2.5 m): soggy kapuk mattresses, rags and yellow B3 bags, wet and stained."""
+    rng = np.random.default_rng(seed)
+    p = Pile(rng, (0.12, 0.09, 0.07))
+    pick = lambda pal: pal[rng.integers(0, len(pal))]
+    ticking = [((0.66, 0.60, 0.52), (0.30, 0.36, 0.50)), ((0.64, 0.58, 0.50), (0.55, 0.24, 0.22)),
+               ((0.60, 0.56, 0.48), (0.36, 0.44, 0.36))]
+    table = [
+        (lambda p, x, y: _rag(p, x, y, *pick(ticking), r=rng.uniform(40, 70)), 10),
+        (lambda p, x, y: _medbag(p, x, y), 14),
+        (lambda p, x, y: _rag(p, x, y, pick([(0.28, 0.25, 0.22), (0.40, 0.34, 0.30), (0.30, 0.32, 0.36)])), 14),
+        (lambda p, x, y: _kresek(p, x, y, pick([(0.12, 0.12, 0.12), (0.70, 0.70, 0.66), (0.58, 0.18, 0.14)])), 14),
+        (lambda p, x, y: _bottle(p, x, y, (0.62, 0.70, 0.72), (0.80, 0.80, 0.78), (0.82, 0.62, 0.12)), 6),
+        (lambda p, x, y: _sachet(p, x, y, (0.84, 0.66, 0.12), (0.66, 0.16, 0.12)), 6),   # syringe boxes
+        (lambda p, x, y: _trash_leaf(p, x, y), 6),
+    ]
+    _scatter(p, 1900, table)
+    out = p.finish(np.array([0.22, 0.16, 0.10]), grime=0.6, fade=0.38)
+    wet = _fbm2(rng, HI, 5, 4, warp=0.5)
+    return np.clip(out * (0.78 - np.clip((wet - 0.5) * 0.5, 0, 0.18))[..., None], 0, 1)
+
+
+def trash_lumpur(seed=41):
+    """Bottom band (< 0.8 m): black anaerobic silt #1C1917 swallowing the lowest scraps."""
+    rng = np.random.default_rng(seed)
+    p = Pile(rng, (0.10, 0.09, 0.08))
+    pick = lambda pal: pal[rng.integers(0, len(pal))]
+    table = [
+        (lambda p, x, y: _kresek(p, x, y, pick([(0.30, 0.28, 0.24), (0.10, 0.10, 0.10), (0.36, 0.20, 0.16)])), 10),
+        (lambda p, x, y: _bottle(p, x, y, (0.40, 0.44, 0.42), (0.30, 0.30, 0.30), (0.34, 0.26, 0.18)), 4),
+        (lambda p, x, y: _rag(p, x, y, pick([(0.24, 0.22, 0.18), (0.30, 0.27, 0.22)])), 5),
+    ]
+    _scatter(p, 700, table)
+    scraps = p.col
+    mud_n = _fbm2(rng, HI, 6, 6, warp=0.4)
+    mud = np.array([0.112, 0.100, 0.090]) * (0.75 + mud_n[..., None] * 0.5)
+    sheen = np.clip((_fbm2(rng, HI, 10, 3) - 0.65) * 3, 0, 1)[..., None] * 0.05   # wet film catching sky
+    cover = np.clip((_fbm2(rng, HI, 10, 4, warp=0.15) - 0.34) * 4, 0, 1)
+    edge = np.clip(1 - np.abs(cover - 0.5) * 8, 0, 1)[..., None] * 0.25           # silt line on the scraps
+    c = cover[..., None]
+    out = scraps * 0.55 * (1 - c) + mud * c
+    return np.clip(out * (1 - edge) + sheen, 0, 1)
 
 
 def talud_beton(seed=141):
