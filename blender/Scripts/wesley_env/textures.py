@@ -733,6 +733,45 @@ def trash_lumpur(seed=41):
     return np.clip(out * (1 - edge) + sheen, 0, 1)
 
 
+def padi(seed=221):
+    """M_Env_Padi (latar_luar sawah, 4 m tile): ripe rice seen from above, tufts in planting rows
+    (25 cm apart) with dark water showing between, yellowing in patches."""
+    rng = np.random.default_rng(seed)
+    s = SIZE
+    col = np.array([0.22, 0.28, 0.14]) * (0.85 + _fbm(rng, s, 6, 4)[..., None] * 0.3)     # wet mud and water between
+    hgt = np.zeros((s, s))
+    ripe = _fbm2(rng, s, 3, 3, warp=0.4)
+    step = s / 16                                                                          # 16 rows per 4 m
+    for iy in range(16):
+        for ix in range(16):
+            cx, cy = (ix + 0.5) * step + rng.normal(0, 1.5), (iy + 0.5) * step + rng.normal(0, 1.5)
+            dz = ripe[int(cy) % s, int(cx) % s]
+            root = np.array([0.20, 0.34, 0.10]) * (1 - dz) + np.array([0.40, 0.40, 0.14]) * dz
+            tip = np.array([0.46, 0.64, 0.20]) * (1 - dz) + np.array([0.80, 0.72, 0.30]) * dz
+            for _ in range(20):
+                _blade(col, hgt, cx, cy, rng.uniform(0, 2 * np.pi), rng.uniform(7, 16), rng.uniform(0.9, 1.4), root, tip, 0.3, 1.0)
+    return np.clip(col, 0, 1)
+
+
+def sawah_air(seed=223):
+    """M_Env_SawahAir: flooded paddy just planted - muddy water reflecting a pale sky, rows of seedlings."""
+    rng = np.random.default_rng(seed)
+    s = SIZE
+    n = _fbm(rng, s, 5, 4)[..., None]
+    col = np.array([0.36, 0.40, 0.40]) * (0.85 + n * 0.25) + np.array([0.06, 0.04, 0.0]) * (1 - n)
+    hgt = np.zeros((s, s))
+    step = s / 16
+    for iy in range(16):
+        for ix in range(16):
+            if rng.random() < 0.08:
+                continue                                                                   # a few missing seedlings
+            cx, cy = (ix + 0.5) * step + rng.normal(0, 1.2), (iy + 0.5) * step + rng.normal(0, 1.2)
+            for _ in range(6):
+                _blade(col, hgt, cx, cy, rng.uniform(0, 2 * np.pi), rng.uniform(3, 7), rng.uniform(0.7, 1.1),
+                       np.array([0.18, 0.30, 0.10]), np.array([0.42, 0.60, 0.20]), 0.3, 1.0)
+    return np.clip(col, 0, 1)
+
+
 def talud_beton(seed=141):
     """River revetment (talud): 1 m x 0.5 m precast concrete blocks laid in running bond,
     dark joints, damp algae/silt stains rising from the waterline. Grey, full colour."""
@@ -928,6 +967,8 @@ GENERATORS = {
     "T_Env_KulitPohon": kulit_pohon,
     "T_Env_Bambu": bambu,
     "T_Env_DaunKelapa": daun_kelapa,
+    "T_Env_Padi": padi,
+    "T_Env_SawahAir": sawah_air,
 }
 
 
