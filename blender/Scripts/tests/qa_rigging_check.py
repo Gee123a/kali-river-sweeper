@@ -202,9 +202,20 @@ bpy.ops.import_scene.fbx(filepath=fbx)
 arms = [o for o in bpy.data.objects if o.type == "ARMATURE"]
 ms = [o for o in bpy.data.objects if o.type == "MESH"]
 FINGER_BONES = [b[0] for sd in "RL" for b in PA.FINGER_META[sd]]
-ARM_BONES = ["ToolHolder", "ToolLoad", "ToolAction", "R_Hand", "L_Hand", "R_Arm", "L_Arm", "R_Forearm", "L_Forearm"] + FINGER_BONES
+ARM_BONES = ["ToolHolder", "ToolLoad", "ToolAction", "R_Hand", "L_Hand", "R_Arm", "L_Arm", "R_Forearm", "L_Forearm",
+             "R_Wrist", "L_Wrist"] + FINGER_BONES
 check(len(FINGER_BONES) == 30 and len(arms) == 1 and sorted(arms[0].data.bones.keys()) == sorted(ARM_BONES),
-      "SK_PlayerArms bones ToolHolder, ToolLoad, ToolAction, R/L_Hand, R/L_Arm, R/L_Forearm + 15 finger bones per hand (thumb 3)")
+      "SK_PlayerArms bones ToolHolder, ToolLoad, ToolAction, R/L_Hand, R/L_Wrist, R/L_Arm, R/L_Forearm + 15 finger bones "
+      "per hand (thumb 3)")
+# 9 Dec v3: KaliArmsDriver bends each arm to its wrist bone: at rest it sits on the forearm's end, with no skin
+_ab = arms[0].data.bones
+_fore_end = {sd: _ab[f"{sd}_Forearm"].head_local + _ab[f"{sd}_Forearm"].matrix_local.to_3x3().col[1].normalized() * PA.FORE_LEN
+             for sd in "RL"}                          # FBX keeps no bone tails: the end FORE_LEN along the bone's +Y
+check(all((_ab[f"{sd}_Wrist"].head_local - _fore_end[sd]).length < 1e-3 for sd in "RL"),
+      "R/L_Wrist bone head on the forearm's end at rest (the arm IK target)")
+check(not any(vg.name.endswith("_Wrist") for vg in ms[0].vertex_groups) or
+      all(all(g.weight == 0 for v in ms[0].data.vertices for g in v.groups if ms[0].vertex_groups[g.group].name.endswith("_Wrist")) for _ in [0]),
+      "no skin on the wrist bones")
 check(len(ms) == 1 and PA.TRI_BUDGET[0] <= tris(ms[0]) <= PA.TRI_BUDGET[1], f"SK_PlayerArms tris {tris(ms[0]) if ms else None}")
 check(bool(ms) and skin_stats(ms[0], ARM_BONES)[0] == 0, "SK_PlayerArms unweighted 0")
 for name, frames in PA.TAKES.items():

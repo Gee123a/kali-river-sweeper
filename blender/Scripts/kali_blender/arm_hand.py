@@ -20,7 +20,7 @@ MCP_W = 0.008                     # the shaft crosses the palm this far before t
 MCP_AXIS = 0.034                  # knuckle joint centres this far from the shaft axis (the proximal phalanges lie tangent on it)
 LIMITS = {"finger": ((-20, 90), (-20, 20), (0, 105), (-5, 80)),      # mcp, spread, pip, dip
           "Thumb": ((-15, 55), (-10, 70), (-10, 60), (-15, 80))}     # cmc, abd, mcp, ip
-RADII = {"finger": (0.0095, 0.0088, 0.0078), "Thumb": (0.0120, 0.0105, 0.0092)}   # skin radius along each bone
+RADII = {"finger": (0.0112, 0.0096, 0.0084), "Thumb": (0.0130, 0.0112, 0.0096)}   # skin radius along each bone (9 Dec v3: measured on the skinned mesh, the old ones sank 5 mm into handles)
 # joint blend half widths (m) for the skin weights: at each bone's head, then forearm / elbow
 BLEND = {"finger": (0.010, 0.007, 0.006), "Thumb": (0.016, 0.010, 0.007)}
 WRIST_BLEND, ELBOW_BLEND = 0.028, 0.035          # a wide wrist band: the forearm twist spreads, no pinch
@@ -94,6 +94,15 @@ class Hand:
         self.H = Matrix.Translation(t) @ rot.to_4x4()                                   # source -> world (open hand)
         self.verts = [self.H @ v for v in verts]
         self.wrist, self.elbow = self.H @ W, self.H @ E
+        # shaft axis -> knuckle row: a handle thicker / thinner than GRIP_R sits that much further from / nearer to
+        # the knuckles (9 Dec v3: along the palm normal, 57 deg off, the index flipped straight past 23 mm)
+        def across_shaft(p):
+            return ((p - origin) - shaft * (p - origin).dot(shaft)).normalized()
+        mc = sum((self.H @ J[c][0] for c in FINGERS), Vector()) / len(FINGERS)
+        pc = sum((self.H @ v for v in palm), Vector()) / len(palm)
+        self.knuckle_n = across_shaft(mc)
+        self.thick_n = (across_shaft(mc) + across_shaft(pc)).normalized()   # a thick handle pushes the palm out too
+        self.o0 = origin.copy()
         upper = [v for v in verts if 1.165 <= v.z < 1.195]
         self.upper_c = self.H @ (sum(upper, Vector()) / len(upper))
         self.open = {c: [self.H @ p for p in J[c]] for c in CHAINS}
@@ -114,15 +123,24 @@ class Hand:
         self.grip = self.solve_grip(GRIP_R)
         self.rest = {c: self.fk(c, self.grip[c]) for c in CHAINS}
 
+    def grip_shift(self, radius):
+        """Where the axis of a handle of this radius sits in the hand, from the GRIP_R axis the hand was placed on
+        (9 Dec v3: a thin spoon handle lies deeper in the finger crease, not GRIP_R - r off it; a thick barrel sits out)."""
+        d = GRIP_R - round(radius * 2000) / 2000
+        return (self.knuckle_n if d > 0 else self.thick_n) * d
+
     def solve_grip(self, radius):
-        """{chain: angles} closing the hand round a handle of this radius on the grip axis (cached per 0.5 mm)."""
+        """{chain: angles} closing the hand round a handle of this radius lying against the palm (grip_shift) (cached
+        per 0.5 mm)."""
         key = round(radius * 2000)
         if key not in self._grips:
             self.radius, g = key / 2000, {}
+            self.o = self.o0 + self.grip_shift(self.radius)
             for c in FINGERS:
                 g[c] = self._solve_finger(c)
             self._index = g["Index"]
             g["Thumb"] = self._solve_thumb()
+            self.o = self.o0
             self._grips[key] = g
         return self._grips[key]
 
@@ -252,13 +270,27 @@ class Hand:
                 out[name] = R
         return out
 
-    def arm_bind(self, upper_len):
-        """(shoulder, elbow, wrist) of the bind arm: the source's own elbow and wrist, the shoulder up its upper arm."""
-        return self.elbow + (self.upper_c - self.elbow).normalized() * upper_len, self.elbow.copy(), self.wrist.copy()
+    def arm_bind(self, upper_len, fore_len):
+        """(shoulder, elbow, wrist) of the bind arm: the source arm with its forearm stretched to fore_len (the elbow moved
+        back along it), the shoulder up its upper arm."""
+        f = (self.wrist - self.elbow).normalized()
+        el = self.wrist - f * fore_len
+        return el + (self.upper_c - self.elbow).normalized() * upper_len, el, self.wrist.copy()
+
+    def _stretched(self, v, fore_len):
+        """v with the forearm stretched to fore_len: the hand stays, forearm points move back from the wrist in
+        proportion, the upper arm moves back by the whole stretch (9 Dec v3: the source forearm is 0.2165 m, a real one
+        0.26 m; too short an arm could not reach the holds)."""
+        f = (self.wrist - self.elbow).normalized()
+        length = (self.wrist - self.elbow).length
+        along = (v - self.wrist).dot(f)                    # <= 0 on the forearm, -length at the elbow
+        k = fore_len / length - 1.0
+        return v + f * (max(along, -length) * k) if along < 0 else v.copy()
 
     # ------------------------------------------------------------ skin
-    def skin(self):
-        """(bind verts, faces, weights {bone: w}, nail face flags) of the forearm + hand: the source mesh as it is."""
+    def skin(self, fore_len):
+        """(bind verts, faces, weights {bone: w}, nail face flags) of the forearm + hand: the source mesh, its forearm
+        stretched to fore_len."""
         s, fore, upper = self.side, f"{self.side}_Forearm", f"{self.side}_Arm"
         f_dir = (self.wrist - self.elbow).normalized()
         segs = []                                  # (label, a, b, chain, k)
@@ -306,7 +338,7 @@ class Hand:
             tot = sum(w.values())
             weights.append({b: x / tot for b, x in w.items()})
         nails = [self._is_nail(f) for f in self.faces]
-        return [v.copy() for v in self.verts], self.faces, weights, nails
+        return [self._stretched(v, fore_len) for v in self.verts], self.faces, weights, nails
 
     def _hand_weights(self, v, segs):
         """Weights of the segments near v, mixed by how near (a hard nearest-segment choice tears the webs)."""

@@ -165,8 +165,8 @@ namespace KaliRiverSweeper.RiggingEditor
 
         // KaliArmsDriver.Family values whose tools hang from the fist: RopeBucket, CastNet, Pump.
         private static readonly int[] HangFamilies = { 1, 2, 4 };
-        // KaliArmsDriver.Family.PoleScoop and SnakeGrab (the snake grabber's tip is aimed at the middle of the screen too).
-        private static readonly int[] PoleFamilies = { 7, 9 };
+        // KaliArmsDriver.Family values held like a spear (9 Dec v3): Harpoon, PoleScoop, SnakeGrab, Sweep.
+        private static readonly int[] PoleFamilies = { 6, 7, 9, 12 };
         // KaliArmsDriver.Family.Siphon.
         private static readonly int[] SiphonFamilies = { 10 };
         // KaliArmsDriver.Family.EnginePump.
@@ -183,12 +183,12 @@ namespace KaliRiverSweeper.RiggingEditor
             {
                 AnimatorStateTransition to = rest.AddTransition(idle);
                 to.hasExitTime = false;
-                to.duration = 0.2f;
+                to.duration = 0.3f;
                 to.AddCondition(AnimatorConditionMode.Equals, family, Rigging.KaliArmsDriver.FamilyParam);
             }
             AnimatorStateTransition back = idle.AddTransition(rest);
             back.hasExitTime = false;
-            back.duration = 0.2f;
+            back.duration = 0.3f;
             foreach (int family in families)
                 back.AddCondition(AnimatorConditionMode.NotEqual, family, Rigging.KaliArmsDriver.FamilyParam);
             return idle;

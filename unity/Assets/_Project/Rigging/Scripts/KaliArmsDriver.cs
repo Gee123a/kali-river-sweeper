@@ -22,6 +22,11 @@ namespace KaliRiverSweeper.Rigging
     /// - per-tool grips (9 Dec): Grip_&lt;index&gt; clips hold both hands' fingers closed round what that tool puts in each
     ///   fist (player_arms / tool_grips measure every handle); the equipped tool's grip is laid over the fingers of every
     ///   take, fading out as a take opens the hand.
+    /// - 9 Dec v3: each Grip_ clip also moves each hand onto that tool's handle (palm against a thicker / thinner
+    ///   handle), the grip eases in over a few frames on a tool switch, and both arms reach their hand by two-bone IK
+    ///   every frame (the hands ride ToolHolder, the arms are separate bones: a crossfade between two holds pulled the
+    ///   wrist off the hand), the elbow kept in the plane the take gave it. The Hook family (short gancu) is held in
+    ///   the right hand only.
     /// </summary>
     [RequireComponent(typeof(Animator))]
     [DefaultExecutionOrder(100)]   // after KaliPlayerController's LateUpdate left-arm hide
@@ -72,6 +77,8 @@ namespace KaliRiverSweeper.Rigging
             actionBone = FindDeep(transform, "ToolAction"); // missing before the capit revisions: jaws stay open
             leftArm = FindDeep(transform, "L_Arm");
             leftHand = FindDeep(transform, "L_Hand");
+            hands = new[] { FindDeep(transform, "R_Hand"), leftHand };
+            arms = new[] { MakeArm("R"), MakeArm("L") };
             BuildGrips();
             gm = RiverGameManager.Instance;
             if (gm == null) return;
@@ -90,9 +97,19 @@ namespace KaliRiverSweeper.Rigging
             FollowLoad();
             if (family == Family.Siphon || family == Family.EnginePump)   // both hands on it: undo the -Z tool left-arm hide
             {
-                if (leftArm != null) leftArm.localScale = Vector3.one;
-                if (leftHand != null) leftHand.localScale = Vector3.one;
+                // 9 Dec v3: only once the take holds the barrel / hose wand: on the way in from Idle_Hold the left hand
+                // would float open where a shaft tool's grip was (JC: "pas switch alat, tangan sempat distorsi")
+                Vector3 shown = OnTwoHandState() ? Vector3.one : Vector3.zero;
+                if (leftArm != null) leftArm.localScale = shown;
+                if (leftHand != null) leftHand.localScale = shown;
             }
+            else if (family == Family.Hook)                                // short hand gancu: one hand, like a hammer
+            {
+                if (leftArm != null) leftArm.localScale = Vector3.zero;
+                if (leftHand != null) leftHand.localScale = Vector3.zero;
+            }
+            if (arms != null)
+                foreach (Arm a in arms) Reach(a);
             if (gm != null && gm.isPlayerAboardExcavator)
             {
                 GetComponentsInChildren(false, rendererBuffer);   // every frame: a tool swapped in the cab is hidden too
@@ -110,11 +127,13 @@ namespace KaliRiverSweeper.Rigging
         [Tooltip("Grip_<ToolCatalog index> clips of SK_PlayerArms (KaliToolSwingBuilder fills this).")]
         public AnimationClip[] gripClips;
         private const float GripFullBelow = 12f, GripGoneAbove = 40f;   // deg a take has turned a finger joint from rest
+        private const float GripEase = 14f;                              // 1/s: a new tool's grip settles in ~0.2 s
         private static readonly string[] Fingers = { "Thumb", "Index", "Middle", "Ring", "Pinky" };
-        private readonly Dictionary<int, Quaternion[]> grips = new Dictionary<int, Quaternion[]>();
-        private Transform[] fingerBones;
+        private sealed class Grip { public Quaternion[] fingers; public Vector3[] handPos; public Quaternion[] handRot; }
+        private readonly Dictionary<int, Grip> grips = new Dictionary<int, Grip>();
+        private Transform[] fingerBones, hands;
         private Quaternion[] fingerRest;
-        private Quaternion[] grip;
+        private Grip grip, eased;                                        // the equipped tool's grip, and the one shown
 
         /// <summary>Per tool: each finger joint's turn from the rest grip (bone local), sampled once from its clip.</summary>
         private void BuildGrips()
@@ -137,37 +156,122 @@ namespace KaliRiverSweeper.Rigging
             for (int i = 0; i < fingerBones.Length; i++) bind[i] = fingerBones[i].localRotation;
             // the take grip every Grip_ clip is measured from: Idle_Hold's first frame (the bind hand is open)
             fingerRest = (Quaternion[])bind.Clone();
+            var handRestPos = new Vector3[hands.Length];
+            var handRestRot = new Quaternion[hands.Length];
             AnimationClip hold = anim != null && anim.runtimeAnimatorController != null
                 ? System.Array.Find(anim.runtimeAnimatorController.animationClips, c => c.name == "Idle_Hold") : null;
             if (hold != null)
             {
                 hold.SampleAnimation(gameObject, 0f);
                 for (int i = 0; i < fingerBones.Length; i++) fingerRest[i] = fingerBones[i].localRotation;
+                for (int h = 0; h < hands.Length; h++)
+                    if (hands[h] != null) { handRestPos[h] = hands[h].localPosition; handRestRot[h] = hands[h].localRotation; }
+                foreach (Arm a in arms) Measure(a);    // a consistent pose: every wrist sits on its forearm
             }
             if (gripClips != null)
             foreach (AnimationClip clip in gripClips)
             {
                 if (clip == null || !int.TryParse(clip.name.Substring(clip.name.LastIndexOf('_') + 1), out int index)) continue;
                 clip.SampleAnimation(gameObject, 0f);
-                var d = new Quaternion[fingerBones.Length];
+                var g = new Grip { fingers = new Quaternion[fingerBones.Length], handPos = new Vector3[hands.Length], handRot = new Quaternion[hands.Length] };
                 for (int i = 0; i < fingerBones.Length; i++)
-                    d[i] = Quaternion.Inverse(fingerRest[i]) * fingerBones[i].localRotation;
-                grips[index] = d;
+                    g.fingers[i] = Quaternion.Inverse(fingerRest[i]) * fingerBones[i].localRotation;
+                for (int h = 0; h < hands.Length; h++)   // the hand's move in its own frame (Grip_ = Idle_Hold's hand moved)
+                {
+                    if (hands[h] == null) { g.handRot[h] = Quaternion.identity; continue; }
+                    Quaternion inv = Quaternion.Inverse(handRestRot[h]);
+                    g.handRot[h] = inv * hands[h].localRotation;
+                    g.handPos[h] = inv * (hands[h].localPosition - handRestPos[h]);
+                }
+                grips[index] = g;
             }
+            eased = Neutral();
             for (int i = 0; i < all.Length; i++) all[i].SetLocalPositionAndRotation(pos[i], rot[i]);
             if (anim != null) anim.Rebind();
         }
 
+        private static readonly int[] TwoHandStates =
+        {
+            Animator.StringToHash("Idle_Siphon"), Animator.StringToHash("PompaSiphon"),
+            Animator.StringToHash("Idle_PompaMesin"), Animator.StringToHash("PompaMesinSedot"),
+        };
+
+        /// <summary>The Animator is in a pump take (and, mid-transition, going to one): the left hand is on the tool.</summary>
+        private bool OnTwoHandState()
+        {
+            if (anim == null) return true;
+            if (System.Array.IndexOf(TwoHandStates, anim.GetCurrentAnimatorStateInfo(0).shortNameHash) < 0) return false;
+            return !anim.IsInTransition(0) ||
+                   System.Array.IndexOf(TwoHandStates, anim.GetNextAnimatorStateInfo(0).shortNameHash) >= 0;
+        }
+
+        /// <summary>No tool grip: fingers as the take has them, hands where it puts them.</summary>
+        private Grip Neutral()
+        {
+            var g = new Grip { fingers = new Quaternion[fingerBones.Length], handPos = new Vector3[hands.Length], handRot = new Quaternion[hands.Length] };
+            for (int i = 0; i < g.fingers.Length; i++) g.fingers[i] = Quaternion.identity;
+            for (int h = 0; h < hands.Length; h++) g.handRot[h] = Quaternion.identity;
+            return g;
+        }
+
         private void ApplyGrip()
         {
-            if (grip == null || fingerBones == null) return;
+            if (eased == null || fingerBones == null) return;
+            Grip to = grip ?? Neutral();
+            float k = 1f - Mathf.Exp(-GripEase * Time.deltaTime);      // ease toward the equipped tool's grip
             for (int i = 0; i < fingerBones.Length; i++)
             {
+                eased.fingers[i] = Quaternion.Slerp(eased.fingers[i], to.fingers[i], k);
                 Quaternion cur = fingerBones[i].localRotation;
                 // a take that opens the hand (let go, throw) gets less of the tool's grip; the idle and swings all of it
                 float w = 1f - Mathf.InverseLerp(GripFullBelow, GripGoneAbove, Quaternion.Angle(cur, fingerRest[i]));
-                fingerBones[i].localRotation = cur * Quaternion.Slerp(Quaternion.identity, grip[i], w);
+                fingerBones[i].localRotation = cur * Quaternion.Slerp(Quaternion.identity, eased.fingers[i], w);
             }
+            for (int h = 0; h < hands.Length; h++)
+            {
+                eased.handPos[h] = Vector3.Lerp(eased.handPos[h], to.handPos[h], k);
+                eased.handRot[h] = Quaternion.Slerp(eased.handRot[h], to.handRot[h], k);
+                if (hands[h] == null) continue;
+                Quaternion r = hands[h].localRotation;
+                hands[h].localPosition += r * eased.handPos[h];
+                hands[h].localRotation = r * eased.handRot[h];
+            }
+        }
+
+        // ---------------------------------------------------------------- arms reach the hands
+        private sealed class Arm { public Transform upper, fore, wrist; public Vector3 tipLocal; }
+        private Arm[] arms;
+
+        private Arm MakeArm(string side)
+        {
+            var a = new Arm { upper = FindDeep(transform, side + "_Arm"), fore = FindDeep(transform, side + "_Forearm"),
+                              wrist = FindDeep(transform, side + "_Wrist") };
+            return a.upper != null && a.fore != null && a.wrist != null ? a : null;   // an arms FBX before 9 Dec v3: no IK
+        }
+
+        /// <summary>Where the forearm ends (the wrist joint) in the forearm's own space, from a pose that has it there.</summary>
+        private static void Measure(Arm a)
+        {
+            if (a != null) a.tipLocal = a.fore.InverseTransformPoint(a.wrist.position);
+        }
+
+        /// <summary>Two-bone IK: bend the elbow so shoulder -> wrist is as long as shoulder -> hand's wrist, then turn the
+        /// whole arm about the shoulder onto it. The elbow stays in the bend plane the take gave it.</summary>
+        private static void Reach(Arm a)
+        {
+            if (a == null || a.tipLocal == Vector3.zero || a.upper.lossyScale.sqrMagnitude < 1e-6f) return;   // hidden arm
+            Vector3 s = a.upper.position, e = a.fore.position, t = a.wrist.position;
+            Vector3 w = a.fore.TransformPoint(a.tipLocal);
+            float la = (e - s).magnitude, lb = (w - e).magnitude;
+            if (la < 1e-5f || lb < 1e-5f) return;
+            float c = Mathf.Clamp((t - s).magnitude, Mathf.Abs(la - lb) + 1e-4f, la + lb - 1e-4f);
+            Vector3 u = s - e, v = w - e;
+            Vector3 n = Vector3.Cross(v, u);                       // turning v about v x u closes the elbow
+            if (n.sqrMagnitude < 1e-12f) n = Vector3.Cross(v, a.upper.right);
+            float want = Mathf.Acos(Mathf.Clamp((la * la + lb * lb - c * c) / (2f * la * lb), -1f, 1f)) * Mathf.Rad2Deg;
+            a.fore.rotation = Quaternion.AngleAxis(Vector3.Angle(u, v) - want, n.normalized) * a.fore.rotation;
+            w = a.fore.TransformPoint(a.tipLocal);
+            a.upper.rotation = Quaternion.FromToRotation(w - s, t - s) * a.upper.rotation;
         }
 
         // ---------------------------------------------------------------- thrown loads
@@ -278,7 +382,7 @@ namespace KaliRiverSweeper.Rigging
 
         public void SetFamily(int toolIndex)
         {
-            grip = grips.TryGetValue(toolIndex, out Quaternion[] g) ? g : null;
+            grip = grips.TryGetValue(toolIndex, out Grip g) ? g : null;
             if (anim == null || anim.runtimeAnimatorController == null) return;
             family = FamilyOf(toolIndex);
             // A controller built before 7 Dec has no SerokTombak state: scoop like the other dippers instead of not at all.
