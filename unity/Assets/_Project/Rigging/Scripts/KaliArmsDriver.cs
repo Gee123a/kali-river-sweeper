@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using System.Linq;
 using UnityEngine;
 using KaliRiverSweeper.Core;
 
@@ -127,6 +128,11 @@ namespace KaliRiverSweeper.Rigging
                         if (t != null) bones.Add(t);
                     }
             fingerBones = bones.ToArray();
+            // sampling clips poses the whole rig: keep every bone's pose to put back, then rebind the Animator (9 Dec:
+            // without it the Animator stopped writing bone positions and the shoulders hung at their bind in the view)
+            Transform[] all = GetComponentsInChildren<Transform>(true);
+            var pos = all.Select(t => t.localPosition).ToArray();
+            var rot = all.Select(t => t.localRotation).ToArray();
             var bind = new Quaternion[fingerBones.Length];
             for (int i = 0; i < fingerBones.Length; i++) bind[i] = fingerBones[i].localRotation;
             // the take grip every Grip_ clip is measured from: Idle_Hold's first frame (the bind hand is open)
@@ -138,7 +144,7 @@ namespace KaliRiverSweeper.Rigging
                 hold.SampleAnimation(gameObject, 0f);
                 for (int i = 0; i < fingerBones.Length; i++) fingerRest[i] = fingerBones[i].localRotation;
             }
-            if (gripClips == null) { RestoreBind(bind); return; }
+            if (gripClips != null)
             foreach (AnimationClip clip in gripClips)
             {
                 if (clip == null || !int.TryParse(clip.name.Substring(clip.name.LastIndexOf('_') + 1), out int index)) continue;
@@ -148,12 +154,8 @@ namespace KaliRiverSweeper.Rigging
                     d[i] = Quaternion.Inverse(fingerRest[i]) * fingerBones[i].localRotation;
                 grips[index] = d;
             }
-            RestoreBind(bind);
-        }
-
-        private void RestoreBind(Quaternion[] bind)
-        {
-            for (int i = 0; i < fingerBones.Length; i++) fingerBones[i].localRotation = bind[i];
+            for (int i = 0; i < all.Length; i++) all[i].SetLocalPositionAndRotation(pos[i], rot[i]);
+            if (anim != null) anim.Rebind();
         }
 
         private void ApplyGrip()
