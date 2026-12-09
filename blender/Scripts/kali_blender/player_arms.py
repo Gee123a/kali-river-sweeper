@@ -17,12 +17,14 @@ Unity) placed at the camera's ToolSocket:
 Takes: Idle_Hold (2 s loop) + every take in tool_swing.KEYS.
 """
 import math
+import sys
 
 import bpy  # noqa: F401
 from mathutils import Matrix, Quaternion, Vector
 
 from . import arm_hand as AH
 from . import rigging_common as rc
+from . import tool_grips as TG
 from . import tool_swing as T
 
 NAME = "SK_PlayerArms"
@@ -61,6 +63,11 @@ HOLD_EULER = (10.0, -35.0, 0.0)
 # bucket / net bundle / pump is in view at the bottom right (searched: fist at camera (0.24, -0.14, 0.42), no violation).
 HANG_Q = (90.0, -30.0, 40.0, 35.0, 1.0, 4.0, -9.0)
 HANG_HOLDER_EULER = (-40.0, 0.0, 0.0)
+# 9 Dec (JC): the rope coil of the rope buckets / magnet / cast net is held round its side in the fist (its strand along
+# the grip axis, like a shaft), not hung at HANG_HOLDER_EULER through the hand; the load stays where the hang put it
+# (ToolLoad), the rope stretching from the coil to it. COIL_ROLL (deg about the strand) turns the coil out of the hand.
+COIL_TAKES = ("Idle_Hang", "EmberLempar", "JalaTebar")
+COIL_ROLL = 210.0                         # searched: fewest coil points inside the fist (buckets, magnet, net)
 HANG_TAKES = ("Idle_Hang", "EmberLempar", "JalaTebar", "PompaSedot", "Idle_Siphon", "PompaSiphon", "Idle_PompaMesin",
               "PompaMesinSedot")
 # The hand siphon (#15, 7 Dec JC): hung the same way, but the left hand holds the barrel SIPHON_LEFT_ON_BARREL m below the
@@ -272,6 +279,8 @@ def _make_hand(side, grip_z):
 HANDS = {side: _make_hand(side, gz) for side, gz in (("R", 0.0), ("L", LEFT_ON_SHAFT))}
 FINGER_META = {side: HANDS[side].bones() for side in "RL"}          # [(bone, head, tail, parent)] at rest
 REST_HAND = {side: (HANDS[side].wrist, (HANDS[side].a, HANDS[side].b, HANDS[side].w)) for side in "RL"}
+# the forearm bone is as long as the skin's forearm (elbow -> wrist joint centres): the IK then never stretches it
+FORE_LEN = round((HANDS["R"].wrist - HANDS["R"].elbow).length, 4)
 
 
 def _sleeve_geom(mb, side, sh, el, across):
@@ -309,9 +318,9 @@ def build(material):
     mb = rc.MeshBuilder(PALETTE)
     joints = {}
     for side in ("R", "L"):
-        wrist, axes = REST_HAND[side]
-        sh, el, _er = arm_joints(side, wrist, axes)
-        verts, faces, weights, nails = HANDS[side].skin(sh, el, FORE_LEN)
+        axes = REST_HAND[side][1]
+        sh, el, wrist = HANDS[side].arm_bind(UPPER_LEN)     # bind: the source arm as it is, animated into every pose
+        verts, faces, weights, nails = HANDS[side].skin()
         base = len(mb.verts)
         for v, w in zip(verts, weights):
             mb.vert(v, w)
@@ -488,6 +497,15 @@ def _hang_holder(grip, move):
     rot = rc._F.inverted() @ rc.unity_euler_matrix(HANG_HOLDER_EULER) @ rc._F
     m = (move.to_3x3() @ rot).to_4x4() @ _holder_world((0, 0, 0), (0, 0, 0))
     m.translation = grip
+    return m
+
+
+def _coil_holder(shaft_holder):
+    """ToolHolder world that lays a -Z tool's data +Z axis (the coil strand through its origin) along the fist's grip
+    axis, where a shaft tool lies under shaft_holder, turned COIL_ROLL about it."""
+    w = T.tool_world(shaft_holder).to_3x3() @ Matrix.Rotation(math.radians(COIL_ROLL), 3, Z)
+    m = (w @ (T.S_FLIP @ rc.unity_euler_matrix(T.MINUS_Z_EULER) @ rc._F).inverted()).to_4x4()
+    m.translation = shaft_holder.translation
     return m
 
 
@@ -695,6 +713,8 @@ def take_states(take):
                 fly = (_hang_holder((rest_dh @ h0inv.inverted()).translation + move.translation, move) if hang
                        else rest_dh @ hw)
                 load = _blend(holder, fly, wfly)
+        if take in COIL_TAKES:                           # the coil in the fist, the load where it hangs
+            holder = _coil_holder(dh_r @ h0inv.inverted())
         if siphon:                                       # the left hand rides the barrel with the tool
             rest_holder = _hang_holder((rest_dh @ h0inv.inverted()).translation, base)
             if engine:                                   # ... or the wand on the swinging hose
@@ -780,6 +800,26 @@ def finger_open(take, f, side, let_go=0.0):
     return out
 
 
+def _finger_quats(rig, side, pose):
+    """{finger bone: (pose quaternion, None)} for pose = {chain: joint angles} of one hand."""
+    world, bones = rig.matrix_world, rig.data.bones
+    D, out = HANDS[side].deltas(pose), {}
+    for bname, _h, _t, parent in FINGER_META[side]:
+        rk = (world @ bones[bname].matrix_local).to_3x3()
+        qp = D.get(parent, Matrix.Identity(3))
+        out[bname] = ((rk.inverted() @ qp.inverted() @ D[bname] @ rk).to_quaternion(), None)
+    return out
+
+
+def tool_grip_pose(rig, radii):
+    """Fingers of both hands closed round the handles of one tool, radii = {"R"/"L": radius or None (rest grip)}."""
+    out = {}
+    for side in "RL":
+        r = radii.get(side)
+        out.update(_finger_quats(rig, side, HANDS[side].solve_grip(r) if r else HANDS[side].grip))
+    return out
+
+
 def pose_at(rig, take, f, fingers=None):
     """Bones at frame f of a take (take_states). Fingers: finger_open (FINGER_KEYS of the take)."""
     fr = take_states(take)[f]
@@ -798,12 +838,8 @@ def pose_at(rig, take, f, fingers=None):
         rel = bones["ToolHolder"].matrix_local.inverted() @ hb.matrix_local
         hbasis = rel.inverted() @ (arm_inv @ hw).inverted() @ posed
         out[f"{side}_Hand"] = (hbasis.to_quaternion(), hbasis.translation.copy())
-        pose = hand_pose(side, finger_open(take, f, side, fr.get("let_go", 0.0) if side == "L" else 0.0))
-        D = HANDS[side].deltas(pose)
-        for bname, _h, _t, parent in FINGER_META[side]:
-            rk = (world @ bones[bname].matrix_local).to_3x3()
-            qp = D.get(parent, Matrix.Identity(3))
-            out[bname] = ((rk.inverted() @ qp.inverted() @ D[bname] @ rk).to_quaternion(), None)
+        out.update(_finger_quats(rig, side, hand_pose(side, finger_open(take, f, side, fr.get("let_go", 0.0)
+                                                                            if side == "L" else 0.0))))
         ub, fb = bones[f"{side}_Arm"], bones[f"{side}_Forearm"]
         sh, el, wrist = st["sh"], st["el"], st["wrist"]
         fo_w = _aimed(world @ fb.matrix_local, el, wrist)
@@ -824,6 +860,13 @@ def pose_at(rig, take, f, fingers=None):
     return out
 
 
+# Grip_<nn> (9 Dec, JC): one clip per tool (ToolCatalog index), both hands' fingers closed round what that tool puts in
+# each fist (tool_grips.measure). KaliArmsDriver lays the equipped tool's clip over the fingers of every take.
+GRIP_TAKES = [f"Grip_{i:02d}" for i, _m, _h in TG.catalog()]
+
+
 def build_actions(rig):
     for take in TAKES:
         rc.key_action(rig, take, TAKES[take], lambda f, t=take: pose_at(rig, t, f, FINGER_KEYS.get(t)))
+    for idx, radii in TG.measure(sys.modules[__name__]).items():
+        rc.key_action(rig, f"Grip_{idx:02d}", 1, lambda f, r=radii: tool_grip_pose(rig, r))

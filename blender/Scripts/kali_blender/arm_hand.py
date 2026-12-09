@@ -23,7 +23,9 @@ LIMITS = {"finger": ((-20, 90), (-20, 20), (0, 105), (-5, 80)),      # mcp, spre
 RADII = {"finger": (0.0095, 0.0088, 0.0078), "Thumb": (0.0120, 0.0105, 0.0092)}   # skin radius along each bone
 # joint blend half widths (m) for the skin weights: at each bone's head, then forearm / elbow
 BLEND = {"finger": (0.010, 0.007, 0.006), "Thumb": (0.016, 0.010, 0.007)}
-WRIST_BLEND, ELBOW_BLEND = 0.014, 0.035
+WRIST_BLEND, ELBOW_BLEND = 0.028, 0.035          # a wide wrist band: the forearm twist spreads, no pinch
+WRAP_DEG = 150.0                  # a closed finger reaches this far round the handle from its knuckle
+WEB_SMOOTH = 6                    # surface smoothing passes over the hand weights
 WEB_SOFT = 0.004                  # m: segments this much farther than the nearest still share the vertex
 
 
@@ -108,11 +110,21 @@ class Hand:
                 flex = [back.cross(y).normalized() for y in ys]
                 second = ys[0].cross(across).normalized()              # spread toward the thumb
             self.axes[c] = (flex, second)
-        self.grip = {}
-        for c in FINGERS:
-            self.grip[c] = self._solve_finger(c)
-        self.grip["Thumb"] = self._solve_thumb()
+        self._grips = {}
+        self.grip = self.solve_grip(GRIP_R)
         self.rest = {c: self.fk(c, self.grip[c]) for c in CHAINS}
+
+    def solve_grip(self, radius):
+        """{chain: angles} closing the hand round a handle of this radius on the grip axis (cached per 0.5 mm)."""
+        key = round(radius * 2000)
+        if key not in self._grips:
+            self.radius, g = key / 2000, {}
+            for c in FINGERS:
+                g[c] = self._solve_finger(c)
+            self._index = g["Index"]
+            g["Thumb"] = self._solve_thumb()
+            self._grips[key] = g
+        return self._grips[key]
 
     # ------------------------------------------------------------ kinematics
     def dist(self, p):
@@ -148,10 +160,21 @@ class Hand:
     def _finger_cost(self, c, mcp, pip):
         ang = (mcp, 0.0, pip, 0.7 * pip)
         cost = 0.0
-        for k, (q, r) in enumerate(self._points(c, ang)):
-            gap = self.dist(q) - (GRIP_R + r)
+        pts = self._points(c, ang)
+        for k, (q, r) in enumerate(pts):
+            gap = self.dist(q) - (self.radius + r)
             cost += gap * gap * (0.3 if k < 2 else 1.0) + (max(0.0, -gap - 0.001) ** 2) * 60
+        wrap = self._around(self.open[c][0], pts[-1][0])   # the finger goes round the handle, not along it
+        cost += max(0.0, WRAP_DEG - wrap) ** 2 * 2e-7
         return cost + max(0.0, -mcp) ** 2 * 1e-8          # a gripping knuckle flexes, it does not bend back
+
+    def _around(self, a, b):
+        """Degrees round the grip axis from point a to point b."""
+        def flat(p):
+            d = p - self.o
+            return d - self.shaft * d.dot(self.shaft)
+        fa, fb = flat(a), flat(b)
+        return math.degrees(fa.angle(fb)) if fa.length > 1e-6 and fb.length > 1e-6 else 0.0
 
     def _solve_finger(self, c):
         best = min((self._finger_cost(c, m, p), m, p) for m in range(-10, 91, 4) for p in range(0, 106, 4))
@@ -167,11 +190,12 @@ class Hand:
         return clamp(c, (m, 0.0, p, 0.7 * p))
 
     def _thumb_cost(self, ang):
-        idx = [h for h, _r in self.fk("Index", self.grip["Index"])[0]] + [self.fk("Index", self.grip["Index"])[1]]
+        bs, tip = self.fk("Index", self._index)
+        idx = [h for h, _r in bs] + [tip]
         cost = 0.0
         pts = self._points("Thumb", ang)
         for k, (q, r) in enumerate(pts):
-            gap = self.dist(q) - (GRIP_R + r)
+            gap = self.dist(q) - (self.radius + r)
             if k >= 2:                                 # the far thumb rests on the shaft
                 cost += gap * gap
             cost += (max(0.0, -gap - 0.001) ** 2) * 60
@@ -207,57 +231,45 @@ class Hand:
         return tuple(q)
 
     # ------------------------------------------------------------ rig
+    # 9 Dec v2 (JC): the bind pose is the source arm as it is (relaxed open hand, its own wrist and elbow); the grip is
+    # animated like every other pose. Baking the grip into the bind mesh (v1) folded the skin, and every pose that
+    # opened the hand tore it (edges stretched 5 - 17x).
     def bones(self):
-        """[(name, head, tail, parent)] at rest (the grip)."""
+        """[(name, head, tail, parent)] of the finger bones at bind (the open source hand)."""
         out = []
         for c in CHAINS:
-            names = bone_names(self.side, c)
-            (bs, tip) = self.rest[c]
-            heads = [h for h, _r in bs] + [tip]
+            names, p = bone_names(self.side, c), self.open[c]
             for k in range(3):
-                out.append((names[k], heads[k], heads[k + 1], names[k - 1] if k else f"{self.side}_Hand"))
+                out.append((names[k], p[k], p[k + 1], names[k - 1] if k else f"{self.side}_Hand"))
         return out
 
     def deltas(self, pose):
-        """{bone: world rotation from the rest grip} for pose = {chain: angles}."""
+        """{bone: world rotation from bind (open hand)} for pose = {chain: angles}."""
         out = {}
         for c in CHAINS:
             want, _t = self.fk(c, clamp(c, pose[c]))
-            for name, (_h, R), (_h0, G) in zip(bone_names(self.side, c), want, self.rest[c][0]):
-                out[name] = R @ G.inverted()
+            for name, (_h, R) in zip(bone_names(self.side, c), want):
+                out[name] = R
         return out
 
+    def arm_bind(self, upper_len):
+        """(shoulder, elbow, wrist) of the bind arm: the source's own elbow and wrist, the shoulder up its upper arm."""
+        return self.elbow + (self.upper_c - self.elbow).normalized() * upper_len, self.elbow.copy(), self.wrist.copy()
+
     # ------------------------------------------------------------ skin
-    def skin(self, sh, el, fore_len):
-        """(rest verts, faces, weights {bone: w}, nail face flags) of the forearm + hand, the forearm laid from the
-        elbow el to the wrist (stretched to fore_len) and the upper-arm stub toward the shoulder sh."""
-        s, hand, fore, upper = self.side, f"{self.side}_Hand", f"{self.side}_Forearm", f"{self.side}_Arm"
+    def skin(self):
+        """(bind verts, faces, weights {bone: w}, nail face flags) of the forearm + hand: the source mesh as it is."""
+        s, fore, upper = self.side, f"{self.side}_Forearm", f"{self.side}_Arm"
         f_dir = (self.wrist - self.elbow).normalized()
         segs = []                                  # (label, a, b, chain, k)
         for c in CHAINS:
             p = self.open[c]
-            segs.append((hand, self.wrist, p[0], c, -1))
+            segs.append((f"{s}_Hand", self.wrist, p[0], c, -1))
             for k, name in enumerate(bone_names(s, c)):
                 segs.append((name, p[k], p[k + 1], c, k))
-
-        def frame(origin, y, x0):
-            x = (x0 - y * x0.dot(y)).normalized()
-            return origin, Matrix((x, y, x.cross(y))).transposed()
-
-        so, sr = frame(self.elbow, f_dir, self.a)
-        to, tr = frame(el, (self.wrist - el).normalized(), self.a)
-        stretch = fore_len / (self.wrist - self.elbow).length
-        uo, ur = frame(self.elbow, (self.upper_c - self.elbow).normalized(), self.a)
-        vo, vr = frame(el, (sh - el).normalized(), self.a)
-        X = {}
-        for c in CHAINS:
-            for name, (h, R), p0 in zip(bone_names(s, c), self.rest[c][0], self.open[c]):
-                X[name] = (h, R, p0)
-
-        verts, weights = [], []
+        raw = []
         for v in self.verts:
-            along = (v - self.wrist).dot(f_dir)
-            wh = _smooth((along + WRIST_BLEND) / (2 * WRIST_BLEND))
+            wh = _smooth(((v - self.wrist).dot(f_dir) + WRIST_BLEND) / (2 * WRIST_BLEND))
             we = _smooth(((v - self.elbow).dot(f_dir) + ELBOW_BLEND) / (2 * ELBOW_BLEND))
             w = {}
             if wh > 0.0:
@@ -265,37 +277,45 @@ class Hand:
             if wh < 1.0:
                 w[fore] = w.get(fore, 0.0) + (1 - wh) * we
                 w[upper] = w.get(upper, 0.0) + (1 - wh) * (1 - we)
+            raw.append(w)
+        # smooth along the surface: the skin joining two fingers (webs) shares them, so it stretches evenly instead of
+        # tearing where one finger's weights meet the next
+        nb = [set() for _v in self.verts]
+        for f in self.faces:
+            for i in f:
+                nb[i].update(f)
+        for _it in range(WEB_SMOOTH):
+            nxt = []
+            for i, w in enumerate(raw):
+                if not any(b not in (fore, upper) for b in w):
+                    nxt.append(w)
+                    continue
+                acc = {b: x * 0.5 for b, x in w.items()}
+                k = 0.5 / max(1, len(nb[i]) - 1)
+                for j in nb[i]:
+                    if j != i:
+                        for b, x in raw[j].items():
+                            acc[b] = acc.get(b, 0.0) + x * k
+                nxt.append(acc)
+            raw = nxt
+        weights = []
+        for w in raw:
             top = sorted(((b, x) for b, x in w.items() if x > 1e-4), key=lambda bx: -bx[1])
             cut = top[4][1] if len(top) > 4 else 0.0           # Unity skins 4 bones: drop the 5th smoothly, no jump
             w = {b: x - cut for b, x in top[:4] if x - cut > 1e-6}
             tot = sum(w.values())
-            w = {b: x / tot for b, x in w.items()}
-            # rest position: hand bones turn the open fingers into the grip; forearm / upper arm frames are laid
-            # onto the rest arm (forearm stretched to fore_len, the hand end shifted with it)
-            out = Vector()
-            for b, x in w.items():
-                if b == fore:
-                    loc = sr.transposed() @ (v - so)
-                    loc.y = loc.y * stretch if loc.y <= (self.wrist - self.elbow).length else \
-                        loc.y + (stretch - 1) * (self.wrist - self.elbow).length
-                    out += (to + tr @ loc) * x
-                elif b == upper:
-                    out += (vo + vr @ (ur.transposed() @ (v - uo))) * x
-                elif b == hand:
-                    out += v * x
-                else:
-                    h, R, p0 = X[b]
-                    out += (h + R @ (v - p0)) * x
-            verts.append(out)
-            weights.append(w)
+            weights.append({b: x / tot for b, x in w.items()})
         nails = [self._is_nail(f) for f in self.faces]
-        return verts, self.faces, weights, nails
+        return [v.copy() for v in self.verts], self.faces, weights, nails
 
     def _hand_weights(self, v, segs):
         """Weights of the segments near v, mixed by how near (a hard nearest-segment choice tears the webs)."""
         ds = [_seg_dist(v, sg[1], sg[2]) for sg in segs]
         d0, out = min(ds), {}
+        near = segs[ds.index(d0)]
         for sg, d in zip(segs, ds):
+            if sg[4] >= 0 and sg[3] != near[3]:    # never another finger: the source fingers touch, and a vertex shared
+                continue                           # by two fingers stretches between them as soon as they move apart
             m = math.exp(-((d - d0) / WEB_SOFT) ** 2)
             if m > 0.02:
                 for b, x in self._seg_weights(v, sg[3], sg[4]).items():

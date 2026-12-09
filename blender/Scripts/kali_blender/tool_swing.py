@@ -194,6 +194,7 @@ TAKES = {name: keys[-1][0] for name, keys in KEYS.items()}
 # TOOL_ROLL deg about their own handle (Unity local up): the palm-out grip (player_arms GRIP roll 345, 7 Dec) turned
 # the hand round the shaft, and the roll keeps every tool facing as before (tool +X data = up in the hand).
 TOOL_LOCAL_EULER = (65, -8, 0)
+MINUS_Z_EULER = (-18, -8, 0)             # KaliPlayerController: -Z (hanging) tools under ToolHolder
 TOOL_ROLL = -90
 SOCKET_IN_CAMERA = (0.30, -0.22, 0.68)      # KaliToolSwingSetup.cs
 

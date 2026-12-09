@@ -205,8 +205,8 @@ def build_rigging(root, report):
         lo, hi = PA.TRI_BUDGET
         if not lo <= entry["tris"] <= hi:
             entry["issues"].append(f"tris {entry['tris']} outside budget {lo}-{hi}")
-        if entry["takes"] != sorted(PA.TAKES):
-            entry["issues"].append(f"takes {entry['takes']} != {sorted(PA.TAKES)}")
+        if entry["takes"] != sorted(list(PA.TAKES) + PA.GRIP_TAKES):
+            entry["issues"].append(f"takes {entry['takes']} != {sorted(list(PA.TAKES) + PA.GRIP_TAKES)}")
         rc.set_take(rig, "Idle_Hold")
         _save_blend(os.path.join(root, PA.BLEND_PATH))
         entry["status"] = "FAIL" if entry["issues"] else "PASS"

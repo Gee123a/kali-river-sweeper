@@ -84,7 +84,7 @@ namespace KaliRiverSweeper.RiggingEditor
             importer.animationType = ModelImporterAnimationType.Generic;
             importer.avatarSetup = ModelImporterAvatarSetup.CreateFromThisModel;
             ModelImporterClipAnimation[] clips = importer.defaultClipAnimations;
-            foreach (ModelImporterClipAnimation c in clips) c.loopTime = c.name.StartsWith("Idle_");
+            foreach (ModelImporterClipAnimation c in clips) c.loopTime = c.name.StartsWith("Idle_") || c.name.StartsWith("Grip_");
             importer.clipAnimations = clips;   // defaultClipAnimations = every take in the FBX, so new takes come in
             importer.SaveAndReimport();
 
@@ -153,7 +153,9 @@ namespace KaliRiverSweeper.RiggingEditor
             anim.runtimeAnimatorController = ac;
             anim.applyRootMotion = false;
             anim.cullingMode = AnimatorCullingMode.AlwaysAnimate;   // first-person: never culled
-            if (go.GetComponent<Rigging.KaliArmsDriver>() == null) go.AddComponent<Rigging.KaliArmsDriver>();
+            var driver = go.GetComponent<Rigging.KaliArmsDriver>() ?? go.AddComponent<Rigging.KaliArmsDriver>();
+            // JC 9 Dec: per-tool finger grips (Grip_<ToolCatalog index>), laid over every take by the driver.
+            driver.gripClips = all.Where(c => c.name.StartsWith("Grip_")).OrderBy(c => c.name).ToArray();
             foreach (Collider c in go.GetComponentsInChildren<Collider>(true)) Object.DestroyImmediate(c);
 
             PrefabUtility.SaveAsPrefabAsset(go, prefabPath);

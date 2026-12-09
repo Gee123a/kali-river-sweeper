@@ -18,6 +18,9 @@ namespace KaliRiverSweeper.Rigging
     ///   (Siphon: the left arm is shown again after KaliPlayerController hides it for -Z tools).
     /// - engine pump (7 Dec, v3): the right fist on its upright side handle, the left hand on the hose wand; the hose is
     ///   the tool's _Load child on ToolLoad, which swings it about the pump inlet so the nozzle dips and sucks (EnginePump).
+    /// - per-tool grips (9 Dec): Grip_&lt;index&gt; clips hold both hands' fingers closed round what that tool puts in each
+    ///   fist (player_arms / tool_grips measure every handle); the equipped tool's grip is laid over the fingers of every
+    ///   take, fading out as a take opens the hand.
     /// </summary>
     [RequireComponent(typeof(Animator))]
     [DefaultExecutionOrder(100)]   // after KaliPlayerController's LateUpdate left-arm hide
@@ -68,6 +71,7 @@ namespace KaliRiverSweeper.Rigging
             actionBone = FindDeep(transform, "ToolAction"); // missing before the capit revisions: jaws stay open
             leftArm = FindDeep(transform, "L_Arm");
             leftHand = FindDeep(transform, "L_Hand");
+            BuildGrips();
             gm = RiverGameManager.Instance;
             if (gm == null) return;
             gm.OnEquippedToolChanged += OnEquip;
@@ -81,6 +85,7 @@ namespace KaliRiverSweeper.Rigging
 
         private void LateUpdate()
         {
+            ApplyGrip();
             FollowLoad();
             if (family == Family.Siphon || family == Family.EnginePump)   // both hands on it: undo the -Z tool left-arm hide
             {
@@ -97,6 +102,69 @@ namespace KaliRiverSweeper.Rigging
             {
                 foreach (Renderer r in hiddenInCab) if (r != null) r.enabled = true;
                 hiddenInCab.Clear();
+            }
+        }
+
+        // ---------------------------------------------------------------- per-tool grips
+        [Tooltip("Grip_<ToolCatalog index> clips of SK_PlayerArms (KaliToolSwingBuilder fills this).")]
+        public AnimationClip[] gripClips;
+        private const float GripFullBelow = 12f, GripGoneAbove = 40f;   // deg a take has turned a finger joint from rest
+        private static readonly string[] Fingers = { "Thumb", "Index", "Middle", "Ring", "Pinky" };
+        private readonly Dictionary<int, Quaternion[]> grips = new Dictionary<int, Quaternion[]>();
+        private Transform[] fingerBones;
+        private Quaternion[] fingerRest;
+        private Quaternion[] grip;
+
+        /// <summary>Per tool: each finger joint's turn from the rest grip (bone local), sampled once from its clip.</summary>
+        private void BuildGrips()
+        {
+            var bones = new List<Transform>();
+            foreach (string side in new[] { "R_", "L_" })
+                foreach (string f in Fingers)
+                    for (int k = 1; k <= 3; k++)
+                    {
+                        Transform t = FindDeep(transform, side + f + k);
+                        if (t != null) bones.Add(t);
+                    }
+            fingerBones = bones.ToArray();
+            var bind = new Quaternion[fingerBones.Length];
+            for (int i = 0; i < fingerBones.Length; i++) bind[i] = fingerBones[i].localRotation;
+            // the take grip every Grip_ clip is measured from: Idle_Hold's first frame (the bind hand is open)
+            fingerRest = (Quaternion[])bind.Clone();
+            AnimationClip hold = anim != null && anim.runtimeAnimatorController != null
+                ? System.Array.Find(anim.runtimeAnimatorController.animationClips, c => c.name == "Idle_Hold") : null;
+            if (hold != null)
+            {
+                hold.SampleAnimation(gameObject, 0f);
+                for (int i = 0; i < fingerBones.Length; i++) fingerRest[i] = fingerBones[i].localRotation;
+            }
+            if (gripClips == null) { RestoreBind(bind); return; }
+            foreach (AnimationClip clip in gripClips)
+            {
+                if (clip == null || !int.TryParse(clip.name.Substring(clip.name.LastIndexOf('_') + 1), out int index)) continue;
+                clip.SampleAnimation(gameObject, 0f);
+                var d = new Quaternion[fingerBones.Length];
+                for (int i = 0; i < fingerBones.Length; i++)
+                    d[i] = Quaternion.Inverse(fingerRest[i]) * fingerBones[i].localRotation;
+                grips[index] = d;
+            }
+            RestoreBind(bind);
+        }
+
+        private void RestoreBind(Quaternion[] bind)
+        {
+            for (int i = 0; i < fingerBones.Length; i++) fingerBones[i].localRotation = bind[i];
+        }
+
+        private void ApplyGrip()
+        {
+            if (grip == null || fingerBones == null) return;
+            for (int i = 0; i < fingerBones.Length; i++)
+            {
+                Quaternion cur = fingerBones[i].localRotation;
+                // a take that opens the hand (let go, throw) gets less of the tool's grip; the idle and swings all of it
+                float w = 1f - Mathf.InverseLerp(GripFullBelow, GripGoneAbove, Quaternion.Angle(cur, fingerRest[i]));
+                fingerBones[i].localRotation = cur * Quaternion.Slerp(Quaternion.identity, grip[i], w);
             }
         }
 
@@ -208,6 +276,7 @@ namespace KaliRiverSweeper.Rigging
 
         public void SetFamily(int toolIndex)
         {
+            grip = grips.TryGetValue(toolIndex, out Quaternion[] g) ? g : null;
             if (anim == null || anim.runtimeAnimatorController == null) return;
             family = FamilyOf(toolIndex);
             // A controller built before 7 Dec has no SerokTombak state: scoop like the other dippers instead of not at all.

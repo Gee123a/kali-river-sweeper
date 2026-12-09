@@ -196,7 +196,7 @@ for npc in VV.RECIPES:
 
 # ------------------------------------------------ first-person arms
 fbx = os.path.join(REPO, PA.FBX_PATH)
-check(rc.take_names_in_fbx(fbx) == sorted(PA.TAKES), f"SK_PlayerArms takes {rc.take_names_in_fbx(fbx)}")
+check(rc.take_names_in_fbx(fbx) == sorted(list(PA.TAKES) + PA.GRIP_TAKES), f"SK_PlayerArms takes {rc.take_names_in_fbx(fbx)}")
 bpy.ops.wm.read_factory_settings(use_empty=True)
 bpy.ops.import_scene.fbx(filepath=fbx)
 arms = [o for o in bpy.data.objects if o.type == "ARMATURE"]
@@ -243,6 +243,9 @@ check(min(bend) > 10 and max(bend) < 145, f"elbow bent on every frame, inside 10
 check(max(olec_up) < 0.0, f"elbow points down on every frame (highest olecranon z {max(olec_up):+.2f})")
 # every take starts and ends with the hands on the tool grip, fingers closed round it; the hanging takes start and
 # end on Idle_Hang (tool hanging from the fist, left hand free), the mid-pole serok takes on Idle_Pole
+rc.set_take(rig, "Idle_Hold")                     # 9 Dec: the bind hand is open, the grip is a pose (Idle_Hold frame 0)
+bpy.context.scene.frame_set(0)
+hold_rest = {b: rig.pose.bones[b].matrix_basis.copy() for b in ["R_Hand", "L_Hand"] + FINGER_BONES}
 rc.set_take(rig, "Idle_Hang")
 bpy.context.scene.frame_set(0)
 hang_rest = {b: rig.pose.bones[b].matrix_basis.copy() for b in ["R_Hand", "L_Hand"] + FINGER_BONES}
@@ -260,15 +263,17 @@ for take, frames in PA.TAKES.items():
     rc.set_take(rig, take)
     for fr in (0, frames) if take != "AmbilAlat" else (frames,):
         bpy.context.scene.frame_set(fr)
-        for b in ["R_Hand", "L_Hand"] + FINGER_BONES:
+        if fr == 0:                               # hands are children of ToolHolder: a hang take that does not hold
+            own_rest = {b: rig.pose.bones[b].matrix_basis.copy() for b in ["R_Hand", "L_Hand"] + FINGER_BONES}
+        for b in ["R_Hand", "L_Hand"] + FINGER_BONES:   # the coil (PompaSedot) comes home to its own first frame
             pb = rig.pose.bones[b]
-            ref = engine_rest[b] if take in PA.ENGINE_TAKES else siphon_rest[b] if take in PA.SIPHON_TAKES else hang_rest[b] if take in PA.HANG_TAKES else pole_rest[b] if take in PA.POLE_TAKES else Matrix.Identity(4)
+            ref = own_rest[b] if take in PA.HANG_TAKES and take not in PA.COIL_TAKES + PA.SIPHON_TAKES + PA.ENGINE_TAKES else                 engine_rest[b] if take in PA.ENGINE_TAKES else siphon_rest[b] if take in PA.SIPHON_TAKES else hang_rest[b] if take in PA.HANG_TAKES else pole_rest[b] if take in PA.POLE_TAKES else hold_rest[b]
             d = ref.inverted() @ pb.matrix_basis
             home = max(home, d.to_quaternion().rotation_difference(Quaternion()).angle, d.translation.length)
 check(home < 1e-3, f"hands and fingers back on the grip at the start / end of every take (err {home:.5f})")
 # hanging tools (buckets, net, pumps) on Idle_Hang: the tool's -Z head points down and ahead, into the view (7 Dec: the
 # old check measured an extra axis swap and passed while the load hung back behind the camera)
-hold = PA.take_states("Idle_Hang")[0]["H"]
+hold = PA.take_states("Idle_Hang")[0]["Load"]           # 9 Dec: the coil is in the fist, the load hangs
 head = (T.tool_world(hold, (-18, -8, 0)).to_3x3() @ Vector((0, 0, -1))).normalized()   # tool data head = -Z
 _eye = PA._cam((0, 0, 0))
 _down, _fwd = -(PA._cam((0, 1, 0)) - _eye).normalized(), (PA._cam((0, 0, 1)) - _eye).normalized()
@@ -288,6 +293,8 @@ for take in PA.TAKES:
             swing = st["Load"].to_quaternion().rotation_difference(st["H"].to_quaternion()).angle
             far[take] = max(far.get(take, 0.0), swing)
             stray = max(stray, slip)
+        elif take in PA.COIL_TAKES:                 # the coil turned into the fist, the load hanging at the grip point
+            stray = max(stray, d)
         else:
             stray = max(stray, d, st["Load"].to_quaternion().rotation_difference(st["H"].to_quaternion()).angle)
 for take in PA.LOAD_SWING:
