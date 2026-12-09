@@ -241,45 +241,245 @@ def ponton_hdpe(seed=121):
     return np.clip(blue * (1 - m) + np.array([0.20, 0.26, 0.14]) * m, 0, 1)
 
 
-def tanah_rumput(seed=131):
-    """Bank-top ground (SM_Env_RiverValleyTerrain, 4 m tile): patchy tropical grass over
-    damp brown kampung soil, worn bare footpath patches and small pebbles. Full colour."""
-    rng = np.random.default_rng(seed)
-    soil_n = _fbm(rng, SIZE, 6, 6)
-    soil = np.stack([0.36, 0.27, 0.18], -1) * (0.82 + (soil_n[..., None] - 0.5) * 0.5)
-    blades = _value_noise(rng, SIZE, 128) * 0.6 + _value_noise(rng, SIZE, 256) * 0.4
-    hue = _fbm(rng, SIZE, 3, 4)[..., None]                               # yellowed vs lush grass
-    lush, dry = np.array([0.24, 0.36, 0.13]), np.array([0.44, 0.44, 0.20])
-    grass = (lush * (1 - hue) + dry * hue) * (0.72 + blades[..., None] * 0.5)
-    cover = np.clip((_fbm(rng, SIZE, 3, 5) - 0.36) * 4.0 + (blades - 0.5) * 1.2, 0, 1)[..., None]
-    out = soil * (1 - cover) + grass * cover
-    peb = np.clip((_value_noise(rng, SIZE, 96) - 0.86) * 12, 0, 1)[..., None] * (1 - cover)   # gravel
-    out = out * (1 - peb) + np.array([0.46, 0.42, 0.36]) * (0.8 + soil_n[..., None] * 0.3) * peb
-    return np.clip(out, 0, 1)
+HI = 1024
+HEIGHTS = {}   # texture name -> height field in [0, 1], filled by the generators below
 
+
+# --- ground textures v2 (Wesley 2026-12-09): grass bank and village lane, 1024 px
+# The first versions painted grass as per-pixel value noise (square green static) and gave the
+# lane two ruts across U although lane UVs are world-planar, so every lane showed stripes. These
+# draw shapes instead and keep a height field, so the normal map follows blades and pebbles.
+
+# --- tileable helpers ------------------------------------------------------------------------
+
+def _noise_at(grid, x, y):
+    """Smooth value noise from a random grid, sampled at float coords in grid cells (wraps)."""
+    n = grid.shape[0]
+    x0, y0 = np.floor(x).astype(int), np.floor(y).astype(int)
+    fx, fy = x - x0, y - y0
+    fx, fy = fx * fx * (3 - 2 * fx), fy * fy * (3 - 2 * fy)
+    x0 %= n; y0 %= n
+    x1, y1 = (x0 + 1) % n, (y0 + 1) % n
+    a, b = grid[y0, x0], grid[y0, x1]
+    c, d = grid[y1, x0], grid[y1, x1]
+    return (a * (1 - fx) + b * fx) * (1 - fy) + (c * (1 - fx) + d * fx) * fy
+
+
+def _fbm2(rng, size, base, octaves, warp=0.0):
+    """Tileable fBm in [0,1]; warp > 0 bends it with a second noise so patches lose the grid look."""
+    yy, xx = np.mgrid[0:size, 0:size].astype(np.float64) / size
+    if warp:
+        gx, gy = rng.random((4, 4)), rng.random((4, 4))
+        xx = xx + (_noise_at(gx, xx * 4, yy * 4) - 0.5) * warp
+        yy = yy + (_noise_at(gy, xx * 4, yy * 4) - 0.5) * warp
+    out, amp, tot = np.zeros((size, size)), 1.0, 0.0
+    for o in range(octaves):
+        cells = base * 2 ** o
+        out += _noise_at(rng.random((cells, cells)), xx * cells, yy * cells) * amp
+        tot += amp
+        amp *= 0.5
+    out /= tot
+    lo, hi = np.percentile(out, 1), np.percentile(out, 99)
+    return np.clip((out - lo) / (hi - lo), 0, 1)
+
+
+def _blur(img, r):
+    """Wrap-around box blur, applied twice (close to a gaussian)."""
+    for _ in range(2):
+        for ax in (0, 1):
+            acc = img.copy()
+            for k in range(1, r + 1):
+                acc = acc + np.roll(img, k, ax) + np.roll(img, -k, ax)
+            img = acc / (2 * r + 1)
+    return img
+
+
+def _window(size, cx, cy, rad):
+    """Pixel window around (cx, cy) that wraps: index arrays plus local float coords."""
+    xs = np.arange(int(cx - rad), int(cx + rad) + 2)
+    ys = np.arange(int(cy - rad), int(cy + rad) + 2)
+    lx, ly = np.meshgrid(xs + 0.5 - cx, ys + 0.5 - cy)
+    return np.ix_(ys % size, xs % size), lx, ly
+
+
+def _blade(col, hgt, cx, cy, ang, length, width, c_root, c_tip, h_root, h_tip):
+    """One tapering grass blade seen from above, root at (cx, cy) pointing along ang."""
+    size = col.shape[0]
+    idx, lx, ly = _window(size, cx, cy, length + width + 1)
+    dx, dy = np.cos(ang), np.sin(ang)
+    t = np.clip(lx * dx + ly * dy, 0, length) / length            # 0 at the root, 1 at the tip
+    px, py = lx - t * length * dx, ly - t * length * dy
+    w = width * (1 - t * 0.85)
+    m = np.clip(w + 0.5 - np.sqrt(px * px + py * py), 0, 1)
+    h = h_root + (h_tip - h_root) * t
+    m = m * (h >= hgt[idx])                                        # taller blade parts sit on top
+    c = c_root * (1 - t[..., None]) + c_tip * t[..., None]
+    col[idx] = col[idx] * (1 - m[..., None]) + c * m[..., None]
+    hgt[idx] = np.maximum(hgt[idx], h * (m > 0.5))
+
+
+def _pebble(col, hgt, cx, cy, rx, ry, ang, c, sink=0.0):
+    """Rounded stone pressed into the ground: dome height, soft contact shadow around it."""
+    size = col.shape[0]
+    idx, lx, ly = _window(size, cx, cy, max(rx, ry) * 1.8 + 2)
+    ca, sa = np.cos(ang), np.sin(ang)
+    u, v = (lx * ca + ly * sa) / rx, (-lx * sa + ly * ca) / ry
+    d = np.sqrt(u * u + v * v)
+    ao = np.clip((1.6 - d) / 0.6, 0, 1) * (d > 1)                  # damp ring where it meets the soil
+    col[idx] = col[idx] * (1 - ao[..., None] * 0.16)
+    m = np.clip((1 - d) * max(rx, ry), 0, 1)
+    dome = np.sqrt(np.clip(1 - d * d, 0, 1))
+    shade = (0.82 + 0.18 * dome)[..., None]
+    col[idx] = col[idx] * (1 - m[..., None]) + c * shade * m[..., None]
+    hgt[idx] = np.maximum(hgt[idx], (0.55 + 0.4 * dome - sink) * (m > 0.3))
+
+
+def _leaf(col, hgt, cx, cy, length, ang, c):
+    """Small fallen leaf: pointed ellipse with a darker midrib."""
+    size = col.shape[0]
+    idx, lx, ly = _window(size, cx, cy, length + 2)
+    ca, sa = np.cos(ang), np.sin(ang)
+    u, v = (lx * ca + ly * sa) / length, (-lx * sa + ly * ca) / length
+    half = 0.32 * np.sqrt(np.clip(1 - u * u, 0, 1)) * (1 - 0.35 * u)
+    m = np.clip((half - np.abs(v)) * length, 0, 1) * (np.abs(u) < 1)
+    rib = np.clip(1 - np.abs(v) * length * 0.9, 0, 1) * 0.25
+    cc = c * (1 - rib[..., None])
+    col[idx] = col[idx] * (1 - m[..., None]) + cc * m[..., None]
+    hgt[idx] = np.maximum(hgt[idx], 0.5 * (m > 0.5))
+
+
+# --- ground grass ----------------------------------------------------------------------------
+
+def tanah_rumput(seed=131):
+    """Bank-top ground (SM_Env_RiverValleyTerrain, 4 m tile at 1024 px = 4 mm per pixel).
+
+    Tropical kampung lawn on damp brown soil: dense clumps of blades radiating from their roots,
+    a dark under-layer between them, bare worn soil showing in irregular patches with pebbles.
+    Lush green and sun-yellowed areas mix at a scale smaller than the tile so repeats stay quiet.
+    """
+    rng = np.random.default_rng(seed)
+    s = HI
+    soil_n = _fbm2(rng, s, 8, 6, warp=0.25)
+    damp = _fbm2(rng, s, 5, 4, warp=0.4)
+    col = np.array([0.34, 0.25, 0.16]) * (0.86 + (soil_n[..., None] - 0.5) * 0.3)
+    col = col * (1 - damp[..., None] * 0.22)
+    hgt = soil_n * 0.12
+
+    # where grass grows: two warped scales so bare patches are irregular, ~80 % covered
+    cover = _fbm2(rng, s, 6, 4, warp=0.5) * 0.55 + _fbm2(rng, s, 12, 3, warp=0.3) * 0.45
+    cover = np.clip((cover - 0.18) * 3.4, 0, 1)
+    dry = _fbm2(rng, s, 5, 3, warp=0.5)                            # 0 lush, 1 sun-yellowed
+
+    for _ in range(160):                                           # pebbles in the bare soil
+        x, y = rng.uniform(0, s, 2)
+        if cover[int(y), int(x)] > 0.4:
+            continue
+        r = rng.uniform(2.5, 7)
+        g = rng.uniform(0.38, 0.52)
+        _pebble(col, hgt, x, y, r, r * rng.uniform(0.6, 0.95), rng.uniform(0, np.pi),
+                np.array([g, g * 0.93, g * 0.84]), sink=0.15)
+
+    under = np.array([0.17, 0.25, 0.09]) * (0.8 + soil_n[..., None] * 0.4)
+    um = np.clip(_blur(cover, 3) * 1.25, 0, 1)[..., None]
+    col = col * (1 - um) + under * um                              # shaded thatch between blades
+    hgt = hgt * (1 - um[..., 0]) + 0.2 * um[..., 0]
+
+    lush_r, lush_t = np.array([0.14, 0.27, 0.07]), np.array([0.34, 0.54, 0.16])
+    dry_r, dry_t = np.array([0.22, 0.26, 0.08]), np.array([0.62, 0.58, 0.26])
+    n_clumps = 5200
+    for _ in range(n_clumps):
+        x, y = rng.uniform(0, s, 2)
+        cv = cover[int(y), int(x)]
+        if rng.random() > cv:
+            continue
+        dz = dry[int(y), int(x)] ** 1.5
+        base = rng.uniform(0, 2 * np.pi)
+        for _ in range(rng.integers(5, 11)):
+            a = base + rng.normal(0, 1.4)
+            rx, ry = x + rng.normal(0, 2.0), y + rng.normal(0, 2.0)
+            L = rng.uniform(8, 20) * (0.6 + 0.4 * cv)
+            j = rng.uniform(0.82, 1.12)
+            _blade(col, hgt, rx, ry, a, L, rng.uniform(1.0, 1.8),
+                   (lush_r * (1 - dz) + dry_r * dz) * j, (lush_t * (1 - dz) + dry_t * dz) * j,
+                   0.3, rng.uniform(0.7, 1.0))
+
+    for _ in range(36):                                            # a few tiny weed flowers
+        x, y = rng.uniform(0, s, 2)
+        if cover[int(y), int(x)] < 0.6:
+            continue
+        c = np.array([0.92, 0.88, 0.70]) if rng.random() < 0.6 else np.array([0.88, 0.72, 0.20])
+        for k in range(5):
+            a = k * 2 * np.pi / 5 + rng.uniform(0, 0.3)
+            _pebble(col, hgt, x + np.cos(a) * 1.6, y + np.sin(a) * 1.6, 1.3, 1.0, a, c)
+
+    occl = np.clip((hgt - _blur(hgt, 4)) * 1.6 + 0.94, 0.72, 1.06)     # crevices between blades darker
+    col = col * occl[..., None]
+    HEIGHTS["T_Env_TanahRumput"] = hgt
+    return np.clip(col, 0, 1)
+
+
+# --- village lane ----------------------------------------------------------------------------
 
 def jalan_tanah(seed=133):
-    """Village lanes (Wesley 2026-11-30, from a kampung footpath photo): bare packed dirt, no grass.
-    Same soil colour and noise as T_Env_TanahRumput so the lane reads as worn-through bank ground:
-    a slightly drier, paler packed surface, darker damp ruts along the walking direction (V), footprint
-    scuffs, a little gravel and dry leaf litter. Tiles every 2 m along the lane."""
+    """Village lanes (Wesley 2026-11-30, from a kampung footpath photo; v2 2026-12-09).
+
+    Packed, sun-dried dirt in the bank soil hue, 2 m tile at 1024 px (2 mm per pixel). Lane UVs
+    are world-planar, so nothing here has a direction: soft trodden patches, a fine crust that
+    cracks where it is driest, gravel pressed in, fallen leaves and the odd weed tuft.
+    """
     rng = np.random.default_rng(seed)
-    soil_n = _fbm(rng, SIZE, 6, 6)
-    soil = np.stack([0.36, 0.27, 0.18], -1) * (0.82 + (soil_n[..., None] - 0.5) * 0.5)
-    dry = _fbm(rng, SIZE, 3, 4)[..., None]                               # packed, sun-dried crust
-    out = soil * (1.0 + (dry - 0.4) * 0.35)
-    u = np.linspace(0, 1, SIZE, endpoint=False)[None, :]
-    wob = (_value_noise(rng, SIZE, 8) - 0.5) * 0.06                     # ruts wander a little
-    rut = np.exp(-((((u + wob) * 2.0) % 1.0) - 0.5) ** 2 / 0.012)       # two worn tracks across U
-    rut = rut * (0.6 + _fbm(rng, SIZE, 8, 4) * 0.6)
-    out = out * (1.0 - rut[..., None] * 0.22)
-    scuff = np.clip((_value_noise(rng, SIZE, 48) - 0.7) * 5, 0, 1)[..., None]
-    out = out * (1 - scuff * 0.12)
-    peb = np.clip((_value_noise(rng, SIZE, 96) - 0.88) * 12, 0, 1)[..., None]
-    out = out * (1 - peb) + np.array([0.46, 0.42, 0.36]) * (0.8 + soil_n[..., None] * 0.3) * peb
-    leaf = np.clip((_value_noise(rng, SIZE, 64) - 0.93) * 20, 0, 1)[..., None]
-    out = out * (1 - leaf) + np.array([0.33, 0.20, 0.10]) * leaf
-    return np.clip(out, 0, 1)
+    s = HI
+    tone = _fbm2(rng, s, 6, 5, warp=0.2)
+    grain = _fbm2(rng, s, 64, 3)
+    trod = _fbm2(rng, s, 8, 4, warp=0.25)                           # darker compacted footfall
+    dry = _fbm2(rng, s, 6, 4, warp=0.3)
+    col = np.array([0.43, 0.33, 0.23]) * (0.90 + (tone[..., None] - 0.5) * 0.22)
+    col = col * (0.95 + grain[..., None] * 0.1)
+    col = col * (1 - np.clip((trod - 0.5) * 1.4, 0, 0.6)[..., None] * 0.18)
+    hgt = 0.3 + tone * 0.08 + grain * 0.04
+
+    # crust cracks: Voronoi cell edges, only in the driest third of the surface
+    n = 140
+    pts = rng.random((n, 2)) * s
+    yy, xx = np.mgrid[0:s, 0:s].astype(np.float32)
+    jit = (_fbm2(rng, s, 16, 2) - 0.5) * 6                         # wobble the straight edges
+    xx, yy = xx + jit, yy + jit.T
+    d1 = np.full((s, s), 1e9, np.float32); d2 = d1.copy()
+    for px, py in pts:
+        dx = np.abs(xx - px); dy = np.abs(yy - py)
+        dx = np.minimum(dx, s - dx); dy = np.minimum(dy, s - dy)
+        d = np.sqrt(dx * dx + dy * dy)
+        d2 = np.where(d < d1, d1, np.minimum(d2, d)); d1 = np.minimum(d1, d)
+    crack = np.clip(1.4 - (d2 - d1), 0, 1) * np.clip((dry - 0.6) * 4, 0, 1)
+    col = col * (1 - crack[..., None] * 0.35)
+    hgt = hgt - crack * 0.2
+    col = col * (1 + np.clip((dry - 0.5) * 0.25, 0, 0.12))[..., None]   # dry crust a bit paler
+
+    for _ in range(420):                                           # gravel, mostly small
+        x, y = rng.uniform(0, s, 2)
+        r = rng.choice([rng.uniform(2.5, 5), rng.uniform(5, 11)], p=[0.8, 0.2])
+        g = rng.uniform(0.34, 0.50)
+        warm = rng.uniform(0.80, 0.94)
+        _pebble(col, hgt, x, y, r, r * rng.uniform(0.55, 0.95), rng.uniform(0, np.pi),
+                np.array([g, g * warm, g * warm * 0.92]), sink=rng.uniform(0, 0.25))
+
+    leaf_cols = [np.array([0.42, 0.26, 0.11]), np.array([0.55, 0.40, 0.16]), np.array([0.30, 0.20, 0.10])]
+    for _ in range(34):
+        x, y = rng.uniform(0, s, 2)
+        _leaf(col, hgt, x, y, rng.uniform(9, 18), rng.uniform(0, 2 * np.pi),
+              leaf_cols[rng.integers(0, 3)] * rng.uniform(0.85, 1.1))
+
+    for _ in range(7):                                             # weeds pushing through
+        x, y = rng.uniform(0, s, 2)
+        for _ in range(rng.integers(6, 12)):
+            _blade(col, hgt, x + rng.normal(0, 1.5), y + rng.normal(0, 1.5), rng.uniform(0, 2 * np.pi),
+                   rng.uniform(10, 22), rng.uniform(1.2, 2.0), np.array([0.14, 0.24, 0.07]),
+                   np.array([0.40, 0.52, 0.18]), 0.45, 0.9)
+
+    occl = np.clip((hgt - _blur(hgt, 3)) * 1.8 + 0.94, 0.7, 1.05)
+    col = col * occl[..., None]
+    HEIGHTS["T_Env_JalanTanah"] = hgt
+    return np.clip(col, 0, 1)
 
 
 def talud_beton(seed=141):
@@ -493,19 +693,30 @@ def normal_from_albedo(rgb, strength):
 
 
 NORMALS = {   # normal map name: (albedo generator, height strength)
-    "T_Env_TanahRumput_N": ("T_Env_TanahRumput", 9.0),
-    "T_Env_JalanTanah_N": ("T_Env_JalanTanah", 10.0),
+    "T_Env_TanahRumput_N": ("T_Env_TanahRumput", 80.0),   # strengths for these two scale a height field
+    "T_Env_JalanTanah_N": ("T_Env_JalanTanah", 160.0),
     "T_Env_TaludBeton_N": ("T_Env_TaludBeton", 14.0),
     "T_Env_LumpurDasar_N": ("T_Env_LumpurDasar", 22.0),
 }
+
+
+def normal_from_height(h, strength):
+    """Tileable tangent-space normal map (OpenGL / Unity: +G up the V axis) from a height field."""
+    h = (h + np.roll(h, 1, 0) + np.roll(h, -1, 0) + np.roll(h, 1, 1) + np.roll(h, -1, 1)) / 5.0
+    du = (np.roll(h, -1, 1) - np.roll(h, 1, 1)) * 0.5
+    dv = (np.roll(h, 1, 0) - np.roll(h, -1, 0)) * 0.5            # image row 0 is the top (v = 1)
+    n = np.stack([-du * strength, -dv * strength, np.ones_like(h)], -1)
+    n /= np.linalg.norm(n, axis=-1, keepdims=True)
+    return n * 0.5 + 0.5
 
 
 def save_png(name, rgb, out_dir):
     os.makedirs(out_dir, exist_ok=True)
     path = os.path.join(out_dir, name + ".png")
     has_alpha = rgb.shape[-1] == 4
-    img = bpy.data.images.new(name, SIZE, SIZE, alpha=has_alpha)
-    rgba = np.clip(rgb, 0, 1) if has_alpha else np.concatenate([np.clip(rgb, 0, 1), np.ones((SIZE, SIZE, 1))], -1)
+    n = rgb.shape[0]                                              # 512, or 1024 for the ground maps
+    img = bpy.data.images.new(name, n, n, alpha=has_alpha)
+    rgba = np.clip(rgb, 0, 1) if has_alpha else np.concatenate([np.clip(rgb, 0, 1), np.ones((n, n, 1))], -1)
     img.pixels.foreach_set(rgba[::-1].astype(np.float32).ravel())   # Blender rows start at the bottom
     img.filepath_raw = path
     img.file_format = "PNG"
@@ -516,7 +727,14 @@ def save_png(name, rgb, out_dir):
     return path
 
 
-def build_all(out_dir):
-    paths = [save_png(name, fn(), out_dir) for name, fn in GENERATORS.items()]
-    paths += [save_png(name, normal_from_albedo(GENERATORS[src](), k), out_dir) for name, (src, k) in NORMALS.items()]
+def _normal(src, k):
+    rgb = GENERATORS[src]()
+    return normal_from_height(HEIGHTS[src], k) if src in HEIGHTS else normal_from_albedo(rgb, k)
+
+
+def build_all(out_dir, only=None):
+    """Write every texture, or just the names in `only` (albedo and normal names both work)."""
+    pick = (lambda n: True) if not only else (lambda n: n in only)
+    paths = [save_png(name, fn(), out_dir) for name, fn in GENERATORS.items() if pick(name)]
+    paths += [save_png(name, _normal(src, k), out_dir) for name, (src, k) in NORMALS.items() if pick(name)]
     return paths
