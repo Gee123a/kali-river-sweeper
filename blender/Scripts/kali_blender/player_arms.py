@@ -21,6 +21,7 @@ import math
 import bpy  # noqa: F401
 from mathutils import Matrix, Quaternion, Vector
 
+from . import arm_hand as AH
 from . import rigging_common as rc
 from . import tool_swing as T
 
@@ -30,7 +31,7 @@ FBX_PATH = rc.FBX_DIR + "/SK_PlayerArms.fbx"
 BLEND_PATH = "blender/Animation/Rigs/SK_PlayerArms.blend"
 PALETTE_PNG = rc.TEX_DIR + "/T_PlayerArms_Palette.png"
 MATERIAL = "M_PlayerArms_Palette"
-TRI_BUDGET = (800, 2400)
+TRI_BUDGET = (12000, 24000)            # 9 Dec (JC): realistic skin (Human Base Meshes arm, ~9k tris per arm)
 PALETTE = rc.Palette([
     ("skin", "#C98B5F"), ("skin_dark", "#A86F49"), ("nail", "#E2B08A"), ("sleeve", "#F97316"),
     ("sleeve_dark", "#C2410C"), ("cuff", "#FDBA74"),
@@ -93,7 +94,6 @@ POLE_GRIP_IN_CAMERA = (0.24, -0.42, 0.28)
 POLE_LEFT_ON_SHAFT = 0.35
 SHOULDER_SLACK = 0.08                    # the shoulder blade moves this far at most (shrug / protraction), metres
 UPPER_LEN, FORE_LEN = 0.30, 0.27
-WRIST_U, WRIST_W = 0.026, -0.080         # wrist point in the hand frame
 # The right hand's pose is copied from a photo taken from the eyes (JC holding a spoon pointing forward-up, 5 Dec),
 # in camera axes (x right, y up, z forward): the handle direction, the back of the hand (faces outward-right, toward
 # the eye a little) and the forearm (elbow -> wrist, coming in from the bottom-right). The whole set is turned so the
@@ -108,6 +108,7 @@ GRIP = {"R": {"roll": 345, "oblique": 20, "sign": 1, "ext": 25, "dev": 10},
         "L": {"roll": 165, "oblique": 20, "sign": -1, "ext": 25, "dev": 0}}
 # Anatomical ranges (deg) checked by the QA: wrist extension 70 / flexion 80 / radial 25 / ulnar 40; elbow 0..145.
 WRIST_LIMITS = {"ext": 70.0, "flex": 80.0, "radial": 25.0, "ulnar": 40.0}
+HOLD_SLACK = 0.005                       # arm_violation below this still holds the tool (the QA allows 0.01)
 
 
 def knuckle_dir(side, thumb_side, back):
@@ -261,141 +262,31 @@ def wrist_angles(side, across, back, wdir, forearm):
     return ext, rad
 
 
-FINGERS = ("Index", "Middle", "Ring", "Pinky")
-# (s across the knuckle row, knuckle w, length, half width, flexion of the 3 joints in the grip, deg)
-FINGER_SPEC = ((0.0318, 0.012, 0.074, 0.0100, (46, 84, 46)), (0.0108, 0.016, 0.082, 0.0102, (48, 86, 48)),
-               (-0.0104, 0.014, 0.077, 0.0098, (50, 88, 50)), (-0.0310, 0.007, 0.062, 0.0090, (54, 90, 52)))
+def _make_hand(side, grip_z):
+    origin, across, back, wdir, _f = _hand_frame(side, grip_z)
+    return AH.Hand(side, origin, across, back, wdir, (_tool_frame().to_3x3() @ Z).normalized())
 
 
-def _hand_points(side, grip_z):
-    """(P, chains): P(s, u, w) maps hand coordinates to world; chains = {finger: joint points} in the grip pose.
-    Fingers: [palm stub, knuckle, PIP, DIP, tip]; thumb: [CMC, MCP, IP, tip]."""
-    origin, across, back, wdir, _forearm = _hand_frame(side, grip_z)
-    shaft = (_tool_frame().to_3x3() @ Z).normalized()
-    slope = shaft.dot(wdir) / shaft.dot(across)        # the shaft runs obliquely across the palm
-
-    def P(s, u, w):                     # s = toward the index finger, u = back of the hand, w = knuckle direction
-        return origin + across * s + back * u + wdir * w
-
-    def on_shaft(s, u, w):              # same, but w measured from where the shaft crosses this finger's line
-        return P(s, u, w + s * slope)
-
-    chains = {}
-    for name, (s, kw, L, _hw, bends) in zip(FINGERS, FINGER_SPEC):
-        pts, ang = [on_shaft(s, 0.027, kw - 0.012), on_shaft(s, 0.027, kw)], 0.0
-        for length, bend in zip((0.46 * L, 0.29 * L, 0.25 * L), bends):
-            ang += math.radians(bend)
-            pts.append(pts[-1] + (wdir * math.cos(ang) - back * math.sin(ang)) * length)
-        chains[name] = pts
-    # thumb: metacarpal starts inside the thenar pad, bends round the front of the shaft over the index finger
-    chains["Thumb"] = [P(0.004, 0.026, -0.060), P(0.037, 0.006, -0.036), on_shaft(0.045, -0.021, -0.017),
-                       on_shaft(0.031, -0.039, 0.009)]
-    return P, chains, (across, back, wdir)
+# The realistic skin (arm_hand / arm_source, 9 Dec JC): each hand placed with its palm on the shaft, its fingers and
+# thumb closed round it by joint angles (AH.Hand.grip). The rest pose is that grip.
+HANDS = {side: _make_hand(side, gz) for side, gz in (("R", 0.0), ("L", LEFT_ON_SHAFT))}
+FINGER_META = {side: HANDS[side].bones() for side in "RL"}          # [(bone, head, tail, parent)] at rest
+REST_HAND = {side: (HANDS[side].wrist, (HANDS[side].a, HANDS[side].b, HANDS[side].w)) for side in "RL"}
 
 
-def finger_bones(side, grip_z):
-    """[(bone, head, tail, parent, curl axis, curl angle rad)] in world space. One bone per phalanx; the palm stub
-    of each finger and the thumb metacarpal stay on the hand. A bone turns about `axis` by -open * angle to open
-    (straighten) its joint, or further closed for a squeeze (open < 0)."""
-    _P, chains, (across, _b, _w) = _hand_points(side, grip_z)
-    out = []
-    for name, pts in chains.items():
-        first = 1                                   # fingers: bones from the knuckle; thumb: from the MCP
-        parent = f"{side}_Hand"
-        for k in range(first, len(pts) - 1):
-            d0, d1 = pts[k] - pts[k - 1], pts[k + 1] - pts[k]
-            axis = d0.cross(d1)
-            ang = d0.angle(d1)
-            axis = axis.normalized() if axis.length > 1e-9 else across
-            bone = f"{side}_{name}{k}"
-            out.append((bone, pts[k], pts[k + 1], parent, axis, ang))
-            parent = bone
-    return out
+def _sleeve_geom(mb, side, sh, el, across):
+    """Rolled shirt sleeve over the upper arm (the skin's upper-arm stub ends inside it), running off screen."""
+    upper = f"{side}_Arm"
+    u = (sh - el).normalized()
+    e1 = (across - u * across.dot(u)).normalized()
 
-
-FINGER_META = {side: finger_bones(side, gz) for side, gz in (("R", 0.0), ("L", LEFT_ON_SHAFT))}
-
-
-def _rest_hand(side, grip_z):
-    P, _c, axes = _hand_points(side, grip_z)
-    return P(0.0, WRIST_U, WRIST_W), axes
-
-
-REST_HAND = {side: _rest_hand(side, gz) for side, gz in (("R", 0.0), ("L", LEFT_ON_SHAFT))}
-
-
-def _hand_geom(mb, side, grip_z, bone):
-    """Low-poly hand modelled open (palm splitting into four boxy fingers, thumb out of the thenar pad) and posed
-    into a grip round the shaft. Each phalanx is skinned to its own finger bone (finger_bones)."""
-    P, chains, (across, back, wdir) = _hand_points(side, grip_z)
-    W = {bone: 1.0}
-
-    def box_chain(pts, half_w, half_t, width_dir, name):
-        """Chamfered box (8 verts) per bone; a narrow loop on each side of every joint makes the knuckle crease."""
-        rings, weights = [], []
-        for k in range(len(pts) - 1):
-            wk = W if k == 0 else {f"{side}_{name}{k}": 1.0}
-            d = (pts[k + 1] - pts[k]).normalized()
-            e1 = (width_dir - d * width_dir.dot(d)).normalized()
-            e2 = d.cross(e1)
-            for j, inset in ((k, 0.12 if k else 0.0), (k + 1, 0.12 if k + 2 < len(pts) else 0.0)):
-                c = pts[j].lerp(pts[k + 1 if j == k else k], inset)
-                rings.append(rc.ring(c, d, e1, half_w[j], e2, half_t[j], 8, 4.0, math.pi / 8))
-                weights.append(wk)
-        # blunt fingertip: one smaller ring just past the end
-        tip_dir = (pts[-1] - pts[-2]).normalized()
-        e1 = (width_dir - tip_dir * width_dir.dot(tip_dir)).normalized()
-        rings.append(rc.ring(pts[-1] + tip_dir * half_t[-1] * 0.6, tip_dir, e1, half_w[-1] * 0.7, tip_dir.cross(e1),
-                             half_t[-1] * 0.6, 8, 4.0, math.pi / 8))
-        weights.append(weights[-1])
-        mb.loft(rings, weights, ["skin"] * (len(rings) - 2) + ["nail"], cap0="skin", cap1="nail")
-
-    # palm: wrist -> knuckle row; the thenar side (+s) swells toward the thumb
-    palm = [  # (w, centre s, half width, half thickness, centre u)
-        (-0.084, 0.000, 0.026, 0.019, 0.026), (-0.062, 0.003, 0.034, 0.020, 0.026), (-0.036, 0.004, 0.042, 0.019, 0.026),
-        (-0.008, 0.001, 0.043, 0.016, 0.027), (0.016, 0.000, 0.0425, 0.0135, 0.027),
-    ]
-    rings = [rc.ring(P(cs, cu, w), wdir, across, hw, back, ht, 12, 3.4) for w, cs, hw, ht, cu in palm]
-    mb.loft(rings, [W] * len(palm), ["skin"] * (len(palm) - 1), cap0="skin", cap1="skin")
-    # fingers: widths fill the knuckle row so the palm splits into them; bones 0.46 : 0.29 : 0.25 of the length
-    for name, (_s, _kw, _L, hw, _b) in zip(FINGERS, FINGER_SPEC):
-        box_chain(chains[name], [hw, hw, hw * 0.97, hw * 0.90, hw * 0.80], [0.0125, 0.0152, 0.0108, 0.0092, 0.0075],
-                  across, name)
-    box_chain(chains["Thumb"], [0.0200, 0.0150, 0.0120, 0.0098], [0.0175, 0.0125, 0.0102, 0.0082], wdir, "Thumb")
-    return P(0.0, WRIST_U, WRIST_W), across
-
-
-def _arm_geom(mb, side, wrist, hand, across):
-    """Forearm (flat wrist, swelling toward the elbow), elbow, upper arm in a rolled sleeve running off screen."""
-    sh, el, _er = arm_joints(side, wrist, REST_HAND[side][1])
-    fore, upper = f"{side}_Forearm", f"{side}_Arm"
-    f, u = (el - wrist).normalized(), (sh - el).normalized()
-
-    def ring(c, axis, r1, r2):
-        e1 = (across - axis * across.dot(axis)).normalized()
-        return rc.ring(c, axis, e1, r1, axis.cross(e1), r2, 12, 2.4)
-
-    rows = [  # (centre, axis, half sizes, colour of the band that follows, weights)
-        (wrist - f * 0.006, f, 0.0265, 0.0190, "skin", {hand: 1.0}),
-        (wrist + f * 0.018, f, 0.0260, 0.0190, "skin", {hand: 0.5, fore: 0.5}),
-        (wrist + f * 0.045, f, 0.0275, 0.0215, "skin", {fore: 1.0}),
-        (wrist + f * 0.120, f, 0.0360, 0.0310, "skin", {fore: 1.0}),
-        (wrist + f * 0.190, f, 0.0400, 0.0360, "skin", {fore: 1.0}),
-        (el - f * 0.035, f, 0.0385, 0.0365, "skin", {fore: 0.85, upper: 0.15}),
-        (el - f * 0.014, (f * 2 + u).normalized(), 0.0405, 0.0390, "skin", {fore: 0.65, upper: 0.35}),
-        (el, (f + u).normalized(), 0.0420, 0.0405, "skin", {fore: 0.5, upper: 0.5}),        # rounded elbow
-        (el + u * 0.014, (u * 2 + f).normalized(), 0.0415, 0.0400, "skin", {fore: 0.35, upper: 0.65}),
-        (el + u * 0.040, u, 0.0420, 0.0400, "skin", {fore: 0.15, upper: 0.85}),
-        (el + u * 0.110, u, 0.0440, 0.0420, "cuff", {upper: 1.0}),            # bare elbow and biceps, then the sleeve
-        (el + u * 0.112, u, 0.0470, 0.0450, "sleeve", {upper: 1.0}),
-        (el + u * 0.135, u, 0.0480, 0.0460, "sleeve_dark", {upper: 1.0}),
-        (el + u * 0.140, u, 0.0470, 0.0450, "sleeve", {upper: 1.0}),
-        (sh, u, 0.0500, 0.0480, "sleeve", {upper: 1.0}),
-        (sh + u * 0.45, u, 0.0520, 0.0500, None, {upper: 1.0}),
-    ]
-    mb.loft([ring(c, ax, r1, r2) for c, ax, r1, r2, _c, _w in rows], [r[5] for r in rows], [r[4] for r in rows[:-1]],
-            cap0="skin", cap1="sleeve_dark")
-    return sh, el
+    def ring(c, r1, r2):
+        return rc.ring(c, u, e1, r1, u.cross(e1), r2, 16, 2.2)
+    rows = [(el + u * 0.080, 0.050, 0.047, "cuff"), (el + u * 0.084, 0.060, 0.057, "cuff"),
+            (el + u * 0.100, 0.063, 0.060, "sleeve"), (el + u * 0.112, 0.064, 0.061, "sleeve_dark"),
+            (el + u * 0.120, 0.063, 0.060, "sleeve"), (sh, 0.064, 0.062, "sleeve"), (sh + u * 0.45, 0.066, 0.064, None)]
+    mb.loft([ring(c, r1, r2) for c, r1, r2, _k in rows], [{upper: 1.0}] * len(rows), [r[3] for r in rows[:-1]],
+            cap1="sleeve_dark")
 
 
 def _bones_world():
@@ -408,7 +299,7 @@ def _bones_world():
     for side, gz in (("R", 0.0), ("L", LEFT_ON_SHAFT)):
         grip = tool.translation + shaft * gz
         out.append((f"{side}_Hand", grip, grip + shaft * 0.08, "ToolHolder"))
-        out += [(b, h, t, par) for b, h, t, par, _ax, _an in finger_bones(side, gz)]
+        out += FINGER_META[side]
     return out
 
 
@@ -417,9 +308,17 @@ def build(material):
     rig_inv = T.RIG_MATRIX.inverted()
     mb = rc.MeshBuilder(PALETTE)
     joints = {}
-    for side, gz in (("R", 0.0), ("L", LEFT_ON_SHAFT)):
-        wrist, across = _hand_geom(mb, side, gz, f"{side}_Hand")
-        joints[side] = (*_arm_geom(mb, side, wrist, f"{side}_Hand", across), wrist)
+    for side in ("R", "L"):
+        wrist, axes = REST_HAND[side]
+        sh, el, _er = arm_joints(side, wrist, axes)
+        verts, faces, weights, nails = HANDS[side].skin(sh, el, FORE_LEN)
+        base = len(mb.verts)
+        for v, w in zip(verts, weights):
+            mb.vert(v, w)
+        for f, nail in zip(faces, nails):
+            mb.face([base + i for i in f], "nail" if nail else "skin")
+        _sleeve_geom(mb, side, sh, el, axes[0])
+        joints[side] = (sh, el, wrist)
     bones = [(n, rig_inv @ h, rig_inv @ t, p, True) for n, h, t, p in _bones_world()]
     for side, (sh, el, wrist) in joints.items():
         bones.append((f"{side}_Arm", rig_inv @ sh, rig_inv @ el, None, True))
@@ -677,13 +576,19 @@ def _barrel_left(holder, s, th, flip):
         @ _tool_frame().inverted()
 
 
+def _reach_margin(st):
+    """Cost of a rest hold that already uses over half the shoulder's slack: the take's moves need the rest (9 Dec:
+    the realistic hand put the wrist higher over the grip and the idle sway pulled the left hand off the barrel)."""
+    return max(0.0, st["slack"] - 0.4 * SHOULDER_SLACK) * 50
+
+
 def _siphon_left(holder):
     """(s, theta, flip) of the left grip on the siphon barrel its arm holds best at rest."""
     if "siphon_left" not in _CACHE:
         def cost(s_, th, fl):
             st = arm_state("L", _barrel_left(holder, s_, th, fl))
             return (arm_violation(st) * 10 + abs(s_ - SIPHON_LEFT_ON_BARREL) * 2 + abs(st["bend"] - 70) * 0.02
-                    + abs(st["pron"]) * 0.01)                # elbow bent: room for the take's strokes
+                    + abs(st["pron"]) * 0.01 + _reach_margin(st))   # elbow bent: room for the take's strokes
         _CACHE["siphon_left"] = min((cost(s_, th, fl), s_, th, fl) for s_ in (0.12, 0.15, 0.18, 0.2)
                                     for th in range(-180, 180, 15) for fl in (False, True))[1:]
     return _CACHE["siphon_left"]
@@ -719,8 +624,9 @@ def _engine_left(holder):
     if "engine_left" not in _CACHE:
         def cost(ds, th, fl):
             st = arm_state("L", _wand_left(holder, ds, th, fl))
-            return arm_violation(st) * 10 + abs(ds) * 2 + abs(st["bend"] - 80) * 0.02 + abs(st["pron"]) * 0.01
-        _CACHE["engine_left"] = min((cost(ds, th, fl), ds, th, fl) for ds in (-0.02, 0.0, 0.02)
+            return (arm_violation(st) * 10 + abs(ds) * 2 + abs(st["bend"] - 80) * 0.02 + abs(st["pron"]) * 0.01
+                    + _reach_margin(st))
+        _CACHE["engine_left"] = min((cost(ds, th, fl), ds, th, fl) for ds in (-0.04, -0.02, 0.0, 0.02, 0.04)
                                     for th in range(-180, 180, 15) for fl in (False, True))[1:]
     return _CACHE["engine_left"]
 
@@ -799,7 +705,7 @@ def take_states(take):
             st_l = arm_state("L", dh_l, er)
             er = st_l["er"]
             out.append({"H": holder, "Load": load, "q": q, "R": (dh_r, fk_state("R", q)), "L": (dh_l, st_l),
-                        "grip": left, "hold": arm_violation(st_l) == 0})
+                        "grip": left, "hold": arm_violation(st_l) < HOLD_SLACK})
             continue
         if at_rest:
             left = home_left
@@ -817,7 +723,7 @@ def take_states(take):
                 st_l = arm_state("L", _left_dh(tool_move, *left), er_mix)
         er = st_l["er"]
         out.append({"H": holder, "Load": load, "q": q, "R": (dh_r, fk_state("R", q)), "L": (_left_dh(tool_move, *left), st_l),
-                    "grip": left, "hold": arm_violation(st_l) == 0})
+                    "grip": left, "hold": arm_violation(st_l) < HOLD_SLACK})
     # the left hand lets go where its arm cannot hold the shaft, and takes hold again after: ease to L_FREE and back
     free_dh = _dh_of("L", *fk_hand("L", L_FREE)[2:])
     away = [not fr["hold"] for fr in out]
@@ -836,9 +742,46 @@ def take_states(take):
     return out
 
 
+# Finger motion (9 Dec, JC): every joint of every finger has its own angle (AH.LIMITS keeps them in human range).
+# FINGER_KEYS give how open each hand is; on top of that the fingers do not move as one block:
+STAGGER = {"Thumb": -0.8, "Index": 0.0, "Middle": 0.6, "Ring": 1.2, "Pinky": 1.8}   # frames: a grasp rolls index -> pinky
+OPEN_SPREAD = {"Index": 5.0, "Middle": 0.0, "Ring": -4.0, "Pinky": -10.0}         # deg: an open hand fans out
+SQUEEZE = {"finger": (10.0, 0.0, 12.0, 8.0), "Thumb": (4.0, 6.0, 8.0, 10.0)}      # deg per unit of squeeze
+# idle loops: each finger shifts its hold a little on its own (opening amounts of sin(2 pi f / n), sin(4 pi f / n))
+IDLE_FIDGET = {"Thumb": (0.04, 0.02), "Index": (0.07, -0.03), "Middle": (0.04, 0.03), "Ring": (0.05, -0.02),
+               "Pinky": (0.08, 0.04)}
+RELAXED_OPEN = 0.55                       # a free hand (let go of the tool) hangs half open
+
+
+def hand_pose(side, opened):
+    """{chain: angles} for opening amounts {chain: o}: 0 = the grip, 1 = open hand, < 0 = squeeze harder."""
+    h, out = HANDS[side], {}
+    for c in AH.CHAINS:
+        o, g = opened[c], h.grip[c]
+        if o >= 0:
+            a = tuple(x + (y - x) * o for x, y in zip(g, (0.0, OPEN_SPREAD.get(c, 0.0), 0.0, 0.0)))
+        else:
+            a = tuple(x - o * d for x, d in zip(g, SQUEEZE["Thumb" if c == "Thumb" else "finger"]))
+        out[c] = AH.clamp(c, a)
+    return out
+
+
+def finger_open(take, f, side, let_go=0.0):
+    """{chain: opening} of one hand at frame f."""
+    keys, n, i = FINGER_KEYS.get(take), TAKES[take], 0 if side == "R" else 1
+    out = {}
+    for c in AH.CHAINS:
+        lag = STAGGER[c] * min(1.0, f / 4, (n - f) / 4)      # no lag on the first / last frames: takes start, end home
+        o = rc.hermite_keys(keys, f - lag)[i] if keys else 0.0
+        if take.startswith("Idle_"):
+            a1, a2 = IDLE_FIDGET[c]
+            o += a1 * math.sin(2 * math.pi * f / n) + a2 * math.sin(4 * math.pi * f / n)
+        out[c] = o + (RELAXED_OPEN - o) * let_go
+    return out
+
+
 def pose_at(rig, take, f, fingers=None):
-    """Bones at frame f of a take (take_states). fingers = [(frame, (R open, L open))]: 0 = grip, 1 = fully open,
-    < 0 = squeeze."""
+    """Bones at frame f of a take (take_states). Fingers: finger_open (FINGER_KEYS of the take)."""
     fr = take_states(take)[f]
     hw = fr["H"]
     world, arm_inv, bones = rig.matrix_world, rig.matrix_world.inverted(), rig.data.bones
@@ -848,18 +791,19 @@ def pose_at(rig, take, f, fingers=None):
     out = {"ToolHolder": (basis.to_quaternion(), basis.translation.copy()),
            "ToolLoad": (lb.to_quaternion(), lb.translation.copy()),
            "ToolAction": (Quaternion(), Vector((0.0, min(max(act, 0.0), 1.0), 0.0)))}
-    opened = rc.hermite_keys(fingers, f) if fingers else (0.0, 0.0)
-    for side, op in zip(("R", "L"), opened):
+    for side in ("R", "L"):
         dh, st = fr[side]
         hb = bones[f"{side}_Hand"]
         posed = arm_inv @ dh @ world @ hb.matrix_local
         rel = bones["ToolHolder"].matrix_local.inverted() @ hb.matrix_local
         hbasis = rel.inverted() @ (arm_inv @ hw).inverted() @ posed
         out[f"{side}_Hand"] = (hbasis.to_quaternion(), hbasis.translation.copy())
-        for bname, _h, _t, _p, axis, ang in FINGER_META[side]:
-            r3 = bones[bname].matrix_local.to_3x3()
-            ax_local = r3.inverted() @ (arm_inv.to_3x3() @ axis)
-            out[bname] = (Matrix.Rotation(-op * ang, 3, ax_local.normalized()).to_quaternion(), None)
+        pose = hand_pose(side, finger_open(take, f, side, fr.get("let_go", 0.0) if side == "L" else 0.0))
+        D = HANDS[side].deltas(pose)
+        for bname, _h, _t, parent in FINGER_META[side]:
+            rk = (world @ bones[bname].matrix_local).to_3x3()
+            qp = D.get(parent, Matrix.Identity(3))
+            out[bname] = ((rk.inverted() @ qp.inverted() @ D[bname] @ rk).to_quaternion(), None)
         ub, fb = bones[f"{side}_Arm"], bones[f"{side}_Forearm"]
         sh, el, wrist = st["sh"], st["el"], st["wrist"]
         fo_w = _aimed(world @ fb.matrix_local, el, wrist)

@@ -203,8 +203,8 @@ arms = [o for o in bpy.data.objects if o.type == "ARMATURE"]
 ms = [o for o in bpy.data.objects if o.type == "MESH"]
 FINGER_BONES = [b[0] for sd in "RL" for b in PA.FINGER_META[sd]]
 ARM_BONES = ["ToolHolder", "ToolLoad", "ToolAction", "R_Hand", "L_Hand", "R_Arm", "L_Arm", "R_Forearm", "L_Forearm"] + FINGER_BONES
-check(len(FINGER_BONES) == 28 and len(arms) == 1 and sorted(arms[0].data.bones.keys()) == sorted(ARM_BONES),
-      "SK_PlayerArms bones ToolHolder, ToolLoad, ToolAction, R/L_Hand, R/L_Arm, R/L_Forearm + 14 finger bones per hand")
+check(len(FINGER_BONES) == 30 and len(arms) == 1 and sorted(arms[0].data.bones.keys()) == sorted(ARM_BONES),
+      "SK_PlayerArms bones ToolHolder, ToolLoad, ToolAction, R/L_Hand, R/L_Arm, R/L_Forearm + 15 finger bones per hand (thumb 3)")
 check(len(ms) == 1 and PA.TRI_BUDGET[0] <= tris(ms[0]) <= PA.TRI_BUDGET[1], f"SK_PlayerArms tris {tris(ms[0]) if ms else None}")
 check(bool(ms) and skin_stats(ms[0], ARM_BONES)[0] == 0, "SK_PlayerArms unweighted 0")
 for name, frames in PA.TAKES.items():
@@ -373,7 +373,8 @@ for sd in "RL":
     check(jump < 0.08, f"{sd} elbow follows the hand without flips (elbow step at most hand step + {jump:.3f} m)")
 q = PA.rest_fk()
 check(all(lo <= x <= hi for x, (lo, hi) in zip(q, PA.FK_LIMITS)), f"right arm rest angles inside FK_LIMITS {[round(x) for x in q]}")
-w = PA.take_states("Idle_Hold")[0]["R"][1]["wrist"]
+_st = PA.take_states("Idle_Hold")[0]["R"]       # the middle of the hand: wrist .. grip (9 Dec: the realistic hand's wrist
+w = (_st[1]["wrist"] + _st[0] @ PA.HANDS["R"].o) / 2   # sits higher over the shaft, the fist itself is what shows)
 cam = (-w.x + T.SOCKET_IN_CAMERA[0], w.z + T.SOCKET_IN_CAMERA[1], -w.y + T.SOCKET_IN_CAMERA[2])
 check(cam[2] > 0.25 and abs(cam[0]) / cam[2] < 0.95 and -cam[1] / cam[2] < 0.5, f"right hand on screen at rest (camera {tuple(round(x, 2) for x in cam)})")
 
