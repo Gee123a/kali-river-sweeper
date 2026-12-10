@@ -89,12 +89,13 @@ namespace KaliRiverSweeper.Rigging.EditorTools
             foreach (Collider c in go.GetComponentsInChildren<Collider>(true)) Object.DestroyImmediate(c);
             if (sp.ColR > 0f)
             {
-                // the player walks round it; Ignore Raycast keeps it out of the animals' own ground and wall checks
-                var cap = go.AddComponent<CapsuleCollider>();
-                cap.direction = 2;
-                cap.radius = sp.ColR;
-                cap.height = sp.ColLen;
-                cap.center = new Vector3(0f, sp.Height, 0f);
+                // the player walks round it: upright sides at least 1 m tall (11 Dec: the walking capsule rode up over
+                // the low round capsule of the goat and the dog); Ignore Raycast keeps it out of the animals' own
+                // ground and wall checks
+                float h = Mathf.Max(1f, sp.Height + sp.ColR + 0.3f);
+                var box = go.AddComponent<BoxCollider>();
+                box.size = new Vector3(sp.ColR * 2f, h, sp.ColLen);
+                box.center = new Vector3(0f, 0.05f + h * 0.5f, 0f);
                 go.layer = 2;
             }
             KaliAnimal a = go.GetComponent<KaliAnimal>() ?? go.AddComponent<KaliAnimal>();
