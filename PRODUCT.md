@@ -4,12 +4,12 @@
 
 ## Platform
 
-desktop (Unity 2022.3.46f1 LTS URP at 1920x1080 / 1280x720) + browser preview (`tools/play-3d.html`)
+desktop (Unity 2022.3.46f1 LTS URP at 1920x1080 / 1280x720)
 
 ## Users
 
 - Primary players: Indonesian university students, indie desktop gamers, and academic Computer Graphics (IMT01303501 ALP) jurors evaluating gameplay and visual craft during a 3-minute live desktop demo.
-- Internal builders: 4-person student team (Ivan on Core C#, JC on Blender low-poly props/rigging/lighting, Wesley on environment & URP shaders, Niki on Unity uGUI/TextMeshPro HUD, VFX, and audio).
+- Internal builders: 4-person student team (roles in [README.md](./README.md#team-and-role-ownership)).
 
 ## Product Purpose
 
@@ -21,7 +21,7 @@ Unlike generic casual cleaning simulators or sci-fi HUDs, KALI grounds every mec
 
 ## Operating Context
 
-- Primary runtime: Unity 2022.3.46f1 LTS (URP) desktop game rendered at 1920x1080 and 1280x720 (16:9), plus standalone Three.js browser prototype (`tools/play-3d.html`).
+- Primary runtime: Unity 2022.3.46f1 LTS (URP) desktop game rendered at 1920x1080 and 1280x720 (16:9).
 - Live game art style: Flat-faceted stylized low-poly 3D assets built in Blender 5.3.0 (verified `SK_ExcavatorAmfibi`, 20 `SM_Tool_*` meshes, `SM_Trash_MedicalBag`, `SM_Trash_SyringeBox`) under warm tropical Golden Hour (`3400K`) transitioning to dark Monsoon Storm overcast (`#334155`).
 - Live HUD events come exclusively from `RiverGameManager.Instance` (`OnStateChanged` ~10 Hz, `OnToolUnlocked`, `OnEquippedToolChanged`, `OnHazardOrAlert`, `OnWeatherChanged`, `OnEndingTriggered`).
 
@@ -48,7 +48,6 @@ Unlike generic casual cleaning simulators or sci-fi HUDs, KALI grounds every mec
 
 - Live C# core state machine & contracts: `unity/Assets/_Project/Scripts/Core/RiverGameManager.cs`, `ToolCatalog.cs`, `RiverFlowBuoyancy.cs`, `Player/KaliPlayerController.cs`.
 - 53-node river layout: `unity/Assets/_Project/Data/kali-river-map.json`.
-- Verified Blender 5.3.0 low-poly renders (`docs/jc_excavator_lowpoly_render.png`, `docs/jc_20_tools_lowpoly_render.png`, `docs/jc_tier0_tools_closeup.png`, `docs/jc_trash_b3_lowpoly_render.png`).
 - Existing art tokens: `docs/DESIGN.md`.
 - Anti-reference: Claude's SaaS-card HUD mockup (`uploaded_media_1795677964354.jpg`) exhibiting dark rounded-card dashboard slop, contradictory alerts, wrong tool index `#05 Gayung Mandi`, and cluttered permanent keycap chips.
 
