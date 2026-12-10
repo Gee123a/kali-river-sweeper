@@ -22,6 +22,31 @@ namespace KaliRiverSweeper.Core
         /// <summary>A new run starts every villager's lines from the top.</summary>
         public static void Restart() => Cursor.Clear();
 
+        /// <summary>River recovery stage from the Gunung Sampah only, so villager lines never flicker with waterClarity.</summary>
+        public static int RiverStage(RiverGameManager gm)
+        {
+            if (gm == null) return 0;
+            float progress = 1f - Mathf.Clamp01(gm.gunungSampahHealth);
+            if (progress >= 0.999f) return 4;
+            if (progress >= 0.75f) return 3;
+            if (progress >= 0.5f) return 2;
+            if (progress >= 0.25f) return 1;
+            return 0;
+        }
+
+        public static string RiverState(int stage) => "river_" + Mathf.Clamp(stage, 0, 4);
+
+        /// <summary>Next state line for this stage, or null so the caller keeps its dirty/calm fallback.</summary>
+        public static string PickRiver(string npcName, int stage) => Pick(npcName, "state", RiverState(stage));
+
+        /// <summary>True when the villager has at least one line for the stage (does not consume a cursor).</summary>
+        public static bool HasRiver(string npcName, int stage)
+        {
+            if (string.IsNullOrEmpty(npcName)) return false;
+            string state = RiverState(stage);
+            return Rows.Exists(r => r.Name == npcName && r.Category == "state" && r.State == state);
+        }
+
         private static List<Row> Rows
         {
             get
