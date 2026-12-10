@@ -295,7 +295,10 @@ def tripod(hand, r, tv, tp, tool_x):
 # past what fit_handle can tilt to (the fist slid 45 mm up the rod and closed on air). The fist turns onto the bar.
 # (tool, side): (tool-data axis the fist closes round, m along it, deg of roll about it). Searched 10 Dec over side,
 # slide and roll: overhand (back of the hand 0.95 up), 2 cm off the rod, wrist ext -4 / radial 18, pron 14, 0.2 mm in.
-TURNED = {(15, "R"): ((1.0, 0.0, 0.0), 0.02, 30.0)}
+# 10 Dec v4 (JC: "telunjuknya bengkok dan patah"): at 2 cm off the rod the index sat on the rod and curled shut into the
+# palm (90/105/80 deg). Centred on the T, the rod runs between the middle and ring fingers (fanned 18 deg apart), the
+# way a T-handle is gripped: every finger closes round the bar, 1.5 mm in.
+TURNED = {(15, "R"): ((1.0, 0.0, 0.0), 0.0, 30.0)}
 
 
 def turned_move(dh, frame, world, axis, s, roll):

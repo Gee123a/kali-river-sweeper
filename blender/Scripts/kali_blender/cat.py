@@ -170,11 +170,11 @@ def _face_details(mb):
         c = loc + n * 0.0008
         eye = [c + right * (-0.009), c + up * 0.0062, c + right * 0.009, c + up * (-0.0062)]
         ids = [mb.vert(q, head) for q in eye]
-        mb.face(ids if s < 0 else ids[::-1], "eye")
+        mb.face(ids[::-1], "eye")   # 10 Dec (JC: "matanya 1"): both sides face out along n; flipping by side culled one in Unity
         pc = c + n * 0.0006
         pupil = [pc + right * (-0.0018), pc + up * 0.0058, pc + right * 0.0018, pc + up * (-0.0058)]
         ids = [mb.vert(q, head) for q in pupil]
-        mb.face(ids if s < 0 else ids[::-1], "pupil")
+        mb.face(ids[::-1], "pupil")
     # nose: a small pink triangle on the top of the muzzle tip, point down
     loc, nrm = _ray_hit(bvh, (0, -0.30, 0.2865), (0, 1, 0))
     n = nrm.normalized()

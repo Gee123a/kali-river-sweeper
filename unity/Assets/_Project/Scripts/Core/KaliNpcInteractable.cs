@@ -407,7 +407,7 @@ namespace KaliRiverSweeper.Core
             KaliQuestManager quests = KaliQuestManager.Instance;
             string quest = !npc.isEsTehSeller && ambient != null && quests != null ? quests.OfferTitle(ambient.groupId) : null;
             prompt = npc.isEsTehSeller
-                ? $"Warung {npc.npcName} · [G] ikan teri kucing Rp 1.000\n[E] Es Teh · Rp 5.000 · +{RiverGameManager.EsTehHeal} HP\n[R] Extra Joss · Rp 4.000 · stamina {RiverGameManager.ExtraJossMaxStamina:0} selama 3 menit"
+                ? $"Warung {npc.npcName}\n[E] Es Teh · Rp 5.000 · +{RiverGameManager.EsTehHeal} HP\n[R] Extra Joss · Rp 4.000 · stamina {RiverGameManager.ExtraJossMaxStamina:0} selama 3 menit\n[G] Ikan teri kucing · Rp 1.000"
                 : quest != null ? "[E] Terima tugas: " + quest
                 : "[E] Bicara dengan " + npc.npcName;
             return true;

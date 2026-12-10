@@ -22,6 +22,7 @@ namespace KaliRiverSweeper.Rigging
         public const int TeriPrice = 1000, FeedsToTame = 5;
         public const float ScratchDamage = 5f, HealEverySeconds = 3f, HealAmount = 1f, ReachM = 1.8f;
         public const string ResourceName = "PF_KucingOren";
+        private static readonly string HealNote = $"Digendong, dia menjilat: +{HealAmount:0} HP tiap {HealEverySeconds:0} detik";
         // cat.py: WALK_SPEED / RUN_SPEED match the stride of the Walk / Run takes (no foot slide); SCRATCH_FRAME at 30 fps
         private const float WalkSpeed = 0.30f, RunSpeed = 2.6f, ScratchHitSeconds = 16f / 30f, ScratchSeconds = 1f;
         private const float LickSeconds = 40f / 30f, EatSeconds = 2f, LiftSeconds = 0.3f, RoamRadiusM = 20f;
@@ -120,13 +121,13 @@ namespace KaliRiverSweeper.Rigging
             if (c == null || c.gm == null || c.gm.State != KaliGameState.Playing) return false;
             if (c.IsHeld)
             {
-                prompt = c.mode == Mode.Held && c.Tame ? "[E] Turunkan kucing" : null;
+                prompt = c.mode == Mode.Held && c.Tame ? "Kucing Oren · jinak\n[E] Turunkan kucing\n" + HealNote : null;
                 return prompt != null;
             }
             if (!c.CanReach(who)) return false;
             if (c.Tame)
             {
-                prompt = "[E] Angkat kucing";
+                prompt = "Kucing Oren · jinak\n[E] Angkat kucing\n" + HealNote;
                 return true;
             }
             string food = teri > 0 ? $"ikan teri {teri}" : "beli teri di Warung Madura";
