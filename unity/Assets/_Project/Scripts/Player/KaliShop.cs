@@ -72,7 +72,7 @@ namespace KaliRiverSweeper.Player
         private Image toolsTab, itemsTab;
         private Text toolsTabText, itemsTabText;
         private readonly List<ToolCard> toolCards = new List<ToolCard>();
-        private readonly ItemCard[] itemCards = new ItemCard[7];
+        private readonly ItemCard[] itemCards = new ItemCard[Items.Length]; // was a fixed 7, which hid the Truk Sampah card (8th item)
         private readonly Text[] holding = new Text[RiverGameManager.HotbarSize];
         private KaliPlayerController player;
         private bool open, showItems;
