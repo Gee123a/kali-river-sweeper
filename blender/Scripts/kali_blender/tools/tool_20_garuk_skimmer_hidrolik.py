@@ -26,6 +26,10 @@ HINGE = Vector((0.0, 0.0, 0.0))
 # boom arms start from.
 RAKE_START = 0.55
 RAKE_TURN = 106.0      # 10 Dec: re-levelled for the lower spear hold (tool +X up), the frame seen edge-on
+# 11 Dec (JC: "ujung alat ATLEAST dekat dengan crosshair ... gagangnya jangan terlalu panjang"): the 2.8 m arms put the
+# rake 3.6 m out, its far corner at (-0.61, 0.31) of the view; shrunk to a 1.5 m reach and a 1.1 m crossbar the head
+# sits ~2.1 m out like the other poles, near the crosshair
+RAKE_SIZE = (0.6, 1.0, 0.55)   # x (crossbar width), y, z (arm length) scale of everything past the yoke
 
 
 def _cyl(verts, radius, depth, loc, rot=(0.0, 0.0, 0.0)):
@@ -99,7 +103,8 @@ def build():
     for k in range(6):
         x = -0.75 + k * 0.30
         parts.append(tc.tag(_seg((x, -0.05, 2.70), (x, -0.05, 2.80), 0.004, 4), 3))
-    turn = Matrix.Translation((0.0, 0.0, RAKE_START)) @ Matrix.Rotation(radians(RAKE_TURN), 4, "Z")
+    turn = (Matrix.Translation((0.0, 0.0, RAKE_START)) @ Matrix.Rotation(radians(RAKE_TURN), 4, "Z")
+            @ Matrix.Diagonal((*RAKE_SIZE, 1.0)))
     for p in parts:
         p.matrix_world = turn @ p.matrix_world
     # centre handle tube from just behind the fist up to the yoke, with a rubber grip for each hand

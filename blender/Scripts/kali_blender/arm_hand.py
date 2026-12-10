@@ -226,7 +226,11 @@ class Hand:
             cost += gap * gap * (0.3 if k < 2 else 1.0) + (max(0.0, -gap - 0.001) ** 2) * 60
         wrap = self._around(self.open[c][0], pts[-1][0])   # the finger goes round the handle, not along it
         cost += max(0.0, WRAP_DEG - wrap) ** 2 * 2e-7
-        return cost + max(0.0, -mcp) ** 2 * 1e-8          # a gripping knuckle flexes, it does not bend back
+        # 11 Dec (JC: "jari masih distorsi"): the 1e-8 alone let every index bend back 9 - 20 deg at the knuckle, and a
+        # finger with no handle in reach stuck out straight from a 90 deg knuckle (#13 / #20 left index). A gripping
+        # knuckle flexes, and the middle joint curls with it.
+        cost += max(0.0, -mcp) ** 2 * 1e-8 + max(0.0, -mcp - 6.0) ** 2 * 1e-5     # a few deg back is a flat index
+        return cost + max(0.0, mcp - pip - 30.0) ** 2 * 1e-6
 
     def _around(self, a, b):
         """Degrees round the grip axis from point a to point b."""

@@ -407,7 +407,9 @@ from kali_blender import tool_grips as TG  # noqa: E402
 _left = {(i, sd): f[8] for i, fs in TG.measure(PA).items() for sd, f in fs.items() if f}
 # known: the engine pump's 57 mm rubber side grip (#18 right fist): the middle finger's root presses 5 mm into it, as
 # skin does under a hard grip on a thick handle; no fit cleared it (10 Dec: machine moved out, handle widened, slide)
-_PRESS = {(18, "R"): 0.0055}
+# and the Ganco Derek winch line runs under the left index along the pole (#13 left, 11 Dec: the index wraps the
+# pole like its neighbours instead of shutting into the palm), the thin line pressing 3 mm into it.
+_PRESS = {(18, "R"): 0.0055, (13, "L"): 0.0035}
 _bad = {k: round(v * 1000, 1) for k, v in _left.items() if v > _PRESS.get(k, 0.002)}
 check(not _bad, f"every hand clears its tool mesh at the idle hold (> 2 mm inside: {_bad})")
 

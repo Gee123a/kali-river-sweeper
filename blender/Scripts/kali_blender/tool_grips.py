@@ -133,6 +133,13 @@ ROOT_OPEN_MAX = 0.012                   # m when its root is on another part: th
 FAN = (-6, 6, -12, 12, -18, 18)         # deg of sideways spread tried on a finger whose root still touches the tool
 SLIDES = (0.015, -0.015, 0.03, -0.03, 0.045, -0.045, 0.06, -0.06)   # m along the handle tried when a hand will not fit
 SLIDE_OK, SLIDE_GAIN = 0.001, 0.0005    # m: a fit this clean stops the slide search; a slide must clear this much more
+ODD_COST = 0.003                        # m of skin a finger shut into the palm or bent back counts as (11 Dec, JC:
+                                        # "jari masih distorsi": the clean fit on #13 left shut the index off the shaft)
+
+
+def _odd(pose):
+    """Fingers off the handle: shut into the palm (knuckle at its 90 deg stop) or bent back past 10 deg."""
+    return sum(1 for c in ("Index", "Middle", "Ring", "Pinky") if pose[c][0] >= 85 or pose[c][0] < -10)
 
 
 def _enclosed(bvh, p):
@@ -217,6 +224,13 @@ def fit_fingers(hand, r, bvh, roots=True):
             lt = max(dt.values())
             if _split(dt, roots)[1][c] < chains[c] - 1e-4 and lt <= max(d.values()):
                 pose, d, chains = trial, dt, _split(dt, roots)[1]
+    # 11 Dec (JC: "jari masih distorsi", Ganco Derek): with the winch line beside the pole the index found no clear
+    # wrap and shut into the palm (90/105/80) while the others held the pole. It wraps the way its neighbour does; the
+    # thin line then presses into it, as a real line under the fingers would.
+    if pose["Index"][0] >= 85 and pose["Middle"][0] < 85:
+        pose = dict(pose)
+        pose["Index"] = AH.clamp("Index", pose["Middle"])
+        d = check(pose, r + mp)
     left = max(d.values())
     if roots and left > SLIDE_OK:
         other = fit_fingers(hand, r, bvh, roots=False)
@@ -367,13 +381,14 @@ def measure(PA):
                 rest = (fr[side][0] @ PA.grip_hand_move(idx, side, fit)).inverted()
                 bvh = BVHTree.FromPolygons([rest @ v for v in tv], tp)
                 shift, pose, left = fit_fingers(PA.HANDS[side], f[0], bvh)
-                if best is None or left < best[0] - SLIDE_GAIN:       # a slide shows: it has to buy a clear fit
-                    best = (left, f[:5] + (s0 + s, shift, pose, left))
+                score = left + ODD_COST * _odd(pose)
+                if best is None or score < best[0] - SLIDE_GAIN:      # a slide shows: it has to buy a clear fit
+                    best = (score, f[:5] + (s0 + s, shift, pose, left))
                 if best[0] <= SLIDE_OK:
                     break
             out[idx][side] = best[1] if best else None
             if best:
                 b = best[1]
                 print(f"GRIP {idx:02d} {side} r {b[0] * 1000:.1f} slide {b[5] * 1000:.0f} shift {b[6] * 1000:.1f} "
-                      f"left {best[0] * 1000:.1f} mm")
+                      f"left {b[8] * 1000:.1f} mm odd {_odd(b[7])}")
     return out

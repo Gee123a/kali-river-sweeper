@@ -104,4 +104,4 @@ BoxCollider:
   m_Enabled: 1
   serializedVersion: 3
   m_Size: {x: 0.08, y: 0.2602, z: 0.017}
-  m_Center: {x: 0, y: 0.0899, z: 0}
+  m_Center: {x: 0, y: 0.049899995, z: 0}

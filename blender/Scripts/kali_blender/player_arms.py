@@ -88,9 +88,11 @@ HANG_TAKES = ("Idle_Hang", "EmberLempar", "JalaTebar", "PompaSedot", "Idle_Sipho
 SIPHON_TAKES = ("Idle_Siphon", "PompaSiphon")
 # ... and held higher and further out than the other hanging tools (camera space move, deg) so its barrel slants into
 # the view and the left hand on it can be seen; every siphon take's keys are on top of this.
-SIPHON_REST_MOVE = ((-0.08, 0.05, 0.12), (25.0, 0.0, 0.0))    # 10 Dec v3 (JC: "tangannya masi jelek"): tipped 40 deg
-# more so the barrel runs down out of the view: at -15 it ran away from the camera and the left hand on it lay over the
-# right fist. Now the right fist on the T sits low right, the left hand 20 cm down the barrel (held every frame).
+SIPHON_REST_MOVE = ((0.0, 0.10, 0.14), (0.0, 0.0, 0.0))   # 10 Dec v4 (JC: "tangannya bengkok patah", "aslinya megang
+# pake 2 tangan, tangan kiri telapak menghadap atas"): searched over the rest move and the left grip together: the right
+# wrist straight on the T (ext -1, radial -12, was flexed), barrel 32 deg down into the water, both hands in view and apart
+# (0.66 of the screen), the left underhand on the barrel (palm 0.72 up), no let-go in Idle_Siphon / PompaSiphon.
+SIPHON_LEFT = (0.26, -135, True)           # left grip on the barrel (s m down, deg round it, flipped): _siphon_left
 SIPHON_LEFT_ON_BARREL = 0.15                # the left arm reaches the barrel bent only this high up
 # The engine pump (#18, 7 Dec JC v3): the right fist holds its upright side handle (the hold rolled ENGINE_REST_MOVE so
 # the handle stands up, the machine beside it), the left hand its suction wand on the end of the hose. The hose is the
@@ -120,8 +122,11 @@ POLE_HEAD = 1.52
 # corner (1.14, -1.15), the head at (-0.38, -0.11), the front hand underhand on the bottom edge (0.28, -0.95), its elbow
 # bent 81 deg below it (the old hold ran the left forearm across the lower half of the view); the shaft 0.52 m clear.
 # The tool's +X (net mouth, dipper cup, hooks: every pole tool is modelled so) points up (0.96): the nets scoop open side up.
-POLE_Q = (84.5, -13.9, 30.1, 54.9, 32.5, -47.2, -34.0)
-POLE_LEFT_ON_SHAFT = 0.30
+# 10 Dec v4 (JC: "ujung alat ATLEAST dekat dengan crosshair, biar control gampang"): searched again for the head near the
+# centre: head (-0.18, -0.03) (was (-0.38, -0.11)), right fist off the bottom-right corner (1.21, -1.29), front hand
+# underhand palm 0.98 up at the bottom edge (0.42, -0.93), shaft 0.54 m clear of the eye; no let-go in any pole take.
+POLE_Q = (86.5, -27.4, -11.4, 40.1, 65.0, -59.0, -34.0)
+POLE_LEFT_ON_SHAFT = 0.25
 # 10 Dec (JC): the front hand holds the pole underhand, palm up (the takes scoop upward). The old end-for-end turn put
 # it overhand. Searched with POLE_Q for a relaxed wrist: palm 0.98 up, supination 58 (limit 80), wrist ext 24, ulnar 24.
 POLE_LEFT_TURN = 75.0                   # deg round the shaft from the rest grip: the front hand's home
@@ -628,15 +633,8 @@ def _reach_margin(st):
 
 
 def _siphon_left(holder):
-    """(s, theta, flip) of the left grip on the siphon barrel its arm holds best at rest."""
-    if "siphon_left" not in _CACHE:
-        def cost(s_, th, fl):
-            st = arm_state("L", _barrel_left(holder, s_, th, fl))
-            return (arm_violation(st) * 10 + abs(s_ - SIPHON_LEFT_ON_BARREL) * 2 + abs(st["bend"] - 70) * 0.02
-                    + abs(st["pron"]) * 0.01 + _reach_margin(st))   # elbow bent: room for the take's strokes
-        _CACHE["siphon_left"] = min((cost(s_, th, fl), s_, th, fl) for s_ in (0.12, 0.15, 0.18, 0.2)
-                                    for th in range(-180, 180, 15) for fl in (False, True))[1:]
-    return _CACHE["siphon_left"]
+    """(s, theta, flip) of the left grip on the siphon barrel: SIPHON_LEFT (searched with SIPHON_REST_MOVE)."""
+    return SIPHON_LEFT
 
 
 def _engine():
