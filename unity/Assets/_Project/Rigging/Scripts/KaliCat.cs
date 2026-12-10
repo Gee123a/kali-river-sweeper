@@ -1,5 +1,6 @@
 using System.Collections.Generic;
 using UnityEngine;
+using KaliRiverSweeper.Audio;
 using KaliRiverSweeper.Core;
 using KaliRiverSweeper.Player;
 
@@ -55,6 +56,8 @@ namespace KaliRiverSweeper.Rigging
         private bool scratched;
         private int fed;
         private readonly List<Vector3> path = new List<Vector3>();
+        private AudioSource voice, purr;               // JC 11 Dec: angry when it scratches, a meow when it licks, purrs held
+        private bool purring;
 
         private bool Tame => fed >= FeedsToTame;
         private bool IsHeld => mode == Mode.Lift || mode == Mode.Held || mode == Mode.Scratch;
@@ -81,6 +84,42 @@ namespace KaliRiverSweeper.Rigging
             instance = this;
             anim = GetComponentInChildren<Animator>();
             socket = FindDeep(transform, "Socket_Hold");
+            voice = AddVoice(false);
+            purr = AddVoice(true);
+            purr.clip = Resources.Load<AudioClip>("AnimalSounds/SFX_Kucing_Dengkur");
+        }
+
+        private AudioSource AddVoice(bool loop)
+        {
+            AudioSource s = gameObject.AddComponent<AudioSource>();
+            s.playOnAwake = false;
+            s.loop = loop;
+            s.spatialBlend = 1f;
+            s.rolloffMode = AudioRolloffMode.Linear;
+            s.minDistance = 1.5f;
+            s.maxDistance = 18f;
+            s.dopplerLevel = 0f;
+            return s;
+        }
+
+        private static float Sfx => KaliAudioDirector.Instance != null ? KaliAudioDirector.Instance.sfxVolume : 0.75f;
+
+        // Resources/AnimalSounds/SFX_Kucing_* from Rigging/Editor/generate_animal_sounds.py
+        private void Say(string kind, float loud)
+        {
+            AudioClip clip = Resources.Load<AudioClip>("AnimalSounds/SFX_Kucing_" + kind);
+            if (clip == null) return;
+            voice.pitch = Random.Range(0.95f, 1.06f);
+            voice.PlayOneShot(clip, Sfx * loud);
+        }
+
+        // purrs while the tame cat is held (own flag: isPlaying reads false while the pause menu pauses the listener)
+        private void Purr(bool on)
+        {
+            if (on == purring || purr.clip == null) return;
+            purring = on;
+            if (on) { purr.volume = Sfx * 0.5f; purr.Play(); }
+            else purr.Stop();
         }
 
         private void Start()
@@ -243,6 +282,7 @@ namespace KaliRiverSweeper.Rigging
 
         private void Update()
         {
+            Purr(gm != null && gm.State == KaliGameState.Playing && mode == Mode.Held);
             if (gm == null || gm.State != KaliGameState.Playing)
             {
                 Play(IsHeld ? "Held" : mode == Mode.Sit ? "Sit" : "Idle");
@@ -262,7 +302,12 @@ namespace KaliRiverSweeper.Rigging
                         nextHeal = Time.time + HealEverySeconds;
                         gm.playerHealth = Mathf.Min(gm.maxPlayerHealth, gm.playerHealth + HealAmount);
                     }
-                    if (!licking && Time.time >= nextLick) { licking = true; lickEnd = Time.time + LickSeconds; }
+                    if (!licking && Time.time >= nextLick)
+                    {
+                        licking = true;
+                        lickEnd = Time.time + LickSeconds;
+                        Say(Random.value < 0.5f ? "Meong1" : "Meong2", 0.8f);   // happy
+                    }
                     if (licking && Time.time >= lickEnd) { licking = false; nextLick = Time.time + Random.Range(2.5f, 4.5f); }
                     Play(licking ? "Held_Lick" : "Held");      // tongue out at the player's face now and then
                     break;
@@ -305,6 +350,7 @@ namespace KaliRiverSweeper.Rigging
         private void SetMode(Mode m, float seconds)
         {
             if (m == Mode.Held) licking = false;
+            if (m == Mode.Scratch) Say("Marah", 1f);   // hiss, then a growl
             mode = m;
             modeStart = Time.time;
             modeUntil = Time.time + seconds;

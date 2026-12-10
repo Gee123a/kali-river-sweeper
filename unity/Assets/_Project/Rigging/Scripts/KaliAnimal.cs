@@ -1,5 +1,6 @@
 using System.Collections.Generic;
 using UnityEngine;
+using KaliRiverSweeper.Audio;
 using KaliRiverSweeper.Core;
 using KaliRiverSweeper.Player;
 
@@ -14,7 +15,9 @@ namespace KaliRiverSweeper.Rigging
     /// - all are solid (JC 11 Dec: "kalau nabrak player, jangan tembus"): the player walks round them;
     /// - hit with a tool swing (KaliPlayerController -> TryHitNearest): a little startled hop, then they run off away
     ///   from the player (the Walk take sped up); a chicken is knocked back a little first;
-    /// - walked into by the player: a chicken is knocked away ("ayam kecil, terpental sedikit"), the others step aside.
+    /// - walked into by the player: a chicken is knocked away ("ayam kecil, terpental sedikit"), the others step aside;
+    /// - voices (JC 11 Dec: "tambahin suara hewan"): a call now and then (Resources/AnimalSounds/SFX_{Name}_Call1/2,
+    ///   from Rigging/Editor/generate_animal_sounds.py), _Alarm when hit or knocked; 3D, only within earshot.
     /// Spawned after the scene loads from Resources/PF_* (KaliAnimalBuilder), so Main.unity needs no change.
     /// </summary>
     public class KaliAnimal : MonoBehaviour
@@ -27,18 +30,19 @@ namespace KaliRiverSweeper.Rigging
             public float ColR, ColLen;           // solid body: half width and length of its box (0 = none)
             public float Hop, Flee, FleeMul;     // hit: startled hop (m), run-off distance (m), run speed / walk speed
             public bool Knock;                   // small enough to be knocked back when hit or walked into
+            public float Loud, Hear, CallMin, CallMax;   // voice: loudness, heard up to (m), seconds between calls
         }
 
         public static readonly Species[] All =
         {
             new Species { Name = "Ayam", Walk = 0.40f, Roam = 6f, Height = 0.3f, PerSide = 4, ColR = 0.12f, ColLen = 0.32f,
-                          Hop = 0.3f, Flee = 3.5f, FleeMul = 3.0f, Knock = true },
+                          Hop = 0.3f, Flee = 3.5f, FleeMul = 3.0f, Knock = true, Loud = 0.5f, Hear = 16f, CallMin = 5f, CallMax = 14f },
             new Species { Name = "Kambing", Walk = 0.55f, Roam = 9f, Height = 0.5f, PerSide = 2, ColR = 0.16f, ColLen = 0.75f,
-                          Hop = 0.18f, Flee = 4f, FleeMul = 2.6f },
+                          Hop = 0.18f, Flee = 4f, FleeMul = 2.6f, Loud = 0.75f, Hear = 24f, CallMin = 8f, CallMax = 22f },
             new Species { Name = "Sapi", Walk = 0.75f, Roam = 12f, Height = 1.0f, PerSide = 1, ColR = 0.36f, ColLen = 2.0f,
-                          Hop = 0.06f, Flee = 2.5f, FleeMul = 1.6f },
+                          Hop = 0.06f, Flee = 2.5f, FleeMul = 1.6f, Loud = 1f, Hear = 32f, CallMin = 14f, CallMax = 35f },
             new Species { Name = "Anjing", Walk = 0.60f, Roam = 30f, Height = 0.4f, Total = 1, ColR = 0.14f, ColLen = 0.7f,
-                          Hop = 0.15f, Flee = 6f, FleeMul = 3.2f },
+                          Hop = 0.15f, Flee = 6f, FleeMul = 3.2f, Loud = 0.85f, Hear = 30f, CallMin = 10f, CallMax = 28f },
         };
 
         public int species;
@@ -61,6 +65,10 @@ namespace KaliRiverSweeper.Rigging
         private float moveMul = 1f;                    // Walk speed and Walk take speed while running off
         private Vector3 hopFrom, hopTo, fleeDir;
         private float hopStart = -10f, hopLen, hopHeight, fleeDist, fleeMul, nextBump;
+        private AudioSource voice;
+        private AudioClip[] calls;
+        private AudioClip alarm;
+        private float nextCall, pitch = 1f;
         private Species Sp => All[species];
         private bool Hopping => Time.time - hopStart < hopLen;
 
@@ -135,7 +143,17 @@ namespace KaliRiverSweeper.Rigging
             }
         }
 
-        private void Awake() => anim = GetComponentInChildren<Animator>();
+        private void Awake()
+        {
+            anim = GetComponentInChildren<Animator>();
+            voice = gameObject.AddComponent<AudioSource>();
+            voice.playOnAwake = false;
+            voice.spatialBlend = 1f;                   // heard from where it stands
+            voice.rolloffMode = AudioRolloffMode.Linear;
+            voice.minDistance = 1.5f;
+            voice.maxDistance = Sp.Hear;
+            voice.dopplerLevel = 0f;
+        }
 
         private void Start()
         {
@@ -144,6 +162,10 @@ namespace KaliRiverSweeper.Rigging
             if (player != null) playerBody = player.GetComponent<CharacterController>();
             if (home == Vector3.zero) { home = transform.position; side = SideOf(home); }
             if (anim != null) anim.cullingMode = AnimatorCullingMode.CullUpdateTransforms;
+            calls = new[] { Clip("Call1"), Clip("Call2") };
+            alarm = Clip("Alarm");
+            pitch = Random.Range(0.92f, 1.08f);         // each one its own voice
+            nextCall = Time.time + Random.Range(1f, Sp.CallMax);
             SetMode(Random.value < 0.5f ? Mode.Idle : Mode.Graze, Random.Range(1f, 6f));
         }
 
@@ -153,6 +175,7 @@ namespace KaliRiverSweeper.Rigging
             {
                 if (Hopping) { hopStart = -10f; transform.position = hopTo; }
                 Play("Idle");
+                Chatter(false);
                 return;
             }
             if (Hopping)
@@ -164,6 +187,7 @@ namespace KaliRiverSweeper.Rigging
             }
             if (hopStart > 0f) { hopStart = -10f; transform.position = hopTo; RunOff(); }
             CheckBump();
+            Chatter(mode != Mode.Flee);
             switch (mode)
             {
                 case Mode.Flee:
@@ -211,6 +235,29 @@ namespace KaliRiverSweeper.Rigging
             hopStart = Time.time;
             if (anim != null) anim.speed = 1f;
             Play("Idle");
+            nextCall = Time.time + Random.Range(Sp.CallMin, Sp.CallMax);
+            if (hopScale > 0f) Say(alarm, 1f);                          // hit or knocked: squawk, bleat, moo, yelp
+            else if (Random.value < 0.4f) Say(calls[Random.Range(0, calls.Length)], 0.8f);   // nudged aside
+        }
+
+        private AudioClip Clip(string kind) => Resources.Load<AudioClip>("AnimalSounds/SFX_" + Sp.Name + "_" + kind);
+
+        // the timer also runs while the shift is off, so they don't all call at once when it starts
+        private void Chatter(bool canCall)
+        {
+            if (Time.time < nextCall) return;
+            nextCall = Time.time + Random.Range(Sp.CallMin, Sp.CallMax);
+            if (canCall) Say(calls[Random.Range(0, calls.Length)], 1f);
+        }
+
+        private void Say(AudioClip clip, float loud)
+        {
+            if (clip == null || voice == null) return;
+            Camera cam = Camera.main;
+            if (cam != null && (cam.transform.position - transform.position).sqrMagnitude > Sp.Hear * Sp.Hear) return;
+            voice.pitch = pitch * Random.Range(0.96f, 1.04f);
+            float sfx = KaliAudioDirector.Instance != null ? KaliAudioDirector.Instance.sfxVolume : 0.75f;
+            voice.PlayOneShot(clip, sfx * Sp.Loud * loud);
         }
 
         private void RunOff()
