@@ -58,6 +58,7 @@ namespace KaliRiverSweeper.Core
         private const float ApproachGap = 2f;         // stops this far from the player
         private const float ApproachEpsilon = 0.05f;  // one shared slack for "close enough" (stop and talk)
         private const float ApproachTimeout = 12f;    // give up after this long
+        private const float ApproachMaxRise = 3f;     // player this far above/below (roof, fell out of the map): not a chat
         private const float ApproachTalkSeconds = 4f;
         private const float ApproachCooldown = 60f;   // global: one approach at most this often
         private const float NudgeInterval = 120f;     // unasked approach at most this often
@@ -655,9 +656,11 @@ namespace KaliRiverSweeper.Core
             Vector3 playerPos;
             if (approachPhase != ApproachPhase.Back
                 && (gm.isMonsoonStorm || now > approachUntil || !TryPlayerOnFoot(out playerPos)
-                    || Flat(playerPos - transform.position).magnitude > ApproachLeave))
+                    || Flat(playerPos - transform.position).magnitude > ApproachLeave
+                    || Mathf.Abs(playerPos.y - transform.position.y) > ApproachMaxRise
+                    || WasHit()))
             {
-                approachPhase = ApproachPhase.Back; // player swam/boarded, storm, timeout or too far: walk home
+                approachPhase = ApproachPhase.Back; // player swam/boarded/fell, storm, timeout, too far, or hit us: walk home
             }
 
             if (approachPhase == ApproachPhase.Back)
@@ -709,6 +712,13 @@ namespace KaliRiverSweeper.Core
             }
 
             FaceTowards(playerPos, dt);
+        }
+
+        // Pukul or geprek mid-approach: nobody stays chatty after that.
+        private bool WasHit()
+        {
+            KaliHitStagger stagger = GetComponent<KaliHitStagger>();
+            return stagger != null && (stagger.IsStaggering || stagger.IsSquashed);
         }
 
         private void FinishApproach(float now)
@@ -767,7 +777,7 @@ namespace KaliRiverSweeper.Core
             {
                 if (!npc.CanApproach(stage)) continue;
                 float d = Flat(npc.transform.position - playerPos).magnitude;
-                if (d < bestDist && npc.LineToPlayerClear(playerPos)) { bestDist = d; best = npc; }
+                if (d < bestDist && Mathf.Abs(playerPos.y - npc.transform.position.y) <= ApproachMaxRise && npc.LineToPlayerClear(playerPos)) { bestDist = d; best = npc; }
             }
             return best;
         }

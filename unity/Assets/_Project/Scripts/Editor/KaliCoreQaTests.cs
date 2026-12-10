@@ -146,6 +146,7 @@ namespace KaliRiverSweeper.Editor
                 VerifyRiverBanksRealScene,
                 VerifyCrewWorkers,
                 VerifyNpcRiverStages,
+                VerifyMoneySaturates,
                 VerifyBakedSceneContentAndProps
             };
 

@@ -1880,8 +1880,9 @@ namespace KaliRiverSweeper.Core
         {
             if (amount <= 0) return;
             int prevCumulative = cumulativeEarnings;
-            rupiah += amount;
-            cumulativeEarnings += amount;
+            // Saturate at int.MaxValue: mashing [U] 2,140 times used to wrap money to minus Rp 2.1 billion.
+            rupiah = (int)System.Math.Min((long)rupiah + amount, int.MaxValue);
+            cumulativeEarnings = (int)System.Math.Min((long)cumulativeEarnings + amount, int.MaxValue);
             CheckToolMilestones(prevCumulative);
         }
 

@@ -86,6 +86,7 @@ namespace KaliRiverSweeper.Player
         private CharacterController controller;
         private Camera cam;
         private Vector3 initialSpawnPos;
+        public const float WorldFloorY = -10f; // below this the player has fallen out of the map (same floor as IsSane)
         private float initialYaw;
         private float yaw;
         private float pitch;
@@ -289,6 +290,16 @@ namespace KaliRiverSweeper.Player
                 else if (gm.activeEnding != GameEnding.None && WasKeyPressed(KeyAction.R)) gm.RestartRun();
                 scoopHolding = false;
                 return;
+            }
+
+            // Fell through the world (bad teleport, physics tunnel): put the player back on the nearest bank instead of falling forever.
+            if (transform.position.y < WorldFloorY && !isAboardTruk && !isAboardExcavator)
+            {
+                verticalVel = 0f;
+                SetSwimmingState(gm, false, false, false);
+                TeleportPlayer(FindUnstuckLandPoint(transform.position, gm != null ? gm.currentWaterLevelY : 0f));
+                ResetStuckMonitor();
+                gm?.NotifyInfo("Jatuh keluar peta. Dipindahkan ke titik aman.");
             }
 
             // demo only: U = +Rp 1.000.000 (counts as earnings)
