@@ -88,7 +88,9 @@ HANG_TAKES = ("Idle_Hang", "EmberLempar", "JalaTebar", "PompaSedot", "Idle_Sipho
 SIPHON_TAKES = ("Idle_Siphon", "PompaSiphon")
 # ... and held higher and further out than the other hanging tools (camera space move, deg) so its barrel slants into
 # the view and the left hand on it can be seen; every siphon take's keys are on top of this.
-SIPHON_REST_MOVE = ((-0.08, 0.05, 0.12), (-15.0, 0.0, 0.0))   # 10 Dec: 7 cm lower, hands at the bottom of the view
+SIPHON_REST_MOVE = ((-0.08, 0.05, 0.12), (25.0, 0.0, 0.0))    # 10 Dec v3 (JC: "tangannya masi jelek"): tipped 40 deg
+# more so the barrel runs down out of the view: at -15 it ran away from the camera and the left hand on it lay over the
+# right fist. Now the right fist on the T sits low right, the left hand 20 cm down the barrel (held every frame).
 SIPHON_LEFT_ON_BARREL = 0.15                # the left arm reaches the barrel bent only this high up
 # The engine pump (#18, 7 Dec JC v3): the right fist holds its upright side handle (the hold rolled ENGINE_REST_MOVE so
 # the handle stands up, the machine beside it), the left hand its suction wand on the end of the hose. The hose is the
@@ -97,6 +99,7 @@ SIPHON_LEFT_ON_BARREL = 0.15                # the left arm reaches the barrel be
 ENGINE_TAKES = ("Idle_PompaMesin", "PompaMesinSedot")
 ENGINE_REST_MOVE = ((-0.12, 0.10, 0.15), (-15.0, 0.0, 75.0))   # searched 7 Dec, 5 cm lower 10 Dec: no arm violation
 ENGINE_TOOL = "tool_18_pompa_mesin_rumput_49cc"
+ENGINE_LEFT = (-0.03, -70, True)            # left grip on the wand (ds m, deg round it, flipped): _engine_left
 LOAD_SWING = {"PompaMesinSedot": [(0, (0, 0, 0)), (6, (5, 0, 9)), (10, (6, -6, 10)), (14, (5, 6, 8)),
                                   (18, (6, -6, 10)), (22, (5, 6, 8)), (26, (6, -4, 9)), (30, (2, 0, 3)),
                                   (36, (0, 0, 0))]}   # roll + pitch dip the nozzle (left of the inlet), yaw sweeps
@@ -662,15 +665,11 @@ def _wand_left(holder, ds, th, flip):
 
 
 def _engine_left(holder):
-    """(ds, theta, flip) of the left grip on the wand its arm holds best at rest."""
-    if "engine_left" not in _CACHE:
-        def cost(ds, th, fl):
-            st = arm_state("L", _wand_left(holder, ds, th, fl))
-            return (arm_violation(st) * 10 + abs(ds) * 2 + abs(st["bend"] - 80) * 0.02 + abs(st["pron"]) * 0.01
-                    + _reach_margin(st))
-        _CACHE["engine_left"] = min((cost(ds, th, fl), ds, th, fl) for ds in (-0.04, -0.02, 0.0, 0.02, 0.04)
-                                    for th in range(-180, 180, 15) for fl in (False, True))[1:]
-    return _CACHE["engine_left"]
+    """(ds, theta, flip) of the left grip on the wand. 10 Dec v3 (JC: "pergelangan ketekuk"): searched over the rest
+    wrist and every frame of PompaMesinSedot's hose swing. The old pick flexed the wrist 42 deg at the wand end (ds -0.04
+    ran past the 9 cm rubber grip); th -80 was straighter at rest but let go for 23 frames of the swing. This one holds
+    every frame: wrist ext -12 at rest (15 at most), radial 23, pron -6."""
+    return ENGINE_LEFT
 
 
 def cat_hand_dh(side):

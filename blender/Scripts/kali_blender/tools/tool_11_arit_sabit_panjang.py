@@ -3,12 +3,13 @@ socket at the tip, and a crescent steel blade seated on the tip. The blade swing
 back down toward the user, and its sharp concave edge faces the user. Blade chord ~0.30 m, band
 0.04 m wide at the base tapering to a point. The pole does not pass through the blade.
 
-Grip at the origin (black wrap) ~0.4 m above the butt cap.
+Grip at the origin (black wrap) ~0.75 m above the butt cap. 10 Dec v3 (JC: "megangnya lebih dalam, gagang mundurin"):
+the pole, ferrule and blade sit HELD_DEEPER m back, the wrap stays in the fist.
 """
 import bpy  # must be first
 import bmesh
 from math import atan2, cos, degrees, radians, sin, sqrt
-from mathutils import Vector
+from mathutils import Matrix, Vector
 from kali_blender import tools_common as tc
 
 SPEC = {
@@ -30,6 +31,7 @@ BLADE_CHORD = 0.30          # tip-to-base straight distance
 BLADE_C = (0.13, 0.99)      # centre of the blade arc (x, z): below the blade so the edge faces the user
 BASE_WIDTH = 0.04           # band width at the base, tapering to a point at the tip
 HALF_T = 0.003              # half blade thickness along Y
+HELD_DEEPER = 0.35         # m everything but the grip wrap moves down the pole axis
 
 
 def _add(op, **kw):
@@ -124,4 +126,6 @@ def build():
     blade_pts = _crescent()
     blade = _prism(blade_pts, HALF_T)
     parts.append(tc.tag(blade, 1))
+    for p in parts[:1] + parts[2:]:
+        p.matrix_world = Matrix.Translation((0, 0, -HELD_DEEPER)) @ p.matrix_world
     return parts

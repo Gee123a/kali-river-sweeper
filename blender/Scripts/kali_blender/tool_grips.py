@@ -231,6 +231,17 @@ def fit_fingers(hand, r, bvh, roots=True):
 PRECISION = (1,)
 TRIPOD = {"Middle": (45.0, 0.0, 45.0, 20.0), "Ring": (65.0, 0.0, 80.0, 50.0), "Pinky": (70.0, 0.0, 85.0, 55.0)}
 BUTT_OUT = 0.025                        # m of handle end past the thumb-index web
+PINCH_SPAN = 0.06                       # m of handle from its end that the pinch can touch
+
+
+def flat_half(tv, o, shaft, x):
+    """Half thickness across a flat handle's face (x) over its first PINCH_SPAN from the end. 10 Dec v3 (JC: "sendok
+    kayak ngawang"): the pinch closed on the round 85th-percentile radius (11.9 mm) of a 4 mm thick spoon handle, thumb,
+    index and middle finger hung 9 mm off its faces."""
+    x = (x - shaft * x.dot(shaft)).normalized()
+    butt = min((v - o).dot(shaft) for v in tv)
+    px = [(v - o).dot(x) for v in tv if (v - o).dot(shaft) < butt + PINCH_SPAN]
+    return (max(px) - min(px)) / 2
 
 
 def tripod(hand, r, tv, tp, tool_x):
@@ -280,6 +291,36 @@ def tripod(hand, r, tv, tp, tool_x):
     return pose, Q, max(d.values())
 
 
+# 10 Dec v3 (JC: "tangan kanan menggenggam apa? ngawang"): the siphon's T crossbar runs 90 deg off the rest grip axis,
+# past what fit_handle can tilt to (the fist slid 45 mm up the rod and closed on air). The fist turns onto the bar.
+# (tool, side): (tool-data axis the fist closes round, m along it, deg of roll about it). Searched 10 Dec over side,
+# slide and roll: overhand (back of the hand 0.95 up), 2 cm off the rod, wrist ext -4 / radial 18, pron 14, 0.2 mm in.
+TURNED = {(15, "R"): ((1.0, 0.0, 0.0), 0.02, 30.0)}
+
+
+def turned_move(dh, frame, world, axis, s, roll):
+    """Rest-space hand move putting the grip frame (frame at rest, the hand moved by dh) on the tool's axis (tool data)
+    s m along it from the origin, rolled roll deg about it from the rest grip's X."""
+    z = (world.to_3x3() @ Vector(axis)).normalized()
+    x = (dh @ frame).to_3x3() @ Vector((1, 0, 0))
+    x = Matrix.Rotation(math.radians(roll), 3, z) @ (x - z * x.dot(z)).normalized()
+    g = Matrix((x, z.cross(x), z)).transposed().to_4x4()
+    g.translation = world @ (Vector(axis) * s)
+    return dh.inverted() @ g @ frame.inverted()
+
+
+def turned_fit(PA, side, dh, frame, world, edges, tv, tp, axis, s, roll):
+    """turned_move fitted: the fit tuple grip_hand_move takes (its own move in slot 9, palm push included)."""
+    m = turned_move(dh, frame, world, axis, s, roll)
+    f = radius_in(edges, dh @ m @ frame)
+    if not f:
+        return None
+    rest = (dh @ m).inverted()
+    shift, pose, left = fit_fingers(PA.HANDS[side], f[0], BVHTree.FromPolygons([rest @ v for v in tv], tp))
+    return (f[0], 0.0, 0.0, 0.0, 0.0, 0.0, AH.GRIP_R, pose, left,
+            m @ Matrix.Translation(-PA.HANDS[side].grip_shift(shift)))
+
+
 def measure(PA):
     """{index: {"R": fit_handle(...) + (slide, shift radius, {chain: angles}, m of skin left inside) or None, "L": ...}}
     for every tool in the catalog."""
@@ -298,14 +339,21 @@ def measure(PA):
             if side == "L" and not left_used(idx, head):
                 out[idx][side] = None
                 continue
+            if (idx, side) in TURNED:
+                out[idx][side] = t = turned_fit(PA, side, fr[side][0], frame, world, edges, tv, tp, *TURNED[(idx, side)])
+                if t:
+                    print(f"GRIP {idx:02d} {side} r {t[0] * 1000:.1f} turned left {t[8] * 1000:.1f} mm")
+                continue
             if idx in PRECISION and side == "R":
                 f = fit_handle(edges, fr[side][0] @ frame)
                 fit = f[:5] + (0.0, AH.GRIP_R)
                 rest = (fr[side][0] @ PA.grip_hand_move(idx, side, fit)).inverted()
                 tool_x = (rest.to_3x3() @ world.to_3x3() @ Vector((1, 0, 0))).normalized()
-                pose, q, left = tripod(PA.HANDS[side], f[0], [rest @ v for v in tv], tp, tool_x)
+                rv, hand = [rest @ v for v in tv], PA.HANDS[side]
+                half = flat_half(rv, hand.o0, hand.shaft, tool_x)
+                pose, q, left = tripod(hand, half, rv, tp, tool_x)
                 out[idx][side] = fit + (pose, left, q.inverted())
-                print(f"GRIP {idx:02d} {side} r {f[0] * 1000:.1f} tripod left {left * 1000:.1f} mm")
+                print(f"GRIP {idx:02d} {side} r {f[0] * 1000:.1f} flat {half * 1000:.1f} tripod left {left * 1000:.1f} mm")
                 continue
             s0, best = SLIDE.get((idx, side), 0.0), None
             for s in (0.0,) + (() if idx in COIL_TOOLS else SLIDES):     # 10 Dec: a hand that will not fit slides
