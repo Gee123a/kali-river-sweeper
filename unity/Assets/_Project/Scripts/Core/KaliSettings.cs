@@ -19,6 +19,21 @@ namespace KaliRiverSweeper.Core
             }
         }
 
+        public const float MinFov = 60f;
+        public const float MaxFov = 100f;
+        public const float DefaultFov = 75f;
+
+        /// <summary>Vertical field of view of the player camera. A wider view eases motion sickness.</summary>
+        public static float FieldOfView
+        {
+            get => PlayerPrefs.GetFloat("kali_fov", DefaultFov);
+            set
+            {
+                PlayerPrefs.SetFloat("kali_fov", Mathf.Clamp(value, MinFov, MaxFov));
+                PlayerPrefs.Save();
+            }
+        }
+
         public static float MasterVolume
         {
             get => PlayerPrefs.GetFloat("kali_volume", 1f);
@@ -59,9 +74,11 @@ namespace KaliRiverSweeper.Core
             ApplyFrameRateCap();
         }
 
+        // Vsync on: frames match the display, so turning no longer tears. targetFrameRate is ignored while vsync is on
+        // and stays as the cap if a driver forces vsync off.
         public static void ApplyFrameRateCap()
         {
-            QualitySettings.vSyncCount = 0;
+            QualitySettings.vSyncCount = 1;
             Application.targetFrameRate = TargetFrameRate;
         }
     }
