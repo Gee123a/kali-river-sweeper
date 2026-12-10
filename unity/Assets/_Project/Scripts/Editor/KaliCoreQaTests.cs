@@ -120,6 +120,7 @@ namespace KaliRiverSweeper.Editor
                 VerifyMonsoonStormCycle,
                 VerifyLiftTableAndScoopRadius,
                 VerifyStorageLevelsAndHolders,
+                VerifyTrukSampah,
                 VerifyPayTrustFinesAndPrick,
                 VerifyBakedDropBoxes,
                 VerifyExcavatorUnloadRepeatsAndBeatsHub,
@@ -144,6 +145,7 @@ namespace KaliRiverSweeper.Editor
                 VerifyRiverBanksAndWidth,
                 VerifyRiverBanksRealScene,
                 VerifyCrewWorkers,
+                VerifyNpcRiverStages,
                 VerifyBakedSceneContentAndProps
             };
 
@@ -2342,6 +2344,10 @@ namespace KaliRiverSweeper.Editor
             Assert(KaliPlayerController.ExcavatorTooSteep(0.6f, 3f), "A bank 3 m up within 3.5 m is too steep to climb");
             Assert(Mathf.Approximately(KaliPlayerController.ExcavatorTurnStep(1f, 1f), 45f) && Mathf.Approximately(KaliPlayerController.ExcavatorTurnStep(-1f, 0.5f), -22.5f),
                 "A/D turn 45 deg/s, D right, A left");
+            Assert(Mathf.Approximately(KaliPlayerController.ExcavatorLookTurn(0f, 90f, 1f), 45f) && Mathf.Approximately(KaliPlayerController.ExcavatorLookTurn(350f, 10f, 1f), 20f)
+                && Mathf.Approximately(KaliPlayerController.ExcavatorLookTurn(0f, -30f, 0.5f), -22.5f), "W steers the hull toward the view at 45 deg/s, the short way, never past it");
+            Assert(Mathf.Approximately(KaliPlayerController.ExcavatorLookThrottle(0f, 0f), 1f) && KaliPlayerController.ExcavatorLookThrottle(0f, 120f) == 0f
+                && Mathf.Abs(KaliPlayerController.ExcavatorLookThrottle(0f, 60f) - 0.5f) < 0.001f, "W throttle: full when lined up, half at 60 deg, pivot in place past 90 deg");
             MethodInfo clampStep = typeof(KaliPlayerController).GetMethod("ClampStepToWorldBounds", BindingFlags.NonPublic | BindingFlags.Static);
             Vector3 clamped = (Vector3)clampStep.Invoke(null, new object[] { new Vector3(RiverMath.MaxWorldX, 0f, 0f), new Vector3(5f, 0f, 0f) });
             Assert(RiverMath.MaxWorldX + clamped.x <= RiverMath.MaxWorldX - 1f + 0.001f, "The machine cannot step past the east map edge");

@@ -28,7 +28,8 @@ namespace KaliRiverSweeper.Editor
             "Assets/_Project/Props/Equipment/Prefabs/PF_Prop_TrashBoomSegment.prefab",
             "Assets/_Project/Props/Equipment/Prefabs/PF_Prop_TongSampahKampung.prefab",
             "Assets/_Project/Props/Equipment/Prefabs/PF_Prop_Gerobak.prefab",
-            "Assets/_Project/Rigging/SK_VillagerNPC.fbx" // Regu Warga (7th shop card)
+            "Assets/_Project/Rigging/SK_VillagerNPC.fbx", // Regu Warga (7th shop card)
+            "Assets/_Project/Props/Equipment/Prefabs/PF_Prop_TrukSampah.prefab" // Truk Sampah (8th, 9 Dec)
         };
 
         [MenuItem("KALI/HUD/Bake Shop Item Icons")]
