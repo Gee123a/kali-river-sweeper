@@ -86,6 +86,10 @@ Shop tools cost Rupiah and can be bought whenever the player has the money (`Buy
 | Sampan | `1,200` | `Rp 166,000` | Kopdes |
 | Excavator | `3,000` | `Rp 1,589,000` | Kopdes; boardable and drivable (built 1 Dec, not yet played) |
 
+**Excavator and drawbridge (`KaliPlayerController`, `KaliDrawbridge`)**: `E` boards and leaves the excavator; it drives on land (3.5 m/s) and on the river (2.5 m/s), scoops with its own catch size (3,000 hold, `E` unloads) and cannot cross houses, piers or the map edge. The two leaves of `Jembatan Utama` lift to 75 degrees (2 s) when the excavator is within 20 m along the river and close beyond 24 m. Not yet driven by a person in a full run.
+
+**Regu Warga crew is visible**: 2, 4 or 6 villagers (levels 1, 2, 3) stand on the banks near Pintu Air and pull bundles from the river while hired; they idle when stopped, hide in storms.
+
 On foot the sack replaces hands; the sampan hold works only while aboard. A click grabs `min(lift, free storage, bundles in reach)`. Trash Boom `Rp 499,000`. Galah 4 m (`Rp 20,000`) has no gameplay use, so the shop shows it as not sold.
 
 **Village quests (`KaliQuestCatalog.cs`)**: five quests, total cash prize `Rp 180,000` (prizes are cash and trust only; `Evakuasi` removed 6 Dec, Ivan's decision).
@@ -108,7 +112,20 @@ On foot the sack replaces hands; the sampan hold works only while aboard. A clic
 | **`Medical`** | `PF_Trash_MedicalBag`, `PF_Trash_SyringeBox` (yellow + red B3 markings) | **Pickup Prick Hazard**: only the Capit role can pick it up. Each click rolls `-4 HP` at `25%` (#3), `12%` (#4), `0%` (#10). Sort at **`Pos Medis B3`** (`Rp 450` per bundle + `+10 HP`). |
 | **`Biohazard`** | `PF_Trash_BiohazardDrum` / `RadioactiveBarrel` (runtime fallback; purple/lime glow) | **Cargo DoT Hazard**: `30 s` safe carry, then escalating DoT (see §2). Ganco role only. Sort at **`Karantina Biohazard`** (`Rp 700` per bundle). |
 
+Spawn mix: 80% Normal, 14% Medical, 6% Biohazard (`RiverGameManager.cs`, mountain HP 1,000,000 at 20 HP per bundle).
+
 Pay per bundle is multiplied by trust: `×1.15` at trust 70+, `×0.75` under audit (trust below 25 until it recovers to 30).
+
+---
+
+## 6. Also In The Game (as built, 6 Dec)
+
+* **Warung**: the seller stands behind the counter and closes during floods. `E` Es Teh (`Rp 5,000`, `+30 HP`, only below max HP); `R` Extra Joss (`Rp 4,000`, stamina 150 for 3 minutes).
+* **Saving**: one autosave slot (every 30 s, on pause, on leaving to the title). Title offers `Lanjutkan`; `Permainan baru` (or `N`) asks twice and deletes the save. An ending also deletes the save. The save keeps the clock, position and view, a boat or excavator ride and the excavator's parking spot. A quest in progress restarts after Continue. Version 1 saves are not loaded.
+* **Settings and help**: sensitivity, volume, music, a 60 FPS cap, `Tampilkan Tutorial Lagi` (5-step skippable tutorial), `Saya terjebak` in Pause (unlocks after 6 s stuck while holding a move key), 9 achievements, `H` or `F1` for the controls sheet.
+* **Trash in the river**: bundles flow around piers, pontoons, moored boats and guide posts, and jam against anything that blocks the whole width. Kampung jetty posts have no colliders yet, so trash passes through them.
+* **Villagers**: can be hit (they stagger and complain), go home at night, do not walk through buildings.
+* **Demo key**: `U` gives `Rp 1,000,000` while playing and counts as earnings. Kept on purpose for demos.
 
 ---
 

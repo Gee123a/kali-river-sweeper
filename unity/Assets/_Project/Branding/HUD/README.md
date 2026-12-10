@@ -39,6 +39,8 @@ All are transparent PNGs. In Unity set **Texture Type = Sprite (2D and UI)**, **
 
 Layout (Niki) and the code that fills the numbers (`KaliHud`, Ivan) are not changed here.
 
+The in-game HUD is drawn in code by `KaliHud` (`Scripts/Player/KaliHud*.cs`); its colour tokens and fonts are in `docs/DESIGN.md`.
+
 ## Rebuild
 
 Source: `blender/Scripts/build_hud.py` (uses the wood materials from `blender/Scripts/build_logo.py`).

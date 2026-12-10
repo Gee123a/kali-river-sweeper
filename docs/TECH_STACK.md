@@ -9,19 +9,14 @@
 | **Rigging & IK** | **Blender Constraints** | Blender IK + Dual `Damped Track` pistons, baked into the FBX | **JC** |
 | **VFX Pipeline** | **Unity Shuriken particles** | built-in Particle System module | **Niki** |
 | **UI & Typography** | **uGUI + TextMeshPro** | `com.unity.ugui` `1.0.0`, `com.unity.textmeshpro` `3.0.6` | **Niki** |
-| **Level Data & Tools** | **JSON + Three.js Browser Preview** | `kali-river-map.json` (53 nodes, `+Z` flow), `tools/play-3d.html`, `tools/map-editor.html` | **Ivan** |
+| **Level Data & Tools** | **JSON** | `kali-river-map.json` (53 nodes, `+Z` flow) | **Ivan** |
 | **Asset Coordination** | **MCP For Unity + Git LFS / `.gitattributes`** | `com.coplaydev.unity-mcp` | **Ivan** |
 
 ---
 
 ## 1. Team Directory
 
-| Member | Role | Student ID | Owned Repository Paths |
-| :--- | :--- | :--- | :--- |
-| **Stevanus Ivan Santoso** (`Ivan`) | Coordinator & Core Lead | `0706012410029` | `unity/Assets/_Project/Scripts/`, `unity/Assets/_Project/Data/`, `tools/`, `docs/` |
-| **Jason Christopher** (`JC`) | Props, 3D, Rigging & Lighting Lead | — | `unity/Assets/_Project/Props/`, `unity/Assets/_Project/Rigging/`, `unity/Assets/_Project/Lighting/` |
-| **Wesley Goeinawan** (`Wesley`) | Environment Architecture & Shaders Lead | `0706012410011` | `unity/Assets/_Project/Environment/`, `unity/Assets/_Project/Shaders/` |
-| **Nicholas Gerwin Mawardji** (`Niki`) | VFX, UI & Narrative Lead | `0706012410015` | `unity/Assets/_Project/VFX/`, `unity/Assets/_Project/UI/` (audio moved to Ivan on 2026-11-29) |
+See [README.md](../README.md#team-and-role-ownership).
 
 ---
 
@@ -41,7 +36,7 @@
 
 ## 3. Core C# Scripts Inventory (`unity/Assets/_Project/Scripts/`)
 
-- `Core/RiverGameManager.cs` — Central state machine, linear water level (`waterLevelY = -0.25 + 0.020 * trash`), Overflow & Sell-Lock (`Q` dump), Rupiah & 3-station sorting (`DiscardLegalAtStation`) vs `Gudang Pengepul`, Medical prick, Biohazard DoT, swim stamina & drowning (`playerHealth`, `swimStamina`), Monsoon countdown, 20-tool milestone unlocks & Kopdes `BuyTool(int)` ownership, `_WaterClarity` global shader push (throttled ~10 Hz).
+- `Core/RiverGameManager.cs` — Central state machine, water level from bundles in the river, Overflow & Sell-Lock (`Q` dump), Rupiah & 3-station sorting (`DiscardLegalAtStation`) vs `Gudang Pengepul`, Medical prick, Biohazard DoT, swim stamina & drowning (`playerHealth`, `swimStamina`), repeating Monsoon storms, 20-tool shop & Kopdes `BuyTool(int)` ownership, `_WaterClarity` global shader push (throttled ~10 Hz).
 - `Core/ToolCatalog.cs` — Authoritative 20 official JC tools (`#01 SM_Tool_SendokMakanBengkok` .. `#20 SM_Tool_GarukSkimmerHidrolik`), cumulative Rupiah milestone costs (`UnlockRupiah`), reach/batch/cooldown/prick-mitigation stats, `WasteClass` & `DiscardStationType` enums.
 - `Core/RiverTrashItem.cs` & `Core/RiverTrashSpawner.cs` — Live active/piled trash registration (`TotalTrashInRiver`), `Normal`/`Medical`/`Biohazard` classification, and upstream `-Z` spawning slowed by `Kampung Bins`.
 - `Core/RiverFlowBuoyancy.cs` — `RiverMath` (`130m × 180m` spline projection & width profile) + `RiverFlowBuoyancy` (`+Z` downstream drift toward `Pintu Air`, dynamic water Y sync) + `RiverWaterSurfaceFollower` + `GunungNodeController` (bottom-anchored scaling).

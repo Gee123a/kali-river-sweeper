@@ -13,21 +13,14 @@ kali-river-sweeper/
 ├── AGENTS.md                                # [Ivan] Master AI rules, directory boundaries & guardrails
 ├── CLAUDE.md                                # [Ivan] Quick AI entry pointer
 ├── README.md                                # [Shared] Overview, team split & quick start
-├── plan_ivan.md                             # [Ivan] Isolated implementation plan (Core C#, Map, Report)
-├── plan_jc.md                               # [JC] Isolated implementation plan (Props, Tools, IK Rig, Lighting)
-├── plan_wesley.md                           # [Wesley] Isolated implementation plan (12 Env Meshes, Shaders)
-├── plan_niki.md                             # [Niki] Isolated implementation plan (VFX, SDG report, narrative)
 ├── docs/
-│   ├── PLAYBOOK.md                          # Master AI-assisted production playbook & rubric scorecard
 │   ├── PRD.md                               # Product Requirements, 20 Kopdes BuyTool tools, swim/stamina/drowning, 3-class waste & 5 endings
 │   ├── ARCHITECTURE.md                      # System design, C# contracts & rigging architecture (this file)
 │   ├── DESIGN.md                            # Visual identity, color palette, PBR rules & HUD typography
 │   ├── TECH_STACK.md                        # Unity 2022.3.46f1 URP, Blender 5.3.0 & poly budgets
-│   ├── TEAM_WORKFLOW.md                     # Integration sequence, Git rules & ready-to-paste prompts
 │   └── KALI_Asset_Master_Tracker.xlsx/.tsv  # Complete asset deliverable tracker
-├── tools/
-│   ├── play-3d.html                         # [Ivan] Standalone Three.js browser prototype (zero Unity needed)
-│   └── map-editor.html                      # [Ivan] Interactive river level layout editor
+├── plan.md                                  # Status, ownership, open work
+├── tools/                                   # [Ivan] helper scripts (make_hud_icons.py)
 └── unity/
     ├── ProjectSettings/ProjectVersion.txt   # Unity 2022.3.46f1
     ├── Packages/manifest.json               # URP 14.0.11, ShaderGraph
@@ -50,7 +43,7 @@ kali-river-sweeper/
 
 ## 2. Single Source of Truth Constants & Coordinate Contract (`RiverMath`)
 
-Defined in `unity/Assets/_Project/Scripts/Core/RiverFlowBuoyancy.cs` and mirrored in `tools/play-3d.html`:
+Defined in `unity/Assets/_Project/Scripts/Core/RiverFlowBuoyancy.cs` :
 
 | Constant / Method | Exact Value / Formula | Impact Across Team |
 | :--- | :--- | :--- |
@@ -58,7 +51,7 @@ Defined in `unity/Assets/_Project/Scripts/Core/RiverFlowBuoyancy.cs` and mirrore
 | `ToWorld3D(mapX, mapY, elev)` | `((mapX - 520) * 0.125, elev, (mapY - 720) * 0.125)` | Converts `kali-river-map.json` nodes into Unity meters. |
 | `RiverCenterMapX(mapY)` | `520 + sin((mapY / 1440) * PI * 1.6) * 58` | Exact S-curve centerline Wesley's `SM_Env_RiverValleyTerrain` riverbed must follow. |
 | `RiverHalfWidthMap(mapY)` | Base width `22.5m`, narrows at `mapY = 740` (Bridge), widens at `mapY < 320` & `mapY = 1220` | Houses/warung madura (`+0.8m` elev) must stay clear of channel banks (`IsInRiver()`); boat navigation (`RiverNavEdges`, `IsPointInBoatChannel`) syncs with `KaliRiverBanks`. |
-| Current Vector & Linear Water Y | `waterLevelY = -0.25f + TotalTrashInRiver * 0.020f` (`Overflow 1.40m`, `Sell-Lock 1.85m`, `Fatal 2.45m`), drift toward **`+Z` downstream** (`Gunung Sampah` `-Z` upstream $\to$ `Pintu Air` `+Z` downstream barrier) | Floating trash (`JC`), water flow UV pan (`Wesley`, **`+V`**), and foam (`Wesley`/`Niki`) align on **`+Z`**. |
+| Current Vector & Linear Water Y | `waterLevelY = 2.45m * clamp01((bundles - 3000) / 5000) + rain rise` (`Overflow 1.40m`, `Sell-Lock 1.85m`, `Fatal 2.45m`), drift toward **`+Z` downstream** (`Gunung Sampah` `-Z` upstream $\to$ `Pintu Air` `+Z` downstream barrier) | Floating trash (`JC`), water flow UV pan (`Wesley`, **`+V`**), and foam (`Wesley`/`Niki`) align on **`+Z`**. |
 
 ---
 
@@ -94,7 +87,7 @@ Menu item **`KALI > Load Default Purpose-Built Map`** splits West/East `Ground_D
 - `Assets/_Project/Props/Equipment/Prefabs/PF_Prop_TrashBoomSegment.prefab`
 - `Assets/_Project/Props/Trash/Prefabs/PF_Trash_{BotolLifeman,BotolSprit,BungkusIndomy,BungkusRisol,BungkusSariBoti,KotakRokok,SachetKecapBingo,SachetMoli,StyrofoamMakanan,AquaBottle_600ml,AquaGalon_19L,MedicalBag,SyringeBox}.prefab` (plus legacy/fallback `PF_Trash_BiohazardDrum` / `PF_Trash_RadioactiveBarrel`)
 - `Assets/_Project/Props/Tools/Prefabs/PF_Tool_<Name>.prefab` (`#01 SendokMakanBengkok` .. `#20 GarukSkimmerHidrolik`)
-  - **Drawbridge (1 Dec)**: the scene object **`"Jembatan Utama"`** (FBX `SM_Env_JembatanUtama`) has two child leaves named exactly **`Jembatan_Daun_Barat`** and **`Jembatan_Daun_Timur`**, each with its origin on its hinge (x = -7.2 and +7.2 m, deck underside). `KaliDrawbridge` attaches itself to the bridge at runtime (no scene change), turns the leaves 75 degrees in 3 s while the excavator is aboard within 14 m along the river, adds kinematic colliders to the leaves, and never closes onto the excavator or player. The fixed deck keeps the baked `MeshCollider`. Keep both names and the pivots when re-exporting; re-bake the map after changing the mesh.
+  - **Drawbridge (1 Dec)**: the scene object **`"Jembatan Utama"`** (FBX `SM_Env_JembatanUtama`) has two child leaves named exactly **`Jembatan_Daun_Barat`** and **`Jembatan_Daun_Timur`**, each with its origin on its hinge (x = -7.2 and +7.2 m, deck underside). `KaliDrawbridge` attaches itself to the bridge at runtime (no scene change), turns the leaves 75 degrees in 2 s while the excavator is aboard within 20 m along the river (closes beyond 24 m), adds kinematic colliders to the leaves, and never closes onto the excavator or player. The fixed deck keeps the baked `MeshCollider`. Keep both names and the pivots when re-exporting; re-bake the map after changing the mesh.
   - **Excavator**: found by the name **`"Landasan Ekskavator"`**; `KaliPlayerController` drives it (land speed 3.5, water 2.5 m/s, turn 45 deg/s) and blocks it only on colliders it does not already touch. Its box collider is about 4.8 x 5.7 x 9.3 m.
 
 ### D. Event Subscriptions for UI & VFX (`RiverGameManager.cs` & `KaliPlayerController.cs` $\leftrightarrow$ `Ivan`: HUD, shop, audio; `Niki`: VFX, SDG report)
@@ -104,7 +97,7 @@ Menu item **`KALI > Load Default Purpose-Built Map`** splits West/East `Ground_D
 - `RiverGameManager.Instance.OnHazardOrAlert(string msg, bool isDanger)` & `OnStationAuditReceipt(StationAuditReceipt)` $\rightarrow$ Display prick, Biohazard DoT, swim stamina/drowning warnings, wrong-station fine receipts, and Sell-Lock alert banners.
 - `KaliPlayerController.OnSwimStateChanged(bool isSwimming)` & `OnAimTargetChanged` $\rightarrow$ Drive swim HUD/wake feedback and crosshair target hazard preview.
 - `RiverGameManager.Instance.OnWeatherChanged(bool isMonsoonStorm)` $\rightarrow$ Toggle `VFX_MonsoonRain` and storm lighting/audio.
-- `RiverGameManager.Instance.OnEndingTriggered(GameEnding)` / `OnEndingWithDiagnosisTriggered(GameEnding, string)` $\rightarrow$ Display `Canvas_SDGImpactReport` for **`TrueSdgVictory`**, **`PartialSurvival`**, **`CompromisedOceanFlush`**, **`FloodFail`**, or **`HealthFail`**.
+- `RiverGameManager.Instance.OnEndingTriggered(GameEnding)` / `OnEndingWithDiagnosisTriggered(GameEnding, string)` $\rightarrow$ Display `Canvas_SDGImpactReport` for **`TrueSdgVictory`**, **`CompromisedOceanFlush`**, **`FloodFail`**, or **`HealthFail`**.
 
 ---
 
