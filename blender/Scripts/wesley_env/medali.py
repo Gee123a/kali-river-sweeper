@@ -1,7 +1,7 @@
 """SM_Env_MedaliPahlawan (Wesley) - the medal Pak RT hands over in the victory cutscene.
 
 Low-poly gold medal: a 16-sided disc with a raised rim and a five-point star on both faces, a small
-gold bar on top and a Merah Putih ribbon (red and white strips) folded into a V above it.
+gold bar on top and two short Merah Putih ribbon stubs; the cutscene draws the neck ribbon on from there.
 Medal disc ~10 cm across, scaled up a little so it reads in the close-up.
 Pivot = disc centre, the face looks along +Z / -Z, the ribbon points up (+Y).
 """
@@ -72,15 +72,14 @@ def build():
     # gold bar and loop on top (after the turn: local -Z of the build frame = up)
     k.box(-0.016, 0.016, -0.004, 0.004, -(R + 0.016), -(R - 0.004), EMAS)
 
-    # Merah Putih ribbon: two strips leaning out into a V, red on the left, white on the right
-    base_z = -(R + 0.012)
-    for side, mat in ((-1, MERAH), (1, PUTIH)):
-        x0 = side * 0.004
-        x1 = side * 0.045
-        top = base_z - 0.13
-        w = 0.013
-        k.hexa([(x0 - w, -0.0025, base_z), (x0 + w, -0.0025, base_z), (x0 + w, 0.0025, base_z), (x0 - w, 0.0025, base_z),
-                (x1 - w, -0.0025, top), (x1 + w, -0.0025, top), (x1 + w, 0.0025, top), (x1 - w, 0.0025, top)], mat)
+    # Merah Putih ribbon stubs: where the neck ribbon leaves the bar. The cutscene draws the rest of the ribbon at
+    # runtime (KaliVictoryCutscene.Ribbon), so it can hang from Pak RT's hands and then lie round the hero's neck.
+    # Two strips, each half red (inner) and half white (outer), 2.5 cm tall above the bar.
+    y0, y1 = -(R + 0.010), -(R + 0.034)
+    for side in (-1, 1):
+        xc = side * 0.012
+        for x0, x1, mat in ((xc - 0.011, xc, MERAH if side > 0 else PUTIH), (xc, xc + 0.011, PUTIH if side > 0 else MERAH)):
+            k.box(x0, x1, -0.0025, 0.0025, y1, y0, mat)
     return k.build(NAME, MATERIALS)
 
 

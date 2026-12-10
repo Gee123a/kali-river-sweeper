@@ -54,3 +54,133 @@ gossip_pair_3,Ibu Tangga Cuci,npc_washer_west_mid,gossip,high_trust,1,"Sekarang 
 gossip_pair_3,Ibu Tangga Cuci,npc_washer_west_mid,gossip,high_trust,2,"Alhamdulillah, Kopdes juga makin ramai bantu alat bersih-bersih.",Pasangan gosip 3 - line B
 gossip_pair_4,Pemancing & Anak,npc_fisher_jetty2,gossip,storm,1,"Langit udah gelap banget, bentar lagi air naik nih!",Pasangan gosip 4 - line A
 gossip_pair_4,Pemancing & Anak,npc_fisher_jetty2,gossip,storm,2,"Ayo beresin barang, jangan sampai ada yang kejebak di pinggir kali!",Pasangan gosip 4 - line B
+pak_rt,Pak RT Agus,npc_pak_rt_spawn,state,river_0,1,"Nak, pos ronda masih bau kali. Bantu angkat sampahnya dulu ya, warga udah pada nunggu.",DRAFT Ivan – Niki review
+pak_rt,Pak RT Agus,npc_pak_rt_spawn,state,river_0,2,"Ayo kerja bakti Minggu pagi, Rek. Kali ini tanggung jawab kita bareng-bareng.",DRAFT Ivan – Niki review
+pak_rt,Pak RT Agus,npc_pak_rt_spawn,state,river_0,3,"Sampah numpuk terus, Nak. RT udah siapin gerobak, tinggal tenaganya.",DRAFT Ivan – Niki review
+pak_rt,Pak RT Agus,npc_pak_rt_spawn,state,river_1,1,"Wes mulai mendingan, Nak. Bau kali udah nggak sampai pos ronda.",DRAFT Ivan – Niki review
+pak_rt,Pak RT Agus,npc_pak_rt_spawn,state,river_1,2,"Kerja bakti kemarin hasilnya kelihatan, Rek. Ayo lanjut, jangan kendor.",DRAFT Ivan – Niki review
+pak_rt,Pak RT Agus,npc_pak_rt_spawn,state,river_1,3,"Airnya udah nggak kecoklatan banget. Tapi tetep, jangan buang sampah sembarangan.",DRAFT Ivan – Niki review
+pak_rt,Pak RT Agus,npc_pak_rt_spawn,state,river_2,1,"Nak, warga mulai ngomong soal mancing. Kali ini kayaknya udah ada yang berani ngajak.",DRAFT Ivan – Niki review
+pak_rt,Pak RT Agus,npc_pak_rt_spawn,state,river_2,2,"Pos ronda sekarang nggak bau lagi, Rek. Ngopi sore jadi enak maneh.",DRAFT Ivan – Niki review
+pak_rt,Pak RT Agus,npc_pak_rt_spawn,state,river_2,3,"Ayo rawat yang udah kita kerjakan. Jangan sampai balik kaya dulu.",DRAFT Ivan – Niki review
+pak_rt,Pak RT Agus,npc_pak_rt_spawn,state,river_3,1,"Esuk-esuk udah ada yang nyemplung di kali, Nak. Anak-anak pada pengen renang.",DRAFT Ivan – Niki review
+pak_rt,Pak RT Agus,npc_pak_rt_spawn,state,river_3,2,"Warga pada ngobrol di pinggir kali sekarang, Rek. Kayak jaman dulu.",DRAFT Ivan – Niki review
+pak_rt,Pak RT Agus,npc_pak_rt_spawn,state,river_3,3,"Kita rapat RT malam minggu, bahas jaga kali. Kamu teka ya, Rek?",DRAFT Ivan – Niki review
+pak_rt,Pak RT Agus,npc_pak_rt_spawn,state,river_4,1,"Nak, kali ini bening. Sumpah, aku wes suwe ora weruh kaya ngene.",DRAFT Ivan – Niki review
+pak_rt,Pak RT Agus,npc_pak_rt_spawn,state,river_4,2,"Matur nuwun, Rek. Warga pada ngomong kaline udah balik kaya jaman simbah.",DRAFT Ivan – Niki review
+pak_rt,Pak RT Agus,npc_pak_rt_spawn,state,river_4,3,"Ayo dijaga bareng. Iki warisan buat anak-anak kita.",DRAFT Ivan – Niki review
+bu_siti,Bu Siti,npc_washer_west_mid,state,river_0,1,"Nak, nyuci di kali sekarang nggak betah. Baunya nggak ilang-ilang, pengen cepet balik.",DRAFT Ivan – Niki review
+bu_siti,Bu Siti,npc_washer_west_mid,state,river_0,2,"Tangga cuci penuh sampah plastik. Aku sampai nggak bisa turun, Nak.",DRAFT Ivan – Niki review
+bu_siti,Bu Siti,npc_washer_west_mid,state,river_0,3,"Emberku sampai kuning, Nak. Padahal airnya cuma buat ngumbah.",DRAFT Ivan – Niki review
+bu_siti,Bu Siti,npc_washer_west_mid,state,river_1,1,"Airnya mulai nggak kuning lagi, Nak. Aku bisa nyuci agak lama sekarang.",DRAFT Ivan – Niki review
+bu_siti,Bu Siti,npc_washer_west_mid,state,river_1,2,"Tangga cuci udah aku sapu. Tapi sampah masih lewat terus, Nak.",DRAFT Ivan – Niki review
+bu_siti,Bu Siti,npc_washer_west_mid,state,river_1,3,"Bau kali wes mulai ilang, lho. Aku seneng banget, Nak.",DRAFT Ivan – Niki review
+bu_siti,Bu Siti,npc_washer_west_mid,state,river_2,1,"Nak, aku mulai nyuci di kali maneh. Airnya udah nggak bau, cucianku bersih.",DRAFT Ivan – Niki review
+bu_siti,Bu Siti,npc_washer_west_mid,state,river_2,2,"Anak-anakku pada nanya, kenapa sekarang boleh main di pinggir kali.",DRAFT Ivan – Niki review
+bu_siti,Bu Siti,npc_washer_west_mid,state,river_2,3,"Tangga cuci rame maneh, Nak. Kayak dulu, pada ngobrol sambil nyuci.",DRAFT Ivan – Niki review
+bu_siti,Bu Siti,npc_washer_west_mid,state,river_3,1,"Nak, aku bisa ngumbah sambil nyanyi maneh. Airnya bening, rasanya lega.",DRAFT Ivan – Niki review
+bu_siti,Bu Siti,npc_washer_west_mid,state,river_3,2,"Warga dari wetan pada ikut cuci di kene. Tangga cuci penuh terus.",DRAFT Ivan – Niki review
+bu_siti,Bu Siti,npc_washer_west_mid,state,river_3,3,"Iki pertama kali aku nyuci tanpa mikir bau, Nak. Alhamdulillah.",DRAFT Ivan – Niki review
+bu_siti,Bu Siti,npc_washer_west_mid,state,river_4,1,"Nak, air kali ini bening tenan. Aku bisa lihat dasarnya, watu-watune kelihatan.",DRAFT Ivan – Niki review
+bu_siti,Bu Siti,npc_washer_west_mid,state,river_4,2,"Aku nyuci sambil nyawang matahari terbenam, Nak. Indah banget.",DRAFT Ivan – Niki review
+bu_siti,Bu Siti,npc_washer_west_mid,state,river_4,3,"Ibu-ibu pada ngomong, tangga cuci ini wes dadi tempat ngopi bareng.",DRAFT Ivan – Niki review
+pak_darto,Pak Darto,npc_fisher_jetty2,state,river_0,1,"Nak, joranku wes suwe nggak tak ceblokake. Kali ini ora ono iwake.",DRAFT Ivan – Niki review
+pak_darto,Pak Darto,npc_fisher_jetty2,state,river_0,2,"Umpanku cuma dadi sampah, Nak. Ora ana sing nyakot sepuluh taun iki.",DRAFT Ivan – Niki review
+pak_darto,Pak Darto,npc_fisher_jetty2,state,river_0,3,"Aku isih teka nang dermaga, tapi cuma nyawang banyu keruh, Nak.",DRAFT Ivan – Niki review
+pak_darto,Pak Darto,npc_fisher_jetty2,state,river_1,1,"Nak, aku weruh umbul-umbul cilik nang banyu. Mungkin iwak, mungkin cuma sampah.",DRAFT Ivan – Niki review
+pak_darto,Pak Darto,npc_fisher_jetty2,state,river_1,2,"Kali wes rada bening, Nak. Aku mulai ngumbah joran maneh.",DRAFT Ivan – Niki review
+pak_darto,Pak Darto,npc_fisher_jetty2,state,river_1,3,"Aku nyoba nyebar jaring wingi. Durung entuk apa-apa, tapi wes berani nyoba.",DRAFT Ivan – Niki review
+pak_darto,Pak Darto,npc_fisher_jetty2,state,river_2,1,"Nak! Ada ikan nangkep kailku tadi. Kecil sih, tapi beneran ikan!",DRAFT Ivan – Niki review
+pak_darto,Pak Darto,npc_fisher_jetty2,state,river_2,2,"Aku wes oleh loro, Nak. Ora gedhe, tapi cukup kanggo mbuktekake kali iki urip.",DRAFT Ivan – Niki review
+pak_darto,Pak Darto,npc_fisher_jetty2,state,river_2,3,"Warga pada teka nang dermaga, Nak. Pada nanya, iwake ono opo ora.",DRAFT Ivan – Niki review
+pak_darto,Pak Darto,npc_fisher_jetty2,state,river_3,1,"Nak, kali ini wes kanggo mancing tenan. Aku oleh iwak saben sore.",DRAFT Ivan – Niki review
+pak_darto,Pak Darto,npc_fisher_jetty2,state,river_3,2,"Anak-anak pada ngajak mancing nang dermaga, Nak. Joran pinjaman larang-larang.",DRAFT Ivan – Niki review
+pak_darto,Pak Darto,npc_fisher_jetty2,state,river_3,3,"Umpanku wes ora dadi sampah maneh, Nak. Iwake ngejar umpan beneran.",DRAFT Ivan – Niki review
+pak_darto,Pak Darto,npc_fisher_jetty2,state,river_4,1,"Nak, aku nyekel iwak gedhe wingi. Wes suwe ora ngrasakake kaya ngene.",DRAFT Ivan – Niki review
+pak_darto,Pak Darto,npc_fisher_jetty2,state,river_4,2,"Dermaga rame terus, Nak. Wong pada mancing karo ngobrol bab iwak.",DRAFT Ivan – Niki review
+pak_darto,Pak Darto,npc_fisher_jetty2,state,river_4,3,"Iki kali sing tak kenal wingi, Nak. Saiki urip maneh.",DRAFT Ivan – Niki review
+raka,Raka,npc_kids_west_jetty3,state,river_0,1,"Kak, aku nggak boleh main di kali. Kata Bapak, airnya kotor.",DRAFT Ivan – Niki review
+raka,Raka,npc_kids_west_jetty3,state,river_0,2,"Kak, di kali ada sampah terus. Aku cuma bisa nyawang dari pinggir.",DRAFT Ivan – Niki review
+raka,Raka,npc_kids_west_jetty3,state,river_0,3,"Aku pengen nyebur, Kak. Tapi bau, jadi aku nggak betah di pinggir.",DRAFT Ivan – Niki review
+raka,Raka,npc_kids_west_jetty3,state,river_1,1,"Kak, airnya wes nggak coklat banget. Bapak mulai nglilani aku nyedhak.",DRAFT Ivan – Niki review
+raka,Raka,npc_kids_west_jetty3,state,river_1,2,"Aku weruh gelembung cilik di kali, Kak. Itu iwak apa ya?",DRAFT Ivan – Niki review
+raka,Raka,npc_kids_west_jetty3,state,river_1,3,"Kak, aku ngitung sampah sing lewat. Sekarang cuma sepuluh, wingi tiga puluh!",DRAFT Ivan – Niki review
+raka,Raka,npc_kids_west_jetty3,state,river_2,1,"Kak, aku pengen nyebur! Tapi isih diomeli, nanti nek airnya bening tenan.",DRAFT Ivan – Niki review
+raka,Raka,npc_kids_west_jetty3,state,river_2,2,"Kak, aku weruh iwak cilik di pinggir kali. Cepet banget ninggaline!",DRAFT Ivan – Niki review
+raka,Raka,npc_kids_west_jetty3,state,river_2,3,"Aku ngajak kanca-kanca nyawang kali dari jetty, Kak. Wes mulai seneng.",DRAFT Ivan – Niki review
+raka,Raka,npc_kids_west_jetty3,state,river_3,1,"Kak, aku tadi lihat kuntul putih di pinggir! Banyak, Kak!",DRAFT Ivan – Niki review
+raka,Raka,npc_kids_west_jetty3,state,river_3,2,"Kak, aku wes oleh ijin nyebur. Airnya adem, nggak bau maneh!",DRAFT Ivan – Niki review
+raka,Raka,npc_kids_west_jetty3,state,river_3,3,"Aku ngajak lomba renang, Kak. Tapi cuma di pinggir, ora wani tengah.",DRAFT Ivan – Niki review
+raka,Raka,npc_kids_west_jetty3,state,river_4,1,"Kak, aku nyebur terus sekarang! Airnya bening, aku bisa lihat sikilku.",DRAFT Ivan – Niki review
+raka,Raka,npc_kids_west_jetty3,state,river_4,2,"Kak, iwake akeh banget! Aku nyoba nyekel karo tangan, ora keno terus.",DRAFT Ivan – Niki review
+raka,Raka,npc_kids_west_jetty3,state,river_4,3,"Aku arep ngajak Bapak mancing, Kak. Iki kali sing paling apik!",DRAFT Ivan – Niki review
+mbok_nah,Mbok Nah,npc_chatter_west_warung,state,river_0,1,"Nak, mampir warung. Es teh anget, tapi kaline nggak sehat. Aku wegah ndelok.",DRAFT Ivan – Niki review
+mbok_nah,Mbok Nah,npc_chatter_west_warung,state,river_0,2,"Tamu-tamuku pada ngomong kali ini bau. Aku cuma bisa ngguyu, Nak.",DRAFT Ivan – Niki review
+mbok_nah,Mbok Nah,npc_chatter_west_warung,state,river_0,3,"Nak, nek banyu kali keruh, daganganku sepi. Wong pada males liwat.",DRAFT Ivan – Niki review
+mbok_nah,Mbok Nah,npc_chatter_west_warung,state,river_1,1,"Nak, es teh manis? Kaline wes rada mendingan, tamu wes mulai mampir.",DRAFT Ivan – Niki review
+mbok_nah,Mbok Nah,npc_chatter_west_warung,state,river_1,2,"Aku buka warung agak esuk, Nak. Bisa nyawang kali saka kene, wes ora bau.",DRAFT Ivan – Niki review
+mbok_nah,Mbok Nah,npc_chatter_west_warung,state,river_1,3,"Gossip di warung sekarang nggak cuma soal sampah, Nak. Wes mulai soal liyane.",DRAFT Ivan – Niki review
+mbok_nah,Mbok Nah,npc_chatter_west_warung,state,river_2,1,"Nak, tamu-tamuku pada crita soal iwak. Mbok pikir, kali ini wes mari apa?",DRAFT Ivan – Niki review
+mbok_nah,Mbok Nah,npc_chatter_west_warung,state,river_2,2,"Aku ngidangake kopi nang tamu, Nak. Pada ngomong airnya wes bening.",DRAFT Ivan – Niki review
+mbok_nah,Mbok Nah,npc_chatter_west_warung,state,river_2,3,"Warungku mulai rame maneh, Nak. Sing mampir nggak cuma warga kene.",DRAFT Ivan – Niki review
+mbok_nah,Mbok Nah,npc_chatter_west_warung,state,river_3,1,"Nak, tamu-tamuku sekarang pada njupuk gambar kali. Katanya bagus pas sore.",DRAFT Ivan – Niki review
+mbok_nah,Mbok Nah,npc_chatter_west_warung,state,river_3,2,"Aku nyawang kali saka warung, Nak. Rasane kaya jaman biyen, rame.",DRAFT Ivan – Niki review
+mbok_nah,Mbok Nah,npc_chatter_west_warung,state,river_3,3,"Anak-anak pada lari-lari di pinggir kali, Nak. Aku seneng weruh.",DRAFT Ivan – Niki review
+mbok_nah,Mbok Nah,npc_chatter_west_warung,state,river_4,1,"Nak, Mbok lihat kali dari depan warung, bening sampai ke dasar. Alhamdulillah.",DRAFT Ivan – Niki review
+mbok_nah,Mbok Nah,npc_chatter_west_warung,state,river_4,2,"Es teh manis, Nak? Nggak usah bayar, hari ini Mbok seneng. Kaline wes balik.",DRAFT Ivan – Niki review
+mbok_nah,Mbok Nah,npc_chatter_west_warung,state,river_4,3,"Tamuku pada ngomong, ini kali paling apik nang Surabaya. Mbok bangga.",DRAFT Ivan – Niki review
+warga_warung_timur,Warga Warung Timur,npc_chatter_east_warung,state,river_0,1,"Rek, warung timur ini akeh tamune sing isih buang sampah nang kali. Aku nesu.",DRAFT Ivan – Niki review
+warga_warung_timur,Warga Warung Timur,npc_chatter_east_warung,state,river_0,2,"Sidak DLH wingi, Rek. Denda wes metu, tapi kaline isih kotor.",DRAFT Ivan – Niki review
+warga_warung_timur,Warga Warung Timur,npc_chatter_east_warung,state,river_0,3,"Aku wes ngomong nang tamu, jangan buang gelas nang kali. Tapi yo ngono, Rek.",DRAFT Ivan – Niki review
+warga_warung_timur,Warga Warung Timur,npc_chatter_east_warung,state,river_1,1,"Rek, sekarang tamu-tamu pada mulai milah. Sampah plastik tak kumpulake dhewe.",DRAFT Ivan – Niki review
+warga_warung_timur,Warga Warung Timur,npc_chatter_east_warung,state,river_1,2,"Aku nyediakake tempat sampah anyar nang warung. Rek, kali ini wes mendingan.",DRAFT Ivan – Niki review
+warga_warung_timur,Warga Warung Timur,npc_chatter_east_warung,state,river_1,3,"Warga warung ini pada mulai sadar, Rek. Ora kabeh, tapi mulai.",DRAFT Ivan – Niki review
+warga_warung_timur,Warga Warung Timur,npc_chatter_east_warung,state,river_2,1,"Rek, tamu pada ngomong iwak. Aku mesen saka Pak Darto, kanggo lauk warung.",DRAFT Ivan – Niki review
+warga_warung_timur,Warga Warung Timur,npc_chatter_east_warung,state,river_2,2,"Sidak DLH wingi ora nemu akeh pelanggaran, Rek. Kemajuan tenan.",DRAFT Ivan – Niki review
+warga_warung_timur,Warga Warung Timur,npc_chatter_east_warung,state,river_2,3,"Aku nyawang kali wes bening, Rek. Sampah sing lewat cuma sithik.",DRAFT Ivan – Niki review
+warga_warung_timur,Warga Warung Timur,npc_chatter_east_warung,state,river_3,1,"Rek, tamu-tamuku pada njupuk gambar kali kanggo unggahan. Aku melu bangga.",DRAFT Ivan – Niki review
+warga_warung_timur,Warga Warung Timur,npc_chatter_east_warung,state,river_3,2,"Aku ora perlu nesu maneh, Rek. Tamu wes pada weruh dhewe.",DRAFT Ivan – Niki review
+warga_warung_timur,Warga Warung Timur,npc_chatter_east_warung,state,river_3,3,"Warga timur pada kerja bakti tanpa dikoordinasi, Rek. Wes kesadaran.",DRAFT Ivan – Niki review
+warga_warung_timur,Warga Warung Timur,npc_chatter_east_warung,state,river_4,1,"Rek, warung ini sekarang kebak tamu. Pada ngomong kaline bening kaya kaca.",DRAFT Ivan – Niki review
+warga_warung_timur,Warga Warung Timur,npc_chatter_east_warung,state,river_4,2,"Aku wes nyimpen tempat sampah, ora perlu maneh. Kaline resik dhewe.",DRAFT Ivan – Niki review
+warga_warung_timur,Warga Warung Timur,npc_chatter_east_warung,state,river_4,3,"Matur nuwun, Rek. Iki warung sing nyawang kali balik urip.",DRAFT Ivan – Niki review
+gossip_pair_1,Warga A & B (Warung),npc_chatter_west_warung,state,river_0,1,"Eh, kene bau sampah maneh. Aku wes wegah ngumbah piring nang mburi.",DRAFT Ivan – Niki review
+gossip_pair_1,Warga A & B (Warung),npc_chatter_west_warung,state,river_0,2,"Iyo, Rek. Coba nek kali iki resik, mesthi enak ngobrol nang warunge Mbok Nah.",DRAFT Ivan – Niki review
+gossip_pair_1,Warga A & B (Warung),npc_chatter_west_warung,state,river_1,1,"Rek, kali ini wes rada ilang baune. Aku weruh banyune ora sepet-sepet temen.",DRAFT Ivan – Niki review
+gossip_pair_1,Warga A & B (Warung),npc_chatter_west_warung,state,river_1,2,"Iyo lho. Tapi isih akeh sampah lewat, ayo pada ngelingake tangga.",DRAFT Ivan – Niki review
+gossip_pair_1,Warga A & B (Warung),npc_chatter_west_warung,state,river_2,1,"Eh, ono iwak lewat nang ngarep warung. Mungkin kali ini wes mari.",DRAFT Ivan – Niki review
+gossip_pair_1,Warga A & B (Warung),npc_chatter_west_warung,state,river_2,2,"Tenan? Aku cuma weruh gelembung. Tapi yo, wes beda karo wingi.",DRAFT Ivan – Niki review
+gossip_pair_1,Warga A & B (Warung),npc_chatter_west_warung,state,river_3,1,"Rek, anak-anak pada nyebur nang pinggir kali. Wes ora wedi maneh.",DRAFT Ivan – Niki review
+gossip_pair_1,Warga A & B (Warung),npc_chatter_west_warung,state,river_3,2,"Iyo, aku weruh kuntul putih. Jaman biyen akeh, saiki balik maneh.",DRAFT Ivan – Niki review
+gossip_pair_1,Warga A & B (Warung),npc_chatter_west_warung,state,river_4,1,"Rek, kali ini bening tenan. Aku isa weruh watu nang dhasare.",DRAFT Ivan – Niki review
+gossip_pair_1,Warga A & B (Warung),npc_chatter_west_warung,state,river_4,2,"Iyo. Ayo dijaga, ojo nganti balik kaya wingi. Iki wes apik.",DRAFT Ivan – Niki review
+gossip_pair_2,Warga A & B (Warung Timur),npc_chatter_east_warung,state,river_0,1,"Sampah plastik nang kali ini akeh banget. Sing buang sopo ta, Rek?",DRAFT Ivan – Niki review
+gossip_pair_2,Warga A & B (Warung Timur),npc_chatter_east_warung,state,river_0,2,"Warga saka wetan mungkin. Ayo dilaporake nang Pak RT, ben diomongi.",DRAFT Ivan – Niki review
+gossip_pair_2,Warga A & B (Warung Timur),npc_chatter_east_warung,state,river_1,1,"Rek, aku weruh wong nyapu kali esuk-esuk. Sing resik-resik saka endi ya?",DRAFT Ivan – Niki review
+gossip_pair_2,Warga A & B (Warung Timur),npc_chatter_east_warung,state,river_1,2,"Petugas anyar kae, Rek. Alhamdulillah, saiki kali mulai resik.",DRAFT Ivan – Niki review
+gossip_pair_2,Warga A & B (Warung Timur),npc_chatter_east_warung,state,river_2,1,"Eh, aku weruh iwak cilik nang pinggir. Wes suwe ora weruh kaya ngene.",DRAFT Ivan – Niki review
+gossip_pair_2,Warga A & B (Warung Timur),npc_chatter_east_warung,state,river_2,2,"Iyo, Rek. Ayo pada ngomong nang warga liyane, ben pada weruh.",DRAFT Ivan – Niki review
+gossip_pair_2,Warga A & B (Warung Timur),npc_chatter_east_warung,state,river_3,1,"Rek, saiki aku isa ngumbah tangan nang kali tanpa wedi. Rasane seger.",DRAFT Ivan – Niki review
+gossip_pair_2,Warga A & B (Warung Timur),npc_chatter_east_warung,state,river_3,2,"Aku yo. Tapi ojo lali, isih kudu njaga. Ojo buang sampah maneh.",DRAFT Ivan – Niki review
+gossip_pair_2,Warga A & B (Warung Timur),npc_chatter_east_warung,state,river_4,1,"Rek, kali ini saiki kaya kaca. Aku weruh mega nang banyune.",DRAFT Ivan – Niki review
+gossip_pair_2,Warga A & B (Warung Timur),npc_chatter_east_warung,state,river_4,2,"Iki berkah, Rek. Ayo pada syukuran cilik-cilik nang warung Mbok Nah.",DRAFT Ivan – Niki review
+gossip_pair_3,Ibu Tangga Cuci,npc_washer_west_mid,state,river_0,1,"Tangga cuci ini isih angel dilangkahi, Nak. Sampah nyangkut terus.",DRAFT Ivan – Niki review
+gossip_pair_3,Ibu Tangga Cuci,npc_washer_west_mid,state,river_0,2,"Iyo, aku sampai ngumbah nang omah. Banyu PAM larang, tapi kepaksa.",DRAFT Ivan – Niki review
+gossip_pair_3,Ibu Tangga Cuci,npc_washer_west_mid,state,river_1,1,"Nak, saiki aku isa nyuci nang kali maneh. Banyune ora kuning.",DRAFT Ivan – Niki review
+gossip_pair_3,Ibu Tangga Cuci,npc_washer_west_mid,state,river_1,2,"Alhamdulillah. Aku yo mulai nyuci nang kene, rame maneh.",DRAFT Ivan – Niki review
+gossip_pair_3,Ibu Tangga Cuci,npc_washer_west_mid,state,river_2,1,"Nak, cucianku wes ora bau. Aku nyuci sambil nyawang iwak cilik.",DRAFT Ivan – Niki review
+gossip_pair_3,Ibu Tangga Cuci,npc_washer_west_mid,state,river_2,2,"Iyo, aku weruh. Anak-anak pada nyedhaki kali, ora wedi maneh.",DRAFT Ivan – Niki review
+gossip_pair_3,Ibu Tangga Cuci,npc_washer_west_mid,state,river_3,1,"Nak, tangga cuci ini wes dadi tempat kumpul ibu-ibu. Kayak dulu.",DRAFT Ivan – Niki review
+gossip_pair_3,Ibu Tangga Cuci,npc_washer_west_mid,state,river_3,2,"Iyo, sambil nyuci pada ngobrol. Rasane lega, ora bau maneh.",DRAFT Ivan – Niki review
+gossip_pair_3,Ibu Tangga Cuci,npc_washer_west_mid,state,river_4,1,"Nak, banyune bening, aku isa weruh sikilku dhewe. Alhamdulillah.",DRAFT Ivan – Niki review
+gossip_pair_3,Ibu Tangga Cuci,npc_washer_west_mid,state,river_4,2,"Matur nuwun, Nak. Tangga cuci ini wes balik kaya jaman biyen.",DRAFT Ivan – Niki review
+gossip_pair_4,Pemancing & Anak,npc_fisher_jetty2,state,river_0,1,"Pak, jorane wes suwe ora nyemplung. Iwake ono opo ora ya?",DRAFT Ivan – Niki review
+gossip_pair_4,Pemancing & Anak,npc_fisher_jetty2,state,river_0,2,"Durung ana, Nak. Sabar, kali ini isih kotor. Mungkin sesuk.",DRAFT Ivan – Niki review
+gossip_pair_4,Pemancing & Anak,npc_fisher_jetty2,state,river_1,1,"Pak, aku weruh banyune mulai bening. Ayo nyoba mancing maneh.",DRAFT Ivan – Niki review
+gossip_pair_4,Pemancing & Anak,npc_fisher_jetty2,state,river_1,2,"Ayo, tapi sing sabar. Iwake isih sithik, ojo nganti kuciwo.",DRAFT Ivan – Niki review
+gossip_pair_4,Pemancing & Anak,npc_fisher_jetty2,state,river_2,1,"Pak! Kailku ana sing nyakot! Iki iwak tenan ta?",DRAFT Ivan – Niki review
+gossip_pair_4,Pemancing & Anak,npc_fisher_jetty2,state,river_2,2,"Iyo, tenan! Cilik, tapi iki pertanda kali wes mari. Ayo mancing maneh.",DRAFT Ivan – Niki review
+gossip_pair_4,Pemancing & Anak,npc_fisher_jetty2,state,river_3,1,"Pak, aku wes oleh loro. Iki paling akeh sak umurku.",DRAFT Ivan – Niki review
+gossip_pair_4,Pemancing & Anak,npc_fisher_jetty2,state,river_3,2,"Bagus, Nak. Kali ini wes urip maneh. Ojo lali ngumbah joran.",DRAFT Ivan – Niki review
+gossip_pair_4,Pemancing & Anak,npc_fisher_jetty2,state,river_4,1,"Pak, iwake gedhe-gedhe saiki! Aku seneng banget.",DRAFT Ivan – Niki review
+gossip_pair_4,Pemancing & Anak,npc_fisher_jetty2,state,river_4,2,"Iyo, Nak. Iki kali sing tak critakake jaman biyen. Saiki wes balik.",DRAFT Ivan – Niki review

@@ -21,7 +21,7 @@ namespace KaliRiverSweeper.Core
         // tools, unlocks, crew, cargo (5 holders x 3 waste classes)
         public int[] hotbar;
         public int activeSlot;
-        public bool galah, sack, gerobak, sampan, boom, excavator, bins;
+        public bool galah, sack, gerobak, sampan, boom, excavator, bins, truk;
         public int crewLevel;
         public float crewUpkeepTimer;
         public bool crewUpkeepUnpaid;
@@ -47,6 +47,10 @@ namespace KaliRiverSweeper.Core
         public bool hasExcavatorPose;
         public Vector3 excavatorPos;
         public Quaternion excavatorRot;
+        // Truk Sampah (9 Dec)
+        public bool aboardTruk, hasTrukPose;
+        public Vector3 trukPos;
+        public Quaternion trukRot;
     }
 
     /// <summary>
@@ -108,7 +112,7 @@ namespace KaliRiverSweeper.Core
                 KaliSaveData data = JsonUtility.FromJson<KaliSaveData>(File.ReadAllText(path));
                 bool usable = data != null && data.version == Version && data.mountainHp > 0
                     && data.hotbar != null && data.hotbar.Length == RiverGameManager.HotbarSize
-                    && data.storage != null && data.storage.Length == 15;
+                    && data.storage != null && (data.storage.Length == 15 || data.storage.Length == 18); // 18 since the Truk Sampah hold (9 Dec)
                 return usable ? data : null;
             }
             catch (Exception e) when (e is ArgumentException || e is IOException || e is UnauthorizedAccessException)

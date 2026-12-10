@@ -143,6 +143,11 @@ namespace KaliRiverSweeper.Player
             public float stride = 1.2f;
             public float swing = 26f;
             public Transform head;
+            // Wesley 10 Dec: arms that can reach for a point (both hands on the medal ribbon) and a bow (the hero
+            // lowers his head to have the medal put on). Both are laid over the clip in LateUpdate.
+            public Transform chest, lLoArm, rLoArm, lGrip, rGrip;
+            public Vector3 reachL, reachR;
+            public float reach, bow;
 
             // Wesley 7 Dec: clips cross-fade (standing -> walking -> standing) instead of snapping from one pose to the
             // next. fade 0 = cut (the first pose of a shot).
@@ -584,7 +589,13 @@ namespace KaliRiverSweeper.Player
         private void LateUpdate()
         {
             if (!IsPlaying || finished) return;
-            for (int i = 0; i < actors.Count; i++) Stride(actors[i]);
+            for (int i = 0; i < actors.Count; i++)
+            {
+                Stride(actors[i]);
+                Bow(actors[i]);
+                Reach(actors[i]);
+            }
+            lateTick?.Invoke();
             // Wesley 7 Dec: the river looks the way the story says, whatever the run's real clarity is: brown in the
             // opening, clear in the victory. Set every frame, the game manager broadcasts its own value too.
             if (forcedClarity >= 0f) Shader.SetGlobalFloat(WaterClarityId, forcedClarity);
@@ -1034,7 +1045,12 @@ namespace KaliRiverSweeper.Player
                 lUpArm = t.Find("VillagerRig/Hips/Spine/Chest/LeftShoulder/LeftUpperArm"),
                 rUpArm = t.Find("VillagerRig/Hips/Spine/Chest/RightShoulder/RightUpperArm"),
                 head = t.Find("VillagerRig/Hips/Spine/Chest/Neck/Head"),
+                chest = t.Find("VillagerRig/Hips/Spine/Chest"),
             };
+            if (actor.lUpArm != null) actor.lLoArm = actor.lUpArm.Find("LeftLowerArm");
+            if (actor.rUpArm != null) actor.rLoArm = actor.rUpArm.Find("RightLowerArm");
+            actor.lGrip = Grip(actor.lLoArm, "LeftHand", "Socket_LeftHand");
+            actor.rGrip = Grip(actor.rLoArm, "RightHand", "Socket_RightHand");
             actor.Play(actor.idle);
             actors.Add(actor);
             return actor;
@@ -1156,6 +1172,17 @@ namespace KaliRiverSweeper.Player
         }
 
         // ---------------- medal ----------------
+        // Wesley 10 Dec: the medal is really put on. Pak RT holds the neck ribbon open in both hands, steps up, lifts
+        // it over the hero's lowered head and lays it round his neck; the medal then rests on the chest and moves
+        // with the body. The ribbon is drawn here (the medal mesh only has its stubs) so it can go from Pak RT's
+        // hands to round the neck. Positions are in the hero's own frame, measured on SK_PlayerTPP / SK_VillagerNPC
+        // (same rig: chest bone 0.78 m up, chest front 0.12 m, neck ~0.05 m thick at 1.0 m).
+
+        private const float MedalScale = 1.1f;
+        private const float StubTop = 0.094f;              // medal pivot -> top of the ribbon stubs, at MedalScale
+        private const int StripPts = 8, LoopPts = 33, RibbonPts = StripPts * 2 + LoopPts;
+        private const float RibbonHalfWidth = 0.011f;
+        private Action lateTick;
 
         private GameObject MakeMedal(Actor giver)
         {
@@ -1163,45 +1190,484 @@ namespace KaliRiverSweeper.Player
             if (prefab == null) return null;
             GameObject medal = Instantiate(prefab, transform);
             medal.name = "Cutscene_Medali";
-            medal.transform.localScale = Vector3.one * 1.1f;
-            Vector3 hand = giver != null ? giver.root.position - giver.root.forward * -0.35f : feet + fwd;
-            hand.y = (giver != null ? giver.root.position.y : groundY) + 1.0f;
-            medal.transform.position = hand;
-            medal.transform.rotation = Quaternion.LookRotation(-fwd, Vector3.up);
+            medal.transform.localScale = Vector3.one * MedalScale;
+            medal.SetActive(false);
             return medal;
+        }
+
+        private static Transform Grip(Transform lowerArm, string hand, string socket)
+        {
+            if (lowerArm == null) return null;
+            Transform h = lowerArm.Find(hand);
+            if (h == null) return null;
+            Transform s = h.Find(socket);
+            return s != null ? s : h;
+        }
+
+        // The hero lowers his head (and a little of his back) toward whoever puts the medal on.
+        private static void Bow(Actor a)
+        {
+            if (a.bow <= 0.001f) return;
+            if (a.chest != null) a.chest.localRotation *= Quaternion.Euler(a.bow * 7f, 0f, 0f);
+            if (a.head != null) a.head.localRotation *= Quaternion.Euler(a.bow * 16f, 0f, 0f);
+        }
+
+        // Both hands to reachL / reachR (two-bone IK on each arm, elbows down and out), blended over the clip by reach.
+        private static void Reach(Actor a)
+        {
+            if (a.reach <= 0.001f) return;
+            Vector3 down = -a.root.up, back = -a.root.forward;
+            ArmIK(a.lUpArm, a.lLoArm, a.lGrip, a.reachL, down - a.root.right * 0.7f + back * 0.3f, a.reach);
+            ArmIK(a.rUpArm, a.rLoArm, a.rGrip, a.reachR, down + a.root.right * 0.7f + back * 0.3f, a.reach);
+        }
+
+        private static void ArmIK(Transform up, Transform lo, Transform end, Vector3 target, Vector3 bendHint, float w)
+        {
+            if (up == null || lo == null || end == null) return;
+            Quaternion up0 = up.localRotation, lo0 = lo.localRotation;
+            Vector3 a = up.position;
+            float l1 = Vector3.Distance(a, lo.position), l2 = Vector3.Distance(lo.position, end.position);
+            Vector3 to = target - a;
+            if (to.sqrMagnitude < 1e-6f || l1 < 1e-4f || l2 < 1e-4f) return;
+            Vector3 dir = to.normalized;
+            float d = Mathf.Clamp(to.magnitude, Mathf.Abs(l1 - l2) + 0.001f, l1 + l2 - 0.001f);
+            float cosA = Mathf.Clamp((l1 * l1 + d * d - l2 * l2) / (2f * l1 * d), -1f, 1f);
+            Vector3 bend = Vector3.ProjectOnPlane(bendHint, dir);
+            if (bend.sqrMagnitude < 1e-6f) bend = Vector3.ProjectOnPlane(Vector3.down, dir);
+            bend.Normalize();
+            Vector3 elbow = a + dir * (l1 * cosA) + bend * (l1 * Mathf.Sqrt(1f - cosA * cosA));
+            up.rotation = Quaternion.FromToRotation(lo.position - a, elbow - a) * up.rotation;
+            lo.rotation = Quaternion.FromToRotation(end.position - lo.position, a + dir * d - lo.position) * lo.rotation;
+            if (w >= 0.999f) return;
+            Quaternion up1 = up.localRotation, lo1 = lo.localRotation;
+            up.localRotation = Quaternion.Slerp(up0, up1, w);
+            lo.localRotation = Quaternion.Slerp(lo0, lo1, w);
+        }
+
+        /// <summary>The ribbon round the neck, drawn as a two-tone strip (red edge, white edge) from point lists.</summary>
+        private sealed class Ribbon
+        {
+            public readonly GameObject go;
+            private readonly Mesh mesh;
+            private readonly Vector3[] verts = new Vector3[RibbonPts * 6];
+            private readonly Vector3[] normals = new Vector3[RibbonPts * 6];
+
+            public Ribbon(Transform parent, Material red, Material white)
+            {
+                go = new GameObject("Cutscene_PitaMedali");
+                go.transform.SetParent(parent, false);
+                go.transform.SetPositionAndRotation(Vector3.zero, Quaternion.identity);
+                mesh = new Mesh { name = "PitaMedali" };
+                mesh.MarkDynamic();
+                mesh.vertices = verts;
+                mesh.subMeshCount = 2;
+                var redTris = new List<int>();
+                var whiteTris = new List<int>();
+                for (int i = 0; i < RibbonPts - 1; i++)
+                {
+                    int k = i * 6, n = k + 6;
+                    // front: L-C red, C-R white; back faces the other way round
+                    redTris.AddRange(new[] { k, n, k + 1, k + 1, n, n + 1 });
+                    whiteTris.AddRange(new[] { k + 1, n + 1, k + 2, k + 2, n + 1, n + 2 });
+                    redTris.AddRange(new[] { k + 3, k + 4, n + 3, k + 4, n + 4, n + 3 });
+                    whiteTris.AddRange(new[] { k + 4, k + 5, n + 4, k + 5, n + 5, n + 4 });
+                }
+                mesh.SetTriangles(redTris, 0);
+                mesh.SetTriangles(whiteTris, 1);
+                go.AddComponent<MeshFilter>().sharedMesh = mesh;
+                var mr = go.AddComponent<MeshRenderer>();
+                mr.sharedMaterials = new[] { red, white };
+                mr.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+            }
+
+            /// <param name="outward">per point: the side of the strip that faces away from the body</param>
+            public void Set(Vector3[] pts, Vector3[] outward)
+            {
+                if (go.transform.position != Vector3.zero) go.transform.SetPositionAndRotation(Vector3.zero, Quaternion.identity);
+                for (int i = 0; i < RibbonPts; i++)
+                {
+                    Vector3 c = pts[i];
+                    Vector3 t = i == 0 ? pts[1] - c : i == RibbonPts - 1 ? c - pts[i - 1] : pts[i + 1] - pts[i - 1];
+                    t.Normalize();
+                    Vector3 n = Vector3.ProjectOnPlane(outward[i], t);
+                    if (n.sqrMagnitude < 1e-6f) n = Vector3.ProjectOnPlane(Vector3.up, t);
+                    n.Normalize();
+                    Vector3 w = Vector3.Cross(n, t).normalized * RibbonHalfWidth;
+                    int k = i * 6;
+                    verts[k] = verts[k + 3] = c - w;
+                    verts[k + 1] = verts[k + 4] = c;
+                    verts[k + 2] = verts[k + 5] = c + w;
+                    normals[k] = normals[k + 1] = normals[k + 2] = n;
+                    normals[k + 3] = normals[k + 4] = normals[k + 5] = -n;
+                }
+                mesh.vertices = verts;
+                mesh.normals = normals;
+                mesh.RecalculateBounds();
+            }
+        }
+
+        /// <summary>
+        /// The hero's real skin, baked from his skinned mesh every frame, for rays: the ribbon is laid on it when worn
+        /// and pushed out of it while it goes over the head, so it never passes through the head, neck or shirt.
+        /// </summary>
+        private sealed class BodyHull
+        {
+            private readonly SkinnedMeshRenderer smr;
+            private readonly Mesh baked = new Mesh();
+            private int[] tris = new int[0];   // from the baked copy: the source mesh is not Read/Write
+            private Vector3[] w = new Vector3[0];
+
+            public BodyHull(Actor a)
+            {
+                smr = a.root.GetComponentInChildren<SkinnedMeshRenderer>();
+            }
+
+            public void Bake()
+            {
+                if (smr == null) return;
+                smr.BakeMesh(baked);
+                if (tris.Length == 0) tris = baked.triangles;
+                Vector3[] v = baked.vertices;
+                if (w.Length != v.Length) w = new Vector3[v.Length];
+                Matrix4x4 m = Matrix4x4.TRS(smr.transform.position, smr.transform.rotation, Vector3.one);
+                for (int i = 0; i < v.Length; i++) w[i] = m.MultiplyPoint3x4(v[i]);
+            }
+
+            /// <summary>First skin hit from o along unit d, both faces.</summary>
+            public bool Ray(Vector3 o, Vector3 d, float max, out float dist, out Vector3 normal)
+            {
+                dist = max;
+                normal = -d;
+                bool hit = false;
+                for (int i = 0; i + 2 < tris.Length; i += 3)
+                {
+                    Vector3 a = w[tris[i]], b = w[tris[i + 1]], c = w[tris[i + 2]];
+                    Vector3 e1 = b - a, e2 = c - a, p = Vector3.Cross(d, e2);
+                    float det = Vector3.Dot(e1, p);
+                    if (det > -1e-7f && det < 1e-7f) continue;
+                    float inv = 1f / det;
+                    Vector3 s = o - a;
+                    float u = Vector3.Dot(s, p) * inv;
+                    if (u < 0f || u > 1f) continue;
+                    Vector3 q = Vector3.Cross(s, e1);
+                    float v = Vector3.Dot(d, q) * inv;
+                    if (v < 0f || u + v > 1f) continue;
+                    float t = Vector3.Dot(e2, q) * inv;
+                    if (t <= 0f || t >= dist) continue;
+                    dist = t;
+                    normal = Vector3.Cross(e1, e2).normalized;
+                    hit = true;
+                }
+                if (hit && Vector3.Dot(normal, d) > 0f) normal = -normal;
+                return hit;
+            }
+
+            /// <summary>Lays p on the skin seen from direction dir (dir points away from the body).</summary>
+            public Vector3 LayOn(Vector3 p, Vector3 dir, float gap)
+            {
+                const float reach = 0.45f;
+                return Ray(p + dir * reach, -dir, reach + 0.3f, out float d, out _) ? p + dir * (reach - d + gap) : p;
+            }
+
+            /// <summary>
+            /// Like KeepOut for a piece of ribbon: its centre and both edges (half a ribbon width up and down) are kept
+            /// clear, so the strip cannot slice an ear even where its middle is outside.
+            /// </summary>
+            public Vector3 KeepStripOut(Vector3 p, Vector3 dir, Vector3 up, float gap)
+            {
+                Vector3 e = Vector3.ProjectOnPlane(up, dir).normalized * (RibbonHalfWidth + 0.004f);
+                float push = 0f;
+                foreach (Vector3 q in new[] { p, p + e, p - e })
+                {
+                    Vector3 moved = KeepOut(q, dir, gap);
+                    push = Mathf.Max(push, Vector3.Dot(moved - q, dir));
+                }
+                return p + dir * push;
+            }
+
+            /// <summary>Pushes p out of the skin along dir if it is inside, leaves it where it is otherwise.</summary>
+            public Vector3 KeepOut(Vector3 p, Vector3 dir, float gap)
+            {
+                const float reach = 0.45f;
+                return Ray(p + dir * reach, -dir, reach + 0.25f, out float d, out _) && d < reach + gap ? p + dir * (reach - d + gap) : p;
+            }
+        }
+
+        /// <summary>The hero's chest frame: hero-local points (metres, rest pose) to world, following the body.</summary>
+        private sealed class ChestFrame
+        {
+            private readonly Actor hero;
+            private readonly Quaternion rest;    // chest rotation in the root frame at rest
+            private readonly Vector3 restPos;    // chest position in the root frame at rest
+
+            public ChestFrame(Actor hero)
+            {
+                this.hero = hero;
+                Transform c = hero.chest != null ? hero.chest : hero.root;
+                rest = Quaternion.Inverse(hero.root.rotation) * c.rotation;
+                restPos = hero.root.InverseTransformPoint(c.position);
+            }
+
+            public Quaternion Rotation => (hero.chest != null ? hero.chest.rotation : hero.root.rotation) * Quaternion.Inverse(rest);
+
+            public Vector3 Point(Vector3 local)
+            {
+                Transform c = hero.chest != null ? hero.chest : hero.root;
+                return c.position + Rotation * (local - restPos) * hero.root.lossyScale.y;
+            }
+
+            public Vector3 Dir(Vector3 local) => Rotation * local;
+        }
+
+        private const float SkinGap = 0.006f;
+        private const float CarryGap = 0.035f;           // clearance while the loop goes over the head (ears, nose)
+        private const float MedalHeight = 0.74f;          // medal centre, hero-local: middle of the chest
+
+        /// <summary>
+        /// Worn, like any medal: the medal flat on the chest, two straps up the chest to the base of the neck, the
+        /// ribbon over the shoulders and round the back of the neck. A guide curve inside the body is laid on the skin.
+        /// </summary>
+        private static void WornShape(ChestFrame f, BodyHull hull, Vector3[] pts, Vector3[] outward, out Vector3 medalPos, out Quaternion medalRot)
+        {
+            Vector3 fwd = f.Dir(Vector3.forward), up = f.Dir(Vector3.up), right = f.Dir(Vector3.right);
+            // the medal lies on the chest
+            Vector3 onChest = f.Point(new Vector3(0f, MedalHeight, 0f));
+            Vector3 n = fwd;
+            if (hull.Ray(onChest + fwd * 0.5f, -fwd, 0.8f, out float d, out Vector3 nn)) { onChest = onChest + fwd * (0.5f - d); n = Vector3.Slerp(fwd, nn, 0.6f); }
+            medalRot = Quaternion.LookRotation(n, up);
+            medalPos = onChest + n * 0.011f * MedalScale;
+            Vector3 top = medalPos + medalRot * Vector3.up * StubTop;
+
+            for (int side = -1; side <= 1; side += 2)
+            {
+                Vector3 start = top + medalRot * Vector3.right * (0.012f * side);
+                for (int i = 0; i < StripPts; i++)
+                {
+                    float u = (i + 1) / (float)(StripPts + 1);
+                    // up the chest to the base of the neck, a little to the side
+                    Vector3 guide = f.Point(new Vector3(side * Mathf.Lerp(0.014f, 0.045f, u), Mathf.Lerp(0.83f, 0.975f, u * u), 0f));
+                    Vector3 dir = (fwd + up * (0.9f * u * u) + right * (side * 0.35f * u)).normalized;
+                    int idx = side < 0 ? i : RibbonPts - 1 - i;
+                    Vector3 laid = hull.LayOn(guide, dir, SkinGap);
+                    pts[idx] = i == 0 ? Vector3.Lerp(start, laid, 0.5f) : laid;
+                    outward[idx] = dir;
+                }
+            }
+            for (int i = 0; i < LoopPts; i++)
+            {
+                // round the back of the neck from the left strap to the right one, resting on the shoulders
+                float phi = Mathf.Lerp(0.85f, 2f * Mathf.PI - 0.85f, i / (float)(LoopPts - 1));
+                Vector3 radial = -right * Mathf.Sin(phi) + fwd * Mathf.Cos(phi);
+                Vector3 guide = f.Point(new Vector3(0f, 0.985f, -0.008f)) + radial * 0.03f;
+                Vector3 dir = (radial + up * 0.9f).normalized;
+                pts[StripPts + i] = hull.LayOn(guide, dir, SkinGap);
+                outward[StripPts + i] = dir;
+            }
+            Smooth(pts, hull, outward);
+        }
+
+        private static readonly Vector3[] smoothTmp = new Vector3[RibbonPts];
+
+        private static void Smooth(Vector3[] pts, BodyHull hull, Vector3[] outward)
+        {
+            for (int pass = 0; pass < 2; pass++)
+            {
+                for (int i = 0; i < RibbonPts; i++)
+                    smoothTmp[i] = i == 0 || i == RibbonPts - 1 ? pts[i] : (pts[i - 1] + pts[i] * 2f + pts[i + 1]) * 0.25f;
+                for (int i = 1; i < RibbonPts - 1; i++) pts[i] = hull.KeepOut(smoothTmp[i], outward[i], SkinGap);
+            }
+        }
+
+        /// <summary>
+        /// Carried: the loop keeps one size. Pak RT holds it at its two front sides (angle ±HoldAngle from the medal);
+        /// d points from the front of the loop to its back and turns from straight up (held up in front of him) over
+        /// the hero's head to behind his neck. The front half hangs a little as the loop lies flat. Pushed out of the
+        /// head and shoulders wherever it would cut them.
+        /// </summary>
+        private const float LoopA = 0.20f, LoopB = 0.25f, HoldAngle = 0.7f, Gap = 0.12f;
+
+        private static void LoopShape(Vector3 hL, Vector3 hR, Vector3 d, Vector3 heroRight, BodyHull hull, Func<Vector3, Vector3> outDir, Vector3[] pts, Vector3[] outward, out Vector3 medalPos, out Quaternion medalRot, Vector3 heroFwd)
+        {
+            Vector3 side = -heroRight;                               // theta > 0 is the hero's left
+            Vector3 mid = (hL + hR) * 0.5f;
+            Vector3 c = mid + d * (LoopB * Mathf.Cos(HoldAngle));
+            Vector3 normal = Vector3.Cross(side, d);
+            float lie = 1f - Mathf.Abs(Vector3.Dot(d, Vector3.up));  // 0 held upright, 1 flat
+            for (int i = 0; i < RibbonPts; i++)
+            {
+                float th = Mathf.Lerp(Gap, 2f * Mathf.PI - Gap, i / (float)(RibbonPts - 1));
+                float cs = Mathf.Cos(th);
+                Vector3 p = c - d * (LoopB * cs) + side * (LoopA * Mathf.Sin(th));
+                if (cs > 0f) p += Vector3.down * (0.10f * cs * cs * lie);
+                Vector3 o = outDir(p);
+                pts[i] = hull.KeepStripOut(p, o, Vector3.up, CarryGap);
+                outward[i] = o;
+            }
+            Vector3 front = (pts[0] + pts[RibbonPts - 1]) * 0.5f;
+            medalRot = Quaternion.LookRotation(heroFwd, Vector3.up);
+            medalPos = front + Vector3.down * StubTop;
+        }
+
+        private static Vector3 Bezier(Vector3 a, Vector3 b, Vector3 c, float u)
+        {
+            return Vector3.Lerp(Vector3.Lerp(a, b, u), Vector3.Lerp(b, c, u), u);
         }
 
         private Vector3 ChestPoint(Actor hero)
         {
-            Transform chest = hero.root.Find("VillagerRig/Hips/Spine/Chest");
-            Vector3 c = chest != null ? chest.position : hero.root.position + Vector3.up * 1.1f;
-            return c + hero.root.forward * 0.17f * hero.root.lossyScale.y - Vector3.up * 0.04f;
+            return new ChestFrame(hero).Point(new Vector3(0f, MedalHeight, 0.12f));
         }
 
         private IEnumerator GiveMedal(GameObject medal, Actor giver, Actor hero)
         {
-            if (giver != null) giver.Play(giver.talk);
-            KaliRiverSweeper.Audio.KaliCues.Play(KaliRiverSweeper.Audio.KaliCue.Stamp);
-            Vector3 start = medal.transform.position;
-            for (float t = 0f; t < 1.6f; t += Dt)
+            if (hero == null || giver == null)
             {
-                float k = Mathf.SmoothStep(0f, 1f, t / 1.6f);
-                Vector3 to = hero != null ? ChestPoint(hero) : eye + fwd * 0.6f;
-                medal.transform.position = Vector3.Lerp(start, to, k) + Vector3.up * Mathf.Sin(k * Mathf.PI) * 0.25f;
-                Vector3 face = hero != null ? hero.root.forward : -fwd;
-                medal.transform.rotation = Quaternion.LookRotation(face, Vector3.up) * Quaternion.Euler(0f, (1f - k) * 360f, 0f);
+                if (medal != null) Destroy(medal);
+                yield break;
+            }
+            MeshRenderer medalMr = medal.GetComponentInChildren<MeshRenderer>();
+            Material red = null, white = null;
+            if (medalMr != null)
+                foreach (Material m in medalMr.sharedMaterials)
+                {
+                    if (m == null) continue;
+                    if (m.name.Contains("PitaMerah")) red = m;
+                    else if (m.name.Contains("PitaPutih")) white = m;
+                }
+            var ribbon = new Ribbon(medal.transform.parent, red, white);
+            var frame = new ChestFrame(hero);
+            var hull = new BodyHull(hero);
+            Transform hr = hero.root, gr = giver.root;
+            Vector3[] loopPts = new Vector3[RibbonPts], wornPts = new Vector3[RibbonPts], pts = new Vector3[RibbonPts];
+            Vector3[] loopOut = new Vector3[RibbonPts], wornOut = new Vector3[RibbonPts], outs = new Vector3[RibbonPts];
+
+            // the choreography state, read every frame by lateTick (after the clips, the bow and the arm IK)
+            float turn = 0f;      // the loop's front-to-back direction: 0 up, 1 back over the head, 1.15 back and down
+            float settle = 0f;    // 0 carried, 1 worn
+            float shown = 0f;     // the medal comes out of Pak RT's pocket
+            // away from the hero's body axis (chest up to the middle of his head): the way out of the skin for any
+            // point near him, sideways past the ears, forward past the face, up over the top of the head
+            Func<Vector3, Vector3> outDir = p =>
+            {
+                Vector3 a0 = hero.chest != null ? hero.chest.position : hr.position + hr.up * 0.78f;
+                Vector3 a1 = (hero.head != null ? hero.head.position : a0 + hr.up * 0.26f) + hr.up * 0.18f;
+                Vector3 ab = a1 - a0;
+                Vector3 q = a0 + ab * Mathf.Clamp01(Vector3.Dot(p - a0, ab) / ab.sqrMagnitude);
+                Vector3 o = p - q;
+                return o.sqrMagnitude > 1e-6f ? o.normalized : hr.forward;
+            };
+            lateTick = () =>
+            {
+                if (medal == null || hr == null || gr == null) { lateTick = null; return; }
+                hull.Bake();
+                // Pak RT's right hand holds the hero's left side of the loop: they face each other
+                Vector3 hL = giver.rGrip != null ? giver.rGrip.position : gr.position;
+                Vector3 hR = giver.lGrip != null ? giver.lGrip.position : gr.position;
+                float ang = turn * 90f * Mathf.Deg2Rad;
+                Vector3 d = (hr.up * Mathf.Cos(ang) - hr.forward * Mathf.Sin(ang)).normalized;
+                Vector3 mp = medal.transform.position;
+                Quaternion mq = medal.transform.rotation;
+                float s = Mathf.SmoothStep(0f, 1f, settle);
+                if (s < 0.999f) LoopShape(hL, hR, d, hr.right, hull, outDir, loopPts, loopOut, out mp, out mq, hr.forward);
+                if (s > 0.001f)
+                {
+                    WornShape(frame, hull, wornPts, wornOut, out Vector3 wp, out Quaternion wq);
+                    if (s >= 0.999f)
+                    {
+                        mp = wp;
+                        mq = wq * Quaternion.Euler(0f, 0f, Mathf.Sin(Time.unscaledTime * 2.2f) * 2f);
+                    }
+                    else
+                    {
+                        mp = Vector3.Lerp(mp, wp, s);
+                        mq = Quaternion.Slerp(mq, wq, s);
+                    }
+                }
+                for (int i = 0; i < RibbonPts; i++)
+                {
+                    Vector3 b = Vector3.Lerp(loopPts[i], wornPts[i], s);
+                    pts[i] = s <= 0.001f ? loopPts[i] : s >= 0.999f ? wornPts[i] : (s < 0.9f ? hull.KeepStripOut(b, outDir(b), hr.up, Mathf.Lerp(CarryGap, SkinGap, s * s)) : hull.KeepOut(b, outDir(b), Mathf.Lerp(CarryGap, SkinGap, s * s)));
+                    outs[i] = s <= 0.001f ? loopOut[i] : s >= 0.999f ? wornOut[i] : Vector3.Slerp(loopOut[i], wornOut[i], s);
+                }
+                medal.transform.SetPositionAndRotation(mp, mq);
+                medal.transform.localScale = Vector3.one * MedalScale * Mathf.Lerp(0.2f, 1f, shown);
+                ribbon.go.SetActive(shown > 0.98f);
+                if (shown > 0.98f) ribbon.Set(pts, outs);
+            };
+
+            Vector3 Hl(float x, float y, float z) => frame.Point(new Vector3(x, y, z));
+
+            // 1. Pak RT takes the medal out and holds the ribbon loop up in front of him
+            medal.SetActive(true);
+            giver.Play(giver.idle);
+            for (float t = 0f; t < 0.5f; t += Dt)
+            {
+                float k = Mathf.SmoothStep(0f, 1f, t / 0.5f);
+                giver.reach = k;
+                shown = k;
+                giver.reachR = gr.TransformPoint(new Vector3(0.13f, 0.92f, 0.26f));
+                giver.reachL = gr.TransformPoint(new Vector3(-0.13f, 0.92f, 0.26f));
                 yield return null;
             }
-            if (giver != null) giver.Play(giver.idle);
-            if (hero != null) StartCoroutine(Wear(medal, hero));
+            shown = 1f;
+            giver.reach = 1f;
+            KaliRiverSweeper.Audio.KaliCues.Play(KaliRiverSweeper.Audio.KaliCue.Stamp);
+
+            // 2. he steps up to the hero, holding it up
+            Vector3 close = hr.position + hr.forward * 0.62f;   // the heads are big: no closer
+            Coroutine holdArms = StartCoroutine(HoldInFront(giver));
+            yield return Walk(giver, gr.position, close, 0.7f);
+            StopCoroutine(holdArms);
+            FaceTowards(giver, hr.position);
+
+            // 3. the hero dips his head; the loop goes up in front of his face and its back over the top of his head
+            Vector3 pair = (hr.position + gr.position) * 0.5f + Vector3.up * 1.0f;
+            Vector3 camNear = pair + (cam.transform.position - pair).normalized * 1.75f;
+            StartCam(MoveRoutine(cam.transform.position, Clear(pair, camNear), cam.transform.position + cam.transform.forward, pair, 2.2f));
+            Vector3 startL = giver.reachL, startR = giver.reachR;
+            Vector3 upL = Hl(-0.13f, 1.24f, 0.30f), upR = Hl(0.13f, 1.24f, 0.30f);
+            for (float t = 0f; t < 1.5f; t += Dt)
+            {
+                float k = Mathf.SmoothStep(0f, 1f, t / 1.5f);
+                hero.bow = Mathf.SmoothStep(0f, 0.7f, t / 0.8f);
+                giver.bow = k * 0.35f;
+                turn = Mathf.SmoothStep(0f, 1f, Mathf.Clamp01((t - 0.35f) / 1.15f));
+                giver.reachR = Vector3.Lerp(startR, upL, k);
+                giver.reachL = Vector3.Lerp(startL, upR, k);
+                yield return null;
+            }
+
+            // 4. straight down from over his head onto his neck and shoulders, the medal onto his chest; Pak RT's hands
+            // follow the ribbon down and let go near the end, the hero straightens up
+            Vector3 downL = Hl(-0.10f, 1.0f, 0.24f), downR = Hl(0.10f, 1.0f, 0.24f);
+            for (float t = 0f; t < 1.6f; t += Dt)
+            {
+                float u = t / 1.6f;
+                float k = Mathf.SmoothStep(0f, 1f, u);
+                settle = k;
+                giver.reachR = Vector3.Lerp(upL, downL, k);
+                giver.reachL = Vector3.Lerp(upR, downR, k);
+                float letGo = Mathf.SmoothStep(0f, 1f, Mathf.Clamp01((u - 0.55f) / 0.45f));
+                giver.reach = 1f - letGo;
+                giver.bow = 0.35f * (1f - letGo);
+                hero.bow = 0.7f * (1f - Mathf.SmoothStep(0f, 1f, Mathf.Clamp01((u - 0.4f) / 0.6f)));
+                yield return null;
+            }
+            settle = 1f;
+            giver.reach = 0f;
+            giver.bow = 0f;
+            hero.bow = 0f;
+
+            // 6. Pak RT steps back to look at it
+            yield return StepBack(giver, 0.5f, 0.9f);
 
             // slow push in on the hero while the title shows
             Vector3 from = cam.transform.position;
             Vector3 look0 = from + cam.transform.forward;
-            Vector3 heroChest = hero != null ? ChestPoint(hero) : medal.transform.position;
-            Vector3 close = heroChest + (from - heroChest).normalized * 1.3f + Vector3.up * 0.1f;
+            Vector3 heroChest = ChestPoint(hero);
+            Vector3 near = heroChest + (from - heroChest).normalized * 1.3f + Vector3.up * 0.1f;
             Title("PENGHARGAAN WARGA KAMPUNG", "MEDALI PAHLAWAN KALI");
-            StartCam(MoveRoutine(from, close, look0, heroChest + Vector3.up * 0.2f, 3.2f));
+            StartCam(MoveRoutine(from, near, look0, heroChest + Vector3.up * 0.2f, 3.2f));
             for (float t = 0f; t < 3.4f; t += Dt)
             {
                 if (t > 0.5f && AdvancePressed()) break;
@@ -1210,17 +1676,33 @@ namespace KaliRiverSweeper.Player
             Title(null, null);
         }
 
-        // Keeps the medal on the hero's chest, swinging a little, for the rest of the scene.
-        private IEnumerator Wear(GameObject medal, Actor hero)
+        // Keeps both hands in front of the body (the ribbon held open) while the actor walks.
+        private IEnumerator HoldInFront(Actor a)
         {
-            float t = 0f;
-            while (medal != null && hero != null && hero.root != null)
+            while (a != null && a.root != null)
             {
-                t += Dt;
-                medal.transform.position = ChestPoint(hero);
-                medal.transform.rotation = Quaternion.LookRotation(hero.root.forward, Vector3.up) * Quaternion.Euler(0f, 0f, Mathf.Sin(t * 2.2f) * 6f);
+                a.reachR = a.root.TransformPoint(new Vector3(0.13f, 0.92f, 0.26f));
+                a.reachL = a.root.TransformPoint(new Vector3(-0.13f, 0.92f, 0.26f));
                 yield return null;
             }
+        }
+
+        // A couple of small steps backwards, still facing the same way.
+        private IEnumerator StepBack(Actor a, float dist, float time)
+        {
+            if (a == null) yield break;
+            Vector3 from = a.root.position, to = from - a.root.forward * dist;
+            for (float t = 0f; t < time; t += Dt)
+            {
+                float k = Mathf.SmoothStep(0f, 1f, t / time);
+                Vector3 p = Vector3.Lerp(from, to, k);
+                p.y = GroundY(p, groundY);
+                a.root.position = p;
+                a.walk = Mathf.Sin(Mathf.PI * t / time) * 0.7f;
+                a.phase -= Dt * 2f * Mathf.PI * 1.6f;
+                yield return null;
+            }
+            a.walk = 0f;
         }
 
         // ---------------- camera ----------------
