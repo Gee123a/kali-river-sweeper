@@ -11,7 +11,8 @@ namespace KaliRiverSweeper.Core
         TrashBoom = 3,
         AmphibiousExcavator = 4,
         Sack = 5,
-        Gerobak = 6
+        Gerobak = 6,
+        TrukSampah = 7
     }
 
     // Spec I: Title -> Playing <-> Paused -> Ended. Gameplay Tick and player input run only in Playing.
@@ -114,6 +115,19 @@ namespace KaliRiverSweeper.Core
                 NotifyState();
             }
         }
+        private bool aboardTruk;
+        // Set by KaliPlayerController. Switches to / from the Truk Sampah hold.
+        public bool isPlayerAboardTruk
+        {
+            get => aboardTruk;
+            set
+            {
+                if (aboardTruk == value) return;
+                aboardTruk = value;
+                SyncHolder();
+                NotifyState();
+            }
+        }
         private bool aboardExcavator;
         // Set by KaliPlayerController. Switches to / from the excavator hold.
         public bool isPlayerAboardExcavator
@@ -200,6 +214,7 @@ namespace KaliRiverSweeper.Core
         public bool sampanUnlocked;
         public bool trashBoomActive;
         public bool excavatorUnlocked;
+        public bool trukOwned;
         public bool kampungBinsInstalled;
         public GameEnding activeEnding = GameEnding.None;
         public string lastStatusMessage = "Kumpulkan sampah dari sungai & jual ke stasiun yang tepat.";
@@ -1565,6 +1580,7 @@ namespace KaliRiverSweeper.Core
                 UpgradeTier.WoodenSampan => KaliStorage.PurchasePrice(KaliStorage.Holder.Sampan),
                 UpgradeTier.TrashBoom => 499000,
                 UpgradeTier.AmphibiousExcavator => KaliStorage.PurchasePrice(KaliStorage.Holder.Excavator),
+                UpgradeTier.TrukSampah => KaliStorage.PurchasePrice(KaliStorage.Holder.Truk),
                 _ => 999999
             };
         }
@@ -1656,6 +1672,7 @@ namespace KaliRiverSweeper.Core
             UpgradeTier.WoodenSampan => sampanUnlocked,
             UpgradeTier.TrashBoom => trashBoomActive,
             UpgradeTier.AmphibiousExcavator => excavatorUnlocked,
+            UpgradeTier.TrukSampah => trukOwned,
             _ => false
         };
 
@@ -1863,8 +1880,9 @@ namespace KaliRiverSweeper.Core
         {
             if (amount <= 0) return;
             int prevCumulative = cumulativeEarnings;
-            rupiah += amount;
-            cumulativeEarnings += amount;
+            // Saturate at int.MaxValue: mashing [U] 2,140 times used to wrap money to minus Rp 2.1 billion.
+            rupiah = (int)System.Math.Min((long)rupiah + amount, int.MaxValue);
+            cumulativeEarnings = (int)System.Math.Min((long)cumulativeEarnings + amount, int.MaxValue);
             CheckToolMilestones(prevCumulative);
         }
 
@@ -1963,6 +1981,8 @@ namespace KaliRiverSweeper.Core
                 case UpgradeTier.TrashBoom: trashBoomActive = true; break;
                 // Owning the excavator does not touch the foot load; its hold starts empty and works only aboard.
                 case UpgradeTier.AmphibiousExcavator: excavatorUnlocked = true; break;
+                // Like the excavator, the truck bed starts empty and is the active hold only while driving.
+                case UpgradeTier.TrukSampah: trukOwned = true; break;
             }
             LoadHolder();
         }
@@ -1982,7 +2002,7 @@ namespace KaliRiverSweeper.Core
 
         private void LoadHolder()
         {
-            CargoHolder = KaliStorage.ActiveHolder(gerobakOwned, sackOwned, sampanUnlocked, excavatorUnlocked, inBoat, aboardExcavator);
+            CargoHolder = KaliStorage.ActiveHolder(gerobakOwned, sackOwned, sampanUnlocked, excavatorUnlocked, inBoat, aboardExcavator, trukOwned, aboardTruk);
             normalCargo = storage.CountOf(CargoHolder, WasteClass.Normal);
             medicalCargo = storage.CountOf(CargoHolder, WasteClass.Medical);
             biohazardCargo = storage.CountOf(CargoHolder, WasteClass.Biohazard);
@@ -2015,6 +2035,28 @@ namespace KaliRiverSweeper.Core
         public int ExcavatorLoad =>
             storage.CountOf(KaliStorage.Holder.Excavator, WasteClass.Normal) + storage.CountOf(KaliStorage.Holder.Excavator, WasteClass.Medical)
             + storage.CountOf(KaliStorage.Holder.Excavator, WasteClass.Biohazard);
+
+        // Truk Sampah (9 Dec): on foot, [E] at the truck tips your load into its bed; driving it, stations take the bed's load.
+        public int TrukLoad =>
+            storage.CountOf(KaliStorage.Holder.Truk, WasteClass.Normal) + storage.CountOf(KaliStorage.Holder.Truk, WasteClass.Medical)
+            + storage.CountOf(KaliStorage.Holder.Truk, WasteClass.Biohazard);
+
+        public bool CanLoadTruk => trukOwned && !aboardTruk && !aboardExcavator && !inBoat && cargoCount > 0
+            && TrukLoad < KaliStorage.Capacity(KaliStorage.Holder.Truk);
+
+        public int LoadTruk()
+        {
+            if (!CanLoadTruk || activeEnding != GameEnding.None) return 0;
+            StashCargo();
+            int before = TrukLoad;
+            MoveLoad(CargoHolder, KaliStorage.Holder.Truk);
+            LoadHolder();
+            int moved = TrukLoad - before;
+            if (moved <= 0) return 0;
+            RaiseAlert($"Dimuat ke truk: {moved}. Bak truk {TrukLoad}/{KaliStorage.Capacity(KaliStorage.Holder.Truk)}.", false);
+            NotifyState();
+            return moved;
+        }
 
         public bool CanUnloadExcavator => !aboardExcavator && cargoCount < cargoCapacity && ExcavatorLoad > 0;
 
@@ -2213,8 +2255,10 @@ namespace KaliRiverSweeper.Core
             excavatorUnlocked = excavator;
             sackOwned = false;
             gerobakOwned = false;
+            trukOwned = false;
             inBoat = false;
             aboardExcavator = false;
+            aboardTruk = false;
             storage = new KaliStorage(); // every holder empties
             LoadHolder();
             OnEquippedToolChanged?.Invoke(EquippedTool);

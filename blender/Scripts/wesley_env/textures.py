@@ -113,35 +113,6 @@ def _clutter(seed, n, palette, weights, shade=0.45, grime=0.25, cavity=1.0):
     return np.clip((out * 0.55 + lum2 * 0.45) * cavity, 0, 1)
 
 
-def trash_lumpur(seed=41):
-    """Bottom zone (< 0.8 m): black anaerobic silt #1C1917 with half-buried scraps."""
-    rng = np.random.default_rng(seed)
-    base = 0.09 + (_fbm(rng, SIZE, 5, 6) - 0.5) * 0.08
-    mud = np.stack([base * 1.10, base, base * 0.88], -1)
-    scraps = _clutter(seed + 1, 70, [(0.30, 0.27, 0.22), (0.22, 0.25, 0.28), (0.35, 0.30, 0.18)], [3, 2, 1], 0.5, 0.5)
-    mask = np.clip((_fbm(rng, SIZE, 8, 4) - 0.58) * 6.0, 0, 1)[..., None]
-    return mud * (1 - mask) + scraps * 0.55 * mask
-
-
-def trash_kasur_medis(seed=51):
-    """Middle zone (0.8-2.5 m): soggy kasur kapuk ticking + yellow B3 medical bags."""
-    rng = np.random.default_rng(seed)
-    pal = [(0.62, 0.55, 0.48), (0.55, 0.42, 0.40), (0.48, 0.50, 0.42),  # stained mattress fabric
-           (0.80, 0.62, 0.10), (0.75, 0.58, 0.08),                     # hazard yellow #EAB308, faded
-           (0.62, 0.16, 0.14), (0.28, 0.25, 0.22)]                     # red B3 stripe, dark rag
-    out = _clutter(seed, 160, pal, [3, 2, 2, 2, 1, 1, 2], 0.25, 0.45, cavity=0.55)
-    yy = np.arange(SIZE)[:, None] * np.ones((1, SIZE))
-    stripes = ((yy // 10) % 2 == 0)[..., None] * 0.06                  # faded ticking stripes
-    return np.clip(out - stripes, 0, 1)
-
-
-def trash_plastik(seed=61):
-    """Top zone (> 2.5 m): dry sun-faded PET bottles, kresek bags, sachets, styrofoam."""
-    pal = [(0.80, 0.80, 0.76), (0.42, 0.58, 0.70), (0.38, 0.58, 0.40), (0.12, 0.12, 0.13),
-           (0.70, 0.28, 0.24), (0.82, 0.74, 0.40), (0.55, 0.40, 0.62), (0.88, 0.86, 0.80)]
-    return _clutter(seed, 280, pal, [6, 2, 1, 3, 1, 1, 0.5, 5], 0.25, 0.5, cavity=0.5)
-
-
 def kayu_lapuk(seed=71):
     """Weathered teak/plank grain (light, tinted per material); grain runs along V."""
     rng = np.random.default_rng(seed)
@@ -241,45 +212,564 @@ def ponton_hdpe(seed=121):
     return np.clip(blue * (1 - m) + np.array([0.20, 0.26, 0.14]) * m, 0, 1)
 
 
-def tanah_rumput(seed=131):
-    """Bank-top ground (SM_Env_RiverValleyTerrain, 4 m tile): patchy tropical grass over
-    damp brown kampung soil, worn bare footpath patches and small pebbles. Full colour."""
-    rng = np.random.default_rng(seed)
-    soil_n = _fbm(rng, SIZE, 6, 6)
-    soil = np.stack([0.36, 0.27, 0.18], -1) * (0.82 + (soil_n[..., None] - 0.5) * 0.5)
-    blades = _value_noise(rng, SIZE, 128) * 0.6 + _value_noise(rng, SIZE, 256) * 0.4
-    hue = _fbm(rng, SIZE, 3, 4)[..., None]                               # yellowed vs lush grass
-    lush, dry = np.array([0.24, 0.36, 0.13]), np.array([0.44, 0.44, 0.20])
-    grass = (lush * (1 - hue) + dry * hue) * (0.72 + blades[..., None] * 0.5)
-    cover = np.clip((_fbm(rng, SIZE, 3, 5) - 0.36) * 4.0 + (blades - 0.5) * 1.2, 0, 1)[..., None]
-    out = soil * (1 - cover) + grass * cover
-    peb = np.clip((_value_noise(rng, SIZE, 96) - 0.86) * 12, 0, 1)[..., None] * (1 - cover)   # gravel
-    out = out * (1 - peb) + np.array([0.46, 0.42, 0.36]) * (0.8 + soil_n[..., None] * 0.3) * peb
-    return np.clip(out, 0, 1)
+HI = 1024
+HEIGHTS = {}   # texture name -> height field in [0, 1], filled by the generators below
 
+
+# --- ground textures v2 (Wesley 2026-12-09): grass bank and village lane, 1024 px
+# The first versions painted grass as per-pixel value noise (square green static) and gave the
+# lane two ruts across U although lane UVs are world-planar, so every lane showed stripes. These
+# draw shapes instead and keep a height field, so the normal map follows blades and pebbles.
+
+# --- tileable helpers ------------------------------------------------------------------------
+
+def _noise_at(grid, x, y):
+    """Smooth value noise from a random grid, sampled at float coords in grid cells (wraps)."""
+    n = grid.shape[0]
+    x0, y0 = np.floor(x).astype(int), np.floor(y).astype(int)
+    fx, fy = x - x0, y - y0
+    fx, fy = fx * fx * (3 - 2 * fx), fy * fy * (3 - 2 * fy)
+    x0 %= n; y0 %= n
+    x1, y1 = (x0 + 1) % n, (y0 + 1) % n
+    a, b = grid[y0, x0], grid[y0, x1]
+    c, d = grid[y1, x0], grid[y1, x1]
+    return (a * (1 - fx) + b * fx) * (1 - fy) + (c * (1 - fx) + d * fx) * fy
+
+
+def _fbm2(rng, size, base, octaves, warp=0.0):
+    """Tileable fBm in [0,1]; warp > 0 bends it with a second noise so patches lose the grid look."""
+    yy, xx = np.mgrid[0:size, 0:size].astype(np.float64) / size
+    if warp:
+        gx, gy = rng.random((4, 4)), rng.random((4, 4))
+        xx = xx + (_noise_at(gx, xx * 4, yy * 4) - 0.5) * warp
+        yy = yy + (_noise_at(gy, xx * 4, yy * 4) - 0.5) * warp
+    out, amp, tot = np.zeros((size, size)), 1.0, 0.0
+    for o in range(octaves):
+        cells = base * 2 ** o
+        out += _noise_at(rng.random((cells, cells)), xx * cells, yy * cells) * amp
+        tot += amp
+        amp *= 0.5
+    out /= tot
+    lo, hi = np.percentile(out, 1), np.percentile(out, 99)
+    return np.clip((out - lo) / (hi - lo), 0, 1)
+
+
+def _blur(img, r):
+    """Wrap-around box blur, applied twice (close to a gaussian)."""
+    for _ in range(2):
+        for ax in (0, 1):
+            acc = img.copy()
+            for k in range(1, r + 1):
+                acc = acc + np.roll(img, k, ax) + np.roll(img, -k, ax)
+            img = acc / (2 * r + 1)
+    return img
+
+
+def _window(size, cx, cy, rad):
+    """Pixel window around (cx, cy) that wraps: index arrays plus local float coords."""
+    xs = np.arange(int(cx - rad), int(cx + rad) + 2)
+    ys = np.arange(int(cy - rad), int(cy + rad) + 2)
+    lx, ly = np.meshgrid(xs + 0.5 - cx, ys + 0.5 - cy)
+    return np.ix_(ys % size, xs % size), lx, ly
+
+
+def _blade(col, hgt, cx, cy, ang, length, width, c_root, c_tip, h_root, h_tip):
+    """One tapering grass blade seen from above, root at (cx, cy) pointing along ang."""
+    size = col.shape[0]
+    idx, lx, ly = _window(size, cx, cy, length + width + 1)
+    dx, dy = np.cos(ang), np.sin(ang)
+    t = np.clip(lx * dx + ly * dy, 0, length) / length            # 0 at the root, 1 at the tip
+    px, py = lx - t * length * dx, ly - t * length * dy
+    w = width * (1 - t * 0.85)
+    m = np.clip(w + 0.5 - np.sqrt(px * px + py * py), 0, 1)
+    h = h_root + (h_tip - h_root) * t
+    m = m * (h >= hgt[idx])                                        # taller blade parts sit on top
+    c = c_root * (1 - t[..., None]) + c_tip * t[..., None]
+    col[idx] = col[idx] * (1 - m[..., None]) + c * m[..., None]
+    hgt[idx] = np.maximum(hgt[idx], h * (m > 0.5))
+
+
+def _pebble(col, hgt, cx, cy, rx, ry, ang, c, sink=0.0):
+    """Rounded stone pressed into the ground: dome height, soft contact shadow around it."""
+    size = col.shape[0]
+    idx, lx, ly = _window(size, cx, cy, max(rx, ry) * 1.8 + 2)
+    ca, sa = np.cos(ang), np.sin(ang)
+    u, v = (lx * ca + ly * sa) / rx, (-lx * sa + ly * ca) / ry
+    d = np.sqrt(u * u + v * v)
+    ao = np.clip((1.6 - d) / 0.6, 0, 1) * (d > 1)                  # damp ring where it meets the soil
+    col[idx] = col[idx] * (1 - ao[..., None] * 0.16)
+    m = np.clip((1 - d) * max(rx, ry), 0, 1)
+    dome = np.sqrt(np.clip(1 - d * d, 0, 1))
+    shade = (0.82 + 0.18 * dome)[..., None]
+    col[idx] = col[idx] * (1 - m[..., None]) + c * shade * m[..., None]
+    hgt[idx] = np.maximum(hgt[idx], (0.55 + 0.4 * dome - sink) * (m > 0.3))
+
+
+def _leaf(col, hgt, cx, cy, length, ang, c):
+    """Small fallen leaf: pointed ellipse with a darker midrib."""
+    size = col.shape[0]
+    idx, lx, ly = _window(size, cx, cy, length + 2)
+    ca, sa = np.cos(ang), np.sin(ang)
+    u, v = (lx * ca + ly * sa) / length, (-lx * sa + ly * ca) / length
+    half = 0.32 * np.sqrt(np.clip(1 - u * u, 0, 1)) * (1 - 0.35 * u)
+    m = np.clip((half - np.abs(v)) * length, 0, 1) * (np.abs(u) < 1)
+    rib = np.clip(1 - np.abs(v) * length * 0.9, 0, 1) * 0.25
+    cc = c * (1 - rib[..., None])
+    col[idx] = col[idx] * (1 - m[..., None]) + cc * m[..., None]
+    hgt[idx] = np.maximum(hgt[idx], 0.5 * (m > 0.5))
+
+
+# --- ground grass ----------------------------------------------------------------------------
+
+def tanah_rumput(seed=131):
+    """Bank-top ground (SM_Env_RiverValleyTerrain, 4 m tile at 1024 px = 4 mm per pixel).
+
+    Tropical kampung lawn on damp brown soil: dense clumps of blades radiating from their roots,
+    a dark under-layer between them, bare worn soil showing in irregular patches with pebbles.
+    Lush green and sun-yellowed areas mix at a scale smaller than the tile so repeats stay quiet.
+    """
+    rng = np.random.default_rng(seed)
+    s = HI
+    soil_n = _fbm2(rng, s, 8, 6, warp=0.25)
+    damp = _fbm2(rng, s, 5, 4, warp=0.4)
+    col = np.array([0.34, 0.25, 0.16]) * (0.86 + (soil_n[..., None] - 0.5) * 0.3)
+    col = col * (1 - damp[..., None] * 0.22)
+    hgt = soil_n * 0.12
+
+    # where grass grows: two warped scales so bare patches are irregular, ~80 % covered
+    cover = _fbm2(rng, s, 6, 4, warp=0.5) * 0.55 + _fbm2(rng, s, 12, 3, warp=0.3) * 0.45
+    cover = np.clip((cover - 0.18) * 3.4, 0, 1)
+    dry = _fbm2(rng, s, 5, 3, warp=0.5)                            # 0 lush, 1 sun-yellowed
+
+    for _ in range(160):                                           # pebbles in the bare soil
+        x, y = rng.uniform(0, s, 2)
+        if cover[int(y), int(x)] > 0.4:
+            continue
+        r = rng.uniform(2.5, 7)
+        g = rng.uniform(0.38, 0.52)
+        _pebble(col, hgt, x, y, r, r * rng.uniform(0.6, 0.95), rng.uniform(0, np.pi),
+                np.array([g, g * 0.93, g * 0.84]), sink=0.15)
+
+    under = np.array([0.17, 0.25, 0.09]) * (0.8 + soil_n[..., None] * 0.4)
+    um = np.clip(_blur(cover, 3) * 1.25, 0, 1)[..., None]
+    col = col * (1 - um) + under * um                              # shaded thatch between blades
+    hgt = hgt * (1 - um[..., 0]) + 0.2 * um[..., 0]
+
+    lush_r, lush_t = np.array([0.14, 0.27, 0.07]), np.array([0.34, 0.54, 0.16])
+    dry_r, dry_t = np.array([0.22, 0.26, 0.08]), np.array([0.62, 0.58, 0.26])
+    n_clumps = 5200
+    for _ in range(n_clumps):
+        x, y = rng.uniform(0, s, 2)
+        cv = cover[int(y), int(x)]
+        if rng.random() > cv:
+            continue
+        dz = dry[int(y), int(x)] ** 1.5
+        base = rng.uniform(0, 2 * np.pi)
+        for _ in range(rng.integers(5, 11)):
+            a = base + rng.normal(0, 1.4)
+            rx, ry = x + rng.normal(0, 2.0), y + rng.normal(0, 2.0)
+            L = rng.uniform(8, 20) * (0.6 + 0.4 * cv)
+            j = rng.uniform(0.82, 1.12)
+            _blade(col, hgt, rx, ry, a, L, rng.uniform(1.0, 1.8),
+                   (lush_r * (1 - dz) + dry_r * dz) * j, (lush_t * (1 - dz) + dry_t * dz) * j,
+                   0.3, rng.uniform(0.7, 1.0))
+
+    for _ in range(36):                                            # a few tiny weed flowers
+        x, y = rng.uniform(0, s, 2)
+        if cover[int(y), int(x)] < 0.6:
+            continue
+        c = np.array([0.92, 0.88, 0.70]) if rng.random() < 0.6 else np.array([0.88, 0.72, 0.20])
+        for k in range(5):
+            a = k * 2 * np.pi / 5 + rng.uniform(0, 0.3)
+            _pebble(col, hgt, x + np.cos(a) * 1.6, y + np.sin(a) * 1.6, 1.3, 1.0, a, c)
+
+    occl = np.clip((hgt - _blur(hgt, 4)) * 1.6 + 0.94, 0.72, 1.06)     # crevices between blades darker
+    col = col * occl[..., None]
+    HEIGHTS["T_Env_TanahRumput"] = hgt
+    return np.clip(col, 0, 1)
+
+
+# --- village lane ----------------------------------------------------------------------------
 
 def jalan_tanah(seed=133):
-    """Village lanes (Wesley 2026-11-30, from a kampung footpath photo): bare packed dirt, no grass.
-    Same soil colour and noise as T_Env_TanahRumput so the lane reads as worn-through bank ground:
-    a slightly drier, paler packed surface, darker damp ruts along the walking direction (V), footprint
-    scuffs, a little gravel and dry leaf litter. Tiles every 2 m along the lane."""
+    """Village lanes (Wesley 2026-11-30, from a kampung footpath photo; v2 2026-12-09).
+
+    Packed, sun-dried dirt in the bank soil hue, 2 m tile at 1024 px (2 mm per pixel). Lane UVs
+    are world-planar, so nothing here has a direction: soft trodden patches, a fine crust that
+    cracks where it is driest, gravel pressed in, fallen leaves and the odd weed tuft.
+    """
     rng = np.random.default_rng(seed)
-    soil_n = _fbm(rng, SIZE, 6, 6)
-    soil = np.stack([0.36, 0.27, 0.18], -1) * (0.82 + (soil_n[..., None] - 0.5) * 0.5)
-    dry = _fbm(rng, SIZE, 3, 4)[..., None]                               # packed, sun-dried crust
-    out = soil * (1.0 + (dry - 0.4) * 0.35)
-    u = np.linspace(0, 1, SIZE, endpoint=False)[None, :]
-    wob = (_value_noise(rng, SIZE, 8) - 0.5) * 0.06                     # ruts wander a little
-    rut = np.exp(-((((u + wob) * 2.0) % 1.0) - 0.5) ** 2 / 0.012)       # two worn tracks across U
-    rut = rut * (0.6 + _fbm(rng, SIZE, 8, 4) * 0.6)
-    out = out * (1.0 - rut[..., None] * 0.22)
-    scuff = np.clip((_value_noise(rng, SIZE, 48) - 0.7) * 5, 0, 1)[..., None]
-    out = out * (1 - scuff * 0.12)
-    peb = np.clip((_value_noise(rng, SIZE, 96) - 0.88) * 12, 0, 1)[..., None]
-    out = out * (1 - peb) + np.array([0.46, 0.42, 0.36]) * (0.8 + soil_n[..., None] * 0.3) * peb
-    leaf = np.clip((_value_noise(rng, SIZE, 64) - 0.93) * 20, 0, 1)[..., None]
-    out = out * (1 - leaf) + np.array([0.33, 0.20, 0.10]) * leaf
-    return np.clip(out, 0, 1)
+    s = HI
+    tone = _fbm2(rng, s, 6, 5, warp=0.2)
+    grain = _fbm2(rng, s, 64, 3)
+    trod = _fbm2(rng, s, 8, 4, warp=0.25)                           # darker compacted footfall
+    dry = _fbm2(rng, s, 6, 4, warp=0.3)
+    col = np.array([0.43, 0.33, 0.23]) * (0.90 + (tone[..., None] - 0.5) * 0.22)
+    col = col * (0.95 + grain[..., None] * 0.1)
+    col = col * (1 - np.clip((trod - 0.5) * 1.4, 0, 0.6)[..., None] * 0.18)
+    hgt = 0.3 + tone * 0.08 + grain * 0.04
+
+    # crust cracks: Voronoi cell edges, only in the driest third of the surface
+    n = 140
+    pts = rng.random((n, 2)) * s
+    yy, xx = np.mgrid[0:s, 0:s].astype(np.float32)
+    jit = (_fbm2(rng, s, 16, 2) - 0.5) * 6                         # wobble the straight edges
+    xx, yy = xx + jit, yy + jit.T
+    d1 = np.full((s, s), 1e9, np.float32); d2 = d1.copy()
+    for px, py in pts:
+        dx = np.abs(xx - px); dy = np.abs(yy - py)
+        dx = np.minimum(dx, s - dx); dy = np.minimum(dy, s - dy)
+        d = np.sqrt(dx * dx + dy * dy)
+        d2 = np.where(d < d1, d1, np.minimum(d2, d)); d1 = np.minimum(d1, d)
+    crack = np.clip(1.4 - (d2 - d1), 0, 1) * np.clip((dry - 0.6) * 4, 0, 1)
+    col = col * (1 - crack[..., None] * 0.35)
+    hgt = hgt - crack * 0.2
+    col = col * (1 + np.clip((dry - 0.5) * 0.25, 0, 0.12))[..., None]   # dry crust a bit paler
+
+    for _ in range(420):                                           # gravel, mostly small
+        x, y = rng.uniform(0, s, 2)
+        r = rng.choice([rng.uniform(2.5, 5), rng.uniform(5, 11)], p=[0.8, 0.2])
+        g = rng.uniform(0.34, 0.50)
+        warm = rng.uniform(0.80, 0.94)
+        _pebble(col, hgt, x, y, r, r * rng.uniform(0.55, 0.95), rng.uniform(0, np.pi),
+                np.array([g, g * warm, g * warm * 0.92]), sink=rng.uniform(0, 0.25))
+
+    leaf_cols = [np.array([0.42, 0.26, 0.11]), np.array([0.55, 0.40, 0.16]), np.array([0.30, 0.20, 0.10])]
+    for _ in range(34):
+        x, y = rng.uniform(0, s, 2)
+        _leaf(col, hgt, x, y, rng.uniform(9, 18), rng.uniform(0, 2 * np.pi),
+              leaf_cols[rng.integers(0, 3)] * rng.uniform(0.85, 1.1))
+
+    for _ in range(7):                                             # weeds pushing through
+        x, y = rng.uniform(0, s, 2)
+        for _ in range(rng.integers(6, 12)):
+            _blade(col, hgt, x + rng.normal(0, 1.5), y + rng.normal(0, 1.5), rng.uniform(0, 2 * np.pi),
+                   rng.uniform(10, 22), rng.uniform(1.2, 2.0), np.array([0.14, 0.24, 0.07]),
+                   np.array([0.40, 0.52, 0.18]), 0.45, 0.9)
+
+    occl = np.clip((hgt - _blur(hgt, 3)) * 1.8 + 0.94, 0.7, 1.05)
+    col = col * occl[..., None]
+    HEIGHTS["T_Env_JalanTanah"] = hgt
+    return np.clip(col, 0, 1)
+
+
+# --- Gunung Sampah textures v2 ------------------------------------------------------------
+# Gunung Sampah textures v2 (Wesley 2026-12-09), 1024 px, read by SG_TrashTriplanar at
+# _Tiling 0.12 (one tile = 8.3 m, so 1 px = 8 mm).
+#
+# The first versions were flat Voronoi cells in palette colours and read as stained glass. These
+# stack real pieces of waste back to front, each with its own shape and shading and a contact
+# shadow on what lies under it, with dark grime in the gaps: crumpled kresek bags, PET bottles,
+# sachets, styrofoam, cans, cardboard, rags and leaves on top; soggy mattress and B3 bags in the
+# middle band; black silt with half-buried scraps at the bottom.
+
+def _sd_box(u, v, hx, hy, r=0.0):
+    """Signed distance (px) to a rounded box centred at 0."""
+    qx, qy = np.abs(u) - hx + r, np.abs(v) - hy + r
+    return np.sqrt(np.maximum(qx, 0) ** 2 + np.maximum(qy, 0) ** 2) + np.minimum(np.maximum(qx, qy), 0) - r
+
+
+class Pile:
+    """A canvas that pieces are laid onto, back to front."""
+
+    def __init__(self, rng, base_col):
+        self.rng = rng
+        self.col = np.broadcast_to(np.asarray(base_col, float), (HI, HI, 3)).copy()
+        self.crumple = _fbm2(rng, HI, 48, 3)                   # shared wrinkle field for bags and rags
+        self.fine = _fbm2(rng, HI, 160, 2)
+        self._edge = _fbm2(rng, 128, 16, 2)
+
+    def crumple_at(self, u, v):
+        """Small tileable noise in piece-local coords, so every outline is torn differently."""
+        return self._edge[(v * 0.7).astype(int) % 128, (u * 0.7).astype(int) % 128]
+
+    def lay(self, cx, cy, rad, ang, shape, paint, shadow=5.0, alpha=1.0):
+        """shape(u, v) -> signed distance in px; paint(u, v, idx) -> rgb. u runs along ang."""
+        idx, lx, ly = _window(HI, cx, cy, rad + shadow + 2)
+        ca, sa = np.cos(ang), np.sin(ang)
+        u, v = lx * ca + ly * sa, -lx * sa + ly * ca
+        sd = shape(u, v)
+        ring = np.clip(1 - sd / shadow, 0, 1) * (sd > 0)
+        self.col[idx] *= (1 - 0.45 * ring ** 1.5)[..., None]     # it shades what it rests on
+        m = (np.clip(0.5 - sd, 0, 1) * alpha)[..., None]
+        self.col[idx] = self.col[idx] * (1 - m) + paint(u, v, idx) * m
+
+    def finish(self, grime_col, grime=0.35, fade=0.25):
+        dust = _fbm2(self.rng, HI, 6, 4, warp=0.4)
+        g = np.clip((dust - 0.45) * 2.2, 0, 1)[..., None] * grime
+        out = self.col * (1 - g) + grime_col * g * (0.6 + self.col.mean(-1, keepdims=True))
+        lum = out.mean(-1, keepdims=True)
+        out = out * (1 - fade) + lum * np.array([1.06, 0.97, 0.84]) * fade   # sun-faded, brown cast
+        tone = _fbm2(self.rng, HI, 3, 3, warp=0.3)                  # large-scale variation hides the tile
+        return np.clip(out * (0.86 + tone[..., None] * 0.24), 0, 1)
+
+
+# --- pieces ------------------------------------------------------------------------------------
+
+def _kresek(p, x, y, col):
+    """Crumpled plastic bag: lobed outline, wrinkles, a shiny fold or two."""
+    r = p.rng.uniform(18, 42)
+    ph = p.rng.uniform(0, 6.3, 3)
+    sq = p.rng.uniform(0.55, 0.95)
+
+    def shape(u, v):
+        th = np.arctan2(v, u)
+        rr = r * (1 + 0.08 * np.sin(2 * th + ph[0]) + 0.05 * np.sin(5 * th + ph[1]) + 0.03 * np.sin(11 * th + ph[2]))
+        return np.sqrt(u * u + (v / sq) ** 2) - rr + (p.crumple_at(u, v) - 0.5) * r * 0.35
+
+    def paint(u, v, idx):
+        c = p.crumple[idx]
+        sh = 0.62 + 0.55 * c + 0.25 * np.clip((p.fine[idx] - 0.75) * 4, 0, 1)
+        knot = np.clip(1 - np.sqrt(u * u + v * v) / (r * 0.25), 0, 1) * 0.25   # pinched handles darker
+        return np.asarray(col) * (sh - knot)[..., None]
+    p.lay(x, y, r * 1.3, p.rng.uniform(0, 6.3), shape, paint)
+
+
+def _bottle(p, x, y, body, cap, label):
+    L, W = p.rng.uniform(30, 40), p.rng.uniform(9, 12)
+    crushed = p.rng.uniform(0.75, 1.0)
+
+    def shape(u, v):
+        neck = np.where(u > L * 0.28, 1 - np.clip((u - L * 0.28) / (L * 0.2), 0, 1) * 0.55, 1.0)
+        return _sd_box(u, v / np.maximum(neck * crushed, 0.3), L * 0.5, W * 0.5, W * 0.45)
+
+    def paint(u, v, idx):
+        cyl = 1 - (v / (W * 0.5 * crushed)) ** 2
+        sh = 0.55 + 0.45 * np.sqrt(np.clip(cyl, 0, 1))
+        spec = np.clip(1 - np.abs(v / (W * 0.5) + 0.35) * 6, 0, 1) * 0.35   # long highlight
+        c = np.broadcast_to(np.asarray(body, float), u.shape + (3,)).copy()
+        lab = (np.abs(u + L * 0.05) < L * 0.17)[..., None]
+        c = np.where(lab, np.asarray(label, float), c)
+        c = np.where((u > L * 0.44)[..., None], np.asarray(cap, float), c)
+        return c * sh[..., None] + spec[..., None]
+    p.lay(x, y, L * 0.6, p.rng.uniform(0, 6.3), shape, paint, alpha=p.rng.uniform(0.8, 0.95))
+
+
+def _sachet(p, x, y, a, b):
+    w, h = p.rng.uniform(9, 15), p.rng.uniform(6, 10)
+
+    def shape(u, v):
+        return _sd_box(u, v, w * 0.5, h * 0.5, 1.0)
+
+    def paint(u, v, idx):
+        c = np.where((np.abs(v) < h * 0.18)[..., None], np.asarray(b, float), np.asarray(a, float))
+        crimp = (np.abs(u) > w * 0.5 - 1.6) * ((np.floor(v) % 2) * 0.18)
+        foil = 0.85 + 0.3 * p.crumple[idx]
+        return c * (foil - crimp)[..., None]
+    p.lay(x, y, max(w, h) * 0.8, p.rng.uniform(0, 6.3), shape, paint, shadow=3)
+
+
+def _styrofoam(p, x, y):
+    w, h = p.rng.uniform(16, 40), p.rng.uniform(10, 24)
+    ph = p.rng.uniform(0, 6.3)
+
+    def shape(u, v):
+        jag = (p.crumple_at(u + ph * 40, v) - 0.5) * 7                            # broken edges
+        return _sd_box(u, v, w * 0.5, h * 0.5) + jag
+
+    def paint(u, v, idx):
+        bead = 0.9 + 0.12 * p.fine[idx]
+        return np.array([0.90, 0.89, 0.84]) * bead[..., None]
+    p.lay(x, y, max(w, h) * 0.75, p.rng.uniform(0, 6.3), shape, paint)
+
+
+def _can(p, x, y, col):
+    L, W = p.rng.uniform(13, 16), p.rng.uniform(7.5, 8.5)
+
+    def shape(u, v):
+        return _sd_box(u, v, L * 0.5, W * 0.5, 1.5)
+
+    def paint(u, v, idx):
+        cyl = np.sqrt(np.clip(1 - (v / (W * 0.5)) ** 2, 0, 1))
+        rim = (np.abs(u) > L * 0.5 - 1.5)[..., None]
+        c = np.where(rim, np.array([0.70, 0.70, 0.68]), np.asarray(col, float))
+        return c * (0.45 + 0.6 * cyl)[..., None] + (cyl > 0.92)[..., None] * 0.2
+    p.lay(x, y, L * 0.7, p.rng.uniform(0, 6.3), shape, paint, shadow=3)
+
+
+def _cardboard(p, x, y):
+    w, h = p.rng.uniform(20, 50), p.rng.uniform(14, 34)
+    tone = p.rng.uniform(0.85, 1.1)
+
+    def shape(u, v):
+        return _sd_box(u, v, w * 0.5, h * 0.5, 2)
+
+    def paint(u, v, idx):
+        flute = 0.94 + 0.06 * np.sin(u * 1.6)
+        soak = np.clip((p.crumple[idx] - 0.55) * 3, 0, 1) * 0.35
+        return np.array([0.55, 0.42, 0.27]) * tone * (flute - soak)[..., None]
+    p.lay(x, y, max(w, h) * 0.75, p.rng.uniform(0, 6.3), shape, paint)
+
+
+def _rag(p, x, y, col, stripes=None, r=None):
+    """Cloth or mattress piece: soft blob with folds; stripes for kasur ticking."""
+    r = r or p.rng.uniform(22, 46)
+    ph = p.rng.uniform(0, 6.3, 2)
+    sq = p.rng.uniform(0.5, 0.9)
+
+    def shape(u, v):
+        th = np.arctan2(v, u)
+        rr = r * (1 + 0.12 * np.sin(2 * th + ph[0]) + 0.08 * np.sin(4 * th + ph[1]))
+        return np.sqrt(u * u + (v / sq) ** 2) - rr
+
+    def paint(u, v, idx):
+        fold = 0.7 + 0.45 * p.crumple[idx]
+        c = np.broadcast_to(np.asarray(col, float), u.shape + (3,)).copy()
+        if stripes is not None:
+            vv = v + (p.crumple[idx] - 0.5) * 14                        # the cloth sags, so do the stripes
+            on = np.clip(1.2 - np.abs((vv / 5.0) % 3 - 1.0) * 2, 0, 1)[..., None] * 0.55
+            c = c * (1 - on) + np.asarray(stripes, float) * on
+        return c * fold[..., None]
+    p.lay(x, y, r * 1.25, p.rng.uniform(0, 6.3), shape, paint)
+
+
+def _trash_leaf(p, x, y):
+    L = p.rng.uniform(12, 30)
+    col = [np.array([0.30, 0.28, 0.12]), np.array([0.40, 0.30, 0.14]), np.array([0.22, 0.26, 0.10])][p.rng.integers(0, 3)]
+
+    def shape(u, v):
+        half = 0.3 * L * np.sqrt(np.clip(1 - (u / L) ** 2, 0, 1))
+        return np.maximum(np.abs(v) - half, np.abs(u) - L)
+
+    def paint(u, v, idx):
+        rib = np.clip(1 - np.abs(v) * 0.9, 0, 1) * 0.25
+        return col * (0.9 - rib + 0.2 * p.fine[idx])[..., None]
+    p.lay(x, y, L + 2, p.rng.uniform(0, 6.3), shape, paint, shadow=3)
+
+
+def _medbag(p, x, y):
+    """Yellow B3 bag (#EAB308, faded) with the red hazard band."""
+    r = p.rng.uniform(16, 30)
+    ph = p.rng.uniform(0, 6.3, 2)
+
+    def shape(u, v):
+        th = np.arctan2(v, u)
+        return np.sqrt(u * u + (v / 0.75) ** 2) - r * (1 + 0.12 * np.sin(3 * th + ph[0]) + 0.07 * np.sin(6 * th + ph[1]))
+
+    def paint(u, v, idx):
+        band = (np.abs(v + r * 0.1 + (p.crumple[idx] - 0.5) * 8) < r * 0.07)[..., None]
+        c = np.where(band, np.array([0.62, 0.22, 0.14]), np.array([0.80, 0.64, 0.14]))
+        return c * (0.6 + 0.55 * p.crumple[idx])[..., None]
+    p.lay(x, y, r * 1.3, p.rng.uniform(0, 6.3), shape, paint)
+
+
+# --- the three bands ---------------------------------------------------------------------------
+
+def _scatter(p, n, table):
+    """Lay n pieces, picking makers by weight; positions are uniform (the texture wraps)."""
+    makers, weights = zip(*table)
+    w = np.array(weights, float) / sum(weights)
+    for _ in range(n):
+        x, y = p.rng.uniform(0, HI, 2)
+        makers[p.rng.choice(len(makers), p=w)](p, x, y)
+
+
+def trash_plastik(seed=61):
+    """Top band (> 2.5 m): dry, sun-faded household waste, white and black kresek dominating."""
+    rng = np.random.default_rng(seed)
+    p = Pile(rng, (0.15, 0.11, 0.08))
+    kres = [(0.84, 0.84, 0.80)] * 5 + [(0.11, 0.11, 0.12)] * 4 + [(0.55, 0.55, 0.52)] * 2 + [
+            (0.64, 0.18, 0.15), (0.26, 0.40, 0.60), (0.28, 0.48, 0.30)]
+    btl = [(0.72, 0.82, 0.86), (0.72, 0.82, 0.86), (0.36, 0.58, 0.40), (0.62, 0.44, 0.22)]
+    caps = [(0.15, 0.32, 0.70), (0.85, 0.85, 0.82), (0.70, 0.15, 0.12), (0.15, 0.50, 0.25)]
+    labels = [(0.80, 0.16, 0.12), (0.12, 0.35, 0.70), (0.90, 0.90, 0.88), (0.20, 0.55, 0.25), (0.92, 0.70, 0.10)]
+    sach = [(0.92, 0.72, 0.12), (0.80, 0.18, 0.12), (0.18, 0.48, 0.22), (0.92, 0.48, 0.10), (0.72, 0.72, 0.74)]
+    pick = lambda pal: pal[rng.integers(0, len(pal))]
+    table = [
+        (lambda p, x, y: _kresek(p, x, y, pick(kres)), 30),
+        (lambda p, x, y: _bottle(p, x, y, pick(btl), pick(caps), pick(labels)), 14),
+        (lambda p, x, y: _sachet(p, x, y, pick(sach), pick(sach)), 9),
+        (lambda p, x, y: _styrofoam(p, x, y), 8),
+        (lambda p, x, y: _can(p, x, y, pick([(0.72, 0.72, 0.74), (0.70, 0.16, 0.14), (0.20, 0.42, 0.24)])), 5),
+        (lambda p, x, y: _cardboard(p, x, y), 5),
+        (lambda p, x, y: _rag(p, x, y, pick([(0.32, 0.30, 0.42), (0.55, 0.30, 0.26), (0.45, 0.42, 0.36)])), 4),
+        (lambda p, x, y: _trash_leaf(p, x, y), 12),
+    ]
+    _scatter(p, 2300, table)
+    return p.finish(np.array([0.30, 0.22, 0.14]), grime=0.45, fade=0.42)
+
+
+def trash_kasur_medis(seed=51):
+    """Middle band (0.8-2.5 m): soggy kapuk mattresses, rags and yellow B3 bags, wet and stained."""
+    rng = np.random.default_rng(seed)
+    p = Pile(rng, (0.12, 0.09, 0.07))
+    pick = lambda pal: pal[rng.integers(0, len(pal))]
+    ticking = [((0.66, 0.60, 0.52), (0.30, 0.36, 0.50)), ((0.64, 0.58, 0.50), (0.55, 0.24, 0.22)),
+               ((0.60, 0.56, 0.48), (0.36, 0.44, 0.36))]
+    table = [
+        (lambda p, x, y: _rag(p, x, y, *pick(ticking), r=rng.uniform(40, 70)), 10),
+        (lambda p, x, y: _medbag(p, x, y), 14),
+        (lambda p, x, y: _rag(p, x, y, pick([(0.28, 0.25, 0.22), (0.40, 0.34, 0.30), (0.30, 0.32, 0.36)])), 14),
+        (lambda p, x, y: _kresek(p, x, y, pick([(0.12, 0.12, 0.12), (0.70, 0.70, 0.66), (0.58, 0.18, 0.14)])), 14),
+        (lambda p, x, y: _bottle(p, x, y, (0.62, 0.70, 0.72), (0.80, 0.80, 0.78), (0.82, 0.62, 0.12)), 6),
+        (lambda p, x, y: _sachet(p, x, y, (0.84, 0.66, 0.12), (0.66, 0.16, 0.12)), 6),   # syringe boxes
+        (lambda p, x, y: _trash_leaf(p, x, y), 6),
+    ]
+    _scatter(p, 1900, table)
+    out = p.finish(np.array([0.22, 0.16, 0.10]), grime=0.6, fade=0.38)
+    wet = _fbm2(rng, HI, 5, 4, warp=0.5)
+    return np.clip(out * (0.78 - np.clip((wet - 0.5) * 0.5, 0, 0.18))[..., None], 0, 1)
+
+
+def trash_lumpur(seed=41):
+    """Bottom band (< 0.8 m): black anaerobic silt #1C1917 swallowing the lowest scraps."""
+    rng = np.random.default_rng(seed)
+    p = Pile(rng, (0.10, 0.09, 0.08))
+    pick = lambda pal: pal[rng.integers(0, len(pal))]
+    table = [
+        (lambda p, x, y: _kresek(p, x, y, pick([(0.30, 0.28, 0.24), (0.10, 0.10, 0.10), (0.36, 0.20, 0.16)])), 10),
+        (lambda p, x, y: _bottle(p, x, y, (0.40, 0.44, 0.42), (0.30, 0.30, 0.30), (0.34, 0.26, 0.18)), 4),
+        (lambda p, x, y: _rag(p, x, y, pick([(0.24, 0.22, 0.18), (0.30, 0.27, 0.22)])), 5),
+    ]
+    _scatter(p, 700, table)
+    scraps = p.col
+    mud_n = _fbm2(rng, HI, 6, 6, warp=0.4)
+    mud = np.array([0.112, 0.100, 0.090]) * (0.75 + mud_n[..., None] * 0.5)
+    sheen = np.clip((_fbm2(rng, HI, 10, 3) - 0.65) * 3, 0, 1)[..., None] * 0.05   # wet film catching sky
+    cover = np.clip((_fbm2(rng, HI, 10, 4, warp=0.15) - 0.34) * 4, 0, 1)
+    edge = np.clip(1 - np.abs(cover - 0.5) * 8, 0, 1)[..., None] * 0.25           # silt line on the scraps
+    c = cover[..., None]
+    out = scraps * 0.55 * (1 - c) + mud * c
+    return np.clip(out * (1 - edge) + sheen, 0, 1)
+
+
+def padi(seed=221):
+    """M_Env_Padi (latar_luar sawah, 4 m tile): ripe rice seen from above, tufts in planting rows
+    (25 cm apart) with dark water showing between, yellowing in patches."""
+    rng = np.random.default_rng(seed)
+    s = SIZE
+    col = np.array([0.22, 0.28, 0.14]) * (0.85 + _fbm(rng, s, 6, 4)[..., None] * 0.3)     # wet mud and water between
+    hgt = np.zeros((s, s))
+    ripe = _fbm2(rng, s, 3, 3, warp=0.4)
+    step = s / 16                                                                          # 16 rows per 4 m
+    for iy in range(16):
+        for ix in range(16):
+            cx, cy = (ix + 0.5) * step + rng.normal(0, 1.5), (iy + 0.5) * step + rng.normal(0, 1.5)
+            dz = ripe[int(cy) % s, int(cx) % s]
+            root = np.array([0.20, 0.34, 0.10]) * (1 - dz) + np.array([0.40, 0.40, 0.14]) * dz
+            tip = np.array([0.46, 0.64, 0.20]) * (1 - dz) + np.array([0.80, 0.72, 0.30]) * dz
+            for _ in range(20):
+                _blade(col, hgt, cx, cy, rng.uniform(0, 2 * np.pi), rng.uniform(7, 16), rng.uniform(0.9, 1.4), root, tip, 0.3, 1.0)
+    return np.clip(col, 0, 1)
+
+
+def sawah_air(seed=223):
+    """M_Env_SawahAir: flooded paddy just planted - muddy water reflecting a pale sky, rows of seedlings."""
+    rng = np.random.default_rng(seed)
+    s = SIZE
+    n = _fbm(rng, s, 5, 4)[..., None]
+    col = np.array([0.36, 0.40, 0.40]) * (0.85 + n * 0.25) + np.array([0.06, 0.04, 0.0]) * (1 - n)
+    hgt = np.zeros((s, s))
+    step = s / 16
+    for iy in range(16):
+        for ix in range(16):
+            if rng.random() < 0.08:
+                continue                                                                   # a few missing seedlings
+            cx, cy = (ix + 0.5) * step + rng.normal(0, 1.2), (iy + 0.5) * step + rng.normal(0, 1.2)
+            for _ in range(6):
+                _blade(col, hgt, cx, cy, rng.uniform(0, 2 * np.pi), rng.uniform(3, 7), rng.uniform(0.7, 1.1),
+                       np.array([0.18, 0.30, 0.10]), np.array([0.42, 0.60, 0.20]), 0.3, 1.0)
+    return np.clip(col, 0, 1)
 
 
 def talud_beton(seed=141):
@@ -477,6 +967,8 @@ GENERATORS = {
     "T_Env_KulitPohon": kulit_pohon,
     "T_Env_Bambu": bambu,
     "T_Env_DaunKelapa": daun_kelapa,
+    "T_Env_Padi": padi,
+    "T_Env_SawahAir": sawah_air,
 }
 
 
@@ -493,19 +985,30 @@ def normal_from_albedo(rgb, strength):
 
 
 NORMALS = {   # normal map name: (albedo generator, height strength)
-    "T_Env_TanahRumput_N": ("T_Env_TanahRumput", 9.0),
-    "T_Env_JalanTanah_N": ("T_Env_JalanTanah", 10.0),
+    "T_Env_TanahRumput_N": ("T_Env_TanahRumput", 80.0),   # strengths for these two scale a height field
+    "T_Env_JalanTanah_N": ("T_Env_JalanTanah", 160.0),
     "T_Env_TaludBeton_N": ("T_Env_TaludBeton", 14.0),
     "T_Env_LumpurDasar_N": ("T_Env_LumpurDasar", 22.0),
 }
+
+
+def normal_from_height(h, strength):
+    """Tileable tangent-space normal map (OpenGL / Unity: +G up the V axis) from a height field."""
+    h = (h + np.roll(h, 1, 0) + np.roll(h, -1, 0) + np.roll(h, 1, 1) + np.roll(h, -1, 1)) / 5.0
+    du = (np.roll(h, -1, 1) - np.roll(h, 1, 1)) * 0.5
+    dv = (np.roll(h, 1, 0) - np.roll(h, -1, 0)) * 0.5            # image row 0 is the top (v = 1)
+    n = np.stack([-du * strength, -dv * strength, np.ones_like(h)], -1)
+    n /= np.linalg.norm(n, axis=-1, keepdims=True)
+    return n * 0.5 + 0.5
 
 
 def save_png(name, rgb, out_dir):
     os.makedirs(out_dir, exist_ok=True)
     path = os.path.join(out_dir, name + ".png")
     has_alpha = rgb.shape[-1] == 4
-    img = bpy.data.images.new(name, SIZE, SIZE, alpha=has_alpha)
-    rgba = np.clip(rgb, 0, 1) if has_alpha else np.concatenate([np.clip(rgb, 0, 1), np.ones((SIZE, SIZE, 1))], -1)
+    n = rgb.shape[0]                                              # 512, or 1024 for the ground maps
+    img = bpy.data.images.new(name, n, n, alpha=has_alpha)
+    rgba = np.clip(rgb, 0, 1) if has_alpha else np.concatenate([np.clip(rgb, 0, 1), np.ones((n, n, 1))], -1)
     img.pixels.foreach_set(rgba[::-1].astype(np.float32).ravel())   # Blender rows start at the bottom
     img.filepath_raw = path
     img.file_format = "PNG"
@@ -516,7 +1019,14 @@ def save_png(name, rgb, out_dir):
     return path
 
 
-def build_all(out_dir):
-    paths = [save_png(name, fn(), out_dir) for name, fn in GENERATORS.items()]
-    paths += [save_png(name, normal_from_albedo(GENERATORS[src](), k), out_dir) for name, (src, k) in NORMALS.items()]
+def _normal(src, k):
+    rgb = GENERATORS[src]()
+    return normal_from_height(HEIGHTS[src], k) if src in HEIGHTS else normal_from_albedo(rgb, k)
+
+
+def build_all(out_dir, only=None):
+    """Write every texture, or just the names in `only` (albedo and normal names both work)."""
+    pick = (lambda n: True) if not only else (lambda n: n in only)
+    paths = [save_png(name, fn(), out_dir) for name, fn in GENERATORS.items() if pick(name)]
+    paths += [save_png(name, _normal(src, k), out_dir) for name, (src, k) in NORMALS.items() if pick(name)]
     return paths

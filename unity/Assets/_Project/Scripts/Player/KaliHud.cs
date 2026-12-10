@@ -741,7 +741,8 @@ namespace KaliRiverSweeper.Player
             // The boat line lives here, not on the aim card: on the river there is nearly always trash to aim at.
             keyHint.text = who.IsStuckUnlocked && who.CanUnstuck ? "Terjebak? Tekan [Esc] -> Saya terjebak"
                 : who.IsInBoat && !who.HasNearbyDermaga ? "WASD kemudikan · dekati dermaga mana saja untuk turun"
-                : who.IsAboardExcavator ? "[W/S] maju/mundur · [A/D] belok · Klik: keruk · [E] turun" : KeyHintText;
+                : who.IsAboardExcavator ? "[W] maju ke arah pandang · [S] mundur · [A/D] belok · Klik: keruk · [E] turun"
+                : who.IsAboardTruk ? "[W] gas · [S] rem/mundur · [A/D] belok · dekati stasiun untuk setor · [E] turun" : KeyHintText;
             RefreshSurvival(gm);
             RefreshEcology(gm);
             RefreshFlood(gm);
@@ -892,7 +893,8 @@ namespace KaliRiverSweeper.Player
             rack.sizeDelta = new Vector2(668f, (showMat || showCrew) ? 300f : 272f);
             KaliStorage.Holder holder = gm.CargoHolder;
             cargoLabel.text = "MUATAN · " + (holder == KaliStorage.Holder.Sack ? "KARUNG" : holder == KaliStorage.Holder.Sampan ? "SAMPAN"
-                : holder == KaliStorage.Holder.Hands ? "TANGAN" : "EKSKAVATOR");
+                : holder == KaliStorage.Holder.Hands ? "TANGAN" : holder == KaliStorage.Holder.Gerobak ? "GEROBAK"
+                : holder == KaliStorage.Holder.Truk ? "BAK TRUK" : "EKSKAVATOR");
             cargo.text = $"{gm.cargoCount} / {gm.cargoCapacity}";
             bool full = gm.cargoCount >= gm.cargoCapacity;
             cargo.color = full ? Kalkir.Alarm : Kalkir.Ink;
@@ -1028,6 +1030,8 @@ namespace KaliRiverSweeper.Player
                 ? (gm.ExcavatorLoad > 0 ? "[E] Naik ekskavator (muatanmu penuh, setor dulu)" : "[E] Naik ekskavator")
                 : null;
             if (machine != null) return machine;
+            string truk = who.TrukPrompt(gm);
+            if (truk != null) return truk;
             if (!who.IsSwimming && KaliNpcInteractable.TryGetPrompt(who.transform, out string talk)) return talk;
             return egg;
         }

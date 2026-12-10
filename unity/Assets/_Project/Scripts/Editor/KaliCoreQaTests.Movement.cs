@@ -55,6 +55,19 @@ namespace KaliRiverSweeper.Editor
             Step(false, false, moving: false);
             AssertApprox(1f, j.Speed, 0.001f, "Letting go of movement ends the boost");
 
+            // Feel pack 9 Dec: easing is frame-rate independent, the bow has a reverse dead band, the excavator brakes harder on land.
+            foreach (float fps in new[] { 20f, 60f, 300f })
+            {
+                float v = 0f;
+                for (int i = 0; i < Mathf.RoundToInt(fps * 0.5f); i++) v = KaliPlayerController.Approach(v, 10f, KaliPlayerController.BoatAccel, 1f / fps);
+                AssertApprox(10f * (1f - Mathf.Exp(-KaliPlayerController.BoatAccel * 0.5f)), v, 0.05f, $"Boat speed after 0.5 s is the same at {fps} fps");
+            }
+            Assert(!KaliPlayerController.BoatReverse(false, 100f) && KaliPlayerController.BoatReverse(false, 120f), "Boat reverses only past 110° off the bow");
+            Assert(KaliPlayerController.BoatReverse(true, 90f) && !KaliPlayerController.BoatReverse(true, 60f), "Boat keeps reversing until under 70°: no flicker at 100°");
+            Assert(KaliPlayerController.ExcavatorSpeedRate(1f, 3.5f, false) == KaliPlayerController.ExcavatorAccel, "Excavator throttle up uses the acceleration rate");
+            Assert(KaliPlayerController.ExcavatorSpeedRate(3.5f, 0f, false) > KaliPlayerController.ExcavatorSpeedRate(2.5f, 0f, true), "Excavator stops faster on land than afloat");
+            Assert(KaliPlayerController.ExcavatorSpeedRate(2f, -2.5f, false) == KaliPlayerController.ExcavatorBrakeLand, "Excavator reversing brakes first");
+
             Vector3 outside = KaliPlayerController.ChannelPointNear(new Vector3(60f, 1f, 0f));
             Assert(RiverMath.IsInRiver(outside) && outside.x < 60f, "A stranded boat is returned to the channel");
             foreach (float z in new[] { -89f, 89f })
