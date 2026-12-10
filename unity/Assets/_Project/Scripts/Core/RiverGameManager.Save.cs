@@ -126,6 +126,8 @@ namespace KaliRiverSweeper.Core
             }
             gunungSampahHealth = visualFraction = mountainHp / (float)MountainHpStart;
             foreach (GunungNodeController node in FindObjectsOfType<GunungNodeController>(true)) node.SetFraction(gunungSampahHealth);
+            // Villagers adopt the restored stage silently: no greeting for a stage this run already saw.
+            KaliAmbientNpc.AdoptRiverStage(KaliNpcDialogue.RiverStage(this));
 
             objPickup = data.objPickup; objDeposit = data.objDeposit; objHazard = data.objHazard; objTool = data.objTool;
             objHazardTimer = data.objHazardTimer;

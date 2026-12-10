@@ -52,6 +52,56 @@ namespace KaliRiverSweeper.Core
         private static readonly Quaternion LeftArmRestRot = Quaternion.Euler(287.7f, 9.3f, 359.0f);
         private static readonly Quaternion RightArmRestRot = Quaternion.Euler(287.7f, 350.7f, 1.0f);
 
+        // River-stage approach: now and then one villager walks over, says one line about the river, then goes back.
+        private const float ApproachRange = 20f;      // only a villager this close gets up and walks over
+        private const float ApproachLeave = 25f;      // farther than this and it gives up
+        private const float ApproachGap = 2f;         // stops this far from the player
+        private const float ApproachEpsilon = 0.05f;  // one shared slack for "close enough" (stop and talk)
+        private const float ApproachTimeout = 12f;    // give up after this long
+        private const float ApproachTalkSeconds = 4f;
+        private const float ApproachCooldown = 60f;   // global: one approach at most this often
+        private const float NudgeInterval = 120f;     // unasked approach at most this often
+        private const float QuietBeforeNudge = 60f;   // ...and only when nobody was talked to lately
+        private const float BackStuckSeconds = 6f;    // walk home makes no progress this long, then snap
+
+        private enum ApproachPhase { None, Out, Talk, Back }
+
+        private static KaliAmbientNpc approacher;     // one at a time, project-wide
+        private static int stageSeen = -1;            // -1 = first frame, no stage announced yet
+        private static float nextApproachAt = -1000f;
+        private static float nextNudgeAt = NudgeInterval;
+        private static float lastTalkAt = -1000f;
+        private static float nextScanAt;
+        private static bool talkHooked;
+        private static KaliRiverSweeper.Player.KaliPlayerController cachedPlayer;
+
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+        private static void ResetApproachStatics()
+        {
+            approacher = null;
+            stageSeen = -1;
+            nextApproachAt = -1000f;
+            nextNudgeAt = NudgeInterval;
+            lastTalkAt = -1000f;
+            nextScanAt = 0f;
+            talkHooked = false;
+            cachedPlayer = null;
+        }
+
+        /// <summary>Adopts a saved river stage silently: no greeting for a stage the run already covered.</summary>
+        public static void AdoptRiverStage(int stage)
+        {
+            stageSeen = stage;
+            nextNudgeAt = Time.time + NudgeInterval;
+        }
+
+        private ApproachPhase approachPhase;
+        private Vector3 approachPost;
+        private int approachStage;
+        private float approachUntil;
+        private float approachStuck;
+        private KaliNpcInteractable talkCache;
+
         [Header("Identity & Placement")]
         public string groupId = string.Empty;
         public AmbientNpcRole role = AmbientNpcRole.Chatter;
@@ -250,7 +300,10 @@ namespace KaliRiverSweeper.Core
 
             // Evening and storm: walk home along anchor -> stair foot -> stair top, then go inside (hidden).
             // Morning: come out of the door and walk back. Never scaled down (playtest 30 Nov).
-            bool wantHome = WantsHome(out bool mustBeHome, out bool hurry);
+            // A river-stage approach keeps the villager out and away from the door while it lasts.
+            bool mustBeHome = false, hurry = false;
+            bool approaching = approachPhase != ApproachPhase.None;
+            bool wantHome = !approaching && WantsHome(out mustBeHome, out hurry);
             float prevAway = awayProgress;
             if (!HasHomePath() || mustBeHome || dt <= 0f)
             {
@@ -263,7 +316,7 @@ namespace KaliRiverSweeper.Core
             }
             if (awayProgress != prevAway) walkingHomeward = awayProgress > prevAway;
 
-            bool shouldShow = awayProgress < 0.999f;
+            bool shouldShow = approaching || awayProgress < 0.999f;
             SetVisualsActive(shouldShow);
             if (!shouldShow) return;
 
@@ -281,12 +334,14 @@ namespace KaliRiverSweeper.Core
                 clipPlayable.SetTime(ComputeClipTime(speed));
             }
 
-            if (IsWalking) ApplyWalkTransform();
+            if (approachPhase != ApproachPhase.None) StepApproach(dt);
+            else if (IsWalking) ApplyWalkTransform();
             else ApplyAnchoredTransform(animTimer + phaseOffset);
         }
 
-        /// <summary>True while the villager is on the way home or back (not at its spot, not inside).</summary>
-        public bool IsWalking => awayProgress > 0.001f && awayProgress < 0.999f;
+        /// <summary>True while the villager walks: home or back, or over to the player for a river line.</summary>
+        public bool IsWalking => approachPhase == ApproachPhase.Out || approachPhase == ApproachPhase.Back
+            || (awayProgress > 0.001f && awayProgress < 0.999f);
 
         /// <summary>False while the villager is inside the house; nobody to talk to or hit then.</summary>
         public bool IsShown => visualsActive;
@@ -455,7 +510,7 @@ namespace KaliRiverSweeper.Core
                 Bounds hb = h.collider.bounds;
                 if (hb.size.x > 25f || hb.size.z > 25f) continue;
                 if (h.distance < 0.8f) continue;   // props right at the villager's own spot
-                if (h.collider.transform.IsChildOf(house) || h.collider.GetComponentInParent<KaliAmbientNpc>() != null) continue;
+                if ((house != null && h.collider.transform.IsChildOf(house)) || h.collider.GetComponentInParent<KaliAmbientNpc>() != null) continue;
                 return true;
             }
             return false;
@@ -527,6 +582,248 @@ namespace KaliRiverSweeper.Core
         {
             if (!Application.isPlaying) return;
             StepSimulation(Time.deltaTime);
+            TickRiverStageWatch();
+        }
+
+        // Static watcher (runs from every villager's Update, real work at most once a second):
+        // on a new river stage, or now and then when the player stands near a villager, send the nearest one over.
+        private void TickRiverStageWatch()
+        {
+            if (!Application.isPlaying || approacher != null) return;
+            float now = Time.time; // scaled time: the shop/pause (timeScale 0) must not burn the timers
+            if (now < nextScanAt) return;
+            nextScanAt = now + 1f;
+
+            RiverGameManager gm = RiverGameManager.Instance;
+            if (gm == null || gm.State != KaliGameState.Playing || gm.isMonsoonStorm) return;
+            if (!talkHooked)
+            {
+                talkHooked = true;
+                KaliNpcInteractable.OnSpoke += (_, __) => lastTalkAt = Time.time;
+            }
+
+            int stage = KaliNpcDialogue.RiverStage(gm);
+            // First frame or a restart that dropped the stage: remember it silently.
+            if (stageSeen < 0 || stage < stageSeen)
+            {
+                stageSeen = stage;
+                nextNudgeAt = now + NudgeInterval;
+                return;
+            }
+
+            if (now < nextApproachAt) return;
+            bool stageUp = stage > stageSeen;
+            bool nudge = now >= nextNudgeAt && now - lastTalkAt >= QuietBeforeNudge;
+            if (!stageUp && !nudge) return;
+
+            Vector3 playerPos;
+            if (!TryPlayerOnFoot(out playerPos)) return;
+            KaliAmbientNpc pick = NearestEligible(playerPos, stage);
+            if (pick == null) return;
+
+            // The stage counts as announced only once a line is actually said (see StepApproach).
+            // An abort leaves it pending, so another villager can try after the 60 s cooldown.
+            nextNudgeAt = now + NudgeInterval;
+            pick.BeginApproach(stage, now);
+        }
+
+        private void BeginApproach(int stage, float now)
+        {
+            approacher = this;
+            approachPhase = ApproachPhase.Out;
+            approachPost = transform.position;
+            approachStage = stage;
+            approachUntil = now + ApproachTimeout;
+            approachStuck = 0f;
+            transform.localScale = new Vector3(baseUniformScale, baseUniformScale, baseUniformScale);
+            SetPropsShown(false);
+        }
+
+        // Out: walk to the player. Talk: face them and say one line. Back: walk home, then stop being the approacher.
+        private void StepApproach(float dt)
+        {
+            float now = Time.time; // scaled time: a paused game must not expire the approach
+            RiverGameManager gm = RiverGameManager.Instance;
+            if (gm == null || gm.State == KaliGameState.Title || gm.State == KaliGameState.Ended)
+            {
+                FinishApproach(now);
+                ApplyAnchoredTransform(animTimer + phaseOffset);
+                return;
+            }
+            if (gm.State == KaliGameState.Paused || dt <= 0f) return; // menu or shop holds every phase in place
+
+            Vector3 playerPos;
+            if (approachPhase != ApproachPhase.Back
+                && (gm.isMonsoonStorm || now > approachUntil || !TryPlayerOnFoot(out playerPos)
+                    || Flat(playerPos - transform.position).magnitude > ApproachLeave))
+            {
+                approachPhase = ApproachPhase.Back; // player swam/boarded, storm, timeout or too far: walk home
+            }
+
+            if (approachPhase == ApproachPhase.Back)
+            {
+                if (Flat(approachPost - transform.position).magnitude <= 0.15f)
+                {
+                    FinishApproach(now);
+                    ApplyAnchoredTransform(animTimer + phaseOffset);
+                    return;
+                }
+                if (StepToward(approachPost, 0f, dt)) approachStuck = 0f;
+                else approachStuck += dt;
+                if (approachStuck >= BackStuckSeconds)
+                {
+                    transform.position = approachPost; // last resort: the way home stays blocked
+                    FinishApproach(now);
+                    ApplyAnchoredTransform(animTimer + phaseOffset);
+                    return;
+                }
+                FaceTowards(approachPost, dt);
+                return;
+            }
+
+            if (!TryPlayerOnFoot(out playerPos))
+            {
+                approachPhase = ApproachPhase.Back;
+                return;
+            }
+
+            if (approachPhase == ApproachPhase.Out)
+            {
+                if (Flat(playerPos - transform.position).magnitude <= ApproachGap + ApproachEpsilon)
+                {
+                    approachPhase = ApproachPhase.Talk;
+                    approachUntil = now + ApproachTalkSeconds;
+                    KaliNpcInteractable talk = TalkCache();
+                    string line = talk != null ? KaliNpcDialogue.PickRiver(talk.npcName, approachStage) : null;
+                    if (line != null)
+                    {
+                        talk.Say(line, ApproachTalkSeconds); // notify: a normal talk
+                        AdoptRiverStage(approachStage);      // announced only now, once a line really fired
+                    }
+                }
+                else if (!StepToward(playerPos, ApproachGap, dt))
+                {
+                    approachPhase = ApproachPhase.Back; // water, a wall or a roof in the way
+                    return;
+                }
+            }
+
+            FaceTowards(playerPos, dt);
+        }
+
+        private void FinishApproach(float now)
+        {
+            approachPhase = ApproachPhase.None;
+            approachUntil = 0f;
+            if (approacher == this) approacher = null;
+            nextApproachAt = now + ApproachCooldown;
+            SetPropsShown(true);
+        }
+
+        // One walking step toward a target; false when the next spot is water or blocked (never walk into a wall).
+        private bool StepToward(Vector3 target, float stopAt, float dt)
+        {
+            Vector3 from = transform.position;
+            Vector3 delta = Flat(target - from);
+            float dist = delta.magnitude;
+            float travel = dist - stopAt;
+            if (travel <= ApproachEpsilon) return true;
+            float step = Mathf.Min(travel, WalkSpeed * dt);
+            if (step <= 0f) return true;
+            Vector3 next = from + delta / dist * step;
+            if (RiverMath.IsInRiver(next)) return false;
+            next.y = GroundOrKeep(next, from.y);
+            // A one-frame step (~2 cm) is under WalkBlocked's 0.1 m floor, so sweep a short look-ahead instead.
+            if (WalkBlocked(from, from + delta / dist * Mathf.Min(1.2f, travel + 0.3f), null)) return false;
+            transform.position = next;
+            return true;
+        }
+
+        // Same ground ray the walk home uses; a hit on a roof, a villager or the player keeps the current height.
+        private static float GroundOrKeep(Vector3 pos, float fromY)
+        {
+            if (Physics.Raycast(new Vector3(pos.x, fromY + 1.2f, pos.z), Vector3.down, out RaycastHit hit, 3.5f, ~0, QueryTriggerInteraction.Ignore)
+                && hit.point.y <= fromY + 0.7f
+                && hit.collider.GetComponentInParent<KaliAmbientNpc>() == null
+                && hit.collider.GetComponentInParent<KaliRiverSweeper.Player.KaliPlayerController>() == null)
+            {
+                return hit.point.y;
+            }
+            return fromY;
+        }
+
+        private void FaceTowards(Vector3 target, float dt)
+        {
+            Vector3 d = Flat(target - transform.position);
+            if (d.sqrMagnitude < 0.0001f) return;
+            transform.rotation = Quaternion.Slerp(transform.rotation, Quaternion.LookRotation(d.normalized, Vector3.up), 1f - Mathf.Exp(-10f * dt));
+        }
+
+        private static KaliAmbientNpc NearestEligible(Vector3 playerPos, int stage)
+        {
+            KaliAmbientNpc best = null;
+            float bestDist = ApproachRange;
+            foreach (KaliAmbientNpc npc in FindObjectsOfType<KaliAmbientNpc>())
+            {
+                if (!npc.CanApproach(stage)) continue;
+                float d = Flat(npc.transform.position - playerPos).magnitude;
+                if (d < bestDist && npc.LineToPlayerClear(playerPos)) { bestDist = d; best = npc; }
+            }
+            return best;
+        }
+
+        // A villager is only worth waking up when the straight line to the player crosses no water and no wall.
+        private bool LineToPlayerClear(Vector3 playerPos)
+        {
+            Vector3 from = transform.position;
+            Vector3 flat = Flat(playerPos - from);
+            float dist = flat.magnitude;
+            if (dist < 0.5f) return true;
+            for (float walked = 1f; walked < dist; walked += 1f)
+            {
+                if (RiverMath.IsInRiver(from + flat / dist * walked)) return false;
+            }
+            float reach = dist - 1.2f; // stop short of the player: their own collider is not a wall
+            return reach <= 0f || !WalkBlocked(from, from + flat / dist * reach, null);
+        }
+
+        // Standard walking adults only: not seated fishers, not the es teh seller, not petugas, not mid-hit.
+        private bool CanApproach(int stage)
+        {
+            if (!IsShown || IsWalking || approachPhase != ApproachPhase.None) return false;
+            if (subBehavior != AmbientNpcSubBehavior.Standard || role == AmbientNpcRole.Kids) return false;
+            KaliNpcInteractable talk = TalkCache();
+            if (talk == null || talk.isEsTehSeller || talk.hitOnly) return false;
+            KaliHitStagger stagger = GetComponent<KaliHitStagger>();
+            if (stagger != null && (stagger.IsStaggering || stagger.IsSquashed)) return false;
+            return KaliNpcDialogue.HasRiver(talk.npcName, stage);
+        }
+
+        private KaliNpcInteractable TalkCache()
+        {
+            if (talkCache == null) talkCache = GetComponent<KaliNpcInteractable>();
+            return talkCache;
+        }
+
+        private static bool TryPlayerOnFoot(out Vector3 pos)
+        {
+            pos = Vector3.zero;
+            KaliRiverSweeper.Player.KaliPlayerController pc = PlayerOnFoot();
+            if (pc == null || pc.isInBoat || pc.isSwimming || pc.IsAboardExcavator || pc.IsAboardTruk) return false;
+            pos = pc.transform.position;
+            return !RiverMath.IsInRiver(pos);
+        }
+
+        private static KaliRiverSweeper.Player.KaliPlayerController PlayerOnFoot()
+        {
+            if (cachedPlayer == null) cachedPlayer = FindObjectOfType<KaliRiverSweeper.Player.KaliPlayerController>();
+            return cachedPlayer;
+        }
+
+        private static Vector3 Flat(Vector3 v)
+        {
+            v.y = 0f;
+            return v;
         }
 
         private void LateUpdate()

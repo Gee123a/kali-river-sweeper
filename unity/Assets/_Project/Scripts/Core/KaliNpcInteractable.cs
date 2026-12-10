@@ -155,8 +155,18 @@ namespace KaliRiverSweeper.Core
             string quest = KaliNpcDialogue.PickQuest(npcName);
             if (quest != null) return quest;
             if (gm.communityTrust < 30) return KaliNpcDialogue.Pick(npcName, "state", "low_trust") ?? "Jangan buang limbah ke Pengepul lagi ya.";
+
+            // Stage from the Gunung Sampah only; it rises with the cleanup and never with the tide of floating trash.
+            int stage = KaliNpcDialogue.RiverStage(gm);
+            if (gm.communityTrust >= 70 && UnityEngine.Random.value < 1f / 3f)
+            {
+                string warm = KaliNpcDialogue.Pick(npcName, "state", "high_trust");
+                if (warm != null) return warm;
+            }
+            string stageLine = KaliNpcDialogue.PickRiver(npcName, stage);
+            if (stageLine != null) return stageLine;
+            // Villagers without stage lines keep the old clarity line so nobody goes silent.
             if (gm.waterClarity < 0.4f) return KaliNpcDialogue.Pick(npcName, "state", "dirty") ?? "Bau sekali sungainya...";
-            if (gm.communityTrust >= 70) return KaliNpcDialogue.Pick(npcName, "state", "high_trust") ?? "Ini dia pahlawan kali kita.";
             return KaliNpcDialogue.Pick(npcName, "state", "calm") ?? "Airnya mulai jernih, Nak!";
         }
 
