@@ -214,6 +214,35 @@ def build_rigging(root, report):
     except Exception as exc:
         traceback.print_exc()
         entry["error"] = f"{type(exc).__name__}: {exc}"
+
+    # 10 Dec (JC): the orange kampung cat (cat.py, KaliCat.cs)
+    from kali_blender import cat as K
+    entry = _rig_entry(report, root, K.NAME, K.FBX_PATH, K.BLEND_PATH)
+    try:
+        _reset()
+        bpy.context.scene.render.fps = rc.FPS
+        img = K.PALETTE.write_png(os.path.join(root, K.PALETTE_PNG))
+        rig = K.build_rig()
+        mesh = K.build_mesh(K.PALETTE.material(K.MATERIAL, img))
+        K.skin(mesh, rig)
+        K.build_actions(rig)
+        fbx_abs = os.path.join(root, K.FBX_PATH)
+        rc.export_animated(rig, [mesh], fbx_abs)
+        info = verify_fbx(fbx_abs, expected_meshes=[K.NAME])
+        entry["bones"], entry["takes"] = info["bones"], rc.take_names_in_fbx(fbx_abs)
+        entry["tris"] = tc.tri_count(mesh)
+        lo, hi = K.TRI_BUDGET
+        if not lo <= entry["tris"] <= hi:
+            entry["issues"].append(f"tris {entry['tris']} outside budget {lo}-{hi}")
+        if entry["takes"] != sorted(K.TAKES):
+            entry["issues"].append(f"takes {entry['takes']} != {sorted(K.TAKES)}")
+        rc.set_take(rig, "Idle")
+        _save_blend(os.path.join(root, K.BLEND_PATH))
+        entry["status"] = "FAIL" if entry["issues"] else "PASS"
+        print(f"cat: {entry['tris']} tris, bones {info['bones']}, takes {entry['takes']}")
+    except Exception as exc:
+        traceback.print_exc()
+        entry["error"] = f"{type(exc).__name__}: {exc}"
     return report
 
 

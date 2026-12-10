@@ -25,7 +25,7 @@ HINGE = Vector((0.0, 0.0, 0.0))
 # hands hold (right fist at the origin, left hand Idle_Pole's 0.35 m up it), the old hinge pin becoming the yoke the
 # boom arms start from.
 RAKE_START = 0.55
-RAKE_TURN = 80.0
+RAKE_TURN = 106.0      # 10 Dec: re-levelled for the lower spear hold (tool +X up), the frame seen edge-on
 
 
 def _cyl(verts, radius, depth, loc, rot=(0.0, 0.0, 0.0)):

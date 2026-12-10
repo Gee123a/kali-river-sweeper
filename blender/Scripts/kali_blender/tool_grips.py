@@ -10,8 +10,10 @@ import os
 import re
 
 import bpy
-from mathutils import Matrix, Vector
+from mathutils import Matrix, Quaternion, Vector
+from mathutils.bvhtree import BVHTree
 
+from . import arm_hand as AH
 from . import rigging_common as rc
 from . import tool_swing as T
 
@@ -28,7 +30,7 @@ GRIP_SLAB, GRIP_REACH = 0.035, 0.045   # m: tool surface this far along / around
 # (arm_hand.grip_shift), its grip axis on the handle's centre; a fist closes on 6 mm at the least, opens to 30 mm
 RADIUS_RANGE = (0.006, 0.030)          # past 30 mm the index finds no wrap and flips straight
 CENTRE_MAX = 0.025                      # m: a handle centre further off the grip axis is another part of the tool
-COIL_TOOLS = (5, 9, 14, 16)             # rope coils: the coil roll was searched for the rest hand, it stays
+COIL_TOOLS = (5, 9, 14, 16)             # rope coils: the coil roll was searched for the rest hand: no turn or slide, palm push only
 
 
 def catalog():
@@ -44,18 +46,22 @@ def left_used(idx, head):
 
 
 def _tool_edges(mesh_name):
-    """Tool edges [(a, b)] in its own data space (grip at the origin), every piece of the FBX."""
+    """(edges [(a, b)] of every piece of the FBX, (verts, polys) of what renders: LOD0 pieces), in the tool's own data
+    space (grip at the origin)."""
     before = set(bpy.data.objects)
     bpy.ops.import_scene.fbx(filepath=os.path.join(MESHES, mesh_name + ".fbx"))
     new = [o for o in bpy.data.objects if o not in before]
-    edges = []
+    edges, verts, polys = [], [], []
     for o in new:
         if o.type == "MESH":
             co = [o.matrix_world @ v.co for v in o.data.vertices]
             edges += [(co[e.vertices[0]], co[e.vertices[1]]) for e in o.data.edges]
+            if "LOD1" not in o.name and "LOD2" not in o.name:
+                polys += [tuple(len(verts) + i for i in p.vertices) for p in o.data.polygons]
+                verts += co
     for o in new:
         bpy.data.objects.remove(o)
-    return edges
+    return edges, (verts, polys)
 
 
 def _placed(idx, head, holder):
@@ -118,8 +124,165 @@ def fit_handle(edges, grip):
     return (f[0], f[1], f[2], sx, sy, 0.0) if f else None
 
 
+_AXES = [Vector(a) for a in ((1, 0, 0), (-1, 0, 0), (0, 1, 0), (0, -1, 0), (0, 0, 1), (0, 0, -1))]
+SKIN_TOL = 0.0005                       # m of skin allowed inside the tool (the solver's own 1 mm press is softer)
+SKIN_STEP = 0.0005                      # m added on top of each measured depth per pass
+PALM_MAX = 0.006                        # m a palm may push its handle out past the measured radius
+CHAIN_MAX = 0.004                       # m a finger may open past the handle (more reads as a claw off the shaft)
+ROOT_OPEN_MAX = 0.012                   # m when its root is on another part: the finger lifts off it (trigger finger)
+FAN = (-6, 6, -12, 12, -18, 18)         # deg of sideways spread tried on a finger whose root still touches the tool
+SLIDES = (0.015, -0.015, 0.03, -0.03, 0.045, -0.045, 0.06, -0.06)   # m along the handle tried when a hand will not fit
+SLIDE_OK, SLIDE_GAIN = 0.001, 0.0005    # m: a fit this clean stops the slide search; a slide must clear this much more
+
+
+def _enclosed(bvh, p):
+    """p inside the closed tool mesh: odd hit counts on at least 5 of 6 axis rays (the back of an open sheet is not)."""
+    odd = 0
+    for d in _AXES:
+        n, o = 0, p
+        while n < 40:
+            hit = bvh.ray_cast(o, d, 3.0)
+            if hit[0] is None:
+                break
+            n, o = n + 1, hit[0] + d * 1e-5
+        odd += n % 2
+    return odd >= 5
+
+
+def _depth_fn(bvh, off):
+    """depth(p): how far p lies inside the tool, the tool moved by off (0 outside)."""
+    def depth(p):
+        q = p - off
+        loc, nrm, _i, d = bvh.find_nearest(q, 0.015)
+        if loc is None or d < 1e-4 or (q - loc).dot(nrm) >= 0:
+            return 0.0
+        return d if d < 0.002 or _enclosed(bvh, q) else 0.0
+    return depth
+
+
+def _split(depths, roots=True):
+    """(palm push needed, {chain: opening needed}) from skin_depth: the first bone of a finger sits in the palm crease,
+    lifting the finger cannot clear it (10 Dec v2: opening for it curled the fingers into a claw off the shaft); roots
+    False: the root counts for its finger (a root on another part of the tool, the engine pump's loop corner)."""
+    palm, chains = depths.get("palm", 0.0), {c: 0.0 for c in AH.CHAINS}
+    for bone, d in depths.items():
+        if bone == "palm":
+            continue
+        c = bone[2:-1]
+        if roots and bone.endswith("1") and c != "Thumb":
+            palm = max(palm, d)
+        else:
+            chains[c] = max(chains[c], d)
+    return palm, chains
+
+
+def fit_fingers(hand, r, bvh, roots=True):
+    """(shift radius, {chain: angles}, m left inside): the grip round radius r with no skin inside the tool mesh (bvh,
+    in the hand's rest frame for a handle at grip_shift(GRIP_R)). 10 Dec (JC): the solver's capsules are thinner than
+    the real skin, so every fist sank 3 - 9 mm into its handle. Palm or finger roots inside push the handle out of the
+    palm (at most PALM_MAX); finger or thumb segments inside close on a fatter handle (open, at most CHAIN_MAX); a chain
+    still inside then fans sideways off the part it touches. The pass that left least inside is kept; a fit the palm
+    push cannot clear is tried again opening the fingers instead."""
+    m, mp, best = {c: 0.0 for c in AH.CHAINS}, 0.0, None
+    cap = CHAIN_MAX if roots else ROOT_OPEN_MAX
+
+    def check(pose, shift_r):
+        return hand.skin_depth(pose, _depth_fn(bvh, hand.grip_shift(shift_r)))
+
+    for _i in range(8):
+        pose = hand.solve_fit(r + mp, {c: r + m[c] for c in AH.CHAINS})
+        d = check(pose, r + mp)
+        palm, chains = _split(d, roots)
+        left = max([palm] + list(chains.values()))
+        if best is None or left < best[0] - 1e-4:
+            best = (left, mp, pose, d)
+        if left <= SKIN_TOL:
+            break
+        grew = False
+        if palm > SKIN_TOL and mp < PALM_MAX:
+            mp, grew = min(mp + palm + SKIN_STEP, PALM_MAX), True
+        for c, dc in chains.items():
+            if dc > SKIN_TOL and m[c] < cap:
+                m[c], grew = min(m[c] + dc + SKIN_STEP, cap), True
+        if not grew:
+            break
+    left, mp, pose, d = best
+    _palm, chains = _split(d, roots)
+    for c in [c for c, dc in chains.items() if dc > SKIN_TOL]:
+        base = pose[c]
+        for sp in FAN:
+            trial = dict(pose)
+            trial[c] = AH.clamp(c, (base[0], base[1] + sp, base[2], base[3]))
+            dt = check(trial, r + mp)
+            lt = max(dt.values())
+            if _split(dt, roots)[1][c] < chains[c] - 1e-4 and lt <= max(d.values()):
+                pose, d, chains = trial, dt, _split(dt, roots)[1]
+    left = max(d.values())
+    if roots and left > SLIDE_OK:
+        other = fit_fingers(hand, r, bvh, roots=False)
+        if other[2] < left - 1e-4:
+            return other
+    return r + mp, pose, left
+
+
+# 10 Dec (JC's photos): a spoon is not held in the fist but like a pen: the handle lies on the side of the middle
+# finger's last joint, the thumb pad presses its flat from above, the index tip rests on it and its end runs out over
+# the web between thumb and index; ring and little fingers curl into the palm.
+PRECISION = (1,)
+TRIPOD = {"Middle": (45.0, 0.0, 45.0, 20.0), "Ring": (65.0, 0.0, 80.0, 50.0), "Pinky": (70.0, 0.0, 85.0, 55.0)}
+BUTT_OUT = 0.025                        # m of handle end past the thumb-index web
+
+
+def tripod(hand, r, tv, tp, tool_x):
+    """({chain: angles}, Q, m left inside): the pen grip of a handle of radius r; Q moves the tool (verts tv, polys tp
+    in the hand's rest frame, handle along hand.shaft through hand.o0, hollow toward tool_x) onto it."""
+    pose = dict(TRIPOD)
+    bones, tip = hand.fk("Middle", pose["Middle"])
+    radial = (hand.open["Index"][0] - hand.open["Middle"][0]).normalized()
+    b = bones[2][0].lerp(tip, 0.4) + radial * (AH.RADII["finger"][2] + r)
+    a = hand.open["Index"][0].lerp(hand.open["Thumb"][1], 0.5)
+    axis = (b - a).normalized()
+
+    def off_line(p):
+        d = p - a
+        return (d - axis * d.dot(axis)).length
+
+    def index_cost(m, q):
+        pts = hand._points("Index", (m, 0.0, q, 0.7 * q))
+        pad, rad = pts[-2]
+        cost = (off_line(pad) - r - rad) ** 2
+        return cost + sum(max(0.0, r + rr - off_line(p)) ** 2 * 60 for p, rr in pts)
+    _c, m, q = min((index_cost(m, q), m, q) for m in range(0, 81, 4) for q in range(0, 101, 4))
+    pose["Index"] = AH.clamp("Index", (m, 0.0, q, 0.7 * q))
+    keep = hand.o, hand.shaft
+    hand.o, hand.shaft, hand.radius, hand._index = a, axis, r, pose["Index"]
+    pose["Thumb"] = hand._solve_thumb()
+    hand.o, hand.shaft = keep
+    # the tool: its end BUTT_OUT past the web, its hollow turned to the thumb pad
+    butt = min((v - hand.o0).dot(hand.shaft) for v in tv)
+    grip = a + axis * (-butt - BUTT_OUT)
+    r1 = hand.shaft.rotation_difference(axis)
+    x1 = r1 @ tool_x
+    up = hand.fk("Thumb", pose["Thumb"])[1] - grip
+    x1, up = x1 - axis * x1.dot(axis), up - axis * up.dot(axis)
+    roll = math.atan2(axis.dot(x1.cross(up)), x1.dot(up))
+    q_rot = (Quaternion(axis, roll) @ r1).to_matrix().to_4x4()
+    Q = Matrix.Translation(grip) @ q_rot @ Matrix.Translation(-hand.o0)
+    bvh = BVHTree.FromPolygons([Q @ v for v in tv], tp)
+    depth = _depth_fn(bvh, Vector())
+    for _i in range(10):                   # a finger segment still inside lets go a little (the web and finger roots
+        d = hand.skin_depth(pose, depth)   # carry the handle end: opening cannot lift them)
+        bad = {k[2:-1] for k, v in d.items() if v > SKIN_TOL and k != "palm" and not k.endswith("1")}
+        if not bad:
+            break
+        for c in bad:
+            pose[c] = AH.clamp(c, tuple(x * 0.92 for x in pose[c]))
+    return pose, Q, max(d.values())
+
+
 def measure(PA):
-    """{index: {"R": fit_handle(...) or None, "L": ...}} for every tool in the catalog."""
+    """{index: {"R": fit_handle(...) + (slide, shift radius, {chain: angles}, m of skin left inside) or None, "L": ...}}
+    for every tool in the catalog."""
     tf = PA._tool_frame()
     shaft = (tf.to_3x3() @ Vector((0, 0, 1))).normalized()
     left_rest = Matrix.Translation(shaft * PA.LEFT_ON_SHAFT) @ tf
@@ -127,13 +290,39 @@ def measure(PA):
     for idx, mesh, head in catalog():
         fr = PA.take_states(IDLE[idx])[0]
         world = _placed(idx, head, fr["H"])
-        edges = [(world @ a, world @ b) for a, b in _tool_edges(mesh)]
+        raw, (tv, tp) = _tool_edges(mesh)
+        edges = [(world @ a, world @ b) for a, b in raw]
+        tv = [world @ v for v in tv]
         out[idx] = {}
         for side, frame in (("R", tf), ("L", left_rest)):
             if side == "L" and not left_used(idx, head):
                 out[idx][side] = None
                 continue
-            s = SLIDE.get((idx, side), 0.0)
-            f = fit_handle(edges, fr[side][0] @ frame @ Matrix.Translation((0, 0, s)))
-            out[idx][side] = f[:5] + (s,) if f else None
+            if idx in PRECISION and side == "R":
+                f = fit_handle(edges, fr[side][0] @ frame)
+                fit = f[:5] + (0.0, AH.GRIP_R)
+                rest = (fr[side][0] @ PA.grip_hand_move(idx, side, fit)).inverted()
+                tool_x = (rest.to_3x3() @ world.to_3x3() @ Vector((1, 0, 0))).normalized()
+                pose, q, left = tripod(PA.HANDS[side], f[0], [rest @ v for v in tv], tp, tool_x)
+                out[idx][side] = fit + (pose, left, q.inverted())
+                print(f"GRIP {idx:02d} {side} r {f[0] * 1000:.1f} tripod left {left * 1000:.1f} mm")
+                continue
+            s0, best = SLIDE.get((idx, side), 0.0), None
+            for s in (0.0,) + (() if idx in COIL_TOOLS else SLIDES):     # 10 Dec: a hand that will not fit slides
+                f = fit_handle(edges, fr[side][0] @ frame @ Matrix.Translation((0, 0, s0 + s)))
+                if not f:
+                    continue
+                fit = f[:5] + (s0 + s, AH.GRIP_R)          # the hand moved with no grip shift
+                rest = (fr[side][0] @ PA.grip_hand_move(idx, side, fit)).inverted()
+                bvh = BVHTree.FromPolygons([rest @ v for v in tv], tp)
+                shift, pose, left = fit_fingers(PA.HANDS[side], f[0], bvh)
+                if best is None or left < best[0] - SLIDE_GAIN:       # a slide shows: it has to buy a clear fit
+                    best = (left, f[:5] + (s0 + s, shift, pose, left))
+                if best[0] <= SLIDE_OK:
+                    break
+            out[idx][side] = best[1] if best else None
+            if best:
+                b = best[1]
+                print(f"GRIP {idx:02d} {side} r {b[0] * 1000:.1f} slide {b[5] * 1000:.0f} shift {b[6] * 1000:.1f} "
+                      f"left {best[0] * 1000:.1f} mm")
     return out

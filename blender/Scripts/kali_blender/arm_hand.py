@@ -144,6 +144,48 @@ class Hand:
             self._grips[key] = g
         return self._grips[key]
 
+    def solve_fit(self, shift_r, radii):
+        """{chain: angles} round a handle whose axis sits where grip_shift(shift_r) puts it, each chain closing on its
+        own radius (10 Dec: tool_grips.fit_fingers loosens one finger at a time until its skin clears the tool mesh)."""
+        self.o, g = self.o0 + self.grip_shift(shift_r), {}
+        for c in FINGERS:
+            self.radius = radii[c]
+            g[c] = self._solve_finger(c)
+        self._index = g["Index"]
+        self.radius = radii["Thumb"]
+        g["Thumb"] = self._solve_thumb()
+        self.o = self.o0
+        return g
+
+    def skin_depth(self, pose, depth):
+        """{"palm" / finger bone: deepest depth(p) over its skin} with the fingers in pose: the bind skin moved by its
+        finger bones (linear blend, as Unity skins it); each vertex counts for the bone that carries it most."""
+        if not hasattr(self, "_groups"):
+            _v, _f, weights, _n = self.skin(0.26)        # weights only: fore_len stretches forearm vertices alone
+            own = {n: c for c in CHAINS for n in bone_names(self.side, c)}
+            self._groups = {}
+            for i, w in enumerate(weights):
+                b = max(w, key=w.get)
+                g = b if b in own else ("palm" if b == f"{self.side}_Hand" else None)
+                if g:
+                    self._groups.setdefault(g, []).append((self.verts[i], w))
+        moved = {}
+        for c in CHAINS:
+            bones, _tip = self.fk(c, clamp(c, pose[c]))
+            for name, (h, R), p0 in zip(bone_names(self.side, c), bones, self.open[c]):
+                moved[name] = (p0, R, h)
+        out = {}
+        for g, items in self._groups.items():
+            worst = 0.0
+            for v, w in items:
+                p = Vector()
+                for b, x in w.items():
+                    p0, R, h = moved.get(b, (v, None, v))
+                    p += (h + R @ (v - p0) if R is not None else v) * x
+                worst = max(worst, depth(p))
+            out[g] = worst
+        return out
+
     # ------------------------------------------------------------ kinematics
     def dist(self, p):
         d = p - self.o

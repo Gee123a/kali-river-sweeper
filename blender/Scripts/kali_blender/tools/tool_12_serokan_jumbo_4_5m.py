@@ -6,6 +6,9 @@ the pole axis and a deep black nylon mesh bag hangs back from it.
 7 Dec (JC): held mid-pole like a spear: the grip (origin, on the left pole's grip tape) sits POLE_HEAD m below the
 hoop centre and on the left pole (the hand held the gap between the poles), so the net lands in the middle of the screen. The hoop is turned to the YZ plane and the bag hangs to -X,
 mouth on +X, which the hand turns up; the bag has an inner wall so it shows no hole from inside.
+
+10 Dec (JC): the hands hold the right pole: on the left one the other pole lay in the palm (both palms 7 - 15 mm in it);
+the lashing and node ring that sat where the left hand slides (0.16 - 0.60 m up the shaft) moved past it.
 """
 import bpy  # must be first
 from math import radians
@@ -54,14 +57,14 @@ def build():
     for x in POLE_XS:
         parts.append(tc.tag(_cyl((x, 0, (POLE_TOP + BUTT) / 2), POLE_R, pole_len, 8), 0))
         parts.append(tc.tag(_cyl((x, 0, BUTT + 0.006), POLE_R + 0.003, 0.012, 8), 0))
-        for z in (-0.20, 0.90, 2.00, 3.00):
+        for z in (-0.20, 0.90, 2.00, 3.20):
             parts.append(tc.tag(_cyl((x, 0, z), POLE_R + 0.003, 0.012, 8), 0))
 
-    # black-free grip tape wrapped on the left pole at the origin (surface ~0.03 m from origin)
-    parts.append(tc.tag(_cyl((POLE_XS[0], 0, GRIP_Z), POLE_R + 0.004, 0.14, 8), 3))
+    # black-free grip tape wrapped on the right pole at the origin (surface ~0.03 m from origin)
+    parts.append(tc.tag(_cyl((POLE_XS[1], 0, GRIP_Z), POLE_R + 0.004, 0.14, 8), 3))
 
     # four rope lashings encircling both poles, each with a spacer block between them
-    for z in (0.50, 1.50, 2.50, 3.20):
+    for z in (0.50, 1.50, 3.05, 3.40):
         lash = _add("torus", major_segments=8, minor_segments=3, major_radius=0.08,
                     minor_radius=0.005, location=(0, 0, z))
         parts.append(tc.tag(lash, 3))
@@ -98,6 +101,6 @@ def build():
     turn = Matrix.Translation((0, 0, HOOP_C)) @ Matrix.Rotation(radians(90), 4, "Z") @ Matrix.Translation((0, 0, -HOOP_C))
     for p in parts[first_head:]:           # bag +Y -> -X: hangs down in the hand, mouth up
         p.matrix_world = turn @ p.matrix_world
-    for p in parts:                        # grip on the left pole itself, not in the gap between the two
-        p.matrix_world = Matrix.Translation((-POLE_XS[0], 0, -GRIP_Z)) @ p.matrix_world
+    for p in parts:                        # grip on the right pole itself, not in the gap between the two
+        p.matrix_world = Matrix.Translation((-POLE_XS[1], 0, -GRIP_Z)) @ p.matrix_world
     return parts

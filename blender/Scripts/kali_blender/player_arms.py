@@ -40,7 +40,18 @@ PALETTE = rc.Palette([
 ])
 IDLE_FRAMES = 60
 TAKES = {"Idle_Hold": IDLE_FRAMES, "Idle_Hang": IDLE_FRAMES, "Idle_Pole": IDLE_FRAMES, "Idle_Siphon": IDLE_FRAMES,
-         "Idle_PompaMesin": IDLE_FRAMES, **T.TAKES}
+         "Idle_PompaMesin": IDLE_FRAMES, "Hold_Cat": IDLE_FRAMES, **T.TAKES}
+# 10 Dec (JC): lifting the orange cat (cat.py, KaliCat.cs), the way people lift a cat: both hands under its armpits,
+# palms on its ribs, thumbs up in front of its shoulders (its front legs rest on them), fingers round to its back. The cat's Socket_Hold (armpits) sits at
+# CAT_SOCKET, low in the middle of the view: its head shows at the bottom, the view stays clear. Searched per arm against
+# the cat's Held mesh (the chest is turned TORSO_YAW, so the arms differ): no arm limit hit, no finger above its neck,
+# forearms clear of its body; thumb and index sink about 2 cm into the fur and the front legs' roots (the low-poly
+# surface is the fur's outside, and the legs rest on the thumbs).
+CAT_TAKE = "Hold_Cat"
+CAT_SOCKET = (0.0, -0.15, 0.32)          # camera space (KaliCat.cs puts the cat's Socket_Hold here, riding the hands)
+CAT_PALM = {"R": (0.085, -0.17, 0.32), "L": (-0.08, -0.17, 0.36)}  # camera space: palm centres
+CAT_HAND = {"R": (60.0, -20.0, 30.0), "L": (30.0, -20.0, 30.0)}     # fingers tilted forward, leaning, thumb roll (deg)
+CAT_PALM_FROM_WRIST = (0.05, 0.012)      # the palm centre: 5 cm up the hand from the wrist, 1.2 cm to the palm side
 LEFT_ON_SHAFT = 0.18                     # metres up the tool shaft from the grip (rest; the hand slides in takes)
 # Shoulder joints in camera space (Unity metres), where a real body has them: 0.19 m either side of the chest centre,
 # 0.27 m below the eyes. The chest is turned TORSO_YAW deg to the right of the view (left shoulder forward), the way
@@ -52,7 +63,9 @@ SHOULDER_IN_CAMERA = {sd: (CHEST_IN_CAMERA[0] + sg * 0.19 * math.cos(_YAW), CHES
                            CHEST_IN_CAMERA[2] - sg * 0.19 * math.sin(_YAW)) for sd, sg in (("R", 1), ("L", -1))}
 # The tool hold is pulled this far from the ToolSocket toward the body and turned (Unity Euler deg, about the right
 # grip) so the shaft runs across the body to the left hand, as people hold a pole: then real arms reach both grips.
-HOLD_IN_CAMERA = (-0.10, 0.18, -0.40)
+# 10 Dec (JC: keep the view clear): 0.12 m lower and 0.04 m further out than before; the fist sat at eye height on the
+# right edge (wrist (0.96, +0.42) on screen), now (0.89, -0.45) with the grip at (0.72, -0.74), every take still in range.
+HOLD_IN_CAMERA = (-0.08, 0.06, -0.36)
 HOLD_EULER = (10.0, -35.0, 0.0)
 # Hanging tools (KaliPlayerController parents -Z tools at Euler(-18, -8, 0): buckets, cast net, pumps). Rigidly in the
 # shaft grip their load would reach back into the camera, so in these takes the tool is not welded to the hand: the right
@@ -75,14 +88,14 @@ HANG_TAKES = ("Idle_Hang", "EmberLempar", "JalaTebar", "PompaSedot", "Idle_Sipho
 SIPHON_TAKES = ("Idle_Siphon", "PompaSiphon")
 # ... and held higher and further out than the other hanging tools (camera space move, deg) so its barrel slants into
 # the view and the left hand on it can be seen; every siphon take's keys are on top of this.
-SIPHON_REST_MOVE = ((-0.08, 0.12, 0.12), (-15.0, 0.0, 0.0))
+SIPHON_REST_MOVE = ((-0.08, 0.05, 0.12), (-15.0, 0.0, 0.0))   # 10 Dec: 7 cm lower, hands at the bottom of the view
 SIPHON_LEFT_ON_BARREL = 0.15                # the left arm reaches the barrel bent only this high up
 # The engine pump (#18, 7 Dec JC v3): the right fist holds its upright side handle (the hold rolled ENGINE_REST_MOVE so
 # the handle stands up, the machine beside it), the left hand its suction wand on the end of the hose. The hose is the
 # tool's _Load piece: ToolLoad turns it about its root on the pump inlet (LOAD_SWING, camera Euler deg) so the nozzle
 # dips into the water and sweeps while it sucks, the left hand riding the wand.
 ENGINE_TAKES = ("Idle_PompaMesin", "PompaMesinSedot")
-ENGINE_REST_MOVE = ((-0.12, 0.15, 0.15), (-15.0, 0.0, 75.0))   # searched 7 Dec: no arm violation, forearm turn 28
+ENGINE_REST_MOVE = ((-0.12, 0.10, 0.15), (-15.0, 0.0, 75.0))   # searched 7 Dec, 5 cm lower 10 Dec: no arm violation
 ENGINE_TOOL = "tool_18_pompa_mesin_rumput_49cc"
 LOAD_SWING = {"PompaMesinSedot": [(0, (0, 0, 0)), (6, (5, 0, 9)), (10, (6, -6, 10)), (14, (5, 6, 8)),
                                   (18, (6, -6, 10)), (22, (5, 6, 8)), (26, (6, -4, 9)), (30, (2, 0, 3)),
@@ -96,13 +109,19 @@ POLE_TAKES = ("Idle_Pole", "SerokTombak", "CapitUlarJepit", "TombakThrust", "Ger
 POLE_HEAD = 1.52
 # The rear (right) hand overhand at the bottom-right corner of the view, palm down, thumb toward the head, the wrist
 # cocked to the little-finger side so the shaft runs on along the forearm; the front (left) hand POLE_LEFT_ON_SHAFT m
-# up the shaft, turned end for end (palm up under it), in full view. Searched 9 Dec over the arm angles (FK_NAMES, deg):
+# up the shaft, underhand (palm up under it), in full view. Searched 9 Dec over the arm angles (FK_NAMES, deg):
 # head at screen (-0.15, -0.38), right fist at the corner (1.06, -0.94) 0.34 m ahead, left hand (0.40, -0.63), both arms
 # in human range, the shaft behind the fist (3.2 m on the Serok Jumbo) 0.51 m clear of the eye. The old hold put both
 # hands below the screen.
-POLE_Q = (86.0, -13.0, 52.0, 55.0, 61.0, -20.0, -34.0)
+# 10 Dec (JC: "jangan sampai layar didominasi oleh tangan"): searched again lower, the right fist just off the bottom-right
+# corner (1.14, -1.15), the head at (-0.38, -0.11), the front hand underhand on the bottom edge (0.28, -0.95), its elbow
+# bent 81 deg below it (the old hold ran the left forearm across the lower half of the view); the shaft 0.52 m clear.
+# The tool's +X (net mouth, dipper cup, hooks: every pole tool is modelled so) points up (0.96): the nets scoop open side up.
+POLE_Q = (84.5, -13.9, 30.1, 54.9, 32.5, -47.2, -34.0)
 POLE_LEFT_ON_SHAFT = 0.30
-POLE_LEFT_TURN = 150.0                   # deg round the shaft, after the end-for-end turn: the front hand's home
+# 10 Dec (JC): the front hand holds the pole underhand, palm up (the takes scoop upward). The old end-for-end turn put
+# it overhand. Searched with POLE_Q for a relaxed wrist: palm 0.98 up, supination 58 (limit 80), wrist ext 24, ulnar 24.
+POLE_LEFT_TURN = 75.0                   # deg round the shaft from the rest grip: the front hand's home
 SHOULDER_SLACK = 0.08                    # the shoulder blade moves this far at most (shrug / protraction), metres
 UPPER_LEN = 0.30
 # The right hand's pose is copied from a photo taken from the eyes (JC holding a spoon pointing forward-up, 5 Dec),
@@ -158,6 +177,7 @@ FINGER_KEYS = {
     "PompaSedot": [(0, (0, 0)), (6, (0, 0)), (10, (-0.15, -0.15)), (14, (0, 0)), (18, (-0.15, -0.15)), (22, (0, 0)),
                    (26, (-0.15, -0.15)), (30, (0, 0)), (36, (0, 0))],
     "AmbilAlat": [(0, (0.8, 0.8)), (7, (0.6, 0.6)), (12, (0, 0)), (21, (0, 0))],
+    "Hold_Cat": [(0, (0.5, 0.7)), (IDLE_FRAMES, (0.5, 0.7))],     # round its ribs, not a fist (searched)
 }
 
 
@@ -557,7 +577,7 @@ def arm_violation(st):
 
 def _left_dh(tool_move, s, theta, spear=False):
     """Left hand moved with the tool, then slid to s metres up the shaft and turned theta deg round it. spear: the
-    front hand of the spear hold, turned end for end (about the tool's X) and POLE_LEFT_TURN round the shaft first."""
+    front hand of the spear hold, turned POLE_LEFT_TURN round the shaft first (underhand, palm up)."""
     tool = _tool_frame()
     shaft = (tool.to_3x3() @ Z).normalized()
     g0 = tool.translation + shaft * LEFT_ON_SHAFT
@@ -565,16 +585,15 @@ def _left_dh(tool_move, s, theta, spear=False):
         theta += POLE_LEFT_TURN
     m = Matrix.Translation(shaft * (s - LEFT_ON_SHAFT)) @ Matrix.Translation(g0) \
         @ Matrix.Rotation(math.radians(theta), 4, shaft) @ Matrix.Translation(-g0)
-    if spear:
-        m = m @ Matrix.Translation(g0) @ Matrix.Rotation(math.pi, 4, tool.to_3x3() @ X) @ Matrix.Translation(-g0)
     return tool_move @ m
 
 
 def _left_cost(tool_move, s, th, prev, er, spear=False):
     st = arm_state("L", _left_dh(tool_move, s, th, spear), er)
     home = POLE_LEFT_ON_SHAFT if spear else LEFT_ON_SHAFT
+    straight = max(0.0, 50 - st["bend"]) * 0.15 if spear else 0.0   # the front hand slides in before its elbow locks
     return (arm_violation(st) * 10 + abs(s - prev[0]) * 20 + abs(th - prev[1]) * 0.03
-            + abs(s - home) * 2 + abs(th) * 0.01), st
+            + abs(s - home) * 2 + abs(th) * 0.01 + straight), st
 
 
 def solve_left(tool_move, prev, er, wide=False, spear=False):
@@ -654,10 +673,39 @@ def _engine_left(holder):
     return _CACHE["engine_left"]
 
 
+def cat_hand_dh(side):
+    """Hand move from its rest grip to its place under the cat's armpit (CAT_PALM, CAT_HAND)."""
+    sg = 1 if side == "R" else -1
+    tilt, lean, roll = (math.radians(x) for x in CAT_HAND[side])
+    w = Matrix.Rotation(-sg * lean, 3, "Z") @ Matrix.Rotation(tilt, 3, "X") @ Vector((0, 1, 0))   # camera space
+    a = Matrix.Rotation(sg * roll, 3, w) @ Vector((0, 0.7071, -0.7071)).cross(w).cross(w) * -1.0   # thumb up, to the eyes
+    w = rc.unity_to_blender_vec(tuple(w)).normalized()
+    a = rc.unity_to_blender_vec(tuple(a)).normalized()
+    a = (a - w * a.dot(w)).normalized()
+    b = w.cross(a) if side == "R" else a.cross(w)                                              # back of the hand
+    up, palm = CAT_PALM_FROM_WRIST
+    wrist = _cam(CAT_PALM[side]) - w * up + b * palm
+    return _dh_of(side, wrist, (a, b, w))
+
+
 def take_states(take):
     """Per frame of a take: {"H": ToolHolder world, "R"/"L": (hand move dh, arm state), "q": right arm angles}."""
     if take in _CACHE:
         return _CACHE[take]
+    if take == CAT_TAKE:                                 # both hands on the cat, breathing like the idles
+        out, er, h0 = [], {"R": None, "L": None}, _holder_world((0, 0, 0), (0, 0, 0))
+        for f in range(TAKES[take] + 1):
+            fr = {"q": None, "grip": (LEFT_ON_SHAFT, 0.0), "hold": True, "let_go": 0.0}
+            sway = hand_delta(IDLE_KEYS, f)[1]
+            for side in "RL":
+                dh = sway @ cat_hand_dh(side)
+                st = arm_state(side, dh, er[side])
+                er[side] = st["er"]
+                fr[side] = (dh, st)
+            fr["H"] = fr["Load"] = fr["R"][0] @ h0           # the tool (hidden in game) stays with the right hand
+            out.append(fr)
+        _CACHE[take] = out
+        return out
     keys = IDLE_KEYS if take.startswith("Idle_") else T.KEYS[take]
     hand = HAND_KEYS.get(take)
     n = TAKES[take]
@@ -695,8 +743,10 @@ def take_states(take):
     if pole:                                             # the spear hold: the front hand where its arm holds best
         def cost(s_, th):                                # forearm turned least (room for the take's moves)
             st = arm_state("L", _left_dh(rest_dh, s_, th, True))
-            return arm_violation(st) * 10 + abs(s_ - POLE_LEFT_ON_SHAFT) * 2 + abs(st["pron"]) * 0.01 + abs(th) * 0.005
-        home_left = min((cost(s_, th), s_, th) for s_ in (0.28, 0.30, 0.32) for th in range(-30, 31, 3))[1:]
+            return (arm_violation(st) * 10 + abs(s_ - POLE_LEFT_ON_SHAFT) * 2 + abs(st["pron"]) * 0.01 + abs(th) * 0.005
+                    + max(0.0, abs(st["rad"]) - 25) * 0.05)          # underhand: the wrist not cocked to its ulnar stop
+        home_left = min((cost(s_, th), s_, th) for s_ in (POLE_LEFT_ON_SHAFT - 0.02, POLE_LEFT_ON_SHAFT,
+                                                          POLE_LEFT_ON_SHAFT + 0.02) for th in range(-30, 31, 3))[1:]
     out, left, er = [], home_left, None
     for f in range(n + 1):
         hw, dh = hand_delta(keys, f, hand)
@@ -822,7 +872,7 @@ def tool_grip_pose(rig, radii):
     out = {}
     for side in "RL":
         r = radii.get(side)
-        out.update(_finger_quats(rig, side, HANDS[side].solve_grip(r[0]) if r else HANDS[side].grip))
+        out.update(_finger_quats(rig, side, r[7] if r else HANDS[side].grip))
     return out
 
 
@@ -830,16 +880,19 @@ def grip_hand_move(idx, side, fit):
     """Rest-space move (4x4) of one hand onto a tool's handle, fit = tool_grips.fit_handle in that hand's rest grip
     frame: its palm against the handle (arm_hand.grip_shift), its grip axis turned along the handle about the grip and
     moved onto the handle's centre."""
-    if not fit or idx in TG.COIL_TOOLS:
+    if not fit:
         return Matrix()
-    r, cx, cy, sx, sy, slide = fit
+    r, cx, cy, sx, sy, slide, shift = fit[:7]
+    if idx in TG.COIL_TOOLS:                       # the coil roll was searched for the rest hand: only the palm pushes off
+        return Matrix.Translation(HANDS[side].grip_shift(r) - HANDS[side].grip_shift(shift))
     tf = _tool_frame()
     shaft = tf.to_3x3() @ Vector((0, 0, 1))
     g = tf.translation + shaft * ((LEFT_ON_SHAFT if side == "L" else 0.0) + slide)
     turn = (tf.to_3x3() @ Vector((0, 0, 1))).rotation_difference(tf.to_3x3() @ Vector((sx, sy, 1.0)).normalized())
     c = turn.to_matrix() @ (tf.to_3x3() @ Vector((cx, cy, 0.0)))     # fit_handle's centre is in the turned frame
-    return (Matrix.Translation(c) @ Matrix.Translation(g) @ turn.to_matrix().to_4x4() @ Matrix.Translation(-g)
-            @ Matrix.Translation(shaft * slide - HANDS[side].grip_shift(r)))
+    move = (Matrix.Translation(c) @ Matrix.Translation(g) @ turn.to_matrix().to_4x4() @ Matrix.Translation(-g)
+            @ Matrix.Translation(shaft * slide - HANDS[side].grip_shift(shift)))
+    return move @ fit[9] if len(fit) > 9 else move     # tool_grips.tripod: the pen grip's own hold of the handle
 
 
 def _hand_basis(rig, hw, dh, side):

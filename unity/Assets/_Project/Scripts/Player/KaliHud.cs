@@ -36,7 +36,7 @@ namespace KaliRiverSweeper.Player
         private sealed class Card
         {
             public RectTransform root, border, dashed, suggested;
-            public Image fill, keyBox, bar;
+            public Image fill, keyBox, bar, strike;
             public RawImage icon;
             public Text key, role, item, job, tag;
         }
@@ -416,6 +416,10 @@ namespace KaliRiverSweeper.Player
                 card.tag = Mono(card.root, 11, Kalkir.Ink, w - 64f, 14f, 54f, TextAnchor.UpperRight);
                 card.tag.text = "SARAN";
                 card.bar = Kalkir.At(Kalkir.Box("Cooldown", card.root, Kalkir.Teal), 0f, 0f, 0f, 0f, w, 4f);
+                // JC 10 Dec: crossed out while both hands hold the orange cat
+                card.strike = Kalkir.At(Kalkir.Box("Strike", card.root, Kalkir.Alarm), 0.5f, 0.5f, 0f, 0f, w - 12f, 4f);   // centred: turns about the card middle
+                card.strike.rectTransform.localEulerAngles = new Vector3(0f, 0f, -24f);
+                card.strike.enabled = false;
             }
         }
 
@@ -943,6 +947,7 @@ namespace KaliRiverSweeper.Player
                 card.item.text = owned ? ToolCatalog.GetTool(index).DisplayName : "Belum punya";
                 card.job.text = JobOf((ToolRole)i);
                 card.bar.enabled = active;
+                card.strike.enabled = owned && KaliRiverSweeper.Rigging.KaliCat.HandsBusy;
                 Width(card.bar, 207.75f * (active ? who.ScoopCooldownProgress : 0f));
             }
             ToolDefinition tool = gm.EquippedTool;
@@ -1032,6 +1037,7 @@ namespace KaliRiverSweeper.Player
             if (machine != null) return machine;
             string truk = who.TrukPrompt(gm);
             if (truk != null) return truk;
+            if (KaliRiverSweeper.Rigging.KaliCat.TryGetPrompt(who.transform, out string cat)) return cat;   // JC 10 Dec
             if (!who.IsSwimming && KaliNpcInteractable.TryGetPrompt(who.transform, out string talk)) return talk;
             return egg;
         }

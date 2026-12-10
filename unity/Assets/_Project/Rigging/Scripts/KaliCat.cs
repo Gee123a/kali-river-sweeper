@@ -1,0 +1,527 @@
+using System.Collections.Generic;
+using UnityEngine;
+using KaliRiverSweeper.Core;
+using KaliRiverSweeper.Player;
+
+namespace KaliRiverSweeper.Rigging
+{
+    /// <summary>
+    /// The orange kampung cat (koceng oren, JC 10 Dec; SK_KucingOren from blender/Scripts/kali_blender/cat.py):
+    /// - roams the bank round the Warung Madura nearest the main bridge, on land and over the bridge, never into the
+    ///   river (cats hate water);
+    /// - runs off scared when the drawbridge starts to lift for the excavator;
+    /// - [E] lifts it with both hands under its armpits (KaliArmsDriver Hold_Cat): every tool is crossed out and no waste
+    ///   can be scooped while it is held. Not tame yet, it scratches (-5 HP) and jumps free;
+    /// - [G] feeds it an ikan teri (Rp 1.000, [G] at the Warung Madura seller). After 5 it is tame: lifted, it licks
+    ///   the player and heals 1 HP every 3 s, and [E] puts it down again.
+    /// Spawned after the scene loads from Resources/PF_KucingOren (KaliCatBuilder), so Main.unity needs no change.
+    /// </summary>
+    [DefaultExecutionOrder(110)]   // after KaliArmsDriver: the held cat rides the posed hands
+    public class KaliCat : MonoBehaviour
+    {
+        public const int TeriPrice = 1000, FeedsToTame = 5;
+        public const float ScratchDamage = 5f, HealEverySeconds = 3f, HealAmount = 1f, ReachM = 1.8f;
+        public const string ResourceName = "PF_KucingOren";
+        // cat.py: WALK_SPEED / RUN_SPEED match the stride of the Walk / Run takes (no foot slide); SCRATCH_FRAME at 30 fps
+        private const float WalkSpeed = 0.30f, RunSpeed = 2.6f, ScratchHitSeconds = 16f / 30f, ScratchSeconds = 1f;
+        private const float LickSeconds = 40f / 30f, EatSeconds = 2f, LiftSeconds = 0.3f, RoamRadiusM = 20f;
+        private const float FleeFromBridgeM = 12f;
+
+        private enum Mode { Idle, Sit, Walk, Flee, Eat, Lift, Held, Scratch }
+
+        private static KaliCat instance;
+        private static int teri;                            // ikan teri in the player's pocket
+
+        /// <summary>The player's hands are full with the cat: tools crossed out, no scooping.</summary>
+        public static bool HandsBusy => instance != null && instance.IsHeld;
+        public static int Teri => teri;
+
+        private Animator anim;
+        private Transform socket;
+        private RiverGameManager gm;
+        private KaliPlayerController player;
+        private KaliArmsDriver arms;
+        private KaliDrawbridge bridge;
+        private Vector3 bridgeA, bridgeB;                   // deck ends (ground at each foot)
+        private bool hasBridge;
+        private float lastOpen;
+        private Mode mode = Mode.Idle;
+        private float modeUntil;
+        private string playing;
+        private Vector3 home, pickedAt, liftFrom;
+        private Quaternion liftFromRot;
+        private float modeStart, nextHeal, nextLick;
+        private bool scratched;
+        private int fed;
+        private readonly List<Vector3> path = new List<Vector3>();
+
+        private bool Tame => fed >= FeedsToTame;
+        private bool IsHeld => mode == Mode.Lift || mode == Mode.Held || mode == Mode.Scratch;
+
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+        private static void ResetStatics()
+        {
+            instance = null;
+            teri = 0;
+        }
+
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
+        private static void Spawn()
+        {
+            if (instance != null || FindObjectOfType<RiverGameManager>() == null) return;
+            GameObject prefab = Resources.Load<GameObject>(ResourceName);
+            if (prefab == null) return;
+            GameObject go = Instantiate(prefab);
+            go.name = "Kucing Oren";
+        }
+
+        private void Awake()
+        {
+            instance = this;
+            anim = GetComponentInChildren<Animator>();
+            socket = FindDeep(transform, "Socket_Hold");
+        }
+
+        private void Start()
+        {
+            gm = RiverGameManager.Instance != null ? RiverGameManager.Instance : FindObjectOfType<RiverGameManager>();
+            player = FindObjectOfType<KaliPlayerController>();
+            bridge = FindObjectOfType<KaliDrawbridge>();
+            FindBridgeEnds();
+            home = HomeSpot();
+            transform.SetPositionAndRotation(home, Quaternion.Euler(0f, Random.Range(0f, 360f), 0f));
+            if (gm != null) gm.OnRunReset += OnRunReset;
+            SetMode(Mode.Sit, 4f);
+        }
+
+        private void OnDestroy()
+        {
+            if (gm != null) gm.OnRunReset -= OnRunReset;
+            if (instance == this) instance = null;
+        }
+
+        private void OnRunReset()
+        {
+            if (IsHeld) Release(false);
+            fed = 0;
+            teri = 0;
+            path.Clear();
+            transform.position = home;
+            SetMode(Mode.Sit, 4f);
+        }
+
+        // ------------------------------------------------------------------ player actions (KaliPlayerController, KaliHud)
+
+        /// <summary>HUD line near the cat (or while holding it).</summary>
+        public static bool TryGetPrompt(Transform who, out string prompt)
+        {
+            prompt = null;
+            KaliCat c = instance;
+            if (c == null || c.gm == null || c.gm.State != KaliGameState.Playing) return false;
+            if (c.IsHeld)
+            {
+                prompt = c.mode == Mode.Held && c.Tame ? "[E] Turunkan kucing" : null;
+                return prompt != null;
+            }
+            if (!c.CanReach(who)) return false;
+            if (c.Tame)
+            {
+                prompt = "[E] Angkat kucing";
+                return true;
+            }
+            string food = teri > 0 ? $"ikan teri {teri}" : "beli teri di Warung Madura";
+            prompt = $"Kucing Oren\n[E] Angkat kucing\n[G] Kasih makan ({c.fed}/{FeedsToTame}) · {food}";
+            return true;
+        }
+
+        /// <summary>[E]: lift the cat in reach, or put the tame cat down. False when there is nothing to do.</summary>
+        public static bool TryInteract(Transform who)
+        {
+            KaliCat c = instance;
+            if (c == null || c.gm == null || c.gm.State != KaliGameState.Playing) return false;
+            if (c.IsHeld)
+            {
+                if (c.mode == Mode.Held && c.Tame) c.Release(false);
+                return true;                                 // an untamed cat is busy scratching: E does nothing else
+            }
+            if (!c.CanReach(who)) return false;
+            c.Lift();
+            return true;
+        }
+
+        /// <summary>[G] near the cat: feed it one ikan teri.</summary>
+        public static bool TryFeedNearest(Transform who)
+        {
+            KaliCat c = instance;
+            if (c == null || c.gm == null || c.gm.State != KaliGameState.Playing || c.IsHeld || c.Tame || !c.CanReach(who))
+                return false;
+            if (teri <= 0)
+            {
+                c.gm.NotifyInfo($"Belum punya ikan teri. Beli di Warung Madura (Rp {TeriPrice:N0}).", true);
+                return true;
+            }
+            teri--;
+            c.fed++;
+            c.Face(who.position);
+            c.path.Clear();
+            c.SetMode(Mode.Eat, EatSeconds);
+            c.gm.NotifyInfo(c.Tame ? "Kucing oren sekarang jinak! Angkat dia untuk menambah darah."
+                                   : $"Kucing makan ikan teri ({c.fed}/{FeedsToTame}).");
+            return true;
+        }
+
+        /// <summary>[G] at a Warung Madura seller: buy one ikan teri for the cat.</summary>
+        public static bool TryBuyTeri()
+        {
+            RiverGameManager gm = RiverGameManager.Instance;
+            if (gm == null || gm.State != KaliGameState.Playing) return false;
+            if (gm.rupiah < TeriPrice)
+            {
+                gm.NotifyInfo($"Rupiah kurang untuk ikan teri (Rp {TeriPrice:N0}).", true);
+                return false;
+            }
+            gm.rupiah -= TeriPrice;
+            teri++;
+            gm.NotifyInfo($"Beli ikan teri untuk kucing (-Rp {TeriPrice:N0}). Punya {teri}.");
+            return true;
+        }
+
+        private bool CanReach(Transform who)
+        {
+            if (who == null || player == null || player.IsAboardExcavator || player.IsInBoat || player.IsSwimming) return false;
+            if (mode == Mode.Flee) return false;
+            Vector3 d = transform.position - who.position;
+            d.y = 0f;
+            return d.magnitude <= ReachM && Mathf.Abs(transform.position.y - who.position.y) < 1.6f;
+        }
+
+        // ------------------------------------------------------------------ holding
+
+        private void Lift()
+        {
+            pickedAt = transform.position;
+            liftFrom = transform.position;
+            liftFromRot = transform.rotation;
+            path.Clear();
+            scratched = false;
+            if (arms == null) arms = FindObjectOfType<KaliArmsDriver>();
+            if (arms != null) arms.SetHoldingCat(true);
+            nextHeal = Time.time + HealEverySeconds;
+            nextLick = Time.time + 1.5f;
+            SetMode(Mode.Lift, LiftSeconds);
+        }
+
+        /// <summary>Down on the ground in front of the player (or where it was picked up); flee = it bolts.</summary>
+        private void Release(bool flee)
+        {
+            if (arms != null) arms.SetHoldingCat(false);
+            Transform p = player != null ? player.transform : null;
+            Vector3 fwd = p != null ? Vector3.ProjectOnPlane(p.forward, Vector3.up).normalized : transform.forward;
+            Vector3 drop = p != null ? p.position + fwd * 0.7f : pickedAt;
+            if (!Ground(drop, out Vector3 g)) g = pickedAt;
+            transform.SetPositionAndRotation(g, Quaternion.LookRotation(flee ? fwd : -fwd, Vector3.up));
+            if (flee && PlanAway(p != null ? p.position : g, 8f)) SetMode(Mode.Flee, 6f);
+            else SetMode(Mode.Sit, 3f);
+        }
+
+        private void LateUpdate()
+        {
+            if (!IsHeld) return;
+            Camera cam = Camera.main;
+            if (cam == null || socket == null) return;
+            Transform c = cam.transform;
+            // facing the player, upright in the view; Socket_Hold (armpits) between both hands
+            Quaternion rot = Quaternion.LookRotation(-c.forward, c.up);
+            transform.rotation = rot;
+            Vector3 heldPos = transform.position + (c.TransformPoint(KaliArmsDriver.CatSocketInCamera) - socket.position);
+            float t = mode == Mode.Lift ? Mathf.SmoothStep(0f, 1f, (Time.time - modeStart) / LiftSeconds) : 1f;
+            transform.SetPositionAndRotation(Vector3.Lerp(liftFrom, heldPos, t), Quaternion.Slerp(liftFromRot, rot, t));
+        }
+
+        // ------------------------------------------------------------------ behaviour
+
+        private void Update()
+        {
+            if (gm == null || gm.State != KaliGameState.Playing)
+            {
+                Play(IsHeld ? "Held" : mode == Mode.Sit ? "Sit" : "Idle");
+                return;
+            }
+            WatchBridge();
+            switch (mode)
+            {
+                case Mode.Lift:
+                    Play("Held");
+                    if (Time.time >= modeUntil) SetMode(Tame ? Mode.Held : Mode.Scratch, Tame ? 0f : ScratchSeconds);
+                    break;
+                case Mode.Held:
+                    if (player != null && (player.IsSwimming || player.IsAboardExcavator)) { Release(true); break; }
+                    if (Time.time >= nextHeal)
+                    {
+                        nextHeal = Time.time + HealEverySeconds;
+                        gm.playerHealth = Mathf.Min(gm.maxPlayerHealth, gm.playerHealth + HealAmount);
+                    }
+                    if (!licking && Time.time >= nextLick) { licking = true; lickEnd = Time.time + LickSeconds; }
+                    if (licking && Time.time >= lickEnd) { licking = false; nextLick = Time.time + Random.Range(2.5f, 4.5f); }
+                    Play(licking ? "Held_Lick" : "Held");      // tongue out at the player's face now and then
+                    break;
+                case Mode.Scratch:
+                    Play("Held_Scratch");
+                    if (!scratched && Time.time - modeStart >= ScratchHitSeconds)
+                    {
+                        scratched = true;
+                        gm.playerHealth = Mathf.Max(1f, gm.playerHealth - ScratchDamage);   // a scratch never kills
+                        gm.NotifyInfo($"Aduh! Dicakar kucing (-{ScratchDamage:0} HP). Kasih makan dulu biar jinak.", true);
+                    }
+                    if (Time.time >= modeUntil) Release(true);
+                    break;
+                case Mode.Eat:
+                    Play("Eat");
+                    if (Time.time >= modeUntil) SetMode(Mode.Sit, Random.Range(3f, 6f));
+                    break;
+                case Mode.Flee:
+                    Play("Run");
+                    if (!Move(RunSpeed, true) && Time.time >= modeUntil) SetMode(Mode.Idle, 2f);
+                    break;
+                case Mode.Walk:
+                    Play("Walk");
+                    if (!Move(WalkSpeed, false)) SetMode(Random.value < 0.5f ? Mode.Sit : Mode.Idle, Random.Range(3f, 8f));
+                    break;
+                default:
+                    Play(mode == Mode.Sit ? "Sit" : "Idle");
+                    if (Time.time >= modeUntil)
+                    {
+                        if (PlanWander()) SetMode(Mode.Walk, 0f);
+                        else SetMode(Mode.Idle, 2f);
+                    }
+                    break;
+            }
+        }
+
+        private bool licking;
+        private float lickEnd;
+
+        private void SetMode(Mode m, float seconds)
+        {
+            if (m == Mode.Held) licking = false;
+            mode = m;
+            modeStart = Time.time;
+            modeUntil = Time.time + seconds;
+        }
+
+        private void WatchBridge()
+        {
+            if (bridge == null) return;
+            float open = bridge.OpenFraction;
+            bool rising = open > lastOpen + 1e-5f;
+            lastOpen = open;
+            if (!rising || IsHeld || mode == Mode.Flee || !hasBridge) return;
+            Vector3 p = transform.position;
+            Vector3 on = ClosestOnBridge(p);
+            if (Flat(p - on).magnitude > FleeFromBridgeM) return;
+            path.Clear();
+            Vector3 axis = Flat(bridgeB - bridgeA).normalized;
+            if (OnBridge(p))                                      // off the lifting leaf to the nearer foot, then on
+            {
+                bool toA = Flat(p - bridgeA).magnitude < Flat(p - bridgeB).magnitude;
+                Vector3 foot = toA ? bridgeA : bridgeB;
+                path.Add(foot);
+                if (Ground(foot + (toA ? -axis : axis) * 6f, out Vector3 beyond)) path.Add(beyond);
+            }
+            else if (!PlanAway(on, 10f)) return;
+            SetMode(Mode.Flee, 4f);
+        }
+
+        private bool PlanWander()
+        {
+            for (int tries = 0; tries < 12; tries++)
+            {
+                Vector2 r = Random.insideUnitCircle * RoamRadiusM;
+                if (!Ground(home + new Vector3(r.x, 0f, r.y), out Vector3 target) || !Open(target)) continue;
+                if (Flat(target - transform.position).magnitude < 2f) continue;
+                path.Clear();
+                if (hasBridge && Side(target) != Side(transform.position) && !OnBridge(target) && !OnBridge(transform.position))
+                {
+                    if (bridge != null && bridge.OpenFraction > 0.01f) continue;
+                    bool aFirst = Flat(transform.position - bridgeA).magnitude < Flat(transform.position - bridgeB).magnitude;
+                    path.Add(aFirst ? bridgeA : bridgeB);
+                    path.Add(aFirst ? bridgeB : bridgeA);
+                }
+                else if (!ClearLine(transform.position, target)) continue;
+                path.Add(target);
+                return true;
+            }
+            return false;
+        }
+
+        /// <summary>A run of about dist metres straight away from 'from' (turning up to 90 deg to find land).</summary>
+        private bool PlanAway(Vector3 from, float dist)
+        {
+            Vector3 away = Flat(transform.position - from);
+            if (away.sqrMagnitude < 1e-4f) away = transform.forward;
+            away.Normalize();
+            foreach (float a in new[] { 0f, 30f, -30f, 60f, -60f, 90f, -90f })
+            {
+                Vector3 to = transform.position + Quaternion.Euler(0f, a, 0f) * away * dist;
+                if (Ground(to, out Vector3 g) && ClearLine(transform.position, g))
+                {
+                    path.Clear();
+                    path.Add(g);
+                    return true;
+                }
+            }
+            return false;
+        }
+
+        /// <summary>One step along the path; false when it has arrived or cannot go on.</summary>
+        private bool Move(float speed, bool fleeing)
+        {
+            if (path.Count == 0) return false;
+            Vector3 p = transform.position;
+            Vector3 to = Flat(path[0] - p);
+            if (to.magnitude < 0.25f)
+            {
+                path.RemoveAt(0);
+                return path.Count > 0;
+            }
+            Quaternion want = Quaternion.LookRotation(to.normalized, Vector3.up);
+            transform.rotation = Quaternion.RotateTowards(transform.rotation, want, (fleeing ? 720f : 300f) * Time.deltaTime);
+            Vector3 next = p + transform.forward * speed * Time.deltaTime;
+            if (Ground(next, out Vector3 g) && !Blocked(p, transform.forward))
+            {
+                transform.position = g;
+                return true;
+            }
+            if (fleeing)                                          // off a tilting leaf: keep running, drop to what is below
+            {
+                next.y = Physics.Raycast(next + Vector3.up * 0.3f, Vector3.down, out RaycastHit h, 10f, ~0, QueryTriggerInteraction.Ignore)
+                         && h.point.y > WaterY() ? Mathf.MoveTowards(p.y, h.point.y, 6f * Time.deltaTime) : p.y;
+                transform.position = next;
+                return true;
+            }
+            path.Clear();
+            return false;
+        }
+
+        private void Play(string clip)
+        {
+            if (anim == null || clip == playing) return;
+            if (clip == "Held_Lick" || clip == "Held_Scratch" || clip == "Eat") anim.CrossFadeInFixedTime(clip, 0.12f, 0, 0f);
+            else anim.CrossFadeInFixedTime(clip, 0.2f);
+            playing = clip;
+        }
+
+        private void Face(Vector3 at)
+        {
+            Vector3 d = Flat(at - transform.position);
+            if (d.sqrMagnitude > 1e-4f) transform.rotation = Quaternion.LookRotation(d.normalized, Vector3.up);
+        }
+
+        // ------------------------------------------------------------------ ground: land and bridge decks, never water
+
+        private float WaterY() => gm != null ? gm.currentWaterLevelY : 0f;
+
+        private bool Ground(Vector3 at, out Vector3 ground)
+        {
+            ground = at;
+            // from just above: a step up to 0.6 m (stairs, ramps), never onto a roof or the ramp over an underpass
+            if (!Physics.Raycast(at + Vector3.up * 0.6f, Vector3.down, out RaycastHit h, 2.6f, ~0, QueryTriggerInteraction.Ignore))
+                return false;
+            if (player != null && h.collider.transform.IsChildOf(player.transform)) return false;
+            if (h.point.y < WaterY() + 0.15f) return false;
+            bool deck = bridge != null && h.collider.transform.IsChildOf(bridge.transform);
+            if (!deck && RiverMath.IsInRiver(h.point)) return false;
+            ground = h.point;
+            return true;
+        }
+
+        // out under the sky (not inside a house or the warung, not under the bridge) and not inside a wall or crate
+        private static bool Open(Vector3 p) =>
+            !Physics.Raycast(p + Vector3.up * 0.3f, Vector3.up, 15f, ~0, QueryTriggerInteraction.Ignore)
+            && !Physics.CheckCapsule(p + Vector3.up * 0.2f, p + Vector3.up * 0.35f, 0.15f, ~0, QueryTriggerInteraction.Ignore);
+
+        private bool Blocked(Vector3 p, Vector3 dir) =>
+            Physics.Raycast(p + Vector3.up * 0.15f, dir, out RaycastHit h, 0.35f, ~0, QueryTriggerInteraction.Ignore)
+            && Vector3.Dot(h.normal, Vector3.up) < 0.6f && (player == null || !h.collider.transform.IsChildOf(player.transform));
+
+        private bool ClearLine(Vector3 a, Vector3 b)
+        {
+            float d = Flat(b - a).magnitude;
+            for (float s = 1f; s < d; s += 1f)
+                if (!Ground(Vector3.Lerp(a, b, s / d), out _)) return false;
+            return true;
+        }
+
+        private void FindBridgeEnds()
+        {
+            if (bridge == null) return;
+            Renderer[] rs = bridge.GetComponentsInChildren<Renderer>();
+            if (rs.Length == 0) return;
+            Bounds b = rs[0].bounds;
+            foreach (Renderer r in rs) b.Encapsulate(r.bounds);
+            Vector3 axis = b.size.x >= b.size.z ? Vector3.right : Vector3.forward;     // the deck's long way
+            float half = Mathf.Max(b.size.x, b.size.z) * 0.5f - 0.6f;
+            hasBridge = Foot(b.center - axis * half, b.max.y, out bridgeA) && Foot(b.center + axis * half, b.max.y, out bridgeB);
+        }
+
+        private static bool Foot(Vector3 at, float top, out Vector3 foot)
+        {
+            foot = at;
+            if (!Physics.Raycast(new Vector3(at.x, top + 1f, at.z), Vector3.down, out RaycastHit h, 60f, ~0, QueryTriggerInteraction.Ignore))
+                return false;
+            foot = h.point;
+            return true;
+        }
+
+        private Vector3 ClosestOnBridge(Vector3 p)
+        {
+            Vector3 ab = Flat(bridgeB - bridgeA);
+            float t = Mathf.Clamp01(Vector3.Dot(Flat(p - bridgeA), ab) / Mathf.Max(ab.sqrMagnitude, 1e-4f));
+            return bridgeA + (bridgeB - bridgeA) * t;
+        }
+
+        private bool OnBridge(Vector3 p)
+        {
+            if (!hasBridge) return false;
+            Vector3 on = ClosestOnBridge(p);
+            return Flat(p - on).magnitude < 3f && Flat(on - bridgeA).magnitude > 1f && Flat(on - bridgeB).magnitude > 1f;
+        }
+
+        private int Side(Vector3 p)
+        {
+            Vector3 mid = (bridgeA + bridgeB) * 0.5f;
+            return Vector3.Dot(Flat(p - mid), Flat(bridgeB - bridgeA)) >= 0f ? 1 : -1;
+        }
+
+        private Vector3 HomeSpot()
+        {
+            // the Warung Madura nearest the main bridge (or any), the cat sits a few metres from it
+            Vector3 near = bridge != null ? bridge.transform.position : Vector3.zero;
+            Transform warung = null;
+            foreach (Transform t in FindObjectsOfType<Transform>())
+                if (t.name.Contains("warung_madura") && (warung == null || (t.position - near).sqrMagnitude < (warung.position - near).sqrMagnitude))
+                    warung = t;
+            Vector3 c = warung != null ? warung.position : near;
+            for (int ring = 1; ring <= 6; ring++)
+                for (int k = 0; k < 8; k++)
+                {
+                    Vector3 at = c + Quaternion.Euler(0f, k * 45f, 0f) * Vector3.forward * (2f + ring);
+                    if (Ground(new Vector3(at.x, c.y + 0.5f, at.z), out Vector3 g) && Open(g)) return g;
+                }
+            return c;
+        }
+
+        private static Vector3 Flat(Vector3 v) => new Vector3(v.x, 0f, v.z);
+
+        private static Transform FindDeep(Transform t, string name)
+        {
+            if (t.name == name) return t;
+            foreach (Transform c in t)
+            {
+                Transform f = FindDeep(c, name);
+                if (f != null) return f;
+            }
+            return null;
+        }
+    }
+}

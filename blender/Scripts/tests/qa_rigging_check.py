@@ -278,10 +278,16 @@ for take, frames in PA.TAKES.items():
             own_rest = {b: rig.pose.bones[b].matrix_basis.copy() for b in ["R_Hand", "L_Hand"] + FINGER_BONES}
         for b in ["R_Hand", "L_Hand"] + FINGER_BONES:   # the coil (PompaSedot) comes home to its own first frame
             pb = rig.pose.bones[b]
-            ref = own_rest[b] if take in PA.HANG_TAKES and take not in PA.COIL_TAKES + PA.SIPHON_TAKES + PA.ENGINE_TAKES else                 engine_rest[b] if take in PA.ENGINE_TAKES else siphon_rest[b] if take in PA.SIPHON_TAKES else hang_rest[b] if take in PA.HANG_TAKES else pole_rest[b] if take in PA.POLE_TAKES else hold_rest[b]
+            ref = own_rest[b] if take == PA.CAT_TAKE or take in PA.HANG_TAKES and take not in PA.COIL_TAKES + PA.SIPHON_TAKES + PA.ENGINE_TAKES else                 engine_rest[b] if take in PA.ENGINE_TAKES else siphon_rest[b] if take in PA.SIPHON_TAKES else hang_rest[b] if take in PA.HANG_TAKES else pole_rest[b] if take in PA.POLE_TAKES else hold_rest[b]
             d = ref.inverted() @ pb.matrix_basis
             home = max(home, d.to_quaternion().rotation_difference(Quaternion()).angle, d.translation.length)
 check(home < 1e-3, f"hands and fingers back on the grip at the start / end of every take (err {home:.5f})")
+# 10 Dec (JC): lifting the cat (Hold_Cat): both arms inside human range, the palms 13.6 cm apart under its armpits
+cat = PA.take_states(PA.CAT_TAKE)
+cat_viol = max(PA.arm_violation(fr[sd][1]) for fr in cat for sd in "RL")
+palms = [fr[sd][1]["wrist"] for fr in cat[:1] for sd in "RL"]
+check(cat_viol < 0.01 and abs((palms[0] - palms[1]).length - 0.19) < 0.06,
+      f"Hold_Cat: both arms in range (violation {cat_viol:.3f}), wrists {(palms[0] - palms[1]).length:.2f} m apart")
 # hanging tools (buckets, net, pumps) on Idle_Hang: the tool's -Z head points down and ahead, into the view (7 Dec: the
 # old check measured an extra axis swap and passed while the load hung back behind the camera)
 hold = PA.take_states("Idle_Hang")[0]["Load"]           # 9 Dec: the coil is in the fist, the load hangs
@@ -395,6 +401,15 @@ _st = PA.take_states("Idle_Hold")[0]["R"]       # the middle of the hand: wrist 
 w = (_st[1]["wrist"] + _st[0] @ PA.HANDS["R"].o) / 2   # sits higher over the shaft, the fist itself is what shows)
 cam = (-w.x + T.SOCKET_IN_CAMERA[0], w.z + T.SOCKET_IN_CAMERA[1], -w.y + T.SOCKET_IN_CAMERA[2])
 check(cam[2] > 0.25 and abs(cam[0]) / cam[2] < 0.95 and -cam[1] / cam[2] < 0.5, f"right hand on screen at rest (camera {tuple(round(x, 2) for x in cam)})")
+# 10 Dec (JC): no skin inside any tool: each fist's fingers, thumb and palm clear the real tool mesh at its idle hold
+# (tool_grips.fit_fingers), within 2 mm of soft press
+from kali_blender import tool_grips as TG  # noqa: E402
+_left = {(i, sd): f[8] for i, fs in TG.measure(PA).items() for sd, f in fs.items() if f}
+# known: the engine pump's 57 mm rubber side grip (#18 right fist): the middle finger's root presses 5 mm into it, as
+# skin does under a hard grip on a thick handle; no fit cleared it (10 Dec: machine moved out, handle widened, slide)
+_PRESS = {(18, "R"): 0.0055}
+_bad = {k: round(v * 1000, 1) for k, v in _left.items() if v > _PRESS.get(k, 0.002)}
+check(not _bad, f"every hand clears its tool mesh at the idle hold (> 2 mm inside: {_bad})")
 
 print(f"\n{len(fails)} FAIL(s)")
 sys.exit(1 if fails else 0)

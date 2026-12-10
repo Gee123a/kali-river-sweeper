@@ -886,6 +886,13 @@ namespace KaliRiverSweeper.Player
                 KaliRiverSweeper.Core.KaliNpcInteractable.TryBuyExtraJossNearest(transform);
             }
 
+            // [G] (JC 10 Dec): buy an ikan teri at a warung seller, or feed it to the orange cat in reach
+            if (!isFreeCam && !isInBoat && WasKeyPressed(KeyAction.G)
+                && !KaliRiverSweeper.Core.KaliNpcInteractable.TryBuyTeriNearest(transform))
+            {
+                KaliRiverSweeper.Rigging.KaliCat.TryFeedNearest(transform);
+            }
+
             if (WasKeyPressed(KeyAction.T) && KaliDayNightCycle.Instance != null)
             {
                 KaliDayNightCycle cycle = KaliDayNightCycle.Instance;
@@ -1133,6 +1140,8 @@ namespace KaliRiverSweeper.Player
 
         private void OnInteractPressed(RiverGameManager gm)
         {
+            // JC 10 Dec: lift the orange cat in reach, or put it down (while it is held, E does nothing else)
+            if (!isInBoat && KaliRiverSweeper.Rigging.KaliCat.TryInteract(transform)) return;
             // The parked excavator's load comes off before any nearby hub, same order as the HUD prompt.
             bool unloaded = CanUnloadExcavatorHere(gm) && gm.UnloadExcavator() > 0;
             if (!unloaded && !TryInteractWithNearbyHub() && !(gm != null && gm.State == KaliGameState.Playing && KaliEasterEgg.TryCollectNearest(transform.position, 2.5f)))
@@ -2196,6 +2205,7 @@ namespace KaliRiverSweeper.Player
         {
             RiverGameManager gm = RiverGameManager.Instance;
             if (gm == null || Time.time < nextScoopTime) return;
+            if (KaliRiverSweeper.Rigging.KaliCat.HandsBusy) return;   // JC 10 Dec: both hands hold the cat
 
             ToolDefinition tool = gm.EquippedTool;
             nextScoopTime = Time.time + (isAboardExcavator ? RiverGameManager.ExcavatorScoopCooldown : tool.Cooldown);
@@ -2358,7 +2368,7 @@ namespace KaliRiverSweeper.Player
                     ? "Sampah biasa: 1 per serok — SEROK [1] lebih cepat" : string.Empty;
         }
 
-        private enum KeyAction { E, Q, F, R, T, X, Space, Digit1, Digit2, Digit3, BracketLeft, BracketRight, Escape, U }
+        private enum KeyAction { E, Q, F, R, T, X, Space, Digit1, Digit2, Digit3, BracketLeft, BracketRight, Escape, U, G }
 
         private static Vector2 GetMoveAxis()
         {
@@ -2501,6 +2511,7 @@ namespace KaliRiverSweeper.Player
                     KeyAction.Q => Keyboard.current.qKey.wasPressedThisFrame,
                     KeyAction.F => Keyboard.current.fKey.wasPressedThisFrame,
                     KeyAction.R => Keyboard.current.rKey.wasPressedThisFrame,
+                    KeyAction.G => Keyboard.current.gKey.wasPressedThisFrame,
                     KeyAction.T => Keyboard.current.tKey.wasPressedThisFrame,
                     KeyAction.X => Keyboard.current.xKey.wasPressedThisFrame,
                     KeyAction.Space => Keyboard.current.spaceKey.wasPressedThisFrame,
@@ -2523,6 +2534,7 @@ namespace KaliRiverSweeper.Player
                 KeyAction.Q => KeyCode.Q,
                 KeyAction.F => KeyCode.F,
                 KeyAction.R => KeyCode.R,
+                KeyAction.G => KeyCode.G,
                 KeyAction.T => KeyCode.T,
                 KeyAction.X => KeyCode.X,
                 KeyAction.Space => KeyCode.Space,

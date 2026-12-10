@@ -43,7 +43,7 @@ namespace KaliRiverSweeper.RiggingEditor
                 var importer = AssetImporter.GetAtPath(ArmsFbx) as ModelImporter;
                 if (importer == null) return;
                 string[] clips = importer.defaultClipAnimations.Select(c => c.takeName).ToArray();
-                if (FamilyTakes.Concat(new[] { "Idle_Pole", "Idle_Siphon", "Idle_PompaMesin" }).Any(t => clips.Contains(t) && !states.Contains(t))) { Build(); return; }
+                if (FamilyTakes.Concat(new[] { "Idle_Pole", "Idle_Siphon", "Idle_PompaMesin", HoldCatTake }).Any(t => clips.Contains(t) && !states.Contains(t))) { Build(); return; }
                 // 7 Dec: the FBX gained the ToolLoad (thrown loads) and ToolAction (grabber jaws) bones; the unpacked arms
                 // prefab keeps the old skeleton
                 var fbx = AssetDatabase.LoadAssetAtPath<GameObject>(ArmsFbx);
@@ -84,7 +84,7 @@ namespace KaliRiverSweeper.RiggingEditor
             importer.animationType = ModelImporterAnimationType.Generic;
             importer.avatarSetup = ModelImporterAvatarSetup.CreateFromThisModel;
             ModelImporterClipAnimation[] clips = importer.defaultClipAnimations;
-            foreach (ModelImporterClipAnimation c in clips) c.loopTime = c.name.StartsWith("Idle_") || c.name.StartsWith("Grip_");
+            foreach (ModelImporterClipAnimation c in clips) c.loopTime = c.name.StartsWith("Idle_") || c.name.StartsWith("Grip_") || c.name == HoldCatTake;
             importer.clipAnimations = clips;   // defaultClipAnimations = every take in the FBX, so new takes come in
             importer.SaveAndReimport();
 
@@ -108,6 +108,7 @@ namespace KaliRiverSweeper.RiggingEditor
             ac.AddParameter(ThrustTrigger, AnimatorControllerParameterType.Trigger);
             ac.AddParameter(new AnimatorControllerParameter { name = Rigging.KaliArmsDriver.FamilyParam, type = AnimatorControllerParameterType.Int, defaultInt = -1 });
             foreach (var e in EventTakes) ac.AddParameter(e.trigger, AnimatorControllerParameterType.Trigger);
+            ac.AddParameter(Rigging.KaliArmsDriver.HoldCatParam, AnimatorControllerParameterType.Bool);
 
             AnimatorStateMachine sm = ac.layers[0].stateMachine;
             AnimatorState rest = sm.AddState(hasIdle ? "Idle_Hold" : "Rest");
@@ -143,6 +144,24 @@ namespace KaliRiverSweeper.RiggingEditor
                 if (pole != null) Enter(pole, s, e.trigger);
                 if (siphon != null) Enter(siphon, s, e.trigger);
                 if (engine != null) Enter(engine, s, e.trigger);
+            }
+
+            // JC 10 Dec: lifting the orange cat (KaliCat): from any state while HoldCat, back to Idle_Hold (which hands on
+            // to the tool's own idle) when it is let go.
+            AnimationClip catClip = all.FirstOrDefault(c => c.name == HoldCatTake);
+            if (catClip != null)
+            {
+                AnimatorState cat = sm.AddState(HoldCatTake);
+                cat.motion = catClip;
+                AnimatorStateTransition lift = sm.AddAnyStateTransition(cat);
+                lift.AddCondition(AnimatorConditionMode.If, 0f, Rigging.KaliArmsDriver.HoldCatParam);
+                lift.canTransitionToSelf = false;
+                lift.hasExitTime = false;
+                lift.duration = 0.25f;
+                AnimatorStateTransition down = cat.AddTransition(rest);
+                down.AddCondition(AnimatorConditionMode.IfNot, 0f, Rigging.KaliArmsDriver.HoldCatParam);
+                down.hasExitTime = false;
+                down.duration = 0.25f;
             }
 
             var src = AssetDatabase.LoadAssetAtPath<GameObject>(fbxPath);
@@ -193,6 +212,8 @@ namespace KaliRiverSweeper.RiggingEditor
                 back.AddCondition(AnimatorConditionMode.NotEqual, family, Rigging.KaliArmsDriver.FamilyParam);
             return idle;
         }
+
+        private const string HoldCatTake = "Hold_Cat";
 
         // Index = KaliArmsDriver.Family.
         private static readonly string[] FamilyTakes =

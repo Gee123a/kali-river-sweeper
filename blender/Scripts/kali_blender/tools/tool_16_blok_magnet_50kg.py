@@ -58,10 +58,12 @@ def build():
     parts = []
     # wooden T-toggle: shaft through the origin, crossbar along X above the grip
     # shaft runs down to the eyebolt centre so the eye at its end threads the ring (no gap)
-    parts.append(tc.tag(_cyl(10, 0.012, 0.10, (0, 0, -0.02)), 2))
-    parts.append(tc.tag(_cyl(10, 0.011, 0.16, (0, 0, 0.03), (0, radians(90), 0)), 2))
-    parts.append(tc.tag(_ball(8, 4, 0.012, (0.08, 0, 0.03)), 2))
-    parts.append(tc.tag(_ball(8, 4, 0.012, (-0.08, 0, 0.03)), 2))
+    # 10 Dec (JC): the fist closes on the shaft and the crossbar rests on top of it, carrying the magnet (as a T-handle
+    # pull is held); at z 0.03 the bar sat inside the fist, 5 mm into the index finger
+    parts.append(tc.tag(_cyl(10, 0.012, 0.135, (0, 0, -0.0025)), 2))
+    parts.append(tc.tag(_cyl(10, 0.011, 0.16, (0, 0, 0.065), (0, radians(90), 0)), 2))
+    parts.append(tc.tag(_ball(8, 4, 0.012, (0.08, 0, 0.065)), 2))
+    parts.append(tc.tag(_ball(8, 4, 0.012, (-0.08, 0, 0.065)), 2))
     # steel eyebolt at the bottom of the handle and the rope (0.45 m)
     parts.append(tc.tag(_torus(0.010, 0.003, 10, 4, (0, 0, -0.07), (radians(90), 0, 0)), 4))
     parts.append(tc.tag(_seg((0, 0, -0.08), (0, 0, -0.53), 0.0045, 6), 3, "Rope"))

@@ -27,18 +27,24 @@ namespace KaliRiverSweeper.Rigging
     ///   every frame (the hands ride ToolHolder, the arms are separate bones: a crossfade between two holds pulled the
     ///   wrist off the hand), the elbow kept in the plane the take gave it. The Hook family (short gancu) is held in
     ///   the right hand only.
+    /// - 10 Dec: SetHoldingCat lifts the orange cat (KaliCat) with both hands (Hold_Cat take): the tool is hidden, its
+    ///   grip and load are left alone, both arms show.
     /// </summary>
     [RequireComponent(typeof(Animator))]
     [DefaultExecutionOrder(100)]   // after KaliPlayerController's LateUpdate left-arm hide
     public class KaliArmsDriver : MonoBehaviour
     {
         public const string FamilyParam = "ToolFamily", PickUpTrigger = "PickUp", PutAwayTrigger = "PutAway", DumpTrigger = "Dump";
+        public const string HoldCatParam = "HoldCat";
+        // player_arms.CAT_SOCKET: where the held cat's Socket_Hold (armpits) sits in camera space, between both hands
+        public static readonly Vector3 CatSocketInCamera = new Vector3(0f, -0.15f, 0.32f);
         public enum Family { Scoop = 0, RopeBucket = 1, CastNet = 2, Grabber = 3, Pump = 4, Hook = 5, Harpoon = 6, PoleScoop = 7, Stab = 8, SnakeGrab = 9, Siphon = 10, EnginePump = 11, Sweep = 12 }
 
         private static readonly int FamilyId = Animator.StringToHash(FamilyParam);
         private static readonly int PickUpId = Animator.StringToHash(PickUpTrigger);
         private static readonly int PutAwayId = Animator.StringToHash(PutAwayTrigger);
         private static readonly int DumpId = Animator.StringToHash(DumpTrigger);
+        private static readonly int HoldCatId = Animator.StringToHash(HoldCatParam);
         private static readonly int PoleTakeId = Animator.StringToHash("SerokTombak");
         private static readonly int StabTakeId = Animator.StringToHash("GarpuTusuk");
         private static readonly int SnakeTakeId = Animator.StringToHash("CapitUlarJepit");
@@ -91,8 +97,37 @@ namespace KaliRiverSweeper.Rigging
         private readonly List<Renderer> hiddenInCab = new List<Renderer>();
         private readonly List<Renderer> rendererBuffer = new List<Renderer>();
 
+        private bool holdingCat;
+        private readonly List<Renderer> hiddenForCat = new List<Renderer>();
+
+        /// <summary>KaliCat: both hands lift the cat (Hold_Cat) or let it go (back to the tool's idle).</summary>
+        public void SetHoldingCat(bool held)
+        {
+            holdingCat = held;
+            if (anim != null && anim.runtimeAnimatorController != null && anim.parameters.Any(p => p.nameHash == HoldCatId))
+                anim.SetBool(HoldCatId, held);
+            if (held) return;
+            foreach (Renderer r in hiddenForCat) if (r != null) r.enabled = true;
+            hiddenForCat.Clear();
+        }
+
         private void LateUpdate()
         {
+            if (holdingCat)
+            {
+                foreach (Transform bone in new[] { holderBone, loadBone })    // the tool waits out of sight
+                {
+                    if (bone == null) continue;
+                    bone.GetComponentsInChildren(false, rendererBuffer);
+                    foreach (Renderer r in rendererBuffer)
+                        if (r.enabled) { r.enabled = false; hiddenForCat.Add(r); }
+                }
+                if (leftArm != null) leftArm.localScale = Vector3.one;
+                if (leftHand != null) leftHand.localScale = Vector3.one;
+                if (arms != null)
+                    foreach (Arm a in arms) Reach(a);
+                return;
+            }
             ApplyGrip();
             FollowLoad();
             if (family == Family.Siphon || family == Family.EnginePump)   // both hands on it: undo the -Z tool left-arm hide

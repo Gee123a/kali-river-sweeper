@@ -41,9 +41,9 @@ KEYS = {
         (21, (0, -0.01, 0.04), (-5, 0, 0)),
         (24, (0, 0, 0), (0, 0, 0)),
     ],
-    "GancoHookSwing": [        # 0.7 s: raise, strike forward-down, bite, yank back
-        (0, (0, 0, 0), (0, 0, 0)),
-        (5, (0.02, 0.15, -0.12), (-42, 0, 6)),
+    "GancoHookSwing": [        # 0.7 s: raise, strike forward-down, bite, yank back (10 Dec: a shorter raise, the fist
+        (0, (0, 0, 0), (0, 0, 0)),                  # left the screen at the top right)
+        (5, (0.0, 0.07, -0.08), (-30, 0, 4)),
         (9, (-0.01, -0.06, 0.18), (38, -2, -4)),
         (11, (-0.02, -0.11, 0.22), (50, -2, -6)),
         (13, (-0.02, -0.11, 0.20), (50, -2, -6)),
