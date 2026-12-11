@@ -65,7 +65,7 @@ def kiosk():
     s = len(k.faces)
     pm.board(k, -1.22, -1.17, 2.02, 2.5, -1.35, 1.35, PAPAN, "-x", R["header"], R["slot"])
     u0, v0, u1, v1 = R["header"]
-    k.uvs[s + pm.FACE["+x"]] = [(u1, v0), (u0, v0), (u0, v1), (u1, v1)]
+    k.uvs[s + pm.FACE["+x"]] = [(u0, v0), (u1, v0), (u1, v1), (u0, v1)]
     # big green bin: feet, body with the label on the front, lid overhang, long throw slot
     for z in (-0.85, 0.85):
         solid(k, -0.45, 0.4, PAD_TOP, PAD_TOP + 0.08, z - 0.06, z + 0.06, "slot")

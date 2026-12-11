@@ -41,13 +41,13 @@ def ramp_y(x):
 
 
 def sign(k, x, z, y0, y1, half_w, rect, post_h):
-    """Board facing -X (the approach) on two posts; the back mirrors U so it reads from both sides."""
+    """Board facing -X (the approach) on two posts; the back shows the same text, readable from behind."""
     for dz in (-half_w + 0.08, half_w - 0.08):
         k.box(x + 0.02, x + 0.1, -0.2, post_h, z + dz - 0.04, z + dz + 0.04, BESI)
     s = len(k.faces)
     pm.board(k, x - 0.03, x + 0.02, y0, y1, z - half_w, z + half_w, PAPAN, "-x", rect, R["beton"])
     u0, v0, u1, v1 = rect
-    k.uvs[s + pm.FACE["+x"]] = [(u1, v0), (u0, v0), (u0, v1), (u1, v1)]
+    k.uvs[s + pm.FACE["+x"]] = [(u0, v0), (u1, v0), (u1, v1), (u0, v1)]
 
 
 def landasan():

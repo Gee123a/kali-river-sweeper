@@ -8,6 +8,7 @@ face the first vertex is the viewer's bottom-left, so one UV pattern fits all fo
 import math
 
 FACE = {"-z": 0, "+x": 1, "+z": 2, "-x": 3, "top": 4}
+BACK = {"-z": "+z", "+z": "-z", "-x": "+x", "+x": "-x"}
 PALETTE_GRID = 4
 
 
@@ -28,11 +29,18 @@ def flat(k, start, rect):
 
 
 def board(k, x0, x1, y0, y1, z0, z1, mat, face, rect, edge):
-    """Box whose `face` shows `rect`; all other faces show the solid `edge` colour."""
+    """Box whose `face` shows `rect`, and so does the opposite face; the rims show the solid `edge` colour.
+
+    Wesley 11 Dec: signs read from both sides. MeshKit side faces all start at the viewer's bottom-left, so the
+    same unflipped rect reads the right way round from behind too (a flipped one comes out in mirror writing).
+    Signs that need a different back set it after this call.
+    """
     s = len(k.faces)
     k.box(x0, x1, y0, y1, z0, z1, mat)
     flat(k, s, edge)
     k.uvs[s + FACE[face]] = rect_uv(rect)
+    if face in BACK:
+        k.uvs[s + FACE[BACK[face]]] = rect_uv(rect)
 
 
 def stretch(k, start, rect):
