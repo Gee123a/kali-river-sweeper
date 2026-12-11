@@ -196,15 +196,26 @@ for npc in VV.RECIPES:
 
 # ------------------------------------------------ first-person arms
 fbx = os.path.join(REPO, PA.FBX_PATH)
-check(rc.take_names_in_fbx(fbx) == sorted(PA.TAKES), f"SK_PlayerArms takes {rc.take_names_in_fbx(fbx)}")
+check(rc.take_names_in_fbx(fbx) == sorted(list(PA.TAKES) + PA.GRIP_TAKES), f"SK_PlayerArms takes {rc.take_names_in_fbx(fbx)}")
 bpy.ops.wm.read_factory_settings(use_empty=True)
 bpy.ops.import_scene.fbx(filepath=fbx)
 arms = [o for o in bpy.data.objects if o.type == "ARMATURE"]
 ms = [o for o in bpy.data.objects if o.type == "MESH"]
 FINGER_BONES = [b[0] for sd in "RL" for b in PA.FINGER_META[sd]]
-ARM_BONES = ["ToolHolder", "ToolLoad", "ToolAction", "R_Hand", "L_Hand", "R_Arm", "L_Arm", "R_Forearm", "L_Forearm"] + FINGER_BONES
-check(len(FINGER_BONES) == 28 and len(arms) == 1 and sorted(arms[0].data.bones.keys()) == sorted(ARM_BONES),
-      "SK_PlayerArms bones ToolHolder, ToolLoad, ToolAction, R/L_Hand, R/L_Arm, R/L_Forearm + 14 finger bones per hand")
+ARM_BONES = ["ToolHolder", "ToolLoad", "ToolAction", "R_Hand", "L_Hand", "R_Arm", "L_Arm", "R_Forearm", "L_Forearm",
+             "R_Wrist", "L_Wrist"] + FINGER_BONES
+check(len(FINGER_BONES) == 30 and len(arms) == 1 and sorted(arms[0].data.bones.keys()) == sorted(ARM_BONES),
+      "SK_PlayerArms bones ToolHolder, ToolLoad, ToolAction, R/L_Hand, R/L_Wrist, R/L_Arm, R/L_Forearm + 15 finger bones "
+      "per hand (thumb 3)")
+# 9 Dec v3: KaliArmsDriver bends each arm to its wrist bone: at rest it sits on the forearm's end, with no skin
+_ab = arms[0].data.bones
+_fore_end = {sd: _ab[f"{sd}_Forearm"].head_local + _ab[f"{sd}_Forearm"].matrix_local.to_3x3().col[1].normalized() * PA.FORE_LEN
+             for sd in "RL"}                          # FBX keeps no bone tails: the end FORE_LEN along the bone's +Y
+check(all((_ab[f"{sd}_Wrist"].head_local - _fore_end[sd]).length < 1e-3 for sd in "RL"),
+      "R/L_Wrist bone head on the forearm's end at rest (the arm IK target)")
+check(not any(vg.name.endswith("_Wrist") for vg in ms[0].vertex_groups) or
+      all(all(g.weight == 0 for v in ms[0].data.vertices for g in v.groups if ms[0].vertex_groups[g.group].name.endswith("_Wrist")) for _ in [0]),
+      "no skin on the wrist bones")
 check(len(ms) == 1 and PA.TRI_BUDGET[0] <= tris(ms[0]) <= PA.TRI_BUDGET[1], f"SK_PlayerArms tris {tris(ms[0]) if ms else None}")
 check(bool(ms) and skin_stats(ms[0], ARM_BONES)[0] == 0, "SK_PlayerArms unweighted 0")
 for name, frames in PA.TAKES.items():
@@ -243,6 +254,9 @@ check(min(bend) > 10 and max(bend) < 145, f"elbow bent on every frame, inside 10
 check(max(olec_up) < 0.0, f"elbow points down on every frame (highest olecranon z {max(olec_up):+.2f})")
 # every take starts and ends with the hands on the tool grip, fingers closed round it; the hanging takes start and
 # end on Idle_Hang (tool hanging from the fist, left hand free), the mid-pole serok takes on Idle_Pole
+rc.set_take(rig, "Idle_Hold")                     # 9 Dec: the bind hand is open, the grip is a pose (Idle_Hold frame 0)
+bpy.context.scene.frame_set(0)
+hold_rest = {b: rig.pose.bones[b].matrix_basis.copy() for b in ["R_Hand", "L_Hand"] + FINGER_BONES}
 rc.set_take(rig, "Idle_Hang")
 bpy.context.scene.frame_set(0)
 hang_rest = {b: rig.pose.bones[b].matrix_basis.copy() for b in ["R_Hand", "L_Hand"] + FINGER_BONES}
@@ -260,15 +274,23 @@ for take, frames in PA.TAKES.items():
     rc.set_take(rig, take)
     for fr in (0, frames) if take != "AmbilAlat" else (frames,):
         bpy.context.scene.frame_set(fr)
-        for b in ["R_Hand", "L_Hand"] + FINGER_BONES:
+        if fr == 0:                               # hands are children of ToolHolder: a hang take that does not hold
+            own_rest = {b: rig.pose.bones[b].matrix_basis.copy() for b in ["R_Hand", "L_Hand"] + FINGER_BONES}
+        for b in ["R_Hand", "L_Hand"] + FINGER_BONES:   # the coil (PompaSedot) comes home to its own first frame
             pb = rig.pose.bones[b]
-            ref = engine_rest[b] if take in PA.ENGINE_TAKES else siphon_rest[b] if take in PA.SIPHON_TAKES else hang_rest[b] if take in PA.HANG_TAKES else pole_rest[b] if take in PA.POLE_TAKES else Matrix.Identity(4)
+            ref = own_rest[b] if take == PA.CAT_TAKE or take in PA.HANG_TAKES and take not in PA.COIL_TAKES + PA.SIPHON_TAKES + PA.ENGINE_TAKES else                 engine_rest[b] if take in PA.ENGINE_TAKES else siphon_rest[b] if take in PA.SIPHON_TAKES else hang_rest[b] if take in PA.HANG_TAKES else pole_rest[b] if take in PA.POLE_TAKES else hold_rest[b]
             d = ref.inverted() @ pb.matrix_basis
             home = max(home, d.to_quaternion().rotation_difference(Quaternion()).angle, d.translation.length)
 check(home < 1e-3, f"hands and fingers back on the grip at the start / end of every take (err {home:.5f})")
+# 10 Dec (JC): lifting the cat (Hold_Cat): both arms inside human range, the palms 13.6 cm apart under its armpits
+cat = PA.take_states(PA.CAT_TAKE)
+cat_viol = max(PA.arm_violation(fr[sd][1]) for fr in cat for sd in "RL")
+palms = [fr[sd][1]["wrist"] for fr in cat[:1] for sd in "RL"]
+check(cat_viol < 0.01 and abs((palms[0] - palms[1]).length - 0.19) < 0.06,
+      f"Hold_Cat: both arms in range (violation {cat_viol:.3f}), wrists {(palms[0] - palms[1]).length:.2f} m apart")
 # hanging tools (buckets, net, pumps) on Idle_Hang: the tool's -Z head points down and ahead, into the view (7 Dec: the
 # old check measured an extra axis swap and passed while the load hung back behind the camera)
-hold = PA.take_states("Idle_Hang")[0]["H"]
+hold = PA.take_states("Idle_Hang")[0]["Load"]           # 9 Dec: the coil is in the fist, the load hangs
 head = (T.tool_world(hold, (-18, -8, 0)).to_3x3() @ Vector((0, 0, -1))).normalized()   # tool data head = -Z
 _eye = PA._cam((0, 0, 0))
 _down, _fwd = -(PA._cam((0, 1, 0)) - _eye).normalized(), (PA._cam((0, 0, 1)) - _eye).normalized()
@@ -288,6 +310,8 @@ for take in PA.TAKES:
             swing = st["Load"].to_quaternion().rotation_difference(st["H"].to_quaternion()).angle
             far[take] = max(far.get(take, 0.0), swing)
             stray = max(stray, slip)
+        elif take in PA.COIL_TAKES:                 # the coil turned into the fist, the load hanging at the grip point
+            stray = max(stray, d)
         else:
             stray = max(stray, d, st["Load"].to_quaternion().rotation_difference(st["H"].to_quaternion()).angle)
 for take in PA.LOAD_SWING:
@@ -373,9 +397,21 @@ for sd in "RL":
     check(jump < 0.08, f"{sd} elbow follows the hand without flips (elbow step at most hand step + {jump:.3f} m)")
 q = PA.rest_fk()
 check(all(lo <= x <= hi for x, (lo, hi) in zip(q, PA.FK_LIMITS)), f"right arm rest angles inside FK_LIMITS {[round(x) for x in q]}")
-w = PA.take_states("Idle_Hold")[0]["R"][1]["wrist"]
+_st = PA.take_states("Idle_Hold")[0]["R"]       # the middle of the hand: wrist .. grip (9 Dec: the realistic hand's wrist
+w = (_st[1]["wrist"] + _st[0] @ PA.HANDS["R"].o) / 2   # sits higher over the shaft, the fist itself is what shows)
 cam = (-w.x + T.SOCKET_IN_CAMERA[0], w.z + T.SOCKET_IN_CAMERA[1], -w.y + T.SOCKET_IN_CAMERA[2])
 check(cam[2] > 0.25 and abs(cam[0]) / cam[2] < 0.95 and -cam[1] / cam[2] < 0.5, f"right hand on screen at rest (camera {tuple(round(x, 2) for x in cam)})")
+# 10 Dec (JC): no skin inside any tool: each fist's fingers, thumb and palm clear the real tool mesh at its idle hold
+# (tool_grips.fit_fingers), within 2 mm of soft press
+from kali_blender import tool_grips as TG  # noqa: E402
+_left = {(i, sd): f[8] for i, fs in TG.measure(PA).items() for sd, f in fs.items() if f}
+# known: the engine pump's 57 mm rubber side grip (#18 right fist): the middle finger's root presses 5 mm into it, as
+# skin does under a hard grip on a thick handle; no fit cleared it (10 Dec: machine moved out, handle widened, slide)
+# and the Ganco Derek winch line runs under the left index along the pole (#13 left, 11 Dec: the index wraps the
+# pole like its neighbours instead of shutting into the palm), the thin line pressing 3 mm into it.
+_PRESS = {(18, "R"): 0.0055, (13, "L"): 0.0035}
+_bad = {k: round(v * 1000, 1) for k, v in _left.items() if v > _PRESS.get(k, 0.002)}
+check(not _bad, f"every hand clears its tool mesh at the idle hold (> 2 mm inside: {_bad})")
 
 print(f"\n{len(fails)} FAIL(s)")
 sys.exit(1 if fails else 0)

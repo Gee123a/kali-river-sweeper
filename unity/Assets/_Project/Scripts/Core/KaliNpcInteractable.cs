@@ -136,6 +136,17 @@ namespace KaliRiverSweeper.Core
             return true;
         }
 
+        /// <summary>[G] at a warung seller (JC 10 Dec): buy an ikan teri for the orange cat. False when none in reach.</summary>
+        public static bool TryBuyTeriNearest(Transform playerTf)
+        {
+            RiverGameManager gm = RiverGameManager.Instance;
+            if (gm == null || gm.State != KaliGameState.Playing || playerTf == null) return false;
+            KaliNpcInteractable npc = FindNearest(playerTf);
+            if (npc == null || !npc.isEsTehSeller || gm.isMonsoonStorm) return false;
+            npc.Say(KaliRiverSweeper.Rigging.KaliCat.TryBuyTeri() ? "Ini teri buat si oren. (-Rp 1.000)" : "Uangmu kurang, teri Rp 1.000.");
+            return true;
+        }
+
         public static bool TryTalkNearest(Transform playerTf)
         {
             RiverGameManager gm = RiverGameManager.Instance;
@@ -155,6 +166,17 @@ namespace KaliRiverSweeper.Core
             string quest = KaliNpcDialogue.PickQuest(npcName);
             if (quest != null) return quest;
             if (gm.communityTrust < 30) return KaliNpcDialogue.Pick(npcName, "state", "low_trust") ?? "Jangan buang limbah ke Pengepul lagi ya.";
+
+            // Stage from the Gunung Sampah only; it rises with the cleanup and never with the tide of floating trash.
+            string stageLine = KaliNpcDialogue.PickRiver(npcName, KaliNpcDialogue.RiverStage(gm));
+            if (stageLine != null)
+            {
+                // A warm word now and then; otherwise the river-stage line.
+                string warm = gm.communityTrust >= 70 && UnityEngine.Random.value < 1f / 3f
+                    ? KaliNpcDialogue.Pick(npcName, "state", "high_trust") : null;
+                return warm ?? stageLine;
+            }
+            // Villagers without stage lines keep the old order: clarity > high trust > calm.
             if (gm.waterClarity < 0.4f) return KaliNpcDialogue.Pick(npcName, "state", "dirty") ?? "Bau sekali sungainya...";
             if (gm.communityTrust >= 70) return KaliNpcDialogue.Pick(npcName, "state", "high_trust") ?? "Ini dia pahlawan kali kita.";
             return KaliNpcDialogue.Pick(npcName, "state", "calm") ?? "Airnya mulai jernih, Nak!";
@@ -385,7 +407,7 @@ namespace KaliRiverSweeper.Core
             KaliQuestManager quests = KaliQuestManager.Instance;
             string quest = !npc.isEsTehSeller && ambient != null && quests != null ? quests.OfferTitle(ambient.groupId) : null;
             prompt = npc.isEsTehSeller
-                ? $"Warung {npc.npcName}\n[E] Es Teh · Rp 5.000 · +{RiverGameManager.EsTehHeal} HP\n[R] Extra Joss · Rp 4.000 · stamina {RiverGameManager.ExtraJossMaxStamina:0} selama 3 menit"
+                ? $"Warung {npc.npcName}\n[E] Es Teh · Rp 5.000 · +{RiverGameManager.EsTehHeal} HP\n[R] Extra Joss · Rp 4.000 · stamina {RiverGameManager.ExtraJossMaxStamina:0} selama 3 menit\n[G] Ikan teri kucing · Rp 1.000"
                 : quest != null ? "[E] Terima tugas: " + quest
                 : "[E] Bicara dengan " + npc.npcName;
             return true;

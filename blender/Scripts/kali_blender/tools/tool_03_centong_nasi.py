@@ -2,10 +2,14 @@
 
 Grip on the slim handle at the origin; flat rounded-rectangle blade at +Z with a grid of
 raised studs on its front face and a hanging hole at the handle end.
+10 Dec v3 (JC: "gagang mundurin"): everything sits HELD_DEEPER below the origin, so the fist (in game x1.5, slid
+0.055 m out: on data z -0.037) closes round the handle's lower part with the hanging loop 2 cm past the little finger,
+not round the loop.
 """
 import bpy  # must be first
 import bmesh
 from math import radians
+from mathutils import Matrix
 from kali_blender import tools_common as tc
 
 SPEC = {
@@ -21,6 +25,7 @@ SPEC = {
 
 BLADE_Z0, BLADE_Z1 = 0.10, 0.22
 BLADE_W, BLADE_T = 0.08, 0.0032
+HELD_DEEPER = 0.04
 
 
 def _add(op, **kw):
@@ -70,4 +75,6 @@ def build():
                 minor_radius=0.0022, location=(0, 0, -0.03), rotation=(radians(90), 0, 0))
     parts.append(tc.tag(loop, 1))
 
+    for p in parts:
+        p.matrix_world = Matrix.Translation((0, 0, -HELD_DEEPER)) @ p.matrix_world
     return parts

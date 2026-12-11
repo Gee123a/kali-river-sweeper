@@ -14,6 +14,7 @@ SPEC = {
     "name": "SM_Tool_SerokanWaring3m",
     "label": "Serokan waring 3m (bamboo hand net with mesh bag)",
     "head_dir": "+Z",
+    "butt_behind": True,   # 10 Dec v3: held 1.17 m below the hoop, 2 m of pole runs back past the arm
     "palette": [
         ("#c2a85a", 0.0, 0.35),  # 0 bamboo pole
         ("#6f5f2a", 0.0, 0.30),  # 1 bamboo node rings
@@ -27,7 +28,8 @@ POLE_BOT, POLE_LEN = -0.6, 3.0   # butt z=-0.6 (grip at origin ~0.6 m up), tip z
 HOOP_R = 0.225
 HOOP_Z = POLE_BOT + POLE_LEN + HOOP_R   # hoop bottom point sits on the pole tip
 BAG_DEPTH = 0.35
-POLE_HEAD = 1.52                          # grip -> hoop centre, = player_arms.POLE_HEAD
+POLE_HEAD = 1.17                          # grip -> hoop centre. 10 Dec v3 (JC: "gagang mundurin"): held 0.35 m deeper
+                                          # than player_arms.POLE_HEAD, the net nearer the hands
 GRIP_Z = HOOP_Z - POLE_HEAD               # before the shift: everything moves down by this
 
 

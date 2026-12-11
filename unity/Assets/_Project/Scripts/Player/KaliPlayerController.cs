@@ -86,6 +86,7 @@ namespace KaliRiverSweeper.Player
         private CharacterController controller;
         private Camera cam;
         private Vector3 initialSpawnPos;
+        public const float WorldFloorY = -10f; // below this the player has fallen out of the map (same floor as IsSane)
         private float initialYaw;
         private float yaw;
         private float pitch;
@@ -152,6 +153,7 @@ namespace KaliRiverSweeper.Player
             controller.minMoveDistance = 0f; // Unity's recommendation
             footRadius = controller.radius;
             cam = GetComponentInChildren<Camera>();
+            if (cam != null) cam.fieldOfView = KaliSettings.FieldOfView;
             initialSpawnPos = transform.position;
             yaw = transform.eulerAngles.y;
             initialYaw = yaw;
@@ -166,7 +168,9 @@ namespace KaliRiverSweeper.Player
             CloseShop();
             isInBoat = false;
             isAboardExcavator = false; // the manager's flag is cleared by RestartRun
+            isAboardTruk = false;
             RestoreExcavatorPose();
+            RestoreTrukPose();
             climbOutAssistTimer = 0f;
             SetSwimmingState(RiverGameManager.Instance, false, false, false);
             isFreeCam = false;
@@ -193,6 +197,14 @@ namespace KaliRiverSweeper.Player
             data.playerPitch = pitch;
             data.inBoat = isInBoat;
             data.aboardExcavator = isAboardExcavator;
+            data.aboardTruk = isAboardTruk;
+            Transform truk = ParkedTruk();
+            data.hasTrukPose = truk != null;
+            if (truk != null)
+            {
+                data.trukPos = truk.position;
+                data.trukRot = truk.rotation;
+            }
             Transform parked = ParkedExcavator();
             data.hasExcavatorPose = parked != null;
             if (parked != null)
@@ -209,6 +221,9 @@ namespace KaliRiverSweeper.Player
             Transform parked = ParkedExcavator();
             if (data.hasExcavatorPose && parked != null && IsSane(data.excavatorPos))
                 parked.SetPositionAndRotation(data.excavatorPos, NormalisedOr(data.excavatorRot, parked.rotation));
+            Transform truk = ParkedTruk();
+            if (data.hasTrukPose && truk != null && IsSane(data.trukPos))
+                truk.SetPositionAndRotation(data.trukPos, NormalisedOr(data.trukRot, truk.rotation));
             if (!data.hasPose || !IsSane(data.playerPos)) return;
 
             yaw = data.playerYaw;
@@ -219,14 +234,17 @@ namespace KaliRiverSweeper.Player
 
             bool aboard = data.aboardExcavator && parked != null && gm != null && gm.excavatorUnlocked;
             bool boat = !aboard && data.inBoat && gm != null && gm.sampanUnlocked;
+            bool driving = !aboard && !boat && data.aboardTruk && truk != null && gm != null && gm.trukOwned;
             isAboardExcavator = aboard;
             isInBoat = boat;
+            isAboardTruk = driving;
             if (gm != null)
             {
                 gm.isPlayerAboardExcavator = aboard;
                 gm.isPlayerInBoat = boat;
+                gm.isPlayerAboardTruk = driving;
             }
-            TeleportPlayer(aboard ? ExcavatorCab(parked) : data.playerPos);
+            TeleportPlayer(aboard ? ExcavatorCab(parked) : driving ? TrukCab(truk) : data.playerPos);
             ResetStuckMonitor();
             RefreshNearbyHub();
         }
@@ -275,6 +293,16 @@ namespace KaliRiverSweeper.Player
                 return;
             }
 
+            // Fell through the world (bad teleport, physics tunnel): put the player back on the nearest bank instead of falling forever.
+            if (transform.position.y < WorldFloorY && !isAboardTruk && !isAboardExcavator)
+            {
+                verticalVel = 0f;
+                SetSwimmingState(gm, false, false, false);
+                TeleportPlayer(FindUnstuckLandPoint(transform.position, gm != null ? gm.currentWaterLevelY : 0f));
+                ResetStuckMonitor();
+                gm?.NotifyInfo("Jatuh keluar peta. Dipindahkan ke titik aman.");
+            }
+
             // demo only: U = +Rp 1.000.000 (counts as earnings)
             if (gm != null && WasKeyPressed(KeyAction.U)) gm.GrantRupiah(1000000);
             // exhibition: G = jump to the last 5% of the Gunung, all of it already in the river
@@ -310,6 +338,11 @@ namespace KaliRiverSweeper.Player
             }
         }
 
+        public void ApplyFieldOfView()
+        {
+            if (cam != null) cam.fieldOfView = KaliSettings.FieldOfView;
+        }
+
         private void HandleLook()
         {
             if (WasRightMousePressed())
@@ -334,7 +367,7 @@ namespace KaliRiverSweeper.Player
             float dt = Mathf.Min(Time.deltaTime, 0.05f);
             Vector2 axis = GetMoveAxis();
             StepMovement(axis, IsShiftHeld(), WasKeyPressed(KeyAction.Space), dt);
-            bool canMove = !isFreeCam && !isAboardExcavator && !IsShopOpen;
+            bool canMove = !isFreeCam && !isAboardExcavator && !isAboardTruk && !IsShopOpen; // a blocked vehicle is not a stuck player
             StepStuckMonitor(ref stuckTimer, ref stuckUnlocked, ref stuckAnchorPos, ref stuckAnchorSet, transform.position, axis, canMove, dt);
         }
 
@@ -378,7 +411,7 @@ namespace KaliRiverSweeper.Player
 
         public bool TryUnstuck()
         {
-            if (!CanUnstuck) return false;
+            if (!CanUnstuck || isAboardTruk || isAboardExcavator) return false; // the seat would snap the player straight back
             bool retry = IsUnstuckRetry;
             if (!retry)
             {
@@ -515,6 +548,57 @@ namespace KaliRiverSweeper.Player
             return step;
         }
 
+        // Ground probe 8 Dec: isGrounded alone also counts the capsule's round rim resting on a ledge lip, a steep bank
+        // or a wall foot as standing, so the player kept walking over contours. A sphere cast (the capsule's own width, so a rim on a lip is seen) plus
+        // a centre ray now decide what is underfoot.
+        public const float SlopeLimitDeg = 45f, GroundSnap = 0.35f, GroundStepReach = 0.65f, SlideSpeed = 4f;
+
+        /// <summary>Not standing: nothing solid within step reach under the centre (a rim on a ledge lip), or both the
+        /// sphere and the centre rest on faces steeper than the limit. A step edge over a flat tread is standing.</summary>
+        public static bool IsSteepGround(float sphereDeg, bool centreHit, float centreDeg) =>
+            !centreHit || (sphereDeg > SlopeLimitDeg && centreDeg > SlopeLimitDeg);
+
+        /// <summary>Vertical part of a walking step that follows the ground down a slope; never lifts (the controller climbs on its own).</summary>
+        public static float DownhillY(Vector3 step, Vector3 normal) =>
+            normal.y > 0.01f ? Mathf.Min(0f, -(normal.x * step.x + normal.z * step.z) / normal.y) : 0f;
+
+        private struct Ground { public bool Hit, Steep; public float Gap; public Vector3 Normal; }
+        private static readonly RaycastHit[] groundProbeBuf = new RaycastHit[16];
+
+        private Ground ProbeGround()
+        {
+            Ground g = default;
+            if (controller == null || !controller.enabled) return g;
+            // ponytail: assumes the player is unscaled (scale 1), as in Main.unity
+            Vector3 c = transform.TransformPoint(controller.center);
+            float half = controller.height * 0.5f, r = controller.radius, skin = controller.skinWidth;
+            int n = Physics.SphereCastNonAlloc(c, r, Vector3.down, groundProbeBuf, half - r + skin + GroundSnap, ~0, QueryTriggerInteraction.Ignore);
+            if (!NearestGround(n, out RaycastHit s)) return g;
+            n = Physics.RaycastNonAlloc(c, Vector3.down, groundProbeBuf, half + skin + GroundStepReach, ~0, QueryTriggerInteraction.Ignore);
+            bool centre = NearestGround(n, out RaycastHit ray);
+            g.Hit = true;
+            g.Gap = Mathf.Max(0f, s.distance + r - half - skin);
+            g.Steep = IsSteepGround(Vector3.Angle(s.normal, Vector3.up), centre, centre ? Vector3.Angle(ray.normal, Vector3.up) : 90f);
+            g.Normal = !g.Steep && centre && ray.normal.y > s.normal.y ? ray.normal : s.normal; // walk along the face, not a step edge
+            Vector3 away = c - s.point;
+            away.y = 0f;
+            if (!centre && away.sqrMagnitude > 0.0001f) g.Normal = (away.normalized + Vector3.up).normalized; // a box edge reports a flat normal: slide off away from the lip
+            return g;
+        }
+
+        private bool NearestGround(int count, out RaycastHit best)
+        {
+            best = default;
+            bool found = false;
+            for (int i = 0; i < count; i++)
+            {
+                RaycastHit h = groundProbeBuf[i];
+                if (h.distance <= 0f || h.collider.transform.IsChildOf(transform)) continue; // started inside, or ourselves
+                if (!found || h.distance < best.distance) { best = h; found = true; }
+            }
+            return found;
+        }
+
         public static void RiverNavEdges(float worldZ, out float minX, out float maxX)
         {
             if (KaliRiverBanks.IsBuilt)
@@ -597,6 +681,11 @@ namespace KaliRiverSweeper.Player
                     isAboardExcavator = false;
                     if (gm != null) gm.isPlayerAboardExcavator = false;
                 }
+                if (isAboardTruk)
+                {
+                    isAboardTruk = false;
+                    if (gm != null) gm.isPlayerAboardTruk = false;
+                }
                 SetSwimmingState(gm, false, false, false);
                 ResetJumpAndRide();
                 float up = (IsKeyHeld(KeyAction.E) ? 1f : 0f) - (IsKeyHeld(KeyAction.Q) ? 1f : 0f);
@@ -622,6 +711,19 @@ namespace KaliRiverSweeper.Player
                 return;
             }
 
+            if (isAboardTruk)
+            {
+                SetSwimmingState(gm, false, false, false);
+                ResetJumpAndRide();
+                Transform truk = ParkedTruk();
+                if (truk != null)
+                {
+                    DriveTruk(truk, moveAxis, gm, dt);
+                    transform.position = TrukCab(truk);
+                }
+                return;
+            }
+
             if (gm != null && gm.excavatorUnlocked) FloatParkedExcavator(gm, dt);
 
             float waterY = gm != null ? gm.currentWaterLevelY : 0f;
@@ -643,9 +745,13 @@ namespace KaliRiverSweeper.Player
                     gm.NotifyInfo("Air surut: perahu kembali ke alur sungai.");
                 }
                 verticalVel = (targetBoatY - transform.position.y) * 5.0f;
-                Vector3 rawStep = (dir * boatSpeed + Vector3.forward * (0.45f * stormMult)) * dt;
+                // Feel pack 9 Dec: the sampan picks up speed and glides to a stop instead of starting and stopping dead.
+                boatVel = Approach(boatVel, dir * boatSpeed, dir.sqrMagnitude > 0.05f ? BoatAccel : BoatDrag, dt);
+                Vector3 rawStep = (boatVel + Vector3.forward * (0.45f * stormMult)) * dt;
                 SteerBoat(dir, dt, gm);
                 Vector3 horizMove = ResolvePermittedMoveInBoat(transform.position, ClampStepToWorldBounds(transform.position, rawStep), gm);
+                if (horizMove.x == 0f && rawStep.x != 0f) boatVel.x = 0f; // ran into the bank: lose that speed, keep sliding along it
+                if (horizMove.z == 0f && rawStep.z != 0f) boatVel.z = 0f;
                 MoveController(horizMove + Vector3.up * (verticalVel * dt));
                 // Wesley 7 Dec: the hull (3.7 m long, along its own heading) pushes floating trash aside.
                 Vector3 hullAxis = Quaternion.Euler(0f, boatYaw, 0f) * Vector3.forward * 1.45f;
@@ -729,6 +835,10 @@ namespace KaliRiverSweeper.Player
             else
             {
                 bool grounded = controller != null && controller.isGrounded;
+                Ground ground = ProbeGround();
+                bool sliding = ground.Hit && ground.Steep;
+                if (sliding || !ground.Hit) grounded = false; // rim on a ledge lip, steep bank or wall foot is not standing
+                else if (!grounded && stuckToGround && verticalVel <= 0f) grounded = true; // small drop while walking: snap down
                 // Flood wading is not re-judged in the air, so a jump no longer shakes off the slowdown.
                 if (grounded || climbOutAssistTimer > 0f) wading = transform.position.y < waterY + 0.55f;
                 bool jumped = climbOutAssistTimer <= 0f && StepJump(ref jump, grounded, jumpPressed, wantsMove, dt);
@@ -763,7 +873,7 @@ namespace KaliRiverSweeper.Player
                     // Pressed down as fast as you move (speed x tan 45, the slope limit), so ramps, jetty stairs
                     // and river banks do not lift you off the ground.
                     verticalVel = -Mathf.Max(2f, speed);
-                    rise = verticalVel * dt;
+                    rise = Mathf.Min(verticalVel * dt, -ground.Gap); // close a small drop in one step
                     stick = true;
                 }
                 else
@@ -776,6 +886,15 @@ namespace KaliRiverSweeper.Player
                 if (lift != 0f) MoveController(Vector3.up * lift); // separate move: a rising floor must not be cancelled out
 
                 Vector3 rawStep = dir * (speed * dt);
+                Vector3 downhill = Vector3.ProjectOnPlane(ground.Normal, Vector3.up); // points down the face, or off the ledge
+                if (sliding && downhill.sqrMagnitude > 0.0001f)
+                {
+                    downhill.Normalize();
+                    float into = Vector3.Dot(rawStep, downhill);
+                    if (into < 0f) rawStep -= downhill * into; // no walking up it
+                    rawStep += downhill * (SlideSpeed * dt);
+                }
+                else if (stick) rawStep.y = DownhillY(rawStep, ground.Normal); // follow the ground down slopes and bumps
                 Vector3 horizMove = ResolvePermittedMoveOnFoot(transform.position, rawStep, gm);
                 MoveController(horizMove + Vector3.up * rise);
                 if (controller != null)
@@ -839,6 +958,13 @@ namespace KaliRiverSweeper.Player
                 KaliRiverSweeper.Core.KaliNpcInteractable.TryBuyExtraJossNearest(transform);
             }
 
+            // [G] (JC 10 Dec): buy an ikan teri at a warung seller, or feed it to the orange cat in reach
+            if (!isFreeCam && !isInBoat && WasKeyPressed(KeyAction.G)
+                && !KaliRiverSweeper.Core.KaliNpcInteractable.TryBuyTeriNearest(transform))
+            {
+                KaliRiverSweeper.Rigging.KaliCat.TryFeedNearest(transform);
+            }
+
             if (WasKeyPressed(KeyAction.T) && KaliDayNightCycle.Instance != null)
             {
                 KaliDayNightCycle cycle = KaliDayNightCycle.Instance;
@@ -865,7 +991,7 @@ namespace KaliRiverSweeper.Player
             }
 
             // High-ground cargo dump (0.5s hold on Q) when not in Free-Cam
-            if (!isFreeCam && gm != null && IsKeyHeld(KeyAction.Q))
+            if (!isFreeCam && !isAboardTruk && gm != null && IsKeyHeld(KeyAction.Q))
             {
                 if (gm.cargoCount > 0)
                 {
@@ -951,7 +1077,7 @@ namespace KaliRiverSweeper.Player
 
             bool pointerOverUi = EventSystem.current != null && EventSystem.current.IsPointerOverGameObject();
             bool bagFull = gm != null && gm.cargoCount >= gm.cargoCapacity;
-            if (ScoopWanted(ref scoopHolding, WasLeftMousePressed(), IsLeftMouseHeld(), isFreeCam || pointerOverUi, bagFull))
+            if (ScoopWanted(ref scoopHolding, WasLeftMousePressed(), IsLeftMouseHeld(), isFreeCam || isAboardTruk || pointerOverUi, bagFull)) // the truck is loaded on foot, not scooped into
             {
                 TryScoop(); // paced by the tool's cooldown
             }
@@ -1086,11 +1212,13 @@ namespace KaliRiverSweeper.Player
 
         private void OnInteractPressed(RiverGameManager gm)
         {
+            // JC 10 Dec: lift the orange cat in reach, or put it down (while it is held, E does nothing else)
+            if (!isInBoat && KaliRiverSweeper.Rigging.KaliCat.TryInteract(transform)) return;
             // The parked excavator's load comes off before any nearby hub, same order as the HUD prompt.
             bool unloaded = CanUnloadExcavatorHere(gm) && gm.UnloadExcavator() > 0;
             if (!unloaded && !TryInteractWithNearbyHub() && !(gm != null && gm.State == KaliGameState.Playing && KaliEasterEgg.TryCollectNearest(transform.position, 2.5f)))
             {
-                if (!TryToggleExcavator(gm) && (isInBoat || !KaliRiverSweeper.Core.KaliNpcInteractable.TryTalkNearest(transform)))
+                if (!TryToggleTruk(gm) && !TryToggleExcavator(gm) && (isInBoat || !KaliRiverSweeper.Core.KaliNpcInteractable.TryTalkNearest(transform)))
                 {
                     TryToggleBoat(gm);
                 }
@@ -1281,8 +1409,27 @@ namespace KaliRiverSweeper.Player
         public static bool ExcavatorTooSteep(float pivotY, float groundAheadY) =>
             groundAheadY + ExcavatorGroundClearance - pivotY > ExcavatorSlopeProbe * Mathf.Tan(ExcavatorMaxClimbDeg * Mathf.Deg2Rad);
 
+        // Feel pack 9 Dec (1/s for Approach): tracks spin up in ~0.4 s and brake hard on land; afloat it drifts.
+        public const float ExcavatorAccel = 2.5f, ExcavatorBrakeLand = 5f, ExcavatorBrakeWater = 1.2f, ExcavatorTurnResponse = 5f;
+        private float excavatorSpeed, excavatorTurnRate;
+
+        /// <summary>Ease rate toward the target speed: accelerate, or brake (slowing down or reversing) harder on land than afloat.</summary>
+        public static float ExcavatorSpeedRate(float speed, float target, bool afloat) =>
+            Mathf.Abs(target) > Mathf.Abs(speed) && target * speed >= 0f ? ExcavatorAccel : afloat ? ExcavatorBrakeWater : ExcavatorBrakeLand;
+
         /// <summary>Yaw change for one frame; positive turns right (D).</summary>
         public static float ExcavatorTurnStep(float turn, float dt) => turn * ExcavatorTurnSpeed * dt;
+
+        /// <summary>W steering: turn the hull toward the view yaw at the A/D turn rate, never past it.</summary>
+        public static float ExcavatorLookTurn(float hullYaw, float viewYaw, float dt)
+        {
+            float max = ExcavatorTurnSpeed * dt;
+            return Mathf.Clamp(Mathf.DeltaAngle(hullYaw, viewYaw), -max, max);
+        }
+
+        /// <summary>W throttle while steering: full when lined up, none at 90 deg or more (the hull pivots in place first).</summary>
+        public static float ExcavatorLookThrottle(float hullYaw, float viewYaw) =>
+            Mathf.Clamp01(Mathf.Cos(Mathf.DeltaAngle(hullYaw, viewYaw) * Mathf.Deg2Rad));
 
         /// <summary>
         /// The overlap rule: a pose is blocked only by a collider it does not already touch, so a machine that starts
@@ -1393,7 +1540,19 @@ namespace KaliRiverSweeper.Player
             float targetY = ExcavatorTargetY(parked, pos, waterY, out bool afloat);
             int nowCount = box != null ? CollectMachineBlockers(ref machineNow, parked, box, pos, rot) : 0;
 
-            float turn = ExcavatorTurnStep(axis.x, dt);
+            // Drive where you look: W alone steers the hull toward the view and eases the throttle until it lines up.
+            // A/D still turn the hull (and the view with it); S reverses along the hull.
+            float hullYaw = Quaternion.LookRotation(Vector3.ProjectOnPlane(rot * Vector3.forward, Vector3.up)).eulerAngles.y;
+            bool lookSteer = axis.y > 0.01f && Mathf.Abs(axis.x) < 0.01f;
+            float turnWant = lookSteer ? ExcavatorLookTurn(hullYaw, yaw, dt) : ExcavatorTurnStep(axis.x, dt);
+            if (lookSteer) axis.y *= ExcavatorLookThrottle(hullYaw, yaw);
+            // Feel pack 9 Dec: the machine winds its turn and speed up and down instead of jumping to them.
+            excavatorTurnRate = Approach(excavatorTurnRate, turnWant / dt, ExcavatorTurnResponse, dt);
+            float turn = excavatorTurnRate * dt;
+            if (lookSteer) turn = Mathf.Clamp(turn, -Mathf.Abs(Mathf.DeltaAngle(hullYaw, yaw)), Mathf.Abs(Mathf.DeltaAngle(hullYaw, yaw))); // never past the view
+            if (Mathf.Abs(turn) < 0.0001f) turn = 0f;
+            float targetSpeed = ExcavatorDriveStep(Vector3.forward, axis.y, afloat, 1f).z;
+            excavatorSpeed = Approach(excavatorSpeed, targetSpeed, ExcavatorSpeedRate(excavatorSpeed, targetSpeed, afloat), dt);
             bool blocked = false;
             if (turn != 0f)
             {
@@ -1401,14 +1560,14 @@ namespace KaliRiverSweeper.Player
                 if (box == null || !PoseBlocked(parked, box, pos, turned, nowCount))
                 {
                     rot = turned;
-                    yaw += turn;
+                    if (!lookSteer) yaw += turn;
                     transform.rotation = Quaternion.Euler(0f, yaw, 0f);
                 }
-                else blocked = true;
+                else { blocked = true; excavatorTurnRate = 0f; }
             }
 
             Vector3 flatForward = Vector3.ProjectOnPlane(rot * Vector3.forward, Vector3.up).normalized;
-            Vector3 step = ClampStepToWorldBounds(pos, ExcavatorDriveStep(flatForward, axis.y, afloat, dt));
+            Vector3 step = ClampStepToWorldBounds(pos, flatForward * (excavatorSpeed * dt));
             bool steep = false;
             if (box != null && step.sqrMagnitude > 0f && PoseBlocked(parked, box, pos + step, rot, nowCount))
             {
@@ -1420,6 +1579,7 @@ namespace KaliRiverSweeper.Player
                 step = Vector3.zero;
                 blocked = steep = true;
             }
+            if (blocked && step == Vector3.zero) excavatorSpeed = 0f;
             if (blocked && gm != null && Time.time >= nextBlockedNotice)
             {
                 nextBlockedNotice = Time.time + ExcavatorBlockedNoticeSeconds;
@@ -1452,7 +1612,7 @@ namespace KaliRiverSweeper.Player
         }
 
         // Leaving tries left, right, back, then front of the collider; the first spot with ground or water and free room for the player wins.
-        private bool TryFindExitSpot(Transform parked, out Vector3 spot)
+        private bool TryFindExitSpot(Transform parked, out Vector3 spot, bool landOnly = false)
         {
             spot = default;
             BoxCollider box = parked.GetComponent<BoxCollider>();
@@ -1468,6 +1628,7 @@ namespace KaliRiverSweeper.Player
                 float reach = Mathf.Abs(Vector3.Dot(side, right)) * half.x + Mathf.Abs(Vector3.Dot(side, forward)) * half.z + footRadius + 0.8f;
                 Vector3 candidate = centre + side * reach;
                 bool water = RiverMath.IsInRiver(candidate);
+                if (landOnly && water) continue; // the truck lets you out on land only
                 bool ground = TryGroundBelow(parked, new Vector3(candidate.x, parked.position.y, candidate.z), out float groundY);
                 if (!ground && !water) continue;
                 float baseY = ground && (!water || groundY > waterY) ? groundY : waterY;
@@ -1495,7 +1656,7 @@ namespace KaliRiverSweeper.Player
         public bool CanBoardExcavator(RiverGameManager gm)
         {
             Transform parked = ParkedExcavator();
-            return gm != null && gm.excavatorUnlocked && !isAboardExcavator && !isInBoat && !isFreeCam
+            return gm != null && gm.excavatorUnlocked && !isAboardExcavator && !isAboardTruk && !isInBoat && !isFreeCam
                 && parked != null && DistanceToMachine(parked) <= ExcavatorBoardReach;
         }
 
@@ -1544,12 +1705,215 @@ namespace KaliRiverSweeper.Player
             SetSwimmingState(gm, false, false, false);
             climbOutAssistTimer = 0f;
             isAboardExcavator = true;
+            excavatorSpeed = excavatorTurnRate = 0f;
             gm.isPlayerAboardExcavator = true;
             verticalVel = 0f;
             TeleportPlayer(ExcavatorCab(ParkedExcavator()));
             RefreshNearbyHub();
             gm.NotifyInfo(gm.ExcavatorLoad > 0 ? "Muatanmu penuh, setor dulu. Naik ekskavator." : "Naik ekskavator. Serok bisa dipakai dari kabin.");
             return true;
+        }
+
+        // ---------------- Truk Sampah (9 Dec) ----------------
+        // JC's three-wheeled garbage cart, placed by MapJsonImporter as "Truk Sampah Parkir" (origin at ground, forward +Z).
+        // On foot, [E] tips your load into its 2,000 bed; once you carry nothing (or the bed is full) [E] gets in.
+        // Driving it, the bed is the active hold, so stations take its load. Land only: it never drives into the river.
+        private const float TrukBoardReach = 2.5f, TrukSpeed = 7f, TrukReverseSpeed = 3f, TrukTurnSpeed = 70f;
+        public const float TrukAccel = 1.8f, TrukBrake = 4f, TrukTurnResponse = 6f;
+        public const float TrukMaxRise = 0.6f, TrukProbe = 2.2f; // a rise of more than 0.6 m within 2.2 m ahead (~15°) stops it
+        private static readonly Vector3 TrukEyeLocal = new Vector3(0f, 1.55f, 0.75f); // rider's eye over the front seat
+        private Transform trukParked;
+        private float nextTrukSearch, trukSpeed, trukTurnRate;
+        private bool isAboardTruk, trukPoseSaved;
+        private Vector3 trukStartPos;
+        private Quaternion trukStartRot;
+        public bool IsAboardTruk => isAboardTruk;
+
+        private Transform ParkedTruk()
+        {
+            if (trukParked == null && Time.unscaledTime >= nextTrukSearch)
+            {
+                nextTrukSearch = Time.unscaledTime + 1f; // ponytail: a scene without the truck costs one Find per second
+                GameObject found = GameObject.Find("Truk Sampah Parkir");
+                trukParked = found != null ? found.transform : null;
+                if (trukParked != null && !trukPoseSaved)
+                {
+                    trukStartPos = trukParked.position;
+                    trukStartRot = trukParked.rotation;
+                    trukPoseSaved = true;
+                }
+            }
+            return trukParked;
+        }
+
+        private Vector3 TrukCab(Transform t)
+        {
+            float camY = cam != null ? cam.transform.localPosition.y : 0f;
+            return t.TransformPoint(TrukEyeLocal) - Vector3.up * camY;
+        }
+
+        /// <summary>Signed truck speed eased toward the throttle: accelerate, or brake (slowing or reversing) harder.</summary>
+        public static float TrukSpeedRate(float speed, float target) =>
+            Mathf.Abs(target) > Mathf.Abs(speed) && target * speed >= 0f ? TrukAccel : TrukBrake;
+
+        /// <summary>Steering authority: none standing still, full from half speed, mirrored when reversing (like a real cart).</summary>
+        public static float TrukSteerAuthority(float speed) => Mathf.Clamp(speed / (TrukSpeed * 0.5f), -1f, 1f);
+
+        /// <summary>The ground ahead stops the truck: water (no deck or bank above it) or a rise steeper than TrukMaxRise over TrukProbe.</summary>
+        public static bool TrukGroundBlocks(bool groundFound, float groundAheadY, float groundHereY, float waterY) =>
+            !groundFound || groundAheadY < waterY + 0.2f || groundAheadY - groundHereY > TrukMaxRise;
+
+        public bool NearTruk(RiverGameManager gm)
+        {
+            Transform t = ParkedTruk();
+            return gm != null && t != null && !isAboardTruk && !isAboardExcavator && !isInBoat && !isFreeCam && !isSwimming
+                && DistanceToMachine(t) <= TrukBoardReach;
+        }
+
+        public string TrukPrompt(RiverGameManager gm)
+        {
+            if (!NearTruk(gm)) return null;
+            int cap = KaliStorage.Capacity(KaliStorage.Holder.Truk);
+            if (!gm.trukOwned) return "Truk Sampah: beli di Kopdes";
+            if (gm.CanLoadTruk) return $"[E] Muat ke truk ({gm.TrukLoad}/{cap})";
+            return gm.TrukLoad > 0 ? $"[E] Naik truk (bak {gm.TrukLoad}/{cap})" : "[E] Naik truk";
+        }
+
+        private bool TryToggleTruk(RiverGameManager gm)
+        {
+            if (gm == null) return false;
+            if (isAboardTruk)
+            {
+                Transform t = ParkedTruk();
+                if (t == null || !TryFindExitSpot(t, out Vector3 exit, landOnly: true))
+                {
+                    gm.NotifyInfo("Tidak ada tempat turun di sekeliling truk. Tetap di jok.", true);
+                    return true;
+                }
+                isAboardTruk = false;
+                gm.isPlayerAboardTruk = false;
+                verticalVel = 0f;
+                TeleportPlayer(exit);
+                RefreshNearbyHub();
+                gm.NotifyInfo(gm.TrukLoad > 0 ? $"Turun dari truk. Bak masih berisi {gm.TrukLoad}." : "Turun dari truk.");
+                return true;
+            }
+            if (!NearTruk(gm)) return false;
+            if (!gm.trukOwned) { gm.NotifyInfo("Truk sampah ini belum milikmu. Beli dulu di Kopdes."); return true; }
+            if (gm.LoadTruk() > 0) return true; // the load goes into the bed first; once you carry nothing, [E] gets in
+
+            SetSwimmingState(gm, false, false, false);
+            climbOutAssistTimer = 0f;
+            ResetJumpAndRide();
+            isAboardTruk = true;
+            trukSpeed = trukTurnRate = 0f;
+            gm.isPlayerAboardTruk = true;
+            verticalVel = 0f;
+            Transform seat = ParkedTruk();
+            yaw = seat.eulerAngles.y; // face down the road
+            transform.rotation = Quaternion.Euler(0f, yaw, 0f);
+            TeleportPlayer(TrukCab(seat));
+            RefreshNearbyHub();
+            gm.NotifyInfo(gm.cargoCount > 0 ? $"Naik truk. Bak {gm.cargoCount}/{gm.cargoCapacity}: setor di stasiun." : "Naik truk. W/S gas-mundur, A/D belok, [E] turun.");
+            return true;
+        }
+
+        private void RestoreTrukPose()
+        {
+            Transform t = ParkedTruk();
+            if (t != null && trukPoseSaved) t.SetPositionAndRotation(trukStartPos, trukStartRot);
+        }
+
+        private int CollectTrukBlockers(ref Collider[] buf, Transform t, BoxCollider box, Vector3 pivot, Quaternion rot)
+        {
+            Vector3 scale = t.lossyScale;
+            Vector3 half = Vector3.Scale(box.size, scale) * 0.5f;
+            Vector3 centre = pivot + rot * Vector3.Scale(box.center, scale) + Vector3.up * 0.15f; // lift the underside over kerbs
+            half.y -= 0.15f;
+            int count;
+            while ((count = Physics.OverlapBoxNonAlloc(centre, half, buf, rot, ~0, QueryTriggerInteraction.Ignore)) == buf.Length)
+                buf = new Collider[count * 2];
+            int kept = 0;
+            for (int i = 0; i < count; i++)
+            {
+                Collider c = buf[i];
+                if (IsSelfOrPlayer(c, t) || IsExcavatorPassable(c)) continue;
+                buf[kept++] = c;
+            }
+            return kept;
+        }
+
+        // Nearest surface under p from 1.2 m above it (below awnings and branches, above any kerb it may climb).
+        private bool TrukGroundBelow(Transform t, Vector3 p, out float groundY)
+        {
+            groundY = 0f;
+            int count;
+            while ((count = Physics.RaycastNonAlloc(p + Vector3.up * 1.2f, Vector3.down, groundHits, 5f, ~0, QueryTriggerInteraction.Ignore)) == groundHits.Length)
+                groundHits = new RaycastHit[count * 2];
+            float best = float.MaxValue;
+            for (int i = 0; i < count; i++)
+            {
+                Collider c = groundHits[i].collider;
+                if (IsSelfOrPlayer(c, t) || c.name.Contains("Water") || groundHits[i].distance >= best) continue;
+                best = groundHits[i].distance;
+                groundY = groundHits[i].point.y;
+            }
+            return best < float.MaxValue;
+        }
+
+        private void DriveTruk(Transform t, Vector2 axis, RiverGameManager gm, float dt)
+        {
+            BoxCollider box = t.GetComponent<BoxCollider>();
+            float waterY = gm != null ? gm.currentWaterLevelY : 0f;
+            Vector3 pos = t.position;
+            Quaternion rot = t.rotation;
+            int nowCount = box != null ? CollectTrukBlockers(ref machineNow, t, box, pos, rot) : 0;
+
+            float target = axis.y * (axis.y >= 0f ? TrukSpeed : TrukReverseSpeed);
+            trukSpeed = Approach(trukSpeed, target, TrukSpeedRate(trukSpeed, target), dt);
+            trukTurnRate = Approach(trukTurnRate, axis.x * TrukTurnSpeed * TrukSteerAuthority(trukSpeed), TrukTurnResponse, dt);
+            float turn = trukTurnRate * dt;
+            bool blocked = false;
+            if (Mathf.Abs(turn) > 0.0001f)
+            {
+                Quaternion turned = Quaternion.AngleAxis(turn, Vector3.up) * rot;
+                int nextCount = box != null ? CollectTrukBlockers(ref machineNext, t, box, pos, turned) : 0;
+                if (box == null || !HasNewBlocker(machineNow, nowCount, machineNext, nextCount))
+                {
+                    rot = turned;
+                    yaw += turn; // the view turns with the cart
+                    transform.rotation = Quaternion.Euler(0f, yaw, 0f);
+                }
+                else { blocked = true; trukTurnRate = 0f; }
+            }
+
+            Vector3 flatForward = Vector3.ProjectOnPlane(rot * Vector3.forward, Vector3.up).normalized;
+            Vector3 step = ClampStepToWorldBounds(pos, flatForward * (trukSpeed * dt));
+            bool groundHere = TrukGroundBelow(t, pos, out float hereY);
+            if (!groundHere) hereY = pos.y;
+            if (step.sqrMagnitude > 0f)
+            {
+                float half = box != null ? box.size.z * t.lossyScale.z * 0.5f : 1.5f;
+                Vector3 nose = pos + step.normalized * (half + TrukProbe * 0.5f);
+                bool aheadFound = TrukGroundBelow(t, nose, out float aheadY);
+                int nextCount = box != null ? CollectTrukBlockers(ref machineNext, t, box, pos + step, rot) : 0;
+                if ((box != null && HasNewBlocker(machineNow, nowCount, machineNext, nextCount)) || TrukGroundBlocks(aheadFound, aheadY, hereY, waterY))
+                {
+                    step = Vector3.zero;
+                    trukSpeed = 0f;
+                    blocked = true;
+                }
+            }
+            if (blocked && gm != null && Time.time >= nextBlockedNotice)
+            {
+                nextBlockedNotice = Time.time + ExcavatorBlockedNoticeSeconds;
+                gm.NotifyInfo("Truk terhalang (tepi sungai, tanjakan atau bangunan). Mundur atau belok.", true);
+            }
+
+            Vector3 next = pos + step;
+            float y = TrukGroundBelow(t, next, out float groundY) ? groundY : pos.y;
+            next.y = Mathf.Lerp(pos.y, y, 1f - Mathf.Exp(-12f * dt)); // origin sits on the ground
+            t.SetPositionAndRotation(next, rot);
         }
 
         private bool TryToggleBoat(RiverGameManager gm)
@@ -1642,6 +2006,23 @@ namespace KaliRiverSweeper.Player
         // the washing steps, a bank, a jetty floor. Flood water over the steps or a yard makes them water again.
         // A move is allowed when it touches no more blocked points than now, so a boat already touching land can back out.
         private const float BoatClearance = 1.5f, BoatTurnSpeed = 110f;
+        // Feel pack 9 Dec (rates are 1/s for Approach): ~0.5 s to pick up speed, ~6 m glide from full speed.
+        public const float BoatAccel = 2f, BoatDrag = 1.5f, BoatTurnGain = 3f, BoatTurnResponse = 5f, BoatMinTurnAuthority = 0.4f;
+        public const float BoatReverseOn = 110f, BoatReverseOff = 70f;
+        private Vector3 boatVel;
+        private float boatTurnRate;
+        private bool boatReverse;
+        private Vector2 boatLean; // x pitch, y roll (deg), eased
+
+        /// <summary>Frame-rate independent ease toward a target: the same curve at 20 or 300 fps.</summary>
+        public static float Approach(float value, float target, float rate, float dt) =>
+            Mathf.Lerp(value, target, 1f - Mathf.Exp(-rate * dt));
+        public static Vector3 Approach(Vector3 value, Vector3 target, float rate, float dt) =>
+            Vector3.Lerp(value, target, 1f - Mathf.Exp(-rate * dt));
+
+        /// <summary>Reverse when the wanted heading is more than BoatReverseOn off the bow, back to forward under BoatReverseOff.</summary>
+        public static bool BoatReverse(bool wasReverse, float offBowDeg) =>
+            wasReverse ? offBowDeg > BoatReverseOff : offBowDeg > BoatReverseOn;
         // Hull outline in boat space (side, along): keel line bow to stern plus both gunwales. The sampan is 3.7 x 1.2 m.
         private static readonly Vector2[] HullPoints =
         {
@@ -1656,15 +2037,25 @@ namespace KaliRiverSweeper.Player
         private void SteerBoat(Vector3 dir, float dt, RiverGameManager gm)
         {
             if (!boatYawSet) { boatYaw = transform.eulerAngles.y; boatYawSet = true; }
-            if (dir.sqrMagnitude < 0.05f) return;
-            float want = Mathf.Atan2(dir.x, dir.z) * Mathf.Rad2Deg;
-            // a sampan goes backwards as happily as forwards: aim whichever end is closer
-            if (Mathf.Abs(Mathf.DeltaAngle(boatYaw, want)) > 100f) want += 180f;
-            float next = Mathf.MoveTowardsAngle(boatYaw, want, BoatTurnSpeed * dt);
+            float targetRate = 0f;
+            if (dir.sqrMagnitude >= 0.05f)
+            {
+                float want = Mathf.Atan2(dir.x, dir.z) * Mathf.Rad2Deg;
+                // a sampan goes backwards as happily as forwards: aim whichever end is closer, with a dead band so the bow does not flicker
+                boatReverse = BoatReverse(boatReverse, Mathf.Abs(Mathf.DeltaAngle(boatYaw, want)));
+                if (boatReverse) want += 180f;
+                // Feel pack 9 Dec: a slow hull turns slowly; the turn rate eases in and out instead of a fixed 110 deg/s.
+                float max = BoatTurnSpeed * Mathf.Lerp(BoatMinTurnAuthority, 1f, Mathf.Clamp01(boatVel.magnitude / boatSpeed));
+                targetRate = Mathf.Clamp(Mathf.DeltaAngle(boatYaw, want) * BoatTurnGain, -max, max);
+            }
+            boatTurnRate = Approach(boatTurnRate, targetRate, BoatTurnResponse, dt);
+            if (Mathf.Abs(boatTurnRate) < 0.01f) return;
+            float next = boatYaw + boatTurnRate * dt;
             float waterY = gm != null ? gm.currentWaterLevelY : 0f;
             bool flooded = gm != null && gm.IsBankOverflowing;
             if (BoatHullScore(transform.position, next, waterY, flooded) <= BoatHullScore(transform.position, boatYaw, waterY, flooded) + 0.0001f)
                 boatYaw = next;
+            else boatTurnRate = 0f;
         }
         private static readonly RaycastHit[] landHits = new RaycastHit[16];
 
@@ -1856,11 +2247,21 @@ namespace KaliRiverSweeper.Player
                 boatVisual.transform.localRotation = Quaternion.Euler(boatVisualEuler);
             }
             if (boatVisual != null && boatVisual.activeSelf != isInBoat) boatVisual.SetActive(isInBoat);
-            if (!isInBoat) boatYawSet = false;
+            if (!isInBoat) { boatYawSet = false; boatVel = Vector3.zero; boatTurnRate = 0f; boatLean = Vector2.zero; }
             else if (!boatYawSet) { boatYaw = transform.eulerAngles.y; boatYawSet = true; }
             // Wesley 7 Dec: the hull keeps its own heading, so looking around never swings the bow into the steps.
             if (boatVisual != null && isInBoat)
-                boatVisual.transform.rotation = Quaternion.Euler(0f, boatYaw, 0f) * Quaternion.Euler(boatVisualEuler);
+            {
+                // Feel pack 9 Dec: the hull model (not the camera) leans into turns, lifts its bow with speed and rocks on the water.
+                Quaternion heading = Quaternion.Euler(0f, boatYaw, 0f);
+                float forwardSpeed = Vector3.Dot(heading * Vector3.forward, boatVel);
+                Vector2 lean = new Vector2(-Mathf.Clamp(forwardSpeed * 0.3f, -3f, 3f), Mathf.Clamp(-boatTurnRate * 0.06f, -7f, 7f));
+                boatLean = Approach(boatLean, lean, 4f, Time.deltaTime);
+                float t = Time.time;
+                float pitch = boatLean.x + Mathf.Sin(t * 0.9f + 1f) * 0.8f, roll = boatLean.y + Mathf.Sin(t * 1.3f) * 1.2f;
+                boatVisual.transform.rotation = heading * Quaternion.Euler(pitch, 0f, roll) * Quaternion.Euler(boatVisualEuler);
+                boatVisual.transform.localPosition = new Vector3(0f, boatVisualYOffset - boatRideHeight + Mathf.Sin(t * 1.7f) * 0.04f, 0f);
+            }
         }
 
         private void TeleportPlayer(Vector3 worldPos)
@@ -1876,6 +2277,7 @@ namespace KaliRiverSweeper.Player
         {
             RiverGameManager gm = RiverGameManager.Instance;
             if (gm == null || Time.time < nextScoopTime) return;
+            if (KaliRiverSweeper.Rigging.KaliCat.HandsBusy) return;   // JC 10 Dec: both hands hold the cat
 
             ToolDefinition tool = gm.EquippedTool;
             nextScoopTime = Time.time + (isAboardExcavator ? RiverGameManager.ExcavatorScoopCooldown : tool.Cooldown);
@@ -1892,7 +2294,9 @@ namespace KaliRiverSweeper.Player
 
             // A swing at anyone in reach (also kids in the water, from the bank or the boat) gets a stagger and a
             // complaint ("Aku bukan sampah!"); the scoop still happens.
-            KaliRiverSweeper.Core.KaliNpcInteractable.TryHitNearest(cam != null ? cam.transform : transform, isAboardExcavator);
+            Transform hitFrom = cam != null ? cam.transform : transform;
+            if (!KaliRiverSweeper.Core.KaliNpcInteractable.TryHitNearest(hitFrom, isAboardExcavator) && !isAboardExcavator)
+                KaliRiverSweeper.Rigging.KaliAnimal.TryHitNearest(hitFrom);   // JC 11 Dec: the animals startle and run off
 
             Vector3 aim = AimPointOnWater(gm, gm.ScoopReach(isInBoat));
             if (gm.GrabFromRiver(aim, gm.ScoopRadius, transform.position, isInBoat) > 0) gm.NotifyWaterSplash(aim);
@@ -2181,6 +2585,7 @@ namespace KaliRiverSweeper.Player
                     KeyAction.Q => Keyboard.current.qKey.wasPressedThisFrame,
                     KeyAction.F => Keyboard.current.fKey.wasPressedThisFrame,
                     KeyAction.R => Keyboard.current.rKey.wasPressedThisFrame,
+                    KeyAction.G => Keyboard.current.gKey.wasPressedThisFrame,
                     KeyAction.T => Keyboard.current.tKey.wasPressedThisFrame,
                     KeyAction.X => Keyboard.current.xKey.wasPressedThisFrame,
                     KeyAction.Space => Keyboard.current.spaceKey.wasPressedThisFrame,
@@ -2204,6 +2609,7 @@ namespace KaliRiverSweeper.Player
                 KeyAction.Q => KeyCode.Q,
                 KeyAction.F => KeyCode.F,
                 KeyAction.R => KeyCode.R,
+                KeyAction.G => KeyCode.G,
                 KeyAction.T => KeyCode.T,
                 KeyAction.X => KeyCode.X,
                 KeyAction.Space => KeyCode.Space,

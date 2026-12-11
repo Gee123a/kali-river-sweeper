@@ -84,6 +84,7 @@ def _spoon_body():
             faces.append((a, b, b + m, a + m))
     faces.append(tuple(range(m))[::-1])
     faces.append(tuple((count - 1) * m + i for i in range(m)))
+    faces = [f[::-1] for f in faces]    # 9 Dec (JC): the loft wound inward (signed volume < 0): back faces showed in Unity
     verts = [(y, -x, z) for x, y, z in verts]           # hollow +Y -> +X (-90 deg about Z): it faces up in the hand
     bend = Matrix.Translation(J) @ Matrix.Rotation(BEND, 4, "Y") @ Matrix.Translation(tuple(-c for c in J))
     verts = [tuple(bend @ Vector(v)) if v[2] > J[2] else v for v in verts]

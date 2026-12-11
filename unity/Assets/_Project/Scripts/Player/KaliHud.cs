@@ -30,13 +30,14 @@ namespace KaliRiverSweeper.Player
         private const float MarginX = 52f;
         private const float MarginY = 52f;
         private const float NoticeTop = MarginY + 95f + 12f;
+        private const float CardLowY = MarginY; // JC 10 Dec: aim card bottom edge while the cat is held
         private float pending, aimAge;
         private AimAdvice lastAdvice;
 
         private sealed class Card
         {
             public RectTransform root, border, dashed, suggested;
-            public Image fill, keyBox, bar;
+            public Image fill, keyBox, bar, strike;
             public RawImage icon;
             public Text key, role, item, job, tag;
         }
@@ -92,6 +93,8 @@ namespace KaliRiverSweeper.Player
         private Text aimTitle, aimKeyText, aimAction, aimDetail;
         private RectTransform aimKey2;            // second key row, same style as the first (warung: [E] es teh / [R] Extra Joss)
         private Text aimKeyText2, aimAction2;
+        private RectTransform aimKey3;            // third key row (JC 10 Dec: warung [G] ikan teri kucing)
+        private Text aimKeyText3, aimAction3;
         private Image holdFill;
         private RectTransform modal, modalRule, modalButton;
         private Text modalLabel, modalSeal, modalTitle, modalLine, modalNote, modalPickup, modalKey, modalAction;
@@ -416,6 +419,10 @@ namespace KaliRiverSweeper.Player
                 card.tag = Mono(card.root, 11, Kalkir.Ink, w - 64f, 14f, 54f, TextAnchor.UpperRight);
                 card.tag.text = "SARAN";
                 card.bar = Kalkir.At(Kalkir.Box("Cooldown", card.root, Kalkir.Teal), 0f, 0f, 0f, 0f, w, 4f);
+                // JC 10 Dec: crossed out while both hands hold the orange cat
+                card.strike = Kalkir.At(Kalkir.Box("Strike", card.root, Kalkir.Alarm), 0.5f, 0.5f, 0f, 0f, w - 12f, 4f);   // centred: turns about the card middle
+                card.strike.rectTransform.localEulerAngles = new Vector3(0f, 0f, -24f);
+                card.strike.enabled = false;
             }
         }
 
@@ -460,6 +467,12 @@ namespace KaliRiverSweeper.Player
             Kalkir.Stretch(aimKeyText2);
             aimAction2 = Mono(aim, 16, Kalkir.Ink, 50f, 81f, 420f);
             aimKey2.gameObject.SetActive(false);
+            aimKey3 = Kalkir.TL(Kalkir.Node("Key3", aim), 18f, 113f, 25f, 25f);
+            Kalkir.Stretch(Kalkir.Box("Fill", aimKey3, Kalkir.Ink));
+            aimKeyText3 = Kalkir.Text("K", aimKey3, monoFont, 16, Kalkir.Paper, TextAnchor.MiddleCenter);
+            Kalkir.Stretch(aimKeyText3);
+            aimAction3 = Mono(aim, 16, Kalkir.Ink, 50f, 115f, 420f);
+            aimKey3.gameObject.SetActive(false);
             holdTrack = Kalkir.TL(Kalkir.Node("Hold", aim), 18f, 79f, 224f, 7f);
             Kalkir.Stretch(Kalkir.Box("Track", holdTrack, Kalkir.Track));
             holdFill = Kalkir.TL(Kalkir.Box("Fill", holdTrack, Kalkir.Teal), 0f, 0f, 0f, 7f);
@@ -741,7 +754,8 @@ namespace KaliRiverSweeper.Player
             // The boat line lives here, not on the aim card: on the river there is nearly always trash to aim at.
             keyHint.text = who.IsStuckUnlocked && who.CanUnstuck ? "Terjebak? Tekan [Esc] -> Saya terjebak"
                 : who.IsInBoat && !who.HasNearbyDermaga ? "WASD kemudikan · dekati dermaga mana saja untuk turun"
-                : who.IsAboardExcavator ? "[W/S] maju/mundur · [A/D] belok · Klik: keruk · [E] turun" : KeyHintText;
+                : who.IsAboardExcavator ? "[W] maju ke arah pandang · [S] mundur · [A/D] belok · Klik: keruk · [E] turun"
+                : who.IsAboardTruk ? "[W] gas · [S] rem/mundur · [A/D] belok · dekati stasiun untuk setor · [E] turun" : KeyHintText;
             RefreshSurvival(gm);
             RefreshEcology(gm);
             RefreshFlood(gm);
@@ -892,7 +906,8 @@ namespace KaliRiverSweeper.Player
             rack.sizeDelta = new Vector2(668f, (showMat || showCrew) ? 300f : 272f);
             KaliStorage.Holder holder = gm.CargoHolder;
             cargoLabel.text = "MUATAN · " + (holder == KaliStorage.Holder.Sack ? "KARUNG" : holder == KaliStorage.Holder.Sampan ? "SAMPAN"
-                : holder == KaliStorage.Holder.Hands ? "TANGAN" : "EKSKAVATOR");
+                : holder == KaliStorage.Holder.Hands ? "TANGAN" : holder == KaliStorage.Holder.Gerobak ? "GEROBAK"
+                : holder == KaliStorage.Holder.Truk ? "BAK TRUK" : "EKSKAVATOR");
             cargo.text = $"{gm.cargoCount} / {gm.cargoCapacity}";
             bool full = gm.cargoCount >= gm.cargoCapacity;
             cargo.color = full ? Kalkir.Alarm : Kalkir.Ink;
@@ -941,6 +956,7 @@ namespace KaliRiverSweeper.Player
                 card.item.text = owned ? ToolCatalog.GetTool(index).DisplayName : "Belum punya";
                 card.job.text = JobOf((ToolRole)i);
                 card.bar.enabled = active;
+                card.strike.enabled = owned && KaliRiverSweeper.Rigging.KaliCat.HandsBusy;
                 Width(card.bar, 207.75f * (active ? who.ScoopCooldownProgress : 0f));
             }
             ToolDefinition tool = gm.EquippedTool;
@@ -1006,6 +1022,18 @@ namespace KaliRiverSweeper.Player
         {
             // "Title\n[E] first action\n[R] second action": two key rows of equal weight under one title (warung seller).
             string[] lines = prompt.Split('\n');
+            if (lines.Length == 4 && KeyOf(lines[1]) != null && KeyOf(lines[2]) != null && KeyOf(lines[3]) != null)
+            {
+                ShowCard(null, lines[0], KeyOf(lines[1]), lines[1].Substring(4), null, false, -1f, KeyOf(lines[2]), lines[2].Substring(4),
+                    KeyOf(lines[3]), lines[3].Substring(4));
+                return;
+            }
+            // "Title\n[E] action\nnote": one key row and a line of detail under it (the tame cat)
+            if (lines.Length == 3 && KeyOf(lines[1]) != null && KeyOf(lines[2]) == null)
+            {
+                ShowCard(null, lines[0], KeyOf(lines[1]), lines[1].Substring(4), lines[2], false, -1f);
+                return;
+            }
             if (lines.Length == 3 && KeyOf(lines[1]) != null && KeyOf(lines[2]) != null)
             {
                 ShowCard(null, lines[0], KeyOf(lines[1]), lines[1].Substring(4), null, false, -1f, KeyOf(lines[2]), lines[2].Substring(4));
@@ -1028,6 +1056,9 @@ namespace KaliRiverSweeper.Player
                 ? (gm.ExcavatorLoad > 0 ? "[E] Naik ekskavator (muatanmu penuh, setor dulu)" : "[E] Naik ekskavator")
                 : null;
             if (machine != null) return machine;
+            string truk = who.TrukPrompt(gm);
+            if (truk != null) return truk;
+            if (KaliRiverSweeper.Rigging.KaliCat.TryGetPrompt(who.transform, out string cat)) return cat;   // JC 10 Dec
             if (!who.IsSwimming && KaliNpcInteractable.TryGetPrompt(who.transform, out string talk)) return talk;
             return egg;
         }
@@ -1043,8 +1074,17 @@ namespace KaliRiverSweeper.Player
         }
 
         private void ShowCard(Texture icon, string title, string key, string action, string detail, bool blocked, float hold,
-            string key2 = null, string action2 = null)
+            string key2 = null, string action2 = null, string key3 = null, string action3 = null)
         {
+            // JC 10 Dec: with the cat in the arms the card sits low, above the hotbar, off the middle of the view
+            bool low = KaliRiverSweeper.Rigging.KaliCat.HandsBusy;
+            aim.anchorMin = aim.anchorMax = new Vector2(0.5f, low ? 0f : 0.5f);
+            aim.pivot = new Vector2(0.5f, low ? 0f : 1f);
+            aim.anchoredPosition = new Vector2(0f, low ? CardLowY : -44f);
+            bool third = key3 != null;
+            aimKey3.gameObject.SetActive(third);
+            aimKeyText3.text = key3 ?? string.Empty;
+            aimAction3.text = action3 ?? string.Empty;
             bool second = key2 != null;
             aimKey2.gameObject.SetActive(second);
             aimKeyText2.text = key2 ?? string.Empty;
@@ -1068,10 +1108,11 @@ namespace KaliRiverSweeper.Player
             if (hold >= 0f) Width(holdFill, 224f * hold);
 
             float width = Mathf.Max(titleX + aimTitle.preferredWidth, actionX + aimAction.preferredWidth, 18f + aimDetail.preferredWidth,
-                second ? 50f + aimAction2.preferredWidth : 0f) + 22f;
+                second ? 50f + aimAction2.preferredWidth : 0f, third ? 50f + aimAction3.preferredWidth : 0f) + 22f;
             float height = 52f;
             if (!string.IsNullOrEmpty(action)) height = 84f;
             if (second) height = 118f;
+            if (third) height = 152f;
             if (!string.IsNullOrEmpty(detail)) height = 110f;
             if (hold >= 0f) height = 104f;
             aim.sizeDelta = new Vector2(Mathf.Clamp(width, 280f, 640f), height);

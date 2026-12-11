@@ -501,7 +501,7 @@ namespace KaliRiverSweeper.UI
             }
             else if (next == 2)
             {
-                subCard.sizeDelta = new Vector2(subCard.sizeDelta.x, 476f);
+                subCard.sizeDelta = new Vector2(subCard.sizeDelta.x, 604f);
                 if (settingsPanel != null) settingsPanel.SetActive(false);
                 if (subBody != null) subBody.gameObject.SetActive(false);
                 if (creditsPanel != null) creditsPanel.SetActive(true);
@@ -596,24 +596,34 @@ namespace KaliRiverSweeper.UI
             creditsPanel = panel;
 
             Text sub = CreateText("Subtitle", prt, font, 13, Dim, TextAnchor.MiddleLeft);
-            SetTopLeft(sub.rectTransform, 28f, 84f, 504f, 22f);
+            SetTopLeft(sub.rectTransform, 28f, 82f, 504f, 20f);
             sub.text = "Universitas Ciputra · ALP Computer Graphics";
 
-            (string key, string name, string role)[] members =
+            Text dosenHdr = CreateText("DosenHeader", prt, font, 12, Dim, TextAnchor.MiddleLeft);
+            SetTopLeft(dosenHdr.rectTransform, 28f, 110f, 504f, 18f);
+            dosenHdr.text = "DOSEN PEMBIMBING";
+
+            Text teamHdr = CreateText("TeamHeader", prt, font, 12, Dim, TextAnchor.MiddleLeft);
+            SetTopLeft(teamHdr.rectTransform, 28f, 276f, 504f, 18f);
+            teamHdr.text = "TIM PENGEMBANG";
+
+            (string key, string name, string role, float y)[] entries =
             {
-                ("Ivan", "Stevanus Ivan Santoso", "Core & Gameplay"),
-                ("Wesley", "Wesley Goeinawan", "Environment & Water Shaders"),
-                ("Niki", "Nicholas Gerwin Mawardji", "VFX, UI & Flow"),
-                ("JC", "Jason Christopher", "Props, Rigging & Lighting")
+                ("Caecilia", "Caecilia Citra Lestari, S.Kom., M.Kom.", "Dosen Pembimbing", 132f),
+                ("Rudi", "Rudi Limantara, S.Kom., M.Kom.", "Dosen Pembimbing", 200f),
+                ("Ivan", "Stevanus Ivan Santoso", "Core & Gameplay", 298f),
+                ("Wesley", "Wesley Goeinawan", "Environment & Water Shaders", 366f),
+                ("Niki", "Nicholas Gerwin Mawardji", "VFX, UI & Flow", 434f),
+                ("JC", "Jason Christopher", "Props, Rigging & Lighting", 502f)
             };
 
-            for (int i = 0; i < members.Length; i++)
+            for (int i = 0; i < entries.Length; i++)
             {
-                float y = 118f + i * 86f;
-                var frameGo = new GameObject("Portrait_" + members[i].key, typeof(RectTransform), typeof(Image));
+                float y = entries[i].y;
+                var frameGo = new GameObject("Portrait_" + entries[i].key, typeof(RectTransform), typeof(Image));
                 frameGo.transform.SetParent(prt, false);
                 var frt = frameGo.GetComponent<RectTransform>();
-                SetTopLeft(frt, 28f, y, 72f, 72f);
+                SetTopLeft(frt, 28f, y, 58f, 58f);
                 var frameBg = frameGo.GetComponent<Image>();
                 frameBg.color = Cream;
                 frameBg.raycastTarget = false;
@@ -622,7 +632,7 @@ namespace KaliRiverSweeper.UI
                 AddEdge(frt, 0f, 0f, 0f, 1f, new Vector2(0.75f, 0f), new Vector2(1.5f, 0f));
                 AddEdge(frt, 1f, 1f, 0f, 1f, new Vector2(-0.75f, 0f), new Vector2(1.5f, 0f));
 
-                Texture2D tex = Resources.Load<Texture2D>("Credits/" + members[i].key);
+                Texture2D tex = Resources.Load<Texture2D>("Credits/" + entries[i].key);
                 if (tex != null)
                 {
                     var rawGo = new GameObject("Photo", typeof(RectTransform), typeof(RawImage));
@@ -637,13 +647,13 @@ namespace KaliRiverSweeper.UI
                     raw.raycastTarget = false;
                 }
 
-                Text nameTxt = CreateText("Name_" + members[i].key, prt, headFont, 22, Ink, TextAnchor.MiddleLeft);
-                SetTopLeft(nameTxt.rectTransform, 116f, y + 6f, 412f, 30f);
-                nameTxt.text = members[i].name;
+                Text nameTxt = CreateText("Name_" + entries[i].key, prt, headFont, 20, Ink, TextAnchor.MiddleLeft);
+                SetTopLeft(nameTxt.rectTransform, 100f, y + 4f, 432f, 26f);
+                nameTxt.text = entries[i].name;
 
-                Text roleTxt = CreateText("Role_" + members[i].key, prt, font, 15, Dim, TextAnchor.MiddleLeft);
-                SetTopLeft(roleTxt.rectTransform, 116f, y + 38f, 412f, 24f);
-                roleTxt.text = members[i].role;
+                Text roleTxt = CreateText("Role_" + entries[i].key, prt, font, 14, Dim, TextAnchor.MiddleLeft);
+                SetTopLeft(roleTxt.rectTransform, 100f, y + 32f, 432f, 20f);
+                roleTxt.text = entries[i].role;
             }
 
             creditsPanel.SetActive(false);

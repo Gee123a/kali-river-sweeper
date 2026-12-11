@@ -1,7 +1,7 @@
 """One-command build for the KALI Blender assets (excavator + 20 tools + trash props + clean products + rigging).
 
-    /opt/bpyenv/bin/python blender/Scripts/build_all.py [--only excavator|tools|trash|products|equipment|rigging] [--repo ROOT]
-    blender -b --factory-startup -P blender/Scripts/build_all.py -- [--only excavator|tools|trash|products|equipment|rigging] [--repo ROOT]
+    /opt/bpyenv/bin/python blender/Scripts/build_all.py [--only excavator|tools|trash|products|equipment|rigging|animals] [--repo ROOT]
+    blender -b --factory-startup -P blender/Scripts/build_all.py -- [--only excavator|tools|trash|products|equipment|rigging|animals] [--repo ROOT]
     Blender GUI: open this file in the Text Editor (saved, so __file__ is known) and press Run Script.
 
 Outputs (paths relative to the repo root):
@@ -37,7 +37,7 @@ from kali_blender import equipment_common as ec  # noqa: E402
 from kali_blender.export_fbx import export_excavator, export_tool, verify_fbx  # noqa: E402
 
 DEFAULT_ROOT = os.path.dirname(os.path.dirname(HERE))  # blender/Scripts -> repo
-STAGES = ["excavator", "tools", "trash", "products", "equipment", "rigging", "bundles"]
+STAGES = ["excavator", "tools", "trash", "products", "equipment", "rigging", "animals", "bundles"]
 
 
 def _argv():
@@ -205,8 +205,8 @@ def build_rigging(root, report):
         lo, hi = PA.TRI_BUDGET
         if not lo <= entry["tris"] <= hi:
             entry["issues"].append(f"tris {entry['tris']} outside budget {lo}-{hi}")
-        if entry["takes"] != sorted(PA.TAKES):
-            entry["issues"].append(f"takes {entry['takes']} != {sorted(PA.TAKES)}")
+        if entry["takes"] != sorted(list(PA.TAKES) + PA.GRIP_TAKES):
+            entry["issues"].append(f"takes {entry['takes']} != {sorted(list(PA.TAKES) + PA.GRIP_TAKES)}")
         rc.set_take(rig, "Idle_Hold")
         _save_blend(os.path.join(root, PA.BLEND_PATH))
         entry["status"] = "FAIL" if entry["issues"] else "PASS"
@@ -214,6 +214,74 @@ def build_rigging(root, report):
     except Exception as exc:
         traceback.print_exc()
         entry["error"] = f"{type(exc).__name__}: {exc}"
+
+    # 10 Dec (JC): the orange kampung cat (cat.py, KaliCat.cs)
+    from kali_blender import cat as K
+    entry = _rig_entry(report, root, K.NAME, K.FBX_PATH, K.BLEND_PATH)
+    try:
+        _reset()
+        bpy.context.scene.render.fps = rc.FPS
+        img = K.PALETTE.write_png(os.path.join(root, K.PALETTE_PNG))
+        rig = K.build_rig()
+        mesh = K.build_mesh(K.PALETTE.material(K.MATERIAL, img))
+        K.skin(mesh, rig)
+        K.build_actions(rig)
+        fbx_abs = os.path.join(root, K.FBX_PATH)
+        rc.export_animated(rig, [mesh], fbx_abs)
+        info = verify_fbx(fbx_abs, expected_meshes=[K.NAME])
+        entry["bones"], entry["takes"] = info["bones"], rc.take_names_in_fbx(fbx_abs)
+        entry["tris"] = tc.tri_count(mesh)
+        lo, hi = K.TRI_BUDGET
+        if not lo <= entry["tris"] <= hi:
+            entry["issues"].append(f"tris {entry['tris']} outside budget {lo}-{hi}")
+        if entry["takes"] != sorted(K.TAKES):
+            entry["issues"].append(f"takes {entry['takes']} != {sorted(K.TAKES)}")
+        rc.set_take(rig, "Idle")
+        _save_blend(os.path.join(root, K.BLEND_PATH))
+        entry["status"] = "FAIL" if entry["issues"] else "PASS"
+        print(f"cat: {entry['tris']} tris, bones {info['bones']}, takes {entry['takes']}")
+    except Exception as exc:
+        traceback.print_exc()
+        entry["error"] = f"{type(exc).__name__}: {exc}"
+
+    build_animals(root, report)
+    return report
+
+
+def build_animals(root, report):
+    """11 Dec (JC): kampung animals wandering both village banks (animals.py, KaliAnimal.cs)."""
+    from kali_blender import animals as AN
+    from kali_blender import rigging_common as rc
+    for sp in AN.SPECIES:
+        ps = AN.paths(sp)
+        entry = _rig_entry(report, root, sp["name"], ps["fbx"], ps["blend"])
+        try:
+            _reset()
+            bpy.context.scene.render.fps = rc.FPS
+            pal = AN.palette(sp)
+            img = pal.write_png(os.path.join(root, ps["png"]))
+            rig = AN.build_rig(sp)
+            mesh = AN.build_mesh(sp, pal.material(ps["material"], img))
+            AN.skin(mesh, rig)
+            AN.build_actions(sp, rig)
+            fbx_abs = os.path.join(root, ps["fbx"])
+            rc.export_animated(rig, [mesh], fbx_abs)
+            info = verify_fbx(fbx_abs, expected_meshes=[sp["name"]])
+            entry["bones"], entry["takes"] = info["bones"], rc.take_names_in_fbx(fbx_abs)
+            entry["tris"] = tc.tri_count(mesh)
+            lo, hi = AN.TRI_BUDGET
+            if not lo <= entry["tris"] <= hi:
+                entry["issues"].append(f"tris {entry['tris']} outside budget {lo}-{hi}")
+            if entry["takes"] != sorted(AN.TAKES):
+                entry["issues"].append(f"takes {entry['takes']} != {sorted(AN.TAKES)}")
+            rc.set_take(rig, "Idle")
+            _save_blend(os.path.join(root, ps["blend"]))
+            entry["status"] = "FAIL" if entry["issues"] else "PASS"
+            print(f"{sp['label']}: {entry['tris']} tris, bones {info['bones']}, takes {entry['takes']}, "
+                  f"walk {AN.walk_speed(sp)} m/s")
+        except Exception as exc:
+            traceback.print_exc()
+            entry["error"] = f"{type(exc).__name__}: {exc}"
     return report
 
 
@@ -383,6 +451,8 @@ def main():
         build_pack(root, report, "equipment")
     if args.only in (None, "rigging"):
         build_rigging(root, report)
+    if args.only == "animals":                 # also part of rigging; alone it skips the arms / villager rebuild
+        build_animals(root, report)
     if args.only in (None, "bundles"):
         build_pack(root, report, "bundles")
 

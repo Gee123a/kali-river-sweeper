@@ -9,7 +9,7 @@
 - **Big Map Tag Proportions (`KaliMinimap.cs`):** Replaced 9-sliced `NewSheet` on `TitleTag` (`PETA ALUR · KALI`) and `OpenTag` (`[M] Peta besar`) with crisp ink-bordered `NewTag` pills (fixing the squished 9-slice paper and overhanging shadow) and scaled/repositioned `titleTag` and `compass` proportionally for the `[M]` big map view.
 - **Toggleable Trash Hover Popups (`KaliSettings.cs`, `KaliHud.cs`, `KaliHud.Menus.cs`, `KaliStartMenuController.cs`):** Added persisted `Label Sampah` toggle (`Aktif` / `Mati`, default `Aktif`) in both Start Menu and Pause Menu Settings to hide or show the center trash hover popups (`Sampah Normal`, `Limbah medis`, `Drum Biohazard`).
 - **Ecology Sign Padding & Pause Cleanup (`KaliHud.cs`, `KaliHud.Menus.cs`):** Shifted text/bars down inside `SignMountain` and `SignMonsoon` wooden signs (`26 px` side margin) so labels no longer hug the edges, and removed the `Pencapaian` button and Achievements panel from the Pause menu.
-- **Team Portraits in Credits (`KaliStartMenuController.cs`, `UI/Resources/Credits/`):** Converted and square-cropped all 4 member photos (`Ivan.png`, `Wesley.png`, `Niki.png`, `JC.png`, 256×256) and built the `CreditsPanel` portrait layout under **Kredit Tim**.
+- **Team Portraits in Credits (`KaliStartMenuController.cs`, `UI/Resources/Credits/`):** Converted and square-cropped both Dosen (`Caecilia.png`, `Rudi.png`) and all 4 member photos (`Ivan.png`, `Wesley.png`, `Niki.png`, `JC.png`, 256×256) and built the `CreditsPanel` portrait layout under **Kredit Tim**.
 
 ## Update 6 December 2026: read this first
 

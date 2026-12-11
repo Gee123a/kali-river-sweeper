@@ -181,7 +181,7 @@ namespace KaliRiverSweeper.Player
         private CanvasGroup report;
         private bool otherStartMenu, otherPauseMenu;
         private float nextMenuScan;
-        private Text sensValue, sfxValue, musicValue, trashLabelValue;
+        private Text sensValue, sfxValue, musicValue, fovValue, trashLabelValue;
         private RectTransform settings;
         private bool settingsOpen;
         private const float ConfirmSeconds = 3f, TitleWidth = 560f, TitleHeight = 480f, TitleHeightWithSave = 552f;
@@ -325,20 +325,21 @@ namespace KaliRiverSweeper.Player
             pauseButtons.Add(MenuButton(pause, "Pengaturan", 372f, OpenSettings));
             pauseButtons.Add(MenuButton(pause, "Menu utama", 438f, () => RiverGameManager.Instance?.ReturnToTitle()));
 
-            settings = Menu(root, "Settings", 520f, 536f);
+            settings = Menu(root, "Settings", 520f, 598f);
             Head(settings, 44, Kalkir.Ink, 0f, 24f, 520f, TextAnchor.UpperCenter).text = "Pengaturan";
             Bar(settings, 32f, 84f, 456f, 1f, Kalkir.Ink);
             sensValue = SettingRow(settings, 108f, "Sensitivitas mouse", () => StepSensitivity(-0.2f), () => StepSensitivity(0.2f));
             sfxValue = SettingRow(settings, 170f, "Volume suara", () => StepSfx(-0.1f), () => StepSfx(0.1f));
             musicValue = SettingRow(settings, 232f, "Volume musik", () => StepMusic(-0.1f), () => StepMusic(0.1f));
-            trashLabelValue = MenuButton(settings, "Label Sampah: Aktif", 298f, ToggleTrashLabels, 32f, 456f).GetComponentInChildren<Text>();
-            MenuButton(settings, "Tampilkan Tutorial Lagi", 364f, () =>
+            fovValue = SettingRow(settings, 294f, "Sudut pandang", () => StepFov(-5f), () => StepFov(5f));
+            trashLabelValue = MenuButton(settings, "Label Sampah: Aktif", 360f, ToggleTrashLabels, 32f, 456f).GetComponentInChildren<Text>();
+            MenuButton(settings, "Tampilkan Tutorial Lagi", 426f, () =>
             {
                 KaliTutorial.ShowAgain();
                 settingsOpen = false;
                 RiverGameManager.Instance?.NotifyInfo("Tutorial akan ditampilkan ulang.");
             }, 32f, 456f);
-            MenuButton(settings, "Kembali", 442f, () => settingsOpen = false);
+            MenuButton(settings, "Kembali", 504f, () => settingsOpen = false);
 
 
             ended = Menu(root, "Ended", 560f, 396f);
@@ -415,6 +416,14 @@ namespace KaliRiverSweeper.Player
             RefreshSettingLabels();
         }
 
+        private void StepFov(float step)
+        {
+            KaliSettings.FieldOfView = Mathf.Round(KaliSettings.FieldOfView + step);
+            KaliPlayerController player = FindObjectOfType<KaliPlayerController>();
+            if (player != null) player.ApplyFieldOfView();
+            RefreshSettingLabels();
+        }
+
         private void StepSfx(float step)
         {
             KaliSettings.MasterVolume = Step(KaliSettings.MasterVolume, step);
@@ -439,6 +448,7 @@ namespace KaliRiverSweeper.Player
             sensValue.text = KaliSettings.MouseSensitivity.ToString("0.0").Replace('.', ',');
             sfxValue.text = Mathf.RoundToInt(KaliSettings.MasterVolume * 100f) + "%";
             musicValue.text = Mathf.RoundToInt(KaliSettings.MusicVolume * 100f) + "%";
+            fovValue.text = Mathf.RoundToInt(KaliSettings.FieldOfView).ToString();
             if (trashLabelValue != null) trashLabelValue.text = "Label Sampah: " + (KaliSettings.ShowTrashLabels ? "Aktif" : "Mati");
         }
 

@@ -38,6 +38,20 @@ namespace KaliRiverSweeper.Player
             if (sign != null) woodSign = sign;
             if (rack != null) woodRack = rack;
             if (nail != null) woodNail = nail;
+            // ponytail: callers passing nulls (start menu, minimap) borrow KaliHud's scene-assigned sprites,
+            // since the AssetDatabase fallback below only exists in the Editor, not in builds.
+            if (woodBoard == null || woodPaper == null || woodSign == null || woodRack == null || woodNail == null)
+            {
+                KaliHud hud = UnityEngine.Object.FindObjectOfType<KaliHud>(true);
+                if (hud != null)
+                {
+                    if (woodBoard == null) woodBoard = hud.woodBoard;
+                    if (woodPaper == null) woodPaper = hud.woodPaper;
+                    if (woodSign == null) woodSign = hud.woodSign;
+                    if (woodRack == null) woodRack = hud.woodRack;
+                    if (woodNail == null) woodNail = hud.woodNail;
+                }
+            }
 #if UNITY_EDITOR
             const string dir = "Assets/_Project/Branding/HUD/";
             if (woodBoard == null) woodBoard = UnityEditor.AssetDatabase.LoadAssetAtPath<Sprite>(dir + "T_HUD_Board.png");

@@ -43,7 +43,7 @@ namespace KaliRiverSweeper.RiggingEditor
                 var importer = AssetImporter.GetAtPath(ArmsFbx) as ModelImporter;
                 if (importer == null) return;
                 string[] clips = importer.defaultClipAnimations.Select(c => c.takeName).ToArray();
-                if (FamilyTakes.Concat(new[] { "Idle_Pole", "Idle_Siphon", "Idle_PompaMesin" }).Any(t => clips.Contains(t) && !states.Contains(t))) { Build(); return; }
+                if (FamilyTakes.Concat(new[] { "Idle_Pole", "Idle_Siphon", "Idle_PompaMesin", HoldCatTake }).Any(t => clips.Contains(t) && !states.Contains(t))) { Build(); return; }
                 // 7 Dec: the FBX gained the ToolLoad (thrown loads) and ToolAction (grabber jaws) bones; the unpacked arms
                 // prefab keeps the old skeleton
                 var fbx = AssetDatabase.LoadAssetAtPath<GameObject>(ArmsFbx);
@@ -84,7 +84,7 @@ namespace KaliRiverSweeper.RiggingEditor
             importer.animationType = ModelImporterAnimationType.Generic;
             importer.avatarSetup = ModelImporterAvatarSetup.CreateFromThisModel;
             ModelImporterClipAnimation[] clips = importer.defaultClipAnimations;
-            foreach (ModelImporterClipAnimation c in clips) c.loopTime = c.name.StartsWith("Idle_");
+            foreach (ModelImporterClipAnimation c in clips) c.loopTime = c.name.StartsWith("Idle_") || c.name.StartsWith("Grip_") || c.name == HoldCatTake;
             importer.clipAnimations = clips;   // defaultClipAnimations = every take in the FBX, so new takes come in
             importer.SaveAndReimport();
 
@@ -108,6 +108,7 @@ namespace KaliRiverSweeper.RiggingEditor
             ac.AddParameter(ThrustTrigger, AnimatorControllerParameterType.Trigger);
             ac.AddParameter(new AnimatorControllerParameter { name = Rigging.KaliArmsDriver.FamilyParam, type = AnimatorControllerParameterType.Int, defaultInt = -1 });
             foreach (var e in EventTakes) ac.AddParameter(e.trigger, AnimatorControllerParameterType.Trigger);
+            ac.AddParameter(Rigging.KaliArmsDriver.HoldCatParam, AnimatorControllerParameterType.Bool);
 
             AnimatorStateMachine sm = ac.layers[0].stateMachine;
             AnimatorState rest = sm.AddState(hasIdle ? "Idle_Hold" : "Rest");
@@ -145,6 +146,24 @@ namespace KaliRiverSweeper.RiggingEditor
                 if (engine != null) Enter(engine, s, e.trigger);
             }
 
+            // JC 10 Dec: lifting the orange cat (KaliCat): from any state while HoldCat, back to Idle_Hold (which hands on
+            // to the tool's own idle) when it is let go.
+            AnimationClip catClip = all.FirstOrDefault(c => c.name == HoldCatTake);
+            if (catClip != null)
+            {
+                AnimatorState cat = sm.AddState(HoldCatTake);
+                cat.motion = catClip;
+                AnimatorStateTransition lift = sm.AddAnyStateTransition(cat);
+                lift.AddCondition(AnimatorConditionMode.If, 0f, Rigging.KaliArmsDriver.HoldCatParam);
+                lift.canTransitionToSelf = false;
+                lift.hasExitTime = false;
+                lift.duration = 0.25f;
+                AnimatorStateTransition down = cat.AddTransition(rest);
+                down.AddCondition(AnimatorConditionMode.IfNot, 0f, Rigging.KaliArmsDriver.HoldCatParam);
+                down.hasExitTime = false;
+                down.duration = 0.25f;
+            }
+
             var src = AssetDatabase.LoadAssetAtPath<GameObject>(fbxPath);
             var go = (GameObject)PrefabUtility.InstantiatePrefab(src);
             PrefabUtility.UnpackPrefabInstance(go, PrefabUnpackMode.Completely, InteractionMode.AutomatedAction);
@@ -153,7 +172,9 @@ namespace KaliRiverSweeper.RiggingEditor
             anim.runtimeAnimatorController = ac;
             anim.applyRootMotion = false;
             anim.cullingMode = AnimatorCullingMode.AlwaysAnimate;   // first-person: never culled
-            if (go.GetComponent<Rigging.KaliArmsDriver>() == null) go.AddComponent<Rigging.KaliArmsDriver>();
+            var driver = go.GetComponent<Rigging.KaliArmsDriver>() ?? go.AddComponent<Rigging.KaliArmsDriver>();
+            // JC 9 Dec: per-tool finger grips (Grip_<ToolCatalog index>), laid over every take by the driver.
+            driver.gripClips = all.Where(c => c.name.StartsWith("Grip_")).OrderBy(c => c.name).ToArray();
             foreach (Collider c in go.GetComponentsInChildren<Collider>(true)) Object.DestroyImmediate(c);
 
             PrefabUtility.SaveAsPrefabAsset(go, prefabPath);
@@ -163,8 +184,8 @@ namespace KaliRiverSweeper.RiggingEditor
 
         // KaliArmsDriver.Family values whose tools hang from the fist: RopeBucket, CastNet, Pump.
         private static readonly int[] HangFamilies = { 1, 2, 4 };
-        // KaliArmsDriver.Family.PoleScoop and SnakeGrab (the snake grabber's tip is aimed at the middle of the screen too).
-        private static readonly int[] PoleFamilies = { 7, 9 };
+        // KaliArmsDriver.Family values held like a spear (9 Dec v3): Harpoon, PoleScoop, SnakeGrab, Sweep.
+        private static readonly int[] PoleFamilies = { 6, 7, 9, 12 };
         // KaliArmsDriver.Family.Siphon.
         private static readonly int[] SiphonFamilies = { 10 };
         // KaliArmsDriver.Family.EnginePump.
@@ -181,16 +202,18 @@ namespace KaliRiverSweeper.RiggingEditor
             {
                 AnimatorStateTransition to = rest.AddTransition(idle);
                 to.hasExitTime = false;
-                to.duration = 0.2f;
+                to.duration = 0.3f;
                 to.AddCondition(AnimatorConditionMode.Equals, family, Rigging.KaliArmsDriver.FamilyParam);
             }
             AnimatorStateTransition back = idle.AddTransition(rest);
             back.hasExitTime = false;
-            back.duration = 0.2f;
+            back.duration = 0.3f;
             foreach (int family in families)
                 back.AddCondition(AnimatorConditionMode.NotEqual, family, Rigging.KaliArmsDriver.FamilyParam);
             return idle;
         }
+
+        private const string HoldCatTake = "Hold_Cat";
 
         // Index = KaliArmsDriver.Family.
         private static readonly string[] FamilyTakes =

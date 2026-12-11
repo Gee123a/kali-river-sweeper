@@ -34,7 +34,9 @@ namespace KaliRiverSweeper.Player
             new Item { tier = UpgradeTier.TrashBoom, name = "Trash Boom", effect = "Mesin otomatis: +Rp 1.500 dan angkat sumbatan tiap 5 dtk." },
             new Item { bins = true, name = "Tempat Sampah Kampung", effect = "Sampah masuk sungai 20% lebih pelan, selamanya. Kepercayaan warga +25." },
             new Item { tier = UpgradeTier.Gerobak, name = "Gerobak", effect = "Muatan 1.000. Menggantikan karung dan tangan kosong. Butuh karung dulu." },
-            new Item { crew = true, name = "Regu Warga", effect = "Warga ikut mengangkat sampah sungai. Butuh upkeep tiap 5 menit." }
+            new Item { crew = true, name = "Regu Warga", effect = "Warga ikut mengangkat sampah sungai. Butuh upkeep tiap 5 menit." },
+            // Last, so the baked icons of the cards before it keep their indexes (Icon_Item_7).
+            new Item { tier = UpgradeTier.TrukSampah, name = "Truk Sampah", effect = "Muatan 2.000 di darat. [E] di truk: muat bawaanmu ke bak, lalu naik dan setor ke stasiun." }
         };
 
         private static readonly Color Greyed = new Color32(0xEC, 0xEA, 0xE2, 0xFF);
@@ -43,7 +45,7 @@ namespace KaliRiverSweeper.Player
         private static readonly string[] RoleLine = { "Sampah biasa", "Limbah medis", "Limbah B3" }; // by ToolRole, same order as WasteClass
         private static readonly int[] WasteIcon = { 0, 1, 2 };
         private const float CardW = 180f, CardH = 262f, LaneH = 300f, Gap = 18f;
-        private const float ItemW = 430f, ItemH = 420f; // four columns: seven item cards fit the 925 px page
+        private const float ItemW = 430f, ItemH = 420f; // four columns: eight item cards (two rows) fit the 925 px page
 
         private sealed class ToolCard
         {
@@ -70,7 +72,7 @@ namespace KaliRiverSweeper.Player
         private Image toolsTab, itemsTab;
         private Text toolsTabText, itemsTabText;
         private readonly List<ToolCard> toolCards = new List<ToolCard>();
-        private readonly ItemCard[] itemCards = new ItemCard[7];
+        private readonly ItemCard[] itemCards = new ItemCard[Items.Length]; // was a fixed 7, which hid the Truk Sampah card (8th item)
         private readonly Text[] holding = new Text[RiverGameManager.HotbarSize];
         private KaliPlayerController player;
         private bool open, showItems;

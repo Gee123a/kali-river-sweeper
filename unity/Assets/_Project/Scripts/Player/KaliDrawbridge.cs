@@ -32,6 +32,9 @@ namespace KaliRiverSweeper.Player
         private bool commandOpen;
         private float angle;
 
+        /// <summary>0 closed .. 1 fully lifted (JC 10 Dec: the orange cat runs off when it starts to rise).</summary>
+        public float OpenFraction => angle / OpenAngleDeg;
+
         // Runs after the scene loads in play mode and attaches the controller to the bridge, so the scene needs no re-bake.
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
         private static void AttachToBridge()
