@@ -63,11 +63,11 @@ SNAG_POSTS = [(0.0, 0.0, 1.05), (0.95, 0.55, 0.62), (0.35, -0.85, 0.88), (1.55, 
 
 def mirrored(rect):
     u0, v0, u1, v1 = rect
-    return [(u1, v0), (u0, v0), (u0, v1), (u1, v1)]
+    return [(u0, v0), (u1, v0), (u1, v1), (u0, v1)]   # MeshKit side faces start at the viewer's bottom-left: no flip
 
 
 def sign(k, x0, x1, y0, y1, z0, z1, face, rect, edge=R["edge_wood"]):
-    """Board readable from `face` and (mirrored) from the opposite face."""
+    """Board readable from `face` and from the opposite face (never mirrored)."""
     s = len(k.faces)
     pm.board(k, x0, x1, y0, y1, z0, z1, PAPAN, face, rect, edge)
     back = {"+x": "-x", "-x": "+x", "+z": "-z", "-z": "+z"}[face]

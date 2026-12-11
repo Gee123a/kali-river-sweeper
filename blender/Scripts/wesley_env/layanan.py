@@ -51,7 +51,7 @@ def papan(key):
     s = len(k.faces)
     pm.board(k, -0.02, 0.03, SIGN_Y, SIGN_Y + SIGN_H, z0, z1, PAPAN, "-x", ROWS[key], EDGE)
     u0, v0, u1, v1 = ROWS[key]
-    k.uvs[s + pm.FACE["+x"]] = [(u1, v0), (u0, v0), (u0, v1), (u1, v1)]
+    k.uvs[s + pm.FACE["+x"]] = [(u0, v0), (u1, v0), (u1, v1), (u0, v1)]
     return k
 
 
