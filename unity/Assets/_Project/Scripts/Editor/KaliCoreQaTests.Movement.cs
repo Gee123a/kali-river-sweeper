@@ -55,6 +55,15 @@ namespace KaliRiverSweeper.Editor
             Step(false, false, moving: false);
             AssertApprox(1f, j.Speed, 0.001f, "Letting go of movement ends the boost");
 
+            // Ground probe 8 Dec: ledge lips and steep banks are not floor; stair treads and gentle slopes are.
+            Assert(!KaliPlayerController.IsSteepGround(30f, true, 30f), "A 30° slope is walkable");
+            Assert(KaliPlayerController.IsSteepGround(60f, true, 60f), "A 60° bank is too steep");
+            Assert(KaliPlayerController.IsSteepGround(0f, false, 90f), "Rim on a box edge (flat normal) with nothing under the centre slides off");
+            Assert(!KaliPlayerController.IsSteepGround(70f, true, 0f), "Step edge with a flat tread under the centre is standing");
+            Vector3 slope30 = Quaternion.Euler(0f, 0f, -30f) * Vector3.up; // normal leans +X: ground falls toward +X
+            AssertApprox(-Mathf.Tan(30f * Mathf.Deg2Rad), KaliPlayerController.DownhillY(Vector3.right, slope30), 0.001f, "Walking down a 30° slope follows it");
+            AssertApprox(0f, KaliPlayerController.DownhillY(Vector3.left, slope30), 0.001f, "Walking uphill adds no lift");
+
             // Feel pack 9 Dec: easing is frame-rate independent, the bow has a reverse dead band, the excavator brakes harder on land.
             foreach (float fps in new[] { 20f, 60f, 300f })
             {
