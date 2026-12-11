@@ -190,6 +190,13 @@ across the body: **the tool sits lower-left of where it sat before.** The left h
 `Thumb1-2`, `Index/Middle/Ring/Pinky1-3`. `blender/Scripts/tests/qa_rigging_check.py` checks every frame of every take:
 joints inside the limits, no elbow flips, hand on screen at rest.
 
+**Changed 11 Dec (anatomy):** the joint limits are now the AAOS normal range less a margin: wrist ext 60 / flex 70,
+radial 15 / ulnar 25, forearm rotation 75 each way (`player_arms.WRIST_LIMITS`, `PRONATION_LIMITS`, `FK_LIMITS`).
+The old 25 radial / 40 ulnar let the siphon's left wrist sit at ulnar 38 + supination 70 ("pasti patah"). Every
+solver also pays `comfort_cost` for a joint held near its stop. Re-searched: `POLE_Q` (spear fist ulnar 34 -> 23),
+the siphon (pump raised, barrel 7 deg below level on screen, left hand overhand on the barrel), the engine pump
+(both wrists near straight) and the shaft hold's rest left grip (about 50 deg round the shaft).
+
 **Changed 6 Dec (J7 play check):** in the shaft hold the `-Z` tools (`Euler(-18, -8, 0)`: buckets, cast net, siphon,
 engine pump, magnet) reached back into the camera and filled the screen. The rope-bucket, cast-net and pump families
 (`EmberLempar`, `JalaTebar`, `PompaSedot`) now rest in `Idle_Hang`: the right arm in a fixed pose (`HANG_Q`), the

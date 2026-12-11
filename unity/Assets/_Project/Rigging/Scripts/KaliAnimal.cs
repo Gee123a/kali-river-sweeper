@@ -9,7 +9,10 @@ namespace KaliRiverSweeper.Rigging
     /// <summary>
     /// Kampung animals wandering the two village banks (JC 11 Dec: "ayam, anjing (1 aja), kambing, dan sapi, mereka cmn
     /// muter-muter dan lebih dari 1"). SK_Ayam / SK_Anjing / SK_Kambing / SK_Sapi from blender/Scripts/kali_blender/animals.py.
-    /// - each herd keeps to its own bank round a home spot: walk somewhere near, then stand, look round or graze (peck);
+    /// - JC 11 Dec: "6 kambing 7 ayam dan 3 sapi disetiap sisi lahan ... roam dan posisi acak, biar sering ditemui
+    ///   player": each animal starts at its own random spot along its bank and keeps to that bank: walk somewhere
+    ///   near, then stand, look round or graze (peck); after a walk its home often moves to where it stopped, so over
+    ///   time every animal wanders up and down the village;
     /// - only on the village ground: never into the river, onto a roof or a house, inside a house or onto the
     ///   drawbridge (it lifts when the excavator passes);
     /// - all are solid (JC 11 Dec: "kalau nabrak player, jangan tembus"): the player walks round them;
@@ -31,17 +34,21 @@ namespace KaliRiverSweeper.Rigging
             public float Hop, Flee, FleeMul;     // hit: startled hop (m), run-off distance (m), run speed / walk speed
             public bool Knock;                   // small enough to be knocked back when hit or walked into
             public float Loud, Hear, CallMin, CallMax;   // voice: loudness, heard up to (m), seconds between calls
+            public float Scale;                  // FBX import scale (KaliAnimalBuilder; 0 = 1): Walk, Height, ColR,
+                                                 // ColLen and Hop above are already at this size
         }
 
         public static readonly Species[] All =
         {
-            new Species { Name = "Ayam", Walk = 0.40f, Roam = 6f, Height = 0.3f, PerSide = 4, ColR = 0.12f, ColLen = 0.32f,
+            new Species { Name = "Ayam", Walk = 0.40f, Roam = 10f, Height = 0.3f, PerSide = 7, ColR = 0.12f, ColLen = 0.32f,
                           Hop = 0.3f, Flee = 3.5f, FleeMul = 3.0f, Knock = true, Loud = 0.5f, Hear = 16f, CallMin = 5f, CallMax = 14f },
-            new Species { Name = "Kambing", Walk = 0.55f, Roam = 9f, Height = 0.5f, PerSide = 2, ColR = 0.16f, ColLen = 0.75f,
-                          Hop = 0.18f, Flee = 4f, FleeMul = 2.6f, Loud = 0.75f, Hear = 24f, CallMin = 8f, CallMax = 22f },
-            new Species { Name = "Sapi", Walk = 0.75f, Roam = 12f, Height = 1.0f, PerSide = 1, ColR = 0.36f, ColLen = 2.0f,
+            // JC 11 Dec: "kambing besarin ukurannya, kekecilan": the kacang build (withers 0.6) at 1.3x, withers ~0.78 m
+            // like the Jawarandu / Etawa crosses kept in Javanese villages; pace and body box scaled with it
+            new Species { Name = "Kambing", Walk = 0.72f, Roam = 14f, Height = 0.65f, PerSide = 6, ColR = 0.21f, ColLen = 0.98f,
+                          Hop = 0.23f, Flee = 4f, FleeMul = 2.6f, Loud = 0.75f, Hear = 24f, CallMin = 8f, CallMax = 22f, Scale = 1.3f },
+            new Species { Name = "Sapi", Walk = 0.75f, Roam = 16f, Height = 1.0f, PerSide = 3, ColR = 0.36f, ColLen = 2.0f,
                           Hop = 0.06f, Flee = 2.5f, FleeMul = 1.6f, Loud = 1f, Hear = 32f, CallMin = 14f, CallMax = 35f },
-            new Species { Name = "Anjing", Walk = 0.60f, Roam = 30f, Height = 0.4f, Total = 1, ColR = 0.14f, ColLen = 0.7f,
+            new Species { Name = "Anjing", Walk = 0.60f, Roam = 40f, Height = 0.4f, Total = 1, ColR = 0.14f, ColLen = 0.7f,
                           Hop = 0.15f, Flee = 6f, FleeMul = 3.2f, Loud = 0.85f, Hear = 30f, CallMin = 10f, CallMax = 28f },
         };
 
@@ -50,6 +57,7 @@ namespace KaliRiverSweeper.Rigging
         private enum Mode { Idle, Walk, Graze, Flee }
 
         private const float HopTime = 0.35f, KnockTime = 0.45f, BumpGap = 0.2f;
+        private const float HomeApart = 5f, HomeDrift = 0.5f;   // m between spawn spots; chance a walk moves the home
 
         private static readonly List<Vector3> Homes = new List<Vector3>();
         private static readonly List<KaliAnimal> Live = new List<KaliAnimal>();
@@ -125,16 +133,10 @@ namespace KaliRiverSweeper.Rigging
                 foreach (int s in new[] { -1, 1 })
                 {
                     int n = All[i].Total > 0 ? (s == dogSide ? All[i].Total : 0) : All[i].PerSide;
-                    if (n == 0 || !FindHome(s, gm.currentWaterLevelY, out Vector3 h)) continue;
                     for (int k = 0; k < n; k++)
                     {
-                        Vector3 at = h;
-                        for (int t = 0; t < 10; t++)
-                        {
-                            Vector2 r = Random.insideUnitCircle * 3f;
-                            if (SpawnGround(h + new Vector3(r.x, 0f, r.y), gm.currentWaterLevelY, out Vector3 g)) { at = g; break; }
-                        }
-                        GameObject go = Instantiate(prefab, at, Quaternion.Euler(0f, Random.Range(0f, 360f), 0f));
+                        if (!FindHome(s, gm.currentWaterLevelY, out Vector3 h)) continue;   // each its own random spot
+                        GameObject go = Instantiate(prefab, h, Quaternion.Euler(0f, Random.Range(0f, 360f), 0f));
                         go.name = All[i].Name;
                         KaliAnimal a = go.GetComponent<KaliAnimal>();
                         if (a != null) { a.home = h; a.side = s; }
@@ -196,7 +198,11 @@ namespace KaliRiverSweeper.Rigging
                     break;
                 case Mode.Walk:
                     Play("Walk");
-                    if (!Step() || Time.time >= modeUntil) SetMode(Random.value < 0.5f ? Mode.Graze : Mode.Idle, Random.Range(4f, 12f));
+                    if (!Step() || Time.time >= modeUntil)
+                    {
+                        if (Random.value < HomeDrift) home = transform.position;   // wander on along the bank
+                        SetMode(Random.value < 0.5f ? Mode.Graze : Mode.Idle, Random.Range(4f, 12f));
+                    }
                     break;
                 default:
                     Play(mode == Mode.Graze ? "Graze" : "Idle");
@@ -359,7 +365,7 @@ namespace KaliRiverSweeper.Rigging
                 float x = cx + side * (hw + Random.Range(5f, 22f));
                 if (!SpawnGround(new Vector3(x, 0f, z), waterY, out home)) continue;
                 bool apart = true;
-                foreach (Vector3 o in Homes) apart &= Flat(o - home).magnitude > 14f;
+                foreach (Vector3 o in Homes) apart &= Flat(o - home).magnitude > HomeApart;
                 if (!apart && tries < 150) continue;
                 Homes.Add(home);
                 return true;

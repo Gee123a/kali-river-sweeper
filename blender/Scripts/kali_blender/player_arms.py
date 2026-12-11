@@ -88,20 +88,25 @@ HANG_TAKES = ("Idle_Hang", "EmberLempar", "JalaTebar", "PompaSedot", "Idle_Sipho
 SIPHON_TAKES = ("Idle_Siphon", "PompaSiphon")
 # ... and held higher and further out than the other hanging tools (camera space move, deg) so its barrel slants into
 # the view and the left hand on it can be seen; every siphon take's keys are on top of this.
-SIPHON_REST_MOVE = ((0.0, 0.10, 0.14), (0.0, 0.0, 0.0))   # 10 Dec v4 (JC: "tangannya bengkok patah", "aslinya megang
-# pake 2 tangan, tangan kiri telapak menghadap atas"): searched over the rest move and the left grip together: the right
-# wrist straight on the T (ext -1, radial -12, was flexed), barrel 32 deg down into the water, both hands in view and apart
-# (0.66 of the screen), the left underhand on the barrel (palm 0.72 up), no let-go in Idle_Siphon / PompaSiphon.
-SIPHON_LEFT = (0.26, -135, True)           # left grip on the barrel (s m down, deg round it, flipped): _siphon_left
+# 11 Dec (JC: "tangan kiri itu ga possible melintir gitu. buat telapak tangan menghadap bawah aja ... tangan kanan
+# tidak seberapa menekuk ... naikkan pompa ke atas, tilt ke atas"): the old underhand left hand sat at supination 70
+# + ulnar 38. Searched again inside the AAOS wrist range: the pump raised and laid flatter (barrel 7 deg below
+# horizontal on screen, was 33), right wrist ext -13 / ulnar 10, the left hand OVERHAND on the barrel (back of the
+# hand 0.96 up), ext -29 / ulnar 12 / supination 22, elbow 77; no let-go in Idle_Siphon / PompaSiphon.
+SIPHON_REST_MOVE = ((-0.06, 0.20, 0.20), (-10.0, -20.0, -30.0))
+SIPHON_LEFT = (0.14, -180, False)          # left grip on the barrel (s m down, deg round it, flipped): _siphon_left
 SIPHON_LEFT_ON_BARREL = 0.15                # the left arm reaches the barrel bent only this high up
 # The engine pump (#18, 7 Dec JC v3): the right fist holds its upright side handle (the hold rolled ENGINE_REST_MOVE so
 # the handle stands up, the machine beside it), the left hand its suction wand on the end of the hose. The hose is the
 # tool's _Load piece: ToolLoad turns it about its root on the pump inlet (LOAD_SWING, camera Euler deg) so the nozzle
 # dips into the water and sweeps while it sucks, the left hand riding the wand.
 ENGINE_TAKES = ("Idle_PompaMesin", "PompaMesinSedot")
-ENGINE_REST_MOVE = ((-0.12, 0.10, 0.15), (-15.0, 0.0, 75.0))   # searched 7 Dec, 5 cm lower 10 Dec: no arm violation
+# 11 Dec (JC: "semua pergerakan pastikan anatomi bener"): searched again with the AAOS wrist range + comfort cost (the
+# old left hand sat at radial 23, past a real wrist): right wrist ext 4 / radial 5, left ext 13 / radial 6 / pron 26,
+# elbow 111; no let-go over the whole hose swing
+ENGINE_REST_MOVE = ((-0.18, 0.18, 0.11), (-15.0, -25.0, 35.0))
 ENGINE_TOOL = "tool_18_pompa_mesin_rumput_49cc"
-ENGINE_LEFT = (-0.03, -70, True)            # left grip on the wand (ds m, deg round it, flipped): _engine_left
+ENGINE_LEFT = (0.0, -150, True)             # left grip on the wand (ds m, deg round it, flipped): _engine_left
 LOAD_SWING = {"PompaMesinSedot": [(0, (0, 0, 0)), (6, (5, 0, 9)), (10, (6, -6, 10)), (14, (5, 6, 8)),
                                   (18, (6, -6, 10)), (22, (5, 6, 8)), (26, (6, -4, 9)), (30, (2, 0, 3)),
                                   (36, (0, 0, 0))]}   # roll + pitch dip the nozzle (left of the inlet), yaw sweeps
@@ -125,7 +130,11 @@ POLE_HEAD = 1.52
 # 10 Dec v4 (JC: "ujung alat ATLEAST dekat dengan crosshair, biar control gampang"): searched again for the head near the
 # centre: head (-0.18, -0.03) (was (-0.38, -0.11)), right fist off the bottom-right corner (1.21, -1.29), front hand
 # underhand palm 0.98 up at the bottom edge (0.42, -0.93), shaft 0.54 m clear of the eye; no let-go in any pole take.
-POLE_Q = (86.5, -27.4, -11.4, 40.1, 65.0, -59.0, -34.0)
+# 11 Dec (JC: "pastikan anatomi bener"): searched again inside the AAOS wrist range with the comfort cost: the old
+# fist sat at ulnar 34 / flexion 59 / pronation 65 at once. Now pron 58, flexion 40, ulnar 23 (elbow 19, the rear
+# arm long at the hip); head (-0.24, 0.00), fist off the bottom-right corner (1.04, -1.24), shaft 0.58 m clear,
+# front hand underhand palm 0.98 up at (0.36, -0.94).
+POLE_Q = (92.3, -25.7, 1.1, 18.9, 57.9, -40.0, -23.0)
 POLE_LEFT_ON_SHAFT = 0.25
 # 10 Dec (JC): the front hand holds the pole underhand, palm up (the takes scoop upward). The old end-for-end turn put
 # it overhand. Searched with POLE_Q for a relaxed wrist: palm 0.98 up, supination 58 (limit 80), wrist ext 24, ulnar 24.
@@ -144,8 +153,22 @@ PHOTO_BACK = (0.80, 0.10, -0.60)
 # way the shaft runs, wrist extension and deviation (+ radial, - ulnar).
 GRIP = {"R": {"roll": 345, "oblique": 20, "sign": 1, "ext": 25, "dev": 10},
         "L": {"roll": 165, "oblique": 20, "sign": -1, "ext": 25, "dev": 0}}
-# Anatomical ranges (deg) checked by the QA: wrist extension 70 / flexion 80 / radial 25 / ulnar 40; elbow 0..145.
-WRIST_LIMITS = {"ext": 70.0, "flex": 80.0, "radial": 25.0, "ulnar": 40.0}
+# Anatomical ranges (deg) checked by the QA, AAOS normal range of motion less a margin (wrist ext 70 / flex 80 /
+# radial 20 / ulnar 30, forearm 80 each way): 11 Dec (JC: "tangan kirinya kok bisa melintir gitu? kl tulang manusia asli,
+# pasti patah") the old 25 radial / 40 ulnar let the solvers park wrists past what a real wrist does (siphon left hand
+# ulnar 38 + supination 70, engine pump left radial 23, spear fist ulnar 34).
+WRIST_LIMITS = {"ext": 60.0, "flex": 70.0, "radial": 15.0, "ulnar": 25.0}
+# Inside that, a joint held near its stop looks wrung: the solvers pay (deg past these)^2 * COMFORT_W to stay in the
+# relaxed middle (a power grip sits in slight extension and slight ulnar deviation).
+COMFORT = {"ext": 35.0, "flex": 45.0, "radial": 8.0, "ulnar": 18.0, "pron": 55.0}
+COMFORT_W = 2e-3
+
+
+def comfort_cost(ext, rad, pron):
+    """How far a wrist / forearm pose sits outside the relaxed range (0 inside), squared deg * COMFORT_W."""
+    c = COMFORT
+    return (max(0.0, ext - c["ext"]) ** 2 + max(0.0, -ext - c["flex"]) ** 2 + max(0.0, rad - c["radial"]) ** 2
+            + max(0.0, -rad - c["ulnar"]) ** 2 + max(0.0, abs(pron) - c["pron"]) ** 2) * COMFORT_W
 HOLD_SLACK = 0.005                       # arm_violation below this still holds the tool (the QA allows 0.01)
 
 
@@ -237,8 +260,9 @@ def _arm_cost(side, wrist, a, b, w, sh0, ext, rad, pref):
     olec = -((sh - el).normalized() + f)
     pron = pronation(side, a, up, f)
     bend = math.degrees(up.angle(f))
-    cost = (abs(to_sh.length - UPPER_LEN) * 100 + max(0.0, abs(pron) - 70) + max(0.0, olec.normalized().z) * 50
-            + max(0.0, 15 - bend) + max(0.0, bend - 140) + ((ext - pref[0]) ** 2 + (rad - pref[1]) ** 2) * 1e-4)
+    cost = (abs(to_sh.length - UPPER_LEN) * 100 + max(0.0, abs(pron) - PRONATION_LIMITS[1] + 5) + max(0.0, olec.normalized().z) * 50
+            + max(0.0, 15 - bend) + max(0.0, bend - 140) + ((ext - pref[0]) ** 2 + (rad - pref[1]) ** 2) * 1e-4
+            + comfort_cost(ext, rad, pron))
     return cost, sh, el
 
 
@@ -259,7 +283,7 @@ def arm_joints(side, wrist, axes, prev=None):
         return c, sh, el
 
     if prev is None:
-        best = min(((*cost(e, r), e, r) for e in range(-60, 61, 6) for r in range(-36, 22, 6)), key=lambda t: t[0])
+        best = min(((*cost(e, r), e, r) for e in range(-66, 61, 6) for r in range(-24, 16, 6)), key=lambda t: t[0])
         e0, r0 = best[3], best[4]
     else:
         e0, r0 = prev
@@ -269,7 +293,8 @@ def arm_joints(side, wrist, axes, prev=None):
         while moved:
             moved = False
             for de, dr in ((step, 0), (-step, 0), (0, step), (0, -step)):
-                e, r = min(max(e0 + de, -64), 64), min(max(r0 + dr, -38), 23)
+                e = min(max(e0 + de, 1 - WRIST_LIMITS["flex"]), WRIST_LIMITS["ext"] - 1)    # 1 deg inside the QA limit
+                r = min(max(r0 + dr, 1 - WRIST_LIMITS["ulnar"]), WRIST_LIMITS["radial"] - 1)
                 c = (*cost(e, r), e, r)
                 if c[0] < best[0] - 1e-9:
                     best, e0, r0, moved = c, e, r, True
@@ -289,7 +314,7 @@ def pronation(side, thumb, upper, fore):
 # self-test: forearm forward, upper arm down, palm down -> 90 deg pronation for both hands
 assert abs(pronation("R", Vector((1, 0, 0)), Vector((0, 0, -1)), Vector((0, -1, 0))) - 90) < 1e-6
 assert abs(pronation("L", Vector((-1, 0, 0)), Vector((0, 0, -1)), Vector((0, -1, 0))) - 90) < 1e-6
-PRONATION_LIMITS = (-80.0, 80.0)          # supination, pronation (deg)
+PRONATION_LIMITS = (-75.0, 75.0)          # supination, pronation (deg)
 
 
 def wrist_angles(side, across, back, wdir, forearm):
@@ -437,7 +462,7 @@ def arm_state(side, dh, prev=None):
 FK_NAMES = ("flex", "abd", "rot", "elbow", "pron", "ext", "dev")
 # shoulder flexion (arm forward / up), abduction (out to the side), humeral rotation (+ internal), elbow flexion,
 # forearm pronation, wrist extension (- flexion), wrist deviation (+ radial, - ulnar); deg, a margin inside the limits.
-FK_LIMITS = ((-40, 150), (-30, 100), (-60, 80), (15, 140), (-70, 66), (-60, 60), (-35, 20))
+FK_LIMITS = ((-40, 150), (-30, 100), (-60, 80), (15, 140), (-70, 70), (-68, 58), (-24, 14))   # 11 Dec: inside WRIST_LIMITS
 U_AX = Vector((0, 0, 1))
 F_AX = Matrix.Rotation(-_YAW, 3, "Z") @ Vector((0, -1, 0))       # chest forward (Blender: -Y ahead, -X right)
 L_SLIDE = (0.16, 0.60)                   # where the left hand may hold the shaft, metres from the right grip
@@ -484,7 +509,8 @@ def _fk_cost(side, q, wt, at, wdt, qreg, qprev=None):
     olec = (-((sh - el).normalized() + (wr - el).normalized())).normalized().z
     smooth = sum((x - y) ** 2 for x, y in zip(q, qprev)) * 2e-2 if qprev else 0.0     # no jumps between frames
     return ((wr - wt).length * 100 + math.degrees(a.angle(at)) * 0.5 + math.degrees(w.angle(wdt)) * 0.15
-            + sum((x - y) ** 2 for x, y in zip(q, qreg)) * 4e-4 + max(0.0, olec + 0.02) * 500 + smooth)
+            + sum((x - y) ** 2 for x, y in zip(q, qreg)) * 4e-4 + max(0.0, olec + 0.02) * 500 + smooth
+            + comfort_cost(q[5], q[6], q[4]))
 
 
 def solve_fk(side, target_dh, q0, qreg, steps=(2.0, 1.0, 0.5, 0.25), smooth=True):
@@ -601,7 +627,7 @@ def _left_cost(tool_move, s, th, prev, er, spear=False):
     home = POLE_LEFT_ON_SHAFT if spear else LEFT_ON_SHAFT
     straight = max(0.0, 50 - st["bend"]) * 0.15 if spear else 0.0   # the front hand slides in before its elbow locks
     return (arm_violation(st) * 10 + abs(s - prev[0]) * 20 + abs(th - prev[1]) * 0.03
-            + abs(s - home) * 2 + abs(th) * 0.01 + straight), st
+            + abs(s - home) * 2 + abs(th) * 0.01 + straight + comfort_cost(st["ext"], st["rad"], st["pron"]) * 2), st
 
 
 def solve_left(tool_move, prev, er, wide=False, spear=False):
@@ -737,13 +763,18 @@ def take_states(take):
         t = _smooth((f - (n - END_EASE)) / END_EASE)
         qs[f] = [x + (y - x) * t for x, y in zip(qs[f], q_rest)]
     home_left = (LEFT_ON_SHAFT, 0.0)
-    if pole:                                             # the spear hold: the front hand where its arm holds best
+    if not hang:                                         # the front hand where its arm holds best at rest
+        home_s = POLE_LEFT_ON_SHAFT if pole else LEFT_ON_SHAFT
+
         def cost(s_, th):                                # forearm turned least (room for the take's moves)
-            st = arm_state("L", _left_dh(rest_dh, s_, th, True))
-            return (arm_violation(st) * 10 + abs(s_ - POLE_LEFT_ON_SHAFT) * 2 + abs(st["pron"]) * 0.01 + abs(th) * 0.005
-                    + max(0.0, abs(st["rad"]) - 25) * 0.05)          # underhand: the wrist not cocked to its ulnar stop
-        home_left = min((cost(s_, th), s_, th) for s_ in (POLE_LEFT_ON_SHAFT - 0.02, POLE_LEFT_ON_SHAFT,
-                                                          POLE_LEFT_ON_SHAFT + 0.02) for th in range(-30, 31, 3))[1:]
+            st = arm_state("L", _left_dh(rest_dh, s_, th, pole))
+            return (arm_violation(st) * 10 + abs(s_ - home_s) * 2 + abs(st["pron"]) * 0.01 + abs(th) * 0.005
+                    + comfort_cost(st["ext"], st["rad"], st["pron"]) * 2)   # the wrist off its stops
+        # 11 Dec: the shaft hold's left hand too (it sat at flexion 50 / ulnar 21 / supination 68 at th 0: now about
+        # 50 deg round the shaft, ext 12 / ulnar 18 / supination 56)
+        turns = range(-30, 31, 3) if pole else range(-60, 91, 5)
+        home_left = min((cost(s_, th), s_, th) for s_ in (max(L_SLIDE[0], home_s - 0.02), home_s, home_s + 0.02)
+                        for th in turns)[1:]
     out, left, er = [], home_left, None
     for f in range(n + 1):
         hw, dh = hand_delta(keys, f, hand)

@@ -56,6 +56,7 @@ namespace KaliRiverSweeper.Rigging.EditorTools
                 Debug.LogError("[KALI] Missing " + fbx);
                 return;
             }
+            importer.globalScale = sp.Scale > 0f ? sp.Scale : 1f;   // 11 Dec: the goat at 1.3x (KaliAnimal.Species.Scale)
             importer.animationType = ModelImporterAnimationType.Generic;
             importer.avatarSetup = ModelImporterAvatarSetup.CreateFromThisModel;
             importer.importBlendShapes = false;

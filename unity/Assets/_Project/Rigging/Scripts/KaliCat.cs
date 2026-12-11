@@ -8,8 +8,11 @@ namespace KaliRiverSweeper.Rigging
 {
     /// <summary>
     /// The orange kampung cat (koceng oren, JC 10 Dec; SK_KucingOren from blender/Scripts/kali_blender/cat.py):
-    /// - roams the bank round the Warung Madura nearest the main bridge, on land and over the bridge, never into the
-    ///   river (cats hate water);
+    /// - stays round the player (JC 11 Dec: "selalu berada disekitar player ... tetap roaming random"): it wanders to
+    ///   random spots NearMinM-NearMaxM from the player, and when it falls more than FollowM behind it trots back;
+    ///   on land and over the bridge, never into the river (cats hate water). Scratched free, it keeps ShyMinM-ShyMaxM
+    ///   away for ShySeconds. Left more than CatchUpM behind (across the river, round houses) it reappears near the
+    ///   player, only while both spots are off screen;
     /// - runs off scared when the drawbridge starts to lift for the excavator;
     /// - [E] lifts it with both hands under its armpits (KaliArmsDriver Hold_Cat): every tool is crossed out and no waste
     ///   can be scooped while it is held. Not tame yet, it scratches (-5 HP) and jumps free;
@@ -26,7 +29,10 @@ namespace KaliRiverSweeper.Rigging
         private static readonly string HealNote = $"Digendong, dia menjilat: +{HealAmount:0} HP tiap {HealEverySeconds:0} detik";
         // cat.py: WALK_SPEED / RUN_SPEED match the stride of the Walk / Run takes (no foot slide); SCRATCH_FRAME at 30 fps
         private const float WalkSpeed = 0.30f, RunSpeed = 2.6f, ScratchHitSeconds = 16f / 30f, ScratchSeconds = 1f;
-        private const float LickSeconds = 40f / 30f, EatSeconds = 2f, LiftSeconds = 0.3f, RoamRadiusM = 20f;
+        private const float LickSeconds = 40f / 30f, EatSeconds = 2f, LiftSeconds = 0.3f;
+        private const float NearMinM = 2.5f, NearMaxM = 8f, FollowM = 12f;   // wander ring round the player; trots back past FollowM
+        private const float ShyMinM = 10f, ShyMaxM = 16f, ShySeconds = 25f;
+        private const float CatchUpM = 30f;                 // further than this and out of sight: it reappears behind the player
         private const float FleeFromBridgeM = 12f;
 
         private enum Mode { Idle, Sit, Walk, Flee, Eat, Lift, Held, Scratch }
@@ -51,6 +57,8 @@ namespace KaliRiverSweeper.Rigging
         private float modeUntil;
         private string playing;
         private Vector3 home, pickedAt, liftFrom;
+        private bool hurry;                                 // this walk is a trot back to the player
+        private float shyUntil;
         private Quaternion liftFromRot;
         private float modeStart, nextHeal, nextLick;
         private bool scratched;
@@ -260,6 +268,7 @@ namespace KaliRiverSweeper.Rigging
             Vector3 drop = p != null ? p.position + fwd * 0.7f : pickedAt;
             if (!Ground(drop, out Vector3 g)) g = pickedAt;
             transform.SetPositionAndRotation(g, Quaternion.LookRotation(flee ? fwd : -fwd, Vector3.up));
+            if (flee) shyUntil = Time.time + ShySeconds;
             if (flee && PlanAway(p != null ? p.position : g, 8f)) SetMode(Mode.Flee, 6f);
             else SetMode(Mode.Sit, 3f);
         }
@@ -330,14 +339,16 @@ namespace KaliRiverSweeper.Rigging
                     if (!Move(RunSpeed, true) && Time.time >= modeUntil) SetMode(Mode.Idle, 2f);
                     break;
                 case Mode.Walk:
-                    Play("Walk");
-                    if (!Move(WalkSpeed, false)) SetMode(Random.value < 0.5f ? Mode.Sit : Mode.Idle, Random.Range(3f, 8f));
+                    Play(hurry ? "Run" : "Walk");
+                    if (!Move(hurry ? RunSpeed : WalkSpeed, false))
+                        SetMode(Random.value < 0.5f ? Mode.Sit : Mode.Idle, FarFromPlayer() ? 0.5f : Random.Range(3f, 8f));
                     break;
                 default:
                     Play(mode == Mode.Sit ? "Sit" : "Idle");
-                    if (Time.time >= modeUntil)
+                    if (Time.time >= modeUntil || (FarFromPlayer() && Time.time - modeStart > 1.5f))
                     {
-                        if (PlanWander()) SetMode(Mode.Walk, 0f);
+                        if (CatchUp()) SetMode(Mode.Sit, Random.Range(2f, 4f));
+                        else if (PlanWander()) SetMode(Mode.Walk, 0f);
                         else SetMode(Mode.Idle, 2f);
                     }
                     break;
@@ -379,13 +390,54 @@ namespace KaliRiverSweeper.Rigging
             SetMode(Mode.Flee, 4f);
         }
 
+        private bool CatchUp()
+        {
+            if (player == null || Time.time < shyUntil) return false;
+            Vector3 p = player.transform.position;
+            Camera cam = Camera.main;
+            if (Flat(p - transform.position).magnitude < CatchUpM || (cam != null && Seen(cam, transform.position))) return false;
+            for (int tries = 0; tries < 20; tries++)
+            {
+                Vector2 r = Random.insideUnitCircle.normalized * Random.Range(NearMaxM, FollowM);
+                if (!Ground(new Vector3(p.x + r.x, p.y + 0.5f, p.z + r.y), out Vector3 g) || !Open(g)) continue;
+                if (cam != null && Seen(cam, g)) continue;        // never pops in on screen
+                path.Clear();
+                transform.position = g;
+                return true;
+            }
+            return false;
+        }
+
+        // in the camera's view cone and near enough to notice (walls not counted, so it errs on the side of "seen")
+        private static bool Seen(Camera cam, Vector3 at)
+        {
+            Vector3 v = cam.WorldToViewportPoint(at + Vector3.up * 0.2f);
+            return v.z > 0f && v.z < 40f && v.x > -0.1f && v.x < 1.1f && v.y > -0.1f && v.y < 1.1f;
+        }
+
+        private bool FarFromPlayer() =>
+            player != null && Time.time >= shyUntil && Flat(player.transform.position - transform.position).magnitude > FollowM;
+
         private bool PlanWander()
         {
-            for (int tries = 0; tries < 12; tries++)
+            Vector3 me = transform.position;
+            Vector3 c = player != null ? player.transform.position : home;
+            bool shy = Time.time < shyUntil;
+            float rMin = shy ? ShyMinM : NearMinM, rMax = shy ? ShyMaxM : NearMaxM, far = Flat(c - me).magnitude;
+            float y = Mathf.Max(c.y, me.y) + 0.5f;              // a swimming player is below the bank
+            for (int tries = 0; tries < 18; tries++)
             {
-                Vector2 r = Random.insideUnitCircle * RoamRadiusM;
-                if (!Ground(home + new Vector3(r.x, 0f, r.y), out Vector3 target) || !Open(target)) continue;
-                if (Flat(target - transform.position).magnitude < 2f) continue;
+                Vector3 at;
+                if (tries < 12)                                   // a random spot in the ring round the player
+                {
+                    Vector2 r = Random.insideUnitCircle.normalized * Random.Range(rMin, rMax);
+                    at = c + new Vector3(r.x, 0f, r.y);
+                }
+                else if (far > rMax)                              // nothing clear by the player: part of the way there
+                    at = me + Quaternion.Euler(0f, Random.Range(-70f, 70f), 0f) * Flat(c - me).normalized * Random.Range(5f, 10f);
+                else break;
+                if (!Ground(new Vector3(at.x, y, at.z), out Vector3 target) || !Open(target)) continue;
+                if (Flat(target - me).magnitude < 2f) continue;
                 path.Clear();
                 if (hasBridge && Side(target) != Side(transform.position) && !OnBridge(target) && !OnBridge(transform.position))
                 {
@@ -396,6 +448,7 @@ namespace KaliRiverSweeper.Rigging
                 }
                 else if (!ClearLine(transform.position, target)) continue;
                 path.Add(target);
+                hurry = !shy && Flat(target - me).magnitude > FollowM;
                 return true;
             }
             return false;
@@ -542,7 +595,14 @@ namespace KaliRiverSweeper.Rigging
 
         private Vector3 HomeSpot()
         {
-            // the Warung Madura nearest the main bridge (or any), the cat sits a few metres from it
+            if (player != null)                                  // starts a few metres from the player
+                for (int tries = 0; tries < 40; tries++)
+                {
+                    Vector2 r = Random.insideUnitCircle.normalized * Random.Range(NearMinM + 1f, NearMaxM);
+                    Vector3 pp = player.transform.position;
+                    if (Ground(new Vector3(pp.x + r.x, pp.y + 0.5f, pp.z + r.y), out Vector3 g) && Open(g)) return g;
+                }
+            // else the Warung Madura nearest the main bridge (or any), the cat sits a few metres from it
             Vector3 near = bridge != null ? bridge.transform.position : Vector3.zero;
             Transform warung = null;
             foreach (Transform t in FindObjectsOfType<Transform>())
