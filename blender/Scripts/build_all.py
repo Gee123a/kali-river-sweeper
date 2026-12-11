@@ -272,8 +272,8 @@ def build_animals(root, report):
             lo, hi = AN.TRI_BUDGET
             if not lo <= entry["tris"] <= hi:
                 entry["issues"].append(f"tris {entry['tris']} outside budget {lo}-{hi}")
-            if entry["takes"] != sorted(AN.TAKES):
-                entry["issues"].append(f"takes {entry['takes']} != {sorted(AN.TAKES)}")
+            if entry["takes"] != sorted(AN.takes(sp)):
+                entry["issues"].append(f"takes {entry['takes']} != {sorted(AN.takes(sp))}")
             rc.set_take(rig, "Idle")
             _save_blend(os.path.join(root, ps["blend"]))
             entry["status"] = "FAIL" if entry["issues"] else "PASS"

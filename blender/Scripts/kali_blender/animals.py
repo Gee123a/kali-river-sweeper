@@ -220,7 +220,12 @@ AYAM = _sp(
 )
 SPECIES = (SAPI, KAMBING, ANJING, AYAM)
 TAKES = ("Idle", "Walk", "Graze")
-FRAMES = {"Idle": 120, "Graze": 120}
+FRAMES = {"Idle": 120, "Graze": 120, "Held": 60}
+HOLDABLE = ("SK_Anjing", "SK_Ayam")   # JC 11 Dec: the dog and the chickens can be picked up (KaliAnimal): + Held
+
+
+def takes(sp):
+    return TAKES + ("Held",) if sp["name"] in HOLDABLE else TAKES
 
 
 def paths(sp):
@@ -288,6 +293,9 @@ def bones(sp):
         P = [(x,) + p for p in L["pts"]]
         n = _leg_names(leg)
         b += [(n[0], P[0], P[1], parent, True), (n[1], P[1], P[2], n[0], True), (n[2], P[2], P[3], n[1], True)]
+    if sp["name"] in HOLDABLE:                 # between the armpits, where the holder's hands meet (as cat.py)
+        y, z = sp["chest_y"] + 0.06, sp["body_z"] - 0.03
+        b.append(("Socket_Hold", (0, y, z), (0, y, z + 0.05), "Chest", False))
     return b
 
 
@@ -307,6 +315,7 @@ def _bird_bones():
         b += [(f"Thigh_{S}", (x,) + BIRD["hip"], (x,) + BIRD["hock"], "Body", True),
               (f"Shank_{S}", (x,) + BIRD["hock"], (x,) + BIRD["ankle"], f"Thigh_{S}", True),
               (f"Foot_{S}", (x,) + BIRD["ankle"], (x,) + BIRD["toe"], f"Shank_{S}", True)]
+    b.append(("Socket_Hold", (0, -0.01, 0.25), (0, -0.01, 0.30), "Body", False))   # mid body, inside the wings
     return b
 
 
@@ -724,7 +733,37 @@ def stride(sp):
     return w["speed"] * duty * w["frames"] / rc.FPS, duty
 
 
+def _held(sp, f):
+    """JC 11 Dec ("bisa dipegang juga, tapi mereka ga ngapa-ngapain"): picked up, it just hangs there. The dog is lifted
+    under the armpits like the cat: body hanging nose up, front legs over the holder's thumbs, hind legs and tail
+    hanging, looking at the player. A chicken is held level round its wings: legs tucked back, toes curled, looking
+    round."""
+    w = 2 * math.pi * f / FRAMES["Held"]
+    if sp is AYAM:
+        r = {"Neck": (6 * math.sin(w), 0.0, 18 * math.sin(w)), "Head": (-4 * math.sin(w), 0.0, 12 * math.sin(w + 0.6)),
+             "Tail1": (-10.0, 0.0, 0.0)}
+        for S in ("L", "R"):
+            r[f"Thigh_{S}"] = (25.0, 0.0, 0.0)
+            r[f"Shank_{S}"] = (10.0, 0.0, 0.0)
+            r[f"Foot_{S}"] = (70.0, 0.0, 0.0)
+        return r
+    r = {"Root": (-78.0, 0.0, 0.0), "Hips": (0.0, 0.0, 2 * math.sin(w)), "Chest": (0.0, 0.0, -2 * math.sin(w)),
+         # head turned off to one side, looking round: kept out of the middle of the holder's view
+         "Neck": (20.0, 0.0, 45.0 + 4 * math.sin(w)), "Head": (25.0, 0.0, 25.0 + 6 * math.sin(w + 1.0)),
+         "Tail1": (60.0, 0.0, 6 * math.sin(w)), "Tail2": (10.0, 0.0, 6 * math.sin(w - 0.7))}
+    for S, s in (("L", 1.0), ("R", -1.0)):
+        r[f"Upper_F{S}"] = (35.0, 0.0, -s * 15.0)
+        r[f"Lower_F{S}"] = (10.0, 0.0, 0.0)
+        r[f"Cannon_F{S}"] = (25.0, 0.0, 0.0)
+        r[f"Upper_H{S}"] = (62.0, 0.0, s * 4.0)
+        r[f"Lower_H{S}"] = (-22.0, 0.0, 0.0)
+        r[f"Cannon_H{S}"] = (14.0, 0.0, 0.0)
+    return r
+
+
 def pose(sp, arm, take, f):
+    if take == "Held":
+        return _to_pose(arm, _held(sp, f), (0.0, 0.0))
     lbs = limbs(sp)
     rest_feet = {k: lb.foot for k, lb in lbs.items()}
     bird = sp is AYAM
@@ -787,7 +826,7 @@ def pose(sp, arm, take, f):
 
 
 def build_actions(sp, arm):
-    for take in TAKES:
+    for take in takes(sp):
         n = walk_frames(sp) if take == "Walk" else FRAMES[take]
         rc.key_action(arm, take, n, lambda f, t=take: pose(sp, arm, t, f))
 

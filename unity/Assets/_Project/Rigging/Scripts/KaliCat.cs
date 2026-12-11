@@ -14,6 +14,9 @@ namespace KaliRiverSweeper.Rigging
     ///   away for ShySeconds. Left more than CatchUpM behind (across the river, round houses) it reappears near the
     ///   player, only while both spots are off screen;
     /// - runs off scared when the drawbridge starts to lift for the excavator;
+    /// - JC 11 Dec: a tool hit knocks it back KnockM (into the river from the bank edge), it runs off and keeps away a
+    ///   while; the excavator bucket squashes it flat (KaliHitStagger); in the river it swims to the nearest bank
+    ///   (KaliAnimal.FindShore), scrambles out and runs; the tame cat held can be thrown with a left click;
     /// - [E] lifts it with both hands under its armpits (KaliArmsDriver Hold_Cat): every tool is crossed out and no waste
     ///   can be scooped while it is held. Not tame yet, it scratches (-5 HP) and jumps free;
     /// - [G] feeds it an ikan teri (Rp 1.000, [G] at the Warung Madura seller). After 5 it is tame: lifted, it licks
@@ -34,14 +37,20 @@ namespace KaliRiverSweeper.Rigging
         private const float ShyMinM = 10f, ShyMaxM = 16f, ShySeconds = 25f;
         private const float CatchUpM = 30f;                 // further than this and out of sight: it reappears behind the player
         private const float FleeFromBridgeM = 12f;
+        private const float KnockM = 0.8f, ThrowM = 3.5f, SwimSpeed = 0.55f, PaddleRate = 2.2f, SwimDepth = 0.17f;
 
-        private enum Mode { Idle, Sit, Walk, Flee, Eat, Lift, Held, Scratch }
+        private enum Mode { Idle, Sit, Walk, Flee, Eat, Lift, Held, Scratch, Swim }
 
         private static KaliCat instance;
         private static int teri;                            // ikan teri in the player's pocket
 
-        /// <summary>The player's hands are full with the cat: tools crossed out, no scooping.</summary>
-        public static bool HandsBusy => instance != null && instance.IsHeld;
+        /// <summary>The player's hands are full with the cat, the dog or a chicken: tools crossed out, no scooping.</summary>
+        public static bool HandsBusy => (instance != null && instance.IsHeld) || KaliAnimal.AnyHeld;
+
+        /// <summary>The cat when a tool swing can hit it (not held, swimming, in the air or squashed).</summary>
+        internal static Transform HittableBody =>
+            instance != null && !instance.IsHeld && instance.mode != Mode.Swim && !instance.Hopping && !instance.Squashed
+                ? instance.transform : null;
         public static int Teri => teri;
 
         private Animator anim;
@@ -59,6 +68,10 @@ namespace KaliRiverSweeper.Rigging
         private Vector3 home, pickedAt, liftFrom;
         private bool hurry;                                 // this walk is a trot back to the player
         private float shyUntil;
+        private Vector3 hopFrom, hopTo, hopDir, fleeFrom, swimTo, squashFrom;   // knocked, thrown, climbing out
+        private float hopStart = -10f, hopLen, hopHeight;
+        private bool hopIntoWater, wasSquashed;
+        private KaliHitStagger stagger;
         private Quaternion liftFromRot;
         private float modeStart, nextHeal, nextLick;
         private bool scratched;
@@ -69,6 +82,9 @@ namespace KaliRiverSweeper.Rigging
 
         private bool Tame => fed >= FeedsToTame;
         private bool IsHeld => mode == Mode.Lift || mode == Mode.Held || mode == Mode.Scratch;
+        private bool Hopping => Time.time - hopStart < hopLen;
+        private bool Squashed => stagger != null && stagger.IsSquashed;
+        private float SwimY => WaterY() - SwimDepth;
 
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
         private static void ResetStatics()
@@ -154,6 +170,9 @@ namespace KaliRiverSweeper.Rigging
             fed = 0;
             teri = 0;
             path.Clear();
+            hopStart = -10f;
+            hopIntoWater = false;
+            if (anim != null) anim.speed = 1f;
             transform.position = home;
             SetMode(Mode.Sit, 4f);
         }
@@ -165,13 +184,13 @@ namespace KaliRiverSweeper.Rigging
         {
             prompt = null;
             KaliCat c = instance;
-            if (c == null || c.gm == null || c.gm.State != KaliGameState.Playing) return false;
-            if (c.IsHeld)
+            bool playing = c != null && c.gm != null && c.gm.State == KaliGameState.Playing;
+            if (playing && c.IsHeld)
             {
-                prompt = c.mode == Mode.Held && c.Tame ? "Kucing Oren · jinak\n[E] Turunkan kucing\n" + HealNote : null;
+                prompt = c.mode == Mode.Held && c.Tame ? "Kucing Oren · jinak\n[E] Turunkan · [Klik kiri] Lempar\n" + HealNote : null;
                 return prompt != null;
             }
-            if (!c.CanReach(who)) return false;
+            if (KaliAnimal.AnyHeld || !playing || !c.CanReach(who)) return KaliAnimal.TryGetPrompt(who, out prompt);   // the dog, a chicken
             if (c.Tame)
             {
                 prompt = "Kucing Oren · jinak\n[E] Angkat kucing\n" + HealNote;
@@ -186,15 +205,63 @@ namespace KaliRiverSweeper.Rigging
         public static bool TryInteract(Transform who)
         {
             KaliCat c = instance;
-            if (c == null || c.gm == null || c.gm.State != KaliGameState.Playing) return false;
-            if (c.IsHeld)
+            bool playing = c != null && c.gm != null && c.gm.State == KaliGameState.Playing;
+            if (playing && c.IsHeld)
             {
                 if (c.mode == Mode.Held && c.Tame) c.Release(false);
                 return true;                                 // an untamed cat is busy scratching: E does nothing else
             }
-            if (!c.CanReach(who)) return false;
+            if (KaliAnimal.AnyHeld || !playing || !c.CanReach(who)) return KaliAnimal.TryInteract(who);   // the dog, a chicken
             c.Lift();
             return true;
+        }
+
+        /// <summary>Left click while the hands are full: throw the tame cat, the dog or the chicken a few metres.</summary>
+        public static bool TryThrowHeld()
+        {
+            KaliCat c = instance;
+            if (c != null && c.IsHeld)
+            {
+                if (c.mode != Mode.Held) return false;       // an untamed cat is busy scratching
+                c.Release(true, true);
+                return true;
+            }
+            return KaliAnimal.TryThrow();
+        }
+
+        /// <summary>JC 11 Dec: hit with a tool (KaliAnimal.TryHitNearest): knocked back, into the river at the edge.</summary>
+        internal static void Hit(Vector3 from)
+        {
+            KaliCat c = instance;
+            if (c == null) return;
+            Vector3 p = c.transform.position;
+            Vector3 away = Flat(p - from);
+            away = away.sqrMagnitude > 1e-4f ? away.normalized : -c.transform.forward;
+            c.Say("Marah", 0.9f);
+            for (float d = KnockM; d > 0.15f; d -= 0.15f)
+            {
+                if (c.Blocked(p, away)) break;
+                Vector3 at = p + away * d;
+                if (c.Ground(at, out Vector3 g)) { c.Hop(g, false, from, 0.4f, 0.25f); return; }
+                if (KaliAnimal.WaterAt(at, c.WaterY())) { c.Hop(new Vector3(at.x, c.SwimY, at.z), true, from, 0.45f, 0.25f); return; }
+            }
+            c.Hop(p, false, from, 0.3f, 0.2f);                // a startled jump on the spot
+        }
+
+        /// <summary>JC 11 Dec: the excavator dig squashes the cat flat when it is under the bucket.</summary>
+        internal static void SquashIfUnderBucket(Vector3 from, Vector3 fwd)
+        {
+            KaliCat c = instance;
+            if (c == null || c.IsHeld || c.mode == Mode.Swim || !KaliAnimal.UnderBucket(from, fwd, c.transform.position)) return;
+            if (c.stagger == null) c.stagger = c.GetComponent<KaliHitStagger>();
+            if (c.stagger == null) c.stagger = c.gameObject.AddComponent<KaliHitStagger>();
+            c.stagger.Squash(KaliNpcInteractable.ExcavatorImpactDelay);
+            c.squashFrom = from;
+            c.hopStart = -10f;
+            c.hopIntoWater = false;
+            c.path.Clear();
+            c.SetMode(Mode.Idle, 2f);
+            c.Say("Marah", 1f);
         }
 
         /// <summary>[G] near the cat: feed it one ikan teri.</summary>
@@ -237,7 +304,7 @@ namespace KaliRiverSweeper.Rigging
         private bool CanReach(Transform who)
         {
             if (who == null || player == null || player.IsAboardExcavator || player.IsInBoat || player.IsSwimming) return false;
-            if (mode == Mode.Flee) return false;
+            if (mode == Mode.Flee || mode == Mode.Swim || Hopping || Squashed) return false;
             Vector3 d = transform.position - who.position;
             d.y = 0f;
             return d.magnitude <= ReachM && Mathf.Abs(transform.position.y - who.position.y) < 1.6f;
@@ -259,12 +326,30 @@ namespace KaliRiverSweeper.Rigging
             SetMode(Mode.Lift, LiftSeconds);
         }
 
-        /// <summary>Down on the ground in front of the player (or where it was picked up); flee = it bolts.</summary>
-        private void Release(bool flee)
+        /// <summary>Down on the ground in front of the player (or where it was picked up); flee = it bolts. Thrown: an
+        /// arc a few metres ahead; thrown or put down over the river, it lands in the water and swims out.</summary>
+        private void Release(bool flee, bool thrown = false)
         {
             if (arms != null) arms.SetHoldingCat(false);
             Transform p = player != null ? player.transform : null;
             Vector3 fwd = p != null ? Vector3.ProjectOnPlane(p.forward, Vector3.up).normalized : transform.forward;
+            if (thrown || !flee)
+            {
+                Vector3 feet = p != null ? p.position : pickedAt;
+                Vector3 eye = feet + Vector3.up + fwd * 0.5f;         // outside the player's capsule
+                for (float d = thrown ? ThrowM : 0.9f; d >= 0.5f; d -= 0.25f)
+                {
+                    Vector3 at = feet + fwd * d;
+                    if (Physics.Linecast(eye, at + Vector3.up, ~0, QueryTriggerInteraction.Ignore)) continue;
+                    if (Ground(at, out Vector3 land))
+                    {
+                        if (!thrown) break;                           // put down: on the ground just in front, below
+                        Hop(land, false, feet, 0.6f, 0.6f);
+                        return;
+                    }
+                    if (KaliAnimal.WaterAt(at, WaterY())) { Hop(new Vector3(at.x, SwimY, at.z), true, feet, thrown ? 0.6f : 0.35f, thrown ? 0.6f : 0.05f); return; }
+                }
+            }
             Vector3 drop = p != null ? p.position + fwd * 0.7f : pickedAt;
             if (!Ground(drop, out Vector3 g)) g = pickedAt;
             transform.SetPositionAndRotation(g, Quaternion.LookRotation(flee ? fwd : -fwd, Vector3.up));
@@ -297,6 +382,24 @@ namespace KaliRiverSweeper.Rigging
                 Play(IsHeld ? "Held" : mode == Mode.Sit ? "Sit" : "Idle");
                 return;
             }
+            if (Squashed) { Play("Idle"); wasSquashed = true; return; }
+            if (wasSquashed)                                   // pops back up and bolts from the bucket
+            {
+                wasSquashed = false;
+                shyUntil = Time.time + ShySeconds;
+                if (PlanAway(squashFrom, 8f)) SetMode(Mode.Flee, 6f);
+                else SetMode(Mode.Idle, 1f);
+                return;
+            }
+            if (Hopping)
+            {
+                float t = (Time.time - hopStart) / hopLen;
+                transform.position = Vector3.Lerp(hopFrom, hopTo, t) + Vector3.up * (4f * hopHeight * t * (1f - t));
+                if (hopDir.sqrMagnitude > 1e-4f)
+                    transform.rotation = Quaternion.RotateTowards(transform.rotation, Quaternion.LookRotation(hopDir), 720f * Time.deltaTime);
+                return;
+            }
+            if (hopStart > 0f) { Land(); return; }
             WatchBridge();
             switch (mode)
             {
@@ -333,6 +436,10 @@ namespace KaliRiverSweeper.Rigging
                 case Mode.Eat:
                     Play("Eat");
                     if (Time.time >= modeUntil) SetMode(Mode.Sit, Random.Range(3f, 6f));
+                    break;
+                case Mode.Swim:
+                    Play("Walk");
+                    Swim();
                     break;
                 case Mode.Flee:
                     Play("Run");
@@ -373,7 +480,7 @@ namespace KaliRiverSweeper.Rigging
             float open = bridge.OpenFraction;
             bool rising = open > lastOpen + 1e-5f;
             lastOpen = open;
-            if (!rising || IsHeld || mode == Mode.Flee || !hasBridge) return;
+            if (!rising || IsHeld || mode == Mode.Flee || mode == Mode.Swim || !hasBridge) return;
             Vector3 p = transform.position;
             Vector3 on = ClosestOnBridge(p);
             if (Flat(p - on).magnitude > FleeFromBridgeM) return;
@@ -452,6 +559,67 @@ namespace KaliRiverSweeper.Rigging
                 return true;
             }
             return false;
+        }
+
+        private void Hop(Vector3 to, bool intoWater, Vector3 awayFrom, float len, float height)
+        {
+            path.Clear();
+            hopFrom = transform.position;
+            hopTo = to;
+            hopIntoWater = intoWater;
+            fleeFrom = awayFrom;
+            hopDir = Flat(to - awayFrom);
+            if (hopDir.sqrMagnitude < 1e-4f) hopDir = transform.forward;
+            hopLen = len;
+            hopHeight = height;
+            hopStart = Time.time;
+            if (anim != null) anim.speed = 1f;
+            SetMode(Mode.Idle, 1f);
+            Play("Idle");
+        }
+
+        // end of a hop: into the river, or away from whoever hit or threw it (it keeps away a while)
+        private void Land()
+        {
+            hopStart = -10f;
+            transform.position = hopTo;
+            if (hopIntoWater) { hopIntoWater = false; EnterWater(); return; }
+            shyUntil = Time.time + ShySeconds;
+            if (PlanAway(fleeFrom, 8f)) SetMode(Mode.Flee, 6f);
+            else SetMode(Mode.Idle, 1f);
+        }
+
+        private void EnterWater()
+        {
+            Vector3 p = transform.position;
+            if (gm != null) gm.NotifyWaterSplash(new Vector3(p.x, WaterY(), p.z));
+            Say("Marah", 1f);
+            path.Clear();
+            if (!KaliAnimal.FindShore(p, WaterY(), out swimTo)) swimTo = fleeFrom;
+            if (anim != null) anim.speed = PaddleRate;
+            SetMode(Mode.Swim, 6f);
+        }
+
+        // paddles to the bank, head up, then scrambles out and runs off (cats hate water)
+        private void Swim()
+        {
+            Vector3 p = transform.position;
+            Vector3 to = Flat(swimTo - p);
+            if (to.magnitude < 0.8f)
+            {
+                if (gm != null) gm.NotifyWaterSplash(new Vector3(p.x, WaterY(), p.z));
+                Hop(swimTo, false, p - to.normalized * 2f, 0.55f, 0.45f);
+                return;
+            }
+            if (Time.time >= modeUntil)                        // re-aim now and then
+            {
+                if (KaliAnimal.FindShore(p, WaterY(), out Vector3 s)) swimTo = s;
+                modeUntil = Time.time + 6f;
+            }
+            transform.rotation = Quaternion.RotateTowards(transform.rotation, Quaternion.LookRotation(to.normalized, Vector3.up), 200f * Time.deltaTime);
+            Vector3 next = p + transform.forward * SwimSpeed * Time.deltaTime;
+            next.y = Mathf.MoveTowards(p.y, SwimY, 2f * Time.deltaTime);
+            transform.position = next;
         }
 
         /// <summary>A run of about dist metres straight away from 'from' (turning up to 90 deg to find land).</summary>

@@ -2277,7 +2277,11 @@ namespace KaliRiverSweeper.Player
         {
             RiverGameManager gm = RiverGameManager.Instance;
             if (gm == null || Time.time < nextScoopTime) return;
-            if (KaliRiverSweeper.Rigging.KaliCat.HandsBusy) return;   // JC 10 Dec: both hands hold the cat
+            if (KaliRiverSweeper.Rigging.KaliCat.HandsBusy)   // JC 10 Dec: both hands hold the cat (11 Dec: or the dog, a chicken)
+            {
+                if (KaliRiverSweeper.Rigging.KaliCat.TryThrowHeld()) nextScoopTime = Time.time + 0.6f;   // JC 11 Dec: left click throws it
+                return;
+            }
 
             ToolDefinition tool = gm.EquippedTool;
             nextScoopTime = Time.time + (isAboardExcavator ? RiverGameManager.ExcavatorScoopCooldown : tool.Cooldown);
@@ -2297,6 +2301,7 @@ namespace KaliRiverSweeper.Player
             Transform hitFrom = cam != null ? cam.transform : transform;
             if (!KaliRiverSweeper.Core.KaliNpcInteractable.TryHitNearest(hitFrom, isAboardExcavator) && !isAboardExcavator)
                 KaliRiverSweeper.Rigging.KaliAnimal.TryHitNearest(hitFrom);   // JC 11 Dec: the animals startle and run off
+            if (isAboardExcavator) KaliRiverSweeper.Rigging.KaliAnimal.SquashUnderBucket(hitFrom);   // JC 11 Dec: animals go flat too
 
             Vector3 aim = AimPointOnWater(gm, gm.ScoopReach(isInBoat));
             if (gm.GrabFromRiver(aim, gm.ScoopRadius, transform.position, isInBoat) > 0) gm.NotifyWaterSplash(aim);
