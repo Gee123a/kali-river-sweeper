@@ -58,6 +58,7 @@ namespace KaliRiverSweeper.Editor
             // Ground probe 8 Dec: ledge lips and steep banks are not floor; stair treads and gentle slopes are.
             Assert(!KaliPlayerController.IsSteepGround(30f, true, 30f), "A 30° slope is walkable");
             Assert(KaliPlayerController.IsSteepGround(60f, true, 60f), "A 60° bank is too steep");
+            Assert(!KaliPlayerController.IsSteepGround(45.9f, true, 45.9f), "The 45° river talud (45.0-45.9° on the curves) is walkable");
             Assert(KaliPlayerController.IsSteepGround(0f, false, 90f), "Rim on a box edge (flat normal) with nothing under the centre slides off");
             Assert(!KaliPlayerController.IsSteepGround(70f, true, 0f), "Step edge with a flat tread under the centre is standing");
             Vector3 slope30 = Quaternion.Euler(0f, 0f, -30f) * Vector3.up; // normal leans +X: ground falls toward +X
