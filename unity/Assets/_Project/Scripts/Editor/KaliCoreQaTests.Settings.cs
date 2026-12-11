@@ -9,7 +9,7 @@ namespace KaliRiverSweeper.Editor
         private static void VerifySettingsAndAchievements()
         {
             // The player's own saved values go back exactly as they were, even when an assert fails.
-            string[] keys = { "kali_sensitivity", "kali_volume", "kali_music" };
+            string[] keys = { "kali_sensitivity", "kali_volume", "kali_music", "kali_fov" };
             bool[] hadKey = new bool[keys.Length];
             float[] saved = new float[keys.Length];
             for (int i = 0; i < keys.Length; i++)
@@ -24,6 +24,10 @@ namespace KaliRiverSweeper.Editor
                 AssertApprox(KaliSettings.MaxSensitivity, KaliSettings.MouseSensitivity, 0.001f, "sensitivity clamps to max");
                 KaliSettings.MouseSensitivity = -5f;
                 AssertApprox(KaliSettings.MinSensitivity, KaliSettings.MouseSensitivity, 0.001f, "sensitivity clamps to min");
+                KaliSettings.FieldOfView = 500f;
+                AssertApprox(KaliSettings.MaxFov, KaliSettings.FieldOfView, 0.001f, "fov clamps to max");
+                KaliSettings.FieldOfView = 1f;
+                AssertApprox(KaliSettings.MinFov, KaliSettings.FieldOfView, 0.001f, "fov clamps to min");
                 KaliSettings.MasterVolume = 2f;
                 AssertApprox(1f, KaliSettings.MasterVolume, 0.001f, "master volume clamps to 1");
                 KaliSettings.MasterVolume = -1f;
@@ -69,10 +73,10 @@ namespace KaliRiverSweeper.Editor
             try
             {
                 Assert(KaliSettings.TargetFrameRate == 60, $"TargetFrameRate must be 60 (got {KaliSettings.TargetFrameRate})");
-                QualitySettings.vSyncCount = 1;
+                QualitySettings.vSyncCount = 0;
                 Application.targetFrameRate = -1;
                 KaliSettings.ApplyFrameRateCap();
-                Assert(QualitySettings.vSyncCount == 0, $"ApplyFrameRateCap sets vSyncCount to 0 (got {QualitySettings.vSyncCount})");
+                Assert(QualitySettings.vSyncCount == 1, $"ApplyFrameRateCap sets vSyncCount to 1 (got {QualitySettings.vSyncCount})");
                 Assert(Application.targetFrameRate == 60, $"ApplyFrameRateCap sets targetFrameRate to 60 (got {Application.targetFrameRate})");
             }
             finally

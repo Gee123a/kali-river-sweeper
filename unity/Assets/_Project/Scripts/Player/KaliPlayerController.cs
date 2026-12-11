@@ -153,6 +153,7 @@ namespace KaliRiverSweeper.Player
             controller.minMoveDistance = 0f; // Unity's recommendation
             footRadius = controller.radius;
             cam = GetComponentInChildren<Camera>();
+            if (cam != null) cam.fieldOfView = KaliSettings.FieldOfView;
             initialSpawnPos = transform.position;
             yaw = transform.eulerAngles.y;
             initialYaw = yaw;
@@ -333,6 +334,11 @@ namespace KaliRiverSweeper.Player
                 RefreshNearbyHub();
                 RefreshAimTarget();
             }
+        }
+
+        public void ApplyFieldOfView()
+        {
+            if (cam != null) cam.fieldOfView = KaliSettings.FieldOfView;
         }
 
         private void HandleLook()
