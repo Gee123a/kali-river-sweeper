@@ -151,6 +151,7 @@ namespace KaliRiverSweeper.Player
         {
             controller = GetComponent<CharacterController>();
             controller.minMoveDistance = 0f; // Unity's recommendation
+            controller.slopeLimit = SlopeLimitDeg; // same limit as the ground probe (the scene still says 45)
             footRadius = controller.radius;
             cam = GetComponentInChildren<Camera>();
             if (cam != null) cam.fieldOfView = KaliSettings.FieldOfView;
@@ -551,7 +552,9 @@ namespace KaliRiverSweeper.Player
         // Ground probe 8 Dec: isGrounded alone also counts the capsule's round rim resting on a ledge lip, a steep bank
         // or a wall foot as standing, so the player kept walking over contours. A sphere cast (the capsule's own width, so a rim on a lip is seen) plus
         // a centre ray now decide what is underfoot.
-        public const float SlopeLimitDeg = 45f, GroundSnap = 0.35f, GroundStepReach = 0.65f, SlideSpeed = 4f;
+        // Wesley 11 Dec: the river talud is built at 45° and the curving rows come out at 45.0-45.9°, so a limit of exactly
+        // 45 made every bank "steep": walking up from the water slid back down. 50 keeps the talud walkable, 60° banks still slide.
+        public const float SlopeLimitDeg = 50f, GroundSnap = 0.35f, GroundStepReach = 0.65f, SlideSpeed = 4f;
 
         /// <summary>Not standing: nothing solid within step reach under the centre (a rim on a ledge lip), or both the
         /// sphere and the centre rest on faces steeper than the limit. A step edge over a flat tread is standing.</summary>
