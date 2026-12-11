@@ -739,11 +739,11 @@ namespace KaliRiverSweeper.Player
         {
             Build();
             RefreshMenus(gm);
-            bool visible = gm != null && who != null && !who.IsShopOpen && !KaliMinimap.IsExpanded
+            bool visible = gm != null && who != null && !who.IsShopOpen && !KaliMinimap.IsExpanded && !gm.InIdleScenery
                            && (gm.State == KaliGameState.Playing || gm.State == KaliGameState.Paused);
             play.alpha = visible ? 1f : 0f;
             bool running = gm != null && (gm.State == KaliGameState.Playing || gm.State == KaliGameState.Paused);
-            notices.alpha = running && !KaliMinimap.IsExpanded ? 1f : 0f;
+            notices.alpha = running && !KaliMinimap.IsExpanded && !gm.InIdleScenery ? 1f : 0f;
             if (!visible)
             {
                 // The shop covers the HUD, but its messages (why a purchase failed) still have to be read.

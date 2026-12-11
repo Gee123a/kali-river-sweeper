@@ -1,6 +1,9 @@
 using System;
 using System.Collections.Generic;
 using UnityEngine;
+#if ENABLE_INPUT_SYSTEM
+using UnityEngine.InputSystem;
+#endif
 
 namespace KaliRiverSweeper.Core
 {
@@ -377,9 +380,21 @@ namespace KaliRiverSweeper.Core
             if (Instance == this && Application.isPlaying) Time.timeScale = 1f;
         }
 
+        [Header("Exhibition")]
+        // Booth runs one long game: after this many seconds with no input the world holds still (no pour, storms,
+        // drowning or damage) so a quiet booth never wakes up to a flood. 0 turns it off.
+        public float idlePauseSeconds = 60f;
+        private float idleTimer;
+        public bool IsIdlePaused => idlePauseSeconds > 0f && idleTimer >= idlePauseSeconds;
+        public bool InIdleScenery => IsIdlePaused && State == KaliGameState.Playing && activeEnding == GameEnding.None;
+
         private void Update()
         {
-            Tick(Time.deltaTime);
+            bool wasIdle = IsIdlePaused;
+            idleTimer = AnyPlayerInput() || Time.timeScale == 0f ? 0f : idleTimer + Time.unscaledDeltaTime; // frozen time (opening cutscene, pause menu) never counts as idle
+            if (wasIdle && !IsIdlePaused && State == KaliGameState.Playing) RaiseAlert("Lanjut! / Resumed.", false); // KaliAttractScreen shows the pause
+            if (IsIdlePaused) { if (State == KaliGameState.Playing && activeEnding == GameEnding.None) BundleField?.Step(Time.deltaTime, currentWaterLevelY, 1f); } // trash keeps drifting, nothing else ticks
+            else Tick(Time.deltaTime);
             TickAutosave();
         }
 
@@ -534,6 +549,42 @@ namespace KaliRiverSweeper.Core
                     NotifyState();
                 }
             }
+        }
+
+        private static bool AnyPlayerInput()
+        {
+#if ENABLE_INPUT_SYSTEM
+            Keyboard k = Keyboard.current;
+            Mouse m = Mouse.current;
+            if ((k != null && k.anyKey.isPressed) || (m != null && (m.leftButton.isPressed || m.rightButton.isPressed
+                || m.delta.ReadValue().sqrMagnitude > 0.01f || m.scroll.ReadValue().sqrMagnitude > 0.01f))) return true;
+#endif
+#if ENABLE_LEGACY_INPUT_MANAGER
+            if (Input.anyKey || Mathf.Abs(Input.GetAxisRaw("Mouse X")) + Mathf.Abs(Input.GetAxisRaw("Mouse Y")) > 0.01f) return true;
+#endif
+            return false;
+        }
+
+        // Exhibition key: skip to the last 5% of the Gunung with all of it already in the river (mountain stock 0),
+        // so clearing the river wins. Keeps the invariant mountainHp / HpPerBundle == MountainStock + BundleField.Count.
+        public const float EndgameFraction = 0.05f;
+        public void JumpToEndgame()
+        {
+            KaliBundleField field = BundleField;
+            if (field == null || activeEnding != GameEnding.None) return;
+            int total = Mathf.RoundToInt(MountainHpStart * EndgameFraction / HpPerBundle); // 2,500 bundles
+            if (mountainHp <= total * HpPerBundle) return; // already in the last 5%
+            int medical = Mathf.RoundToInt(total * 0.14f), biohazard = Mathf.RoundToInt(total * 0.06f);
+            field.Clear();
+            field.SeedRiver(total - medical - biohazard, medical, biohazard);
+            stockNormal = stockMedical = stockBiohazard = 0;
+            pourAccumulator = 0f;
+            mountainHp = total * HpPerBundle;
+            SyncMountain(GateCenter(currentWaterLevelY));
+            RecalculateWaterMetrics();
+            RaiseAlert("Gunung Sampah tinggal 5%! Bersihkan sungai untuk menang. / Last 5%: clear the river to win.", false);
+            MarkStateDirty();
+            NotifyState();
         }
 
         private static KaliBundleField BundleField =>

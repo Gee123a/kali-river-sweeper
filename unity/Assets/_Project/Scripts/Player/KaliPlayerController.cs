@@ -153,6 +153,7 @@ namespace KaliRiverSweeper.Player
             controller.minMoveDistance = 0f; // Unity's recommendation
             footRadius = controller.radius;
             cam = GetComponentInChildren<Camera>();
+            if (cam != null) cam.fieldOfView = KaliSettings.FieldOfView;
             initialSpawnPos = transform.position;
             yaw = transform.eulerAngles.y;
             initialYaw = yaw;
@@ -304,6 +305,8 @@ namespace KaliRiverSweeper.Player
 
             // demo only: U = +Rp 1.000.000 (counts as earnings)
             if (gm != null && WasKeyPressed(KeyAction.U)) gm.GrantRupiah(1000000);
+            // exhibition: F9 = jump to the last 5% of the Gunung, all of it already in the river
+            if (gm != null && WasKeyPressed(KeyAction.F9)) gm.JumpToEndgame();
 
             if (toolSwingTimer > 0f && toolSocket != null)
             {
@@ -333,6 +336,11 @@ namespace KaliRiverSweeper.Player
                 RefreshNearbyHub();
                 RefreshAimTarget();
             }
+        }
+
+        public void ApplyFieldOfView()
+        {
+            if (cam != null) cam.fieldOfView = KaliSettings.FieldOfView;
         }
 
         private void HandleLook()
@@ -538,6 +546,57 @@ namespace KaliRiverSweeper.Player
             float step = (velocity - Gravity * 0.5f * dt) * dt;
             velocity -= Gravity * dt;
             return step;
+        }
+
+        // Ground probe 8 Dec: isGrounded alone also counts the capsule's round rim resting on a ledge lip, a steep bank
+        // or a wall foot as standing, so the player kept walking over contours. A sphere cast (the capsule's own width, so a rim on a lip is seen) plus
+        // a centre ray now decide what is underfoot.
+        public const float SlopeLimitDeg = 45f, GroundSnap = 0.35f, GroundStepReach = 0.65f, SlideSpeed = 4f;
+
+        /// <summary>Not standing: nothing solid within step reach under the centre (a rim on a ledge lip), or both the
+        /// sphere and the centre rest on faces steeper than the limit. A step edge over a flat tread is standing.</summary>
+        public static bool IsSteepGround(float sphereDeg, bool centreHit, float centreDeg) =>
+            !centreHit || (sphereDeg > SlopeLimitDeg && centreDeg > SlopeLimitDeg);
+
+        /// <summary>Vertical part of a walking step that follows the ground down a slope; never lifts (the controller climbs on its own).</summary>
+        public static float DownhillY(Vector3 step, Vector3 normal) =>
+            normal.y > 0.01f ? Mathf.Min(0f, -(normal.x * step.x + normal.z * step.z) / normal.y) : 0f;
+
+        private struct Ground { public bool Hit, Steep; public float Gap; public Vector3 Normal; }
+        private static readonly RaycastHit[] groundProbeBuf = new RaycastHit[16];
+
+        private Ground ProbeGround()
+        {
+            Ground g = default;
+            if (controller == null || !controller.enabled) return g;
+            // ponytail: assumes the player is unscaled (scale 1), as in Main.unity
+            Vector3 c = transform.TransformPoint(controller.center);
+            float half = controller.height * 0.5f, r = controller.radius, skin = controller.skinWidth;
+            int n = Physics.SphereCastNonAlloc(c, r, Vector3.down, groundProbeBuf, half - r + skin + GroundSnap, ~0, QueryTriggerInteraction.Ignore);
+            if (!NearestGround(n, out RaycastHit s)) return g;
+            n = Physics.RaycastNonAlloc(c, Vector3.down, groundProbeBuf, half + skin + GroundStepReach, ~0, QueryTriggerInteraction.Ignore);
+            bool centre = NearestGround(n, out RaycastHit ray);
+            g.Hit = true;
+            g.Gap = Mathf.Max(0f, s.distance + r - half - skin);
+            g.Steep = IsSteepGround(Vector3.Angle(s.normal, Vector3.up), centre, centre ? Vector3.Angle(ray.normal, Vector3.up) : 90f);
+            g.Normal = !g.Steep && centre && ray.normal.y > s.normal.y ? ray.normal : s.normal; // walk along the face, not a step edge
+            Vector3 away = c - s.point;
+            away.y = 0f;
+            if (!centre && away.sqrMagnitude > 0.0001f) g.Normal = (away.normalized + Vector3.up).normalized; // a box edge reports a flat normal: slide off away from the lip
+            return g;
+        }
+
+        private bool NearestGround(int count, out RaycastHit best)
+        {
+            best = default;
+            bool found = false;
+            for (int i = 0; i < count; i++)
+            {
+                RaycastHit h = groundProbeBuf[i];
+                if (h.distance <= 0f || h.collider.transform.IsChildOf(transform)) continue; // started inside, or ourselves
+                if (!found || h.distance < best.distance) { best = h; found = true; }
+            }
+            return found;
         }
 
         public static void RiverNavEdges(float worldZ, out float minX, out float maxX)
@@ -776,6 +835,10 @@ namespace KaliRiverSweeper.Player
             else
             {
                 bool grounded = controller != null && controller.isGrounded;
+                Ground ground = ProbeGround();
+                bool sliding = ground.Hit && ground.Steep;
+                if (sliding || !ground.Hit) grounded = false; // rim on a ledge lip, steep bank or wall foot is not standing
+                else if (!grounded && stuckToGround && verticalVel <= 0f) grounded = true; // small drop while walking: snap down
                 // Flood wading is not re-judged in the air, so a jump no longer shakes off the slowdown.
                 if (grounded || climbOutAssistTimer > 0f) wading = transform.position.y < waterY + 0.55f;
                 bool jumped = climbOutAssistTimer <= 0f && StepJump(ref jump, grounded, jumpPressed, wantsMove, dt);
@@ -810,7 +873,7 @@ namespace KaliRiverSweeper.Player
                     // Pressed down as fast as you move (speed x tan 45, the slope limit), so ramps, jetty stairs
                     // and river banks do not lift you off the ground.
                     verticalVel = -Mathf.Max(2f, speed);
-                    rise = verticalVel * dt;
+                    rise = Mathf.Min(verticalVel * dt, -ground.Gap); // close a small drop in one step
                     stick = true;
                 }
                 else
@@ -823,6 +886,15 @@ namespace KaliRiverSweeper.Player
                 if (lift != 0f) MoveController(Vector3.up * lift); // separate move: a rising floor must not be cancelled out
 
                 Vector3 rawStep = dir * (speed * dt);
+                Vector3 downhill = Vector3.ProjectOnPlane(ground.Normal, Vector3.up); // points down the face, or off the ledge
+                if (sliding && downhill.sqrMagnitude > 0.0001f)
+                {
+                    downhill.Normalize();
+                    float into = Vector3.Dot(rawStep, downhill);
+                    if (into < 0f) rawStep -= downhill * into; // no walking up it
+                    rawStep += downhill * (SlideSpeed * dt);
+                }
+                else if (stick) rawStep.y = DownhillY(rawStep, ground.Normal); // follow the ground down slopes and bumps
                 Vector3 horizMove = ResolvePermittedMoveOnFoot(transform.position, rawStep, gm);
                 MoveController(horizMove + Vector3.up * rise);
                 if (controller != null)
@@ -2370,7 +2442,7 @@ namespace KaliRiverSweeper.Player
                     ? "Sampah biasa: 1 per serok — SEROK [1] lebih cepat" : string.Empty;
         }
 
-        private enum KeyAction { E, Q, F, R, T, X, Space, Digit1, Digit2, Digit3, BracketLeft, BracketRight, Escape, U, G }
+        private enum KeyAction { E, Q, F, R, T, X, Space, Digit1, Digit2, Digit3, BracketLeft, BracketRight, Escape, U, G, F9 }
 
         private static Vector2 GetMoveAxis()
         {
@@ -2524,6 +2596,7 @@ namespace KaliRiverSweeper.Player
                     KeyAction.BracketRight => Keyboard.current.rightBracketKey.wasPressedThisFrame,
                     KeyAction.Escape => Keyboard.current.escapeKey.wasPressedThisFrame,
                     KeyAction.U => Keyboard.current.uKey.wasPressedThisFrame,
+                    KeyAction.F9 => Keyboard.current.f9Key.wasPressedThisFrame,
                     _ => false
                 };
                 if (hit) return true;
@@ -2547,6 +2620,7 @@ namespace KaliRiverSweeper.Player
                 KeyAction.BracketRight => KeyCode.RightBracket,
                 KeyAction.Escape => KeyCode.Escape,
                 KeyAction.U => KeyCode.U,
+                KeyAction.F9 => KeyCode.F9,
                 _ => KeyCode.None
             };
             if (kc != KeyCode.None && Input.GetKeyDown(kc)) return true;
